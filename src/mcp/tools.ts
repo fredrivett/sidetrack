@@ -156,7 +156,7 @@ import {
 } from "@/core/invitations";
 import { collaboratorAccess, type InvitePlace } from "@/core/invites";
 import { getEnv } from "@/lib/env";
-import { formatItemRef, workPrTitle } from "@/lib/itemRef";
+import { formatItemRef, itemPath, workPrTitle } from "@/lib/itemRef";
 import { askAboutDraft } from "@/lib/itemSuggest";
 import {
   MAX_REPEAT_EVERY,
@@ -788,7 +788,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "A cancelled item (cancel_item) has `cancelled` true, `cancelReason`, and `replacedBy`, the ref of the item that did its work, when there is one. " +
         "`comments` is its discussion, oldest first: each has body (Markdown), author (name, displayUsername), agentName when an agent wrote it for that person, createdAt and editedAt. " +
         "Read them before working on the item: they often hold decisions and context the description doesn't. " +
-        "id accepts the item's short ref (e.g. \"ENG-42\") or its internal id; the result carries its display `ref`.",
+        "id accepts the item's short ref (e.g. \"ENG-42\") or its internal id; the result carries its display `ref` and `url`, a link that opens it for anyone who can see it: give it to the user rather than the bare ref when pointing them at the item.",
       inputSchema: { id: z.string() },
     },
     async ({ id }) => {
@@ -800,6 +800,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const children = listSubItems(db, userId, item.id);
       return json({
         ...withRef,
+        url: `${ctx.baseUrl}${itemPath(item.id)}`,
         children: withRefs(prefix, children),
         agents: listOpenAgentSessions(db, userId, item.id),
         comments: listComments(db, userId, item.id),

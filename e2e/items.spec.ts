@@ -358,3 +358,26 @@ test("sends an item to Someday, under Later, and a date brings it back", async (
   await expect(page.getByRole("button", { name: "Redo the garden Tomorrow", exact: true })).toBeVisible();
   await expect(later).toBeHidden();
 });
+
+test("a link to an item opens it", async ({ page, user }) => {
+  user.addList("Home", ["Water plants"]);
+  await page.goto("/item/HOM-1");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
+
+  // One that isn't there says so.
+  await page.goto("/item/HOM-99");
+  await expect(page.getByText("Page not found")).toBeVisible();
+});
+
+test("copies an item's link from its details", async ({ page, user, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  user.addList("Home", ["Water plants"]);
+  await page.goto("/board");
+  await row(page, "Water plants").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Copy link" }).click();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toMatch(/\/item\/[\w-]+$/);
+  // And the link opens it.
+  await page.goto(link);
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
+});

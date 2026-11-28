@@ -87,6 +87,7 @@ describe("tool output", () => {
     const call = await connectAs(fred);
     const { data } = await call("get_item", { id: "HOM-1" });
     expect(data).toMatchObject({ id: parent.id, listId: list.id, ref: "HOM-1" });
+    expect(data.url).toMatch(new RegExp(`/item/${parent.id}$`));
     expect(data).not.toHaveProperty("projectId");
     // Sub-items in `children` are renamed too.
     const [child] = data.children as Record<string, unknown>[];

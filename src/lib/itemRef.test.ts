@@ -3,6 +3,7 @@ import {
   dedupePrefix,
   derivePrefix,
   formatItemRef,
+  itemPath,
   parseItemRef,
   PREFIX_MAX,
   refsInPrTitle,
@@ -118,6 +119,13 @@ describe("validatePrefix", () => {
 describe("formatItemRef", () => {
   it("joins prefix and number with a dash", () => {
     expect(formatItemRef("SID", 42)).toBe("SID-42");
+  });
+});
+
+describe("itemPath", () => {
+  it("links an item by its id, escaped", () => {
+    expect(itemPath("V1StGXR8_Z5jdHi6B-myT")).toBe("/item/V1StGXR8_Z5jdHi6B-myT");
+    expect(itemPath("a/b c")).toBe("/item/a%2Fb%20c");
   });
 });
 

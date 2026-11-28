@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useCopy } from "@/components/ui/use-copy";
+import { itemPath } from "@/lib/itemRef";
 import { isEditableTarget, matchesShortcut } from "@/lib/keyboard";
 
 /** Linear's "copy issue ID" shortcut: ⌘. on Apple, Ctrl+. elsewhere. */
@@ -43,4 +44,12 @@ export function useCopyItemRef(
   }, [active, deferToDialog, toastOnShortcut, copy, ref]);
 
   return { copied, copy };
+}
+
+const noSubscribe = () => () => {};
+
+/** Copy the link to an item, which opens it for whoever can see it. */
+export function useCopyItemLink(itemId: string) {
+  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
+  return useCopy(`${origin}${itemPath(itemId)}`);
 }

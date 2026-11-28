@@ -15,6 +15,7 @@ import {
   GitBranch,
   IndentDecrease,
   IndentIncrease,
+  Link2,
   ListTree,
   Trash2,
   UserRound,
@@ -88,7 +89,7 @@ import { rowAfterDelete, SelectedItemContext, useItemShortcuts } from "./useItem
 import { useOptimisticAssignees } from "./use-optimistic-assignees";
 import type { ItemHistory } from "./use-item-detail-dialog";
 import { useItemChanges } from "./use-optimistic-items";
-import { useCopyItemRef } from "./useCopyItemRef";
+import { useCopyItemLink, useCopyItemRef } from "./useCopyItemRef";
 import { useFollows } from "./follows";
 import { Struck } from "./Struck";
 import { CancelItemDialog, CancelledChip } from "./CancelItem";
@@ -737,6 +738,7 @@ export function ItemDetailView({
 
   // While the dialog is open, ⌘./Ctrl+. copies the ref (Linear's shortcut).
   const { copied, copy } = useCopyItemRef(ref, { active: open });
+  const { copied: linkCopied, copy: copyLink } = useCopyItemLink(item.id);
   const follows = useFollows();
   const following = follows?.isFollowing(item.id) ?? false;
 
@@ -827,6 +829,15 @@ export function ItemDetailView({
             <Copy className="size-3 opacity-70" />
           )}
           {copied ? "Copied" : ref}
+        </button>
+        <button
+          type="button"
+          onClick={() => void copyLink()}
+          title="Copy link"
+          aria-label="Copy link"
+          className="inline-flex shrink-0 items-center rounded p-1 text-neutral-500 transition hover:bg-neutral-100 touch:p-1.5 dark:text-neutral-400 dark:hover:bg-neutral-800"
+        >
+          {linkCopied ? <Check className="size-3 opacity-70" /> : <Link2 className="size-3 opacity-70" />}
         </button>
         {follows && (
           <Button

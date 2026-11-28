@@ -31,6 +31,15 @@ describe("proxy, signed out", () => {
     );
   });
 
+  it("keeps an item link's search through sign-in", () => {
+    expect(signedOut("/board?p=L1&item=I1").headers.get("location")).toBe(
+      "https://sidetrack.test/login?next=%2Fboard%3Fp%3DL1%26item%3DI1",
+    );
+    expect(signedOut("/item/alice/SDT-4").headers.get("location")).toBe(
+      "https://sidetrack.test/login?next=%2Fitem%2Falice%2FSDT-4",
+    );
+  });
+
   it("shows the landing page at /", () => {
     expect(signedOut("/").headers.get("x-middleware-rewrite")).toBe("https://sidetrack.test/welcome");
   });
