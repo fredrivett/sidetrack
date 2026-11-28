@@ -4,6 +4,7 @@ import { normalizeProjectIcon } from "../lib/projectIcon";
 import { hasProjectAccess } from "./access";
 import { parseProjectRef, resolvePosition } from "./fracidx";
 import { users } from "./auth-schema";
+import { assertPerson } from "./agents";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
 import { accessLost, type ChangeEvent, type MemberExit } from "./events";
@@ -156,6 +157,8 @@ export function createSpace(
   input: { name: string; icon?: string | null; color?: SpaceColor | null },
   source: AuditOrigin,
 ): SpaceView {
+  // An agent works only on the lists it has joined (agents.ts).
+  assertPerson(db, userId, "make Spaces");
   const name = assertName(input.name);
   const icon = input.icon ? normalizeProjectIcon(input.icon) : null;
   const color = assertColor(input.color);

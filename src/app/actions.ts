@@ -14,9 +14,16 @@ import {
   revokeApiKey as revokeApiKeyCore,
 } from "@/core/api-keys";
 import {
-  removeAgentWebhook as removeAgentWebhookCore,
-  setAgentWebhook as setAgentWebhookCore,
-} from "@/core/agentWebhooks";
+  answerJoinRequest as answerJoinRequestCore,
+  createAgent as createAgentCore,
+  deleteAgent as deleteAgentCore,
+  deliverAgentRequest as deliverAgentRequestCore,
+  joinList as joinListCore,
+  rotateAgentKey as rotateAgentKeyCore,
+  rotateAgentSecret as rotateAgentSecretCore,
+  setAgentUrl as setAgentUrlCore,
+  testRequest as testRequestCore,
+} from "@/core/agents";
 import {
   endAgentSession as endAgentSessionCore,
   listOpenAgentSessions as listOpenAgentSessionsCore,
@@ -211,7 +218,6 @@ import {
   type LineReview,
 } from "@/core/sources";
 import { getCurrentSession, requireUserId } from "@/auth/session";
-import { sendAgentRequest } from "@/lib/agentRequest";
 import { notifyInvite, notifyJoinInvite, notifyMentions } from "@/lib/email";
 import { getEnv } from "@/lib/env";
 import type { ItemFilters } from "@/lib/filters";
@@ -1468,20 +1474,93 @@ export async function revokeApiKeyAction(id: string) {
   return { removed };
 }
 
-export async function setAgentWebhookAction(keyId: string, url: string) {
+/**
+ * Make an agent (Settings → Agents). Its API key and signing secret come
+ * back together, the only time they're shown.
+ */
+export async function createAgentAction(input: { name: string; handle: string; url: string }) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const { secret } = setAgentWebhookCore(db, userId, keyId, url, SOURCE);
-  revalidatePath("/settings/keys");
-  // The signing secret is shown once, to give to whatever receives the webhook.
-  return { secret };
+  const created = createAgentCore(db, userId, input, SOURCE);
+  revalidatePath("/settings/agents");
+  return created;
 }
 
-export async function removeAgentWebhookAction(keyId: string) {
+export async function setAgentUrlAction(agentId: string, url: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  removeAgentWebhookCore(db, userId, keyId, SOURCE);
-  revalidatePath("/settings/keys");
+  setAgentUrlCore(db, userId, agentId, url, SOURCE);
+  revalidatePath("/settings/agents");
+}
+
+/** A new API key for the agent; the old one stops working. Shown once. */
+export async function rotateAgentKeyAction(agentId: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  const rotated = rotateAgentKeyCore(db, userId, agentId, SOURCE);
+  revalidatePath("/settings/agents");
+  return rotated;
+}
+
+/** A new signing secret for the agent. Shown once. */
+export async function rotateAgentSecretAction(agentId: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  const rotated = rotateAgentSecretCore(db, userId, agentId, SOURCE);
+  revalidatePath("/settings/agents");
+  return rotated;
+}
+
+export async function deleteAgentAction(agentId: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  deleteAgentCore(db, userId, agentId, SOURCE);
+  revalidatePath("/settings/agents");
+  refresh();
+}
+
+/**
+ * Post a signed test request to the agent, to check it's reached. Returns
+ * how it went rather than throwing, for the settings row to show inline.
+ */
+export async function sendAgentTestAction(agentId: string): Promise<{ ok: boolean; error?: string }> {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  const request = testRequestCore(db, userId, agentId);
+  try {
+    await deliverAgentRequestCore(db, request);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  } finally {
+    revalidatePath("/settings/agents");
+  }
+}
+
+/** Ask for one of the viewer's agents to join a list (at once where they're its admin). */
+export async function joinListAction(agentId: string, projectId: string, role: ListRole) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  const joined = joinListCore(db, userId, agentId, projectId, role, SOURCE);
+  revalidatePath("/settings/agents");
+  refresh();
+  return joined;
+}
+
+/** As the list's admin, let an agent that asked join it. */
+export async function acceptJoinRequestAction(projectId: string, agentId: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  answerJoinRequestCore(db, userId, projectId, agentId, true, SOURCE);
+  refresh();
+}
+
+/** As the list's admin, turn away an agent that asked to join it. */
+export async function declineJoinRequestAction(projectId: string, agentId: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  answerJoinRequestCore(db, userId, projectId, agentId, false, SOURCE);
+  refresh();
 }
 
 /** Follow or unfollow an item, to hear its activity. */
@@ -1565,12 +1644,12 @@ export async function sendTestPushAction() {
  * The session opens first, so the board shows the agent at once; if its
  * webhook can't be reached, that session ends again and this throws.
  */
-export async function startAgentAction(itemId: string, keyId: string) {
+export async function startAgentAction(itemId: string, agentId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const { session, request } = requestWorkCore(db, userId, itemId, keyId, SOURCE);
+  const { session, request } = requestWorkCore(db, userId, itemId, agentId, SOURCE);
   try {
-    if (request) await sendAgentRequest(request);
+    if (request) await deliverAgentRequestCore(db, request);
   } catch (e) {
     endAgentSessionCore(db, userId, session.id, SOURCE, (e as Error).message);
     refresh();
@@ -1585,12 +1664,12 @@ export async function startAgentAction(itemId: string, keyId: string) {
  * be delivered stays on the board to try again. With no webhook left to
  * tell, it just ends.
  */
-export async function stopAgentAction(itemId: string, keyId: string) {
+export async function stopAgentAction(itemId: string, agentId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const found = stopRequestCore(db, userId, itemId, keyId);
+  const found = stopRequestCore(db, userId, itemId, agentId);
   if (!found) return;
-  if (found.request) await sendAgentRequest(found.request);
+  if (found.request) await deliverAgentRequestCore(db, found.request);
   endAgentSessionCore(db, userId, found.session.id, SOURCE);
   refresh();
 }

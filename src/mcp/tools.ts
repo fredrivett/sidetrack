@@ -7,14 +7,13 @@ import {
   endAgentSession,
   finishWork,
   listOpenAgentSessions,
-  listStartableAgents,
   listStartableLists,
   reportWork,
   requestWork,
   startWork,
   stopRequest,
 } from "@/core/agentSessions";
-import { sendAgentRequest } from "@/lib/agentRequest";
+import { answerJoinRequest, deliverAgentRequest, joinList, listAgents, listJoinRequests } from "@/core/agents";
 import { type AuditOrigin, listAudit } from "@/core/audit";
 import { listReactions, reactionKey, toggleReaction } from "@/core/reactions";
 import {
@@ -1950,54 +1949,144 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     },
   );
 
-  // Assigning agents: what the board's assignee picker does for the user's
-  // own agents, with the same rules (core's requestWork and stopRequest).
+  // Agents (agents.ts): the user's own principals, each with its own key,
+  // seeing only the lists it has joined. Making one, and its key, secret and
+  // URL, stay in Settings → Agents, so no credential reaches an agent here.
   server.registerTool(
     "list_agents",
     {
       title: "List agents",
       description:
-        "The user's agents that Sidetrack can start: API keys set (in Settings → API keys) to start work when assigned. " +
-        "Returns { agents, listIds }: agents are { keyId, name }, and listIds are the lists the user can start them on, " +
-        "the ones they're admin of (owner of a personal list, or admin of its Space) that have a repository. " +
-        "Pass an agent's keyId to assign_agent or unassign_agent.",
+        "The user's agents: named principals made in Settings → Agents, each with its own API key, that see only the lists they've joined (never the user's whole account). " +
+        "Called with an agent's own key, it returns just that agent. " +
+        "Returns { agents, listIds }: each agent has id, name, handle, fullHandle (\"owner/handle\", shown as @owner/handle), lastDelivery " +
+        "({ at, ok, status }, the last request Sidetrack sent it, or null) and lists: the lists it's on or has asked to join, each { listId, name, role, status } " +
+        "where status pending means waiting for the list's admin. listIds are the lists the user can start agents on with assign_agent: " +
+        "those they're admin of (owner of a personal list, or admin of its Space) that have a repository. " +
+        "Add an agent to a list with join_list; take it off with leave_list and agent_id.",
       inputSchema: {},
     },
     async () => {
       const { db } = getDb();
       return json({
-        agents: listStartableAgents(db, userId),
+        // Not its key's prefix or use: an agent's context gets no credential.
+        agents: listAgents(db, userId).map((a) => {
+          const shown: Partial<typeof a> = { ...a };
+          delete shown.keyPrefix;
+          delete shown.keyLastUsedAt;
+          return shown;
+        }),
         listIds: listStartableLists(db, userId),
       });
     },
   );
 
   server.registerTool(
+    "join_list",
+    {
+      title: "Add agent to list",
+      description:
+        "Ask for one of the user's agents (agent_id from list_agents) to join a list the user can open (list_id), as role: " +
+        "editor (the default: it can work on the list), commenter or viewer, never more than the user can do there. " +
+        "It joins at once where the user is the list's admin (owner of a personal list, or admin of its Space); " +
+        "otherwise the list's admin is asked, and it joins once they accept. Returns { status }: accepted, or pending. " +
+        "Only on the user's say-so: an agent on a list can read all of it.",
+      inputSchema: {
+        agent_id: z.string(),
+        list_id: z.string(),
+        role: z.enum(LIST_ROLES).optional(),
+      },
+    },
+    async ({ agent_id, list_id, role }) => {
+      const { db } = getDb();
+      try {
+        return json(joinList(db, userId, agent_id, list_id, role ?? "editor", SOURCE));
+      } catch (e) {
+        return errorText(`${(e as Error).message} — no change was made.`);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_join_requests",
+    {
+      title: "List agents asking to join",
+      description:
+        "Agents asking to join lists the user is the admin of (owner of a personal list, or admin of its Space), oldest first. " +
+        "Each has listId, listName, agentId, agentName, fullHandle (\"owner/handle\"), ownerName (whose agent it is), role (what it asked to join as) and createdAt. " +
+        "Answer with accept_join_request or decline_join_request, passing listId as list_id and agentId as agent_id; ask the user which first.",
+      inputSchema: {},
+    },
+    async () => json(listJoinRequests(getDb().db, userId)),
+  );
+
+  server.registerTool(
+    "accept_join_request",
+    {
+      title: "Accept agent join request",
+      description:
+        "As the list's admin, let an agent that asked join the list (list_id and agent_id from list_join_requests). " +
+        "It gets the role it asked for, or less if its owner can now do less there. Only when the user says so.",
+      inputSchema: { list_id: z.string(), agent_id: z.string() },
+    },
+    async ({ list_id, agent_id }) => {
+      const { db } = getDb();
+      try {
+        answerJoinRequest(db, userId, list_id, agent_id, true, SOURCE);
+        return json({ ok: true });
+      } catch (e) {
+        return errorText(`${(e as Error).message} — no change was made.`);
+      }
+    },
+  );
+
+  server.registerTool(
+    "decline_join_request",
+    {
+      title: "Decline agent join request",
+      description:
+        "As the list's admin, turn away an agent that asked to join the list (list_id and agent_id from list_join_requests). Only when the user says so.",
+      inputSchema: { list_id: z.string(), agent_id: z.string() },
+    },
+    async ({ list_id, agent_id }) => {
+      const { db } = getDb();
+      try {
+        answerJoinRequest(db, userId, list_id, agent_id, false, SOURCE);
+        return json({ ok: true });
+      } catch (e) {
+        return errorText(`${(e as Error).message} — no change was made.`);
+      }
+    },
+  );
+
+  // Assigning agents: what the board's assignee picker does for the user's
+  // own agents, with the same rules (core's requestWork and stopRequest).
+  server.registerTool(
     "assign_agent",
     {
       title: "Assign agent",
       description:
-        "Assign one of the user's agents (agent_key_id from list_agents) to an item, as the board's assignee picker does: " +
-        "Sidetrack asks the agent's webhook to start work on it in the list's repository, and the agent shows on the item at once. " +
-        "Only the list's admin can, and only on a list with a repository; refused for a completed item. " +
+        "Assign one of the user's agents (agent_id from list_agents) to an item, as the board's assignee picker does: " +
+        "Sidetrack asks the agent to start work on it in the list's repository, and the agent shows on the item at once. " +
+        "Only the list's admin can, only on a list with a repository, and only for an agent that has joined the list as an editor (join_list); refused for a completed item. " +
         "People's assignments are left alone. Assigning an agent already on the item changes nothing. " +
-        "If its webhook can't be reached, the agent comes off again and this returns an error. " +
+        "If the agent can't be reached, it comes off again and this returns an error. " +
         "Returns the agent's session. item_id accepts the item's short ref (e.g. \"ENG-42\") or its internal id.",
-      inputSchema: { item_id: z.string(), agent_key_id: z.string() },
+      inputSchema: { item_id: z.string(), agent_id: z.string() },
     },
-    async ({ item_id, agent_key_id }) => {
+    async ({ item_id, agent_id }) => {
       const { db } = getDb();
       const { item, error } = resolveItemArg(db, userId, item_id);
       if (error) return error;
       let started;
       try {
-        started = requestWork(db, userId, item.id, agent_key_id, SOURCE);
+        started = requestWork(db, userId, item.id, agent_id, SOURCE);
       } catch (e) {
         return errorText(`${(e as Error).message} — no change was made.`);
       }
       if (started.request) {
         try {
-          await sendAgentRequest(started.request);
+          await deliverAgentRequest(db, started.request);
         } catch (e) {
           const reason = (e as Error).message;
           endAgentSession(db, userId, started.session.id, SOURCE, reason);
@@ -2013,27 +2102,27 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     {
       title: "Unassign agent",
       description:
-        "Take one of the user's agents (agent_key_id, as in the item's `agents` from get_item) off an item, as unassigning it on the board does: " +
-        "Sidetrack tells the agent's webhook to stop, then ends its session there. Works whether or not the user is the list's admin. " +
-        "If the webhook can't be reached, the agent stays on the item and this returns an error, so you can try again. " +
+        "Take one of the user's agents (agent_id: the agent's id, the userId of its session in the item's `agents` from get_item) off an item, as unassigning it on the board does: " +
+        "Sidetrack tells the agent to stop, then ends its session there. Works whether or not the user is the list's admin. " +
+        "If the agent can't be reached, it stays on the item and this returns an error, so you can try again. " +
         "Returns { stopped: true }, or { stopped: false } (a no-op) when that agent wasn't on the item. " +
         "item_id accepts the item's short ref (e.g. \"ENG-42\") or its internal id.",
-      inputSchema: { item_id: z.string(), agent_key_id: z.string() },
+      inputSchema: { item_id: z.string(), agent_id: z.string() },
     },
-    async ({ item_id, agent_key_id }) => {
+    async ({ item_id, agent_id }) => {
       const { db } = getDb();
       const { item, error } = resolveItemArg(db, userId, item_id);
       if (error) return error;
       let found;
       try {
-        found = stopRequest(db, userId, item.id, agent_key_id);
+        found = stopRequest(db, userId, item.id, agent_id);
       } catch (e) {
         return errorText(`${(e as Error).message} — no change was made.`);
       }
       if (!found) return json({ stopped: false });
       if (found.request) {
         try {
-          await sendAgentRequest(found.request);
+          await deliverAgentRequest(db, found.request);
         } catch (e) {
           return errorText(`${(e as Error).message}, so the agent is still on the item.`);
         }
@@ -2799,12 +2888,18 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       title: "Leave a list",
       description:
         "Remove yourself from a list you were invited to (you keep nothing). " +
-        "The owner can't leave their own list — archive or delete it instead.",
-      inputSchema: { list_id: z.string() },
+        "The owner can't leave their own list — archive or delete it instead. " +
+        "With agent_id (from list_agents), take one of the user's agents off the list instead, or withdraw its request to join. " +
+        "An agent calling with its own key and no agent_id leaves the list itself.",
+      inputSchema: { list_id: z.string(), agent_id: z.string().optional() },
     },
-    async ({ list_id }) => {
+    async ({ list_id, agent_id }) => {
       const { db } = getDb();
-      removeMember(db, userId, list_id, userId, SOURCE);
+      try {
+        removeMember(db, userId, list_id, agent_id ?? userId, SOURCE);
+      } catch (e) {
+        return errorText(`${(e as Error).message} — no change was made.`);
+      }
       return json({ ok: true });
     },
   );

@@ -15,6 +15,7 @@ import { users } from "./auth-schema";
 import type { Db } from "./db";
 import { emailsWithoutAccounts, type InvitePlace, invitePeople } from "./invites";
 import { acceptInvite, checkListInvite, findUserByHandle, getUserById, personAt } from "./members";
+import { assertPerson } from "./agents";
 import { auditLog, invitations, type OnlyWithin, projects, spaces } from "./schema";
 import { acceptSpaceInvite, checkSpaceInvite } from "./spaces";
 
@@ -127,6 +128,8 @@ export function inviteByEmail(
   source: AuditOrigin,
   now = Date.now(),
 ): SentInvitation {
+  // Agents never invite anyone (agents.ts).
+  assertPerson(db, userId, "invite anyone");
   const email = validEmail(input.email);
   if (findUserByHandle(db, email)) throw new Error(`${email} is on Sidetrack already`);
   const open = db
@@ -198,6 +201,8 @@ export function resendInvitation(
   source: AuditOrigin,
   now = Date.now(),
 ): SentInvitation {
+  // Agents never invite anyone (agents.ts).
+  assertPerson(db, userId, "invite anyone");
   const row = ownOpenInvitation(db, userId, id);
   if (findUserByHandle(db, row.email)) throw new Error(`${row.email} is on Sidetrack already; share with them by their username`);
   assertUnderDailyLimit(db, userId, now);

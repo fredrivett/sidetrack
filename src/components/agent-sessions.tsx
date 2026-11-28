@@ -121,37 +121,39 @@ export type AgentOption = StartableAgent & { working: boolean };
 /**
  * The viewer's agents for an item's assignee picker, and how to start or stop
  * one. They're offered on open items in lists the viewer can start them on
- * (see AgentSessionsProvider). One of theirs already working on the item is
- * listed whatever else is true, even with its webhook removed or its key
- * revoked, so it can always be stopped.
+ * (see AgentSessionsProvider); one that hasn't joined the list is refused
+ * with a toast. One of theirs already working on the item is listed
+ * whatever else is true, so it can always be stopped.
  * The change holds: `start` is the item's transition, which dims it until the
  * agent's webhook answers, and a failure says so in a toast.
  */
 export function useAgentAssignment(
   item: Pick<Item, "id" | "projectId" | "completedAt">,
   start: TransitionStartFunction,
-): { agentOptions: AgentOption[]; setAgent: (keyId: string, on: boolean) => void } {
+): { agentOptions: AgentOption[]; setAgent: (agentId: string, on: boolean) => void } {
   const startable = useContext(StartableContext);
   const sessions = useContext(SessionsContext)[item.id] ?? NO_SESSIONS;
   const { startAgent, stopAgent } = useItemSaves();
   const canStart = startable.lists.has(item.projectId) && item.completedAt === null;
   const agentOptions = useMemo(() => {
+    // A session's user is the agent itself (agentSessions.ts).
+    const mine = new Set(startable.agents.map((a) => a.agentId));
     const working = sessions
-      .filter((s) => s.finishedAt === null && s.userId === startable.viewerId)
-      .map((s) => ({ keyId: s.agentKeyId, name: s.agentName, working: true }));
+      .filter((s) => s.finishedAt === null && mine.has(s.userId))
+      .map((s) => ({ agentId: s.userId, name: s.agentName, working: true }));
     const idle = canStart
       ? startable.agents
-          .filter((a) => !working.some((w) => w.keyId === a.keyId))
+          .filter((a) => !working.some((w) => w.agentId === a.agentId))
           .map((a) => ({ ...a, working: false }))
       : [];
     return [...working, ...idle].sort((a, b) => a.name.localeCompare(b.name));
   }, [startable, sessions, canStart]);
   const setAgent = useCallback(
-    (keyId: string, on: boolean) => {
-      const name = agentOptions.find((a) => a.keyId === keyId)?.name ?? "the agent";
+    (agentId: string, on: boolean) => {
+      const name = agentOptions.find((a) => a.agentId === agentId)?.name ?? "the agent";
       start(async () => {
         await runAction(
-          on ? startAgent(item.id, keyId) : stopAgent(item.id, keyId),
+          on ? startAgent(item.id, agentId) : stopAgent(item.id, agentId),
           `${on ? "start" : "stop"} ${name}`,
         );
       });

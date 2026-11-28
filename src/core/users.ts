@@ -1,5 +1,6 @@
 import { and, eq, max, ne } from "drizzle-orm";
 import { nanoid } from "nanoid";
+import { renameOwnerHandles } from "./agents";
 import { avatars, users } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import { announceChange } from "./changes";
@@ -216,6 +217,8 @@ export function setUsername(
           .set({ username, displayUsername: raw, updatedAt: new Date() })
           .where(eq(users.id, userId))
           .run();
+        // Their agents' full handles start with theirs.
+        renameOwnerHandles(tx as unknown as Db, userId, username, raw);
         recordAudit(tx as unknown as Db, {
           actor: userId,
           source,

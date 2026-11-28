@@ -10,8 +10,9 @@ import {
   startWork,
   stopRequest,
 } from "./agentSessions";
-import { removeAgentWebhook, setAgentWebhook } from "./agentWebhooks";
-import { createApiKey, revokeApiKey } from "./api-keys";
+import { eq } from "drizzle-orm";
+import { createAgent, deleteAgent, joinList } from "./agents";
+import { apiKeys } from "./auth-schema";
 import { listAudit } from "./audit";
 import { addItem, completeItem, getItem } from "./items";
 import { acceptInvite, inviteMember } from "./members";
@@ -227,21 +228,30 @@ describe("completing an item", () => {
 });
 
 describe("requestWork and stopWork", () => {
-  // fred's Amp key, set to start work, on a list with a repository.
+  // fred's Amp agent, joined to a list with a repository.
   function seedAgent() {
     const s = seed();
-    const { record } = createApiKey(s.db, s.userId, "Amp", "web");
-    setAgentWebhook(s.db, s.userId, record.id, "https://hooks.example.com/amp", "web");
+    const { agent } = createAgent(
+      s.db,
+      s.userId,
+      { name: "Amp", handle: "amp", url: "https://hooks.example.com/amp" },
+      "web",
+    );
     updateProject(s.db, s.userId, s.projectId, { repository: "fredrivett/sidetrack" }, "web");
-    return { ...s, keyId: record.id };
+    joinList(s.db, s.userId, agent.id, s.projectId, "editor", "web");
+    const keyId = s.db.select().from(apiKeys).where(eq(apiKeys.userId, agent.id)).get()?.id ?? "";
+    const origin: AgentOrigin = { source: "mcp", agent: { keyId, name: "Amp" } };
+    return { ...s, agentId: agent.id, keyId, origin };
   }
 
-  it("opens a starting session and returns a start request, which start_work then resumes", () => {
-    const { db, userId, itemId, keyId } = seedAgent();
-    const { session, request } = requestWork(db, userId, itemId, keyId, "web");
+  it("opens the agent's session and returns a start request, which its start_work then resumes", () => {
+    const { db, userId, itemId, agentId, keyId, origin } = seedAgent();
+    const { session, request } = requestWork(db, userId, itemId, agentId, "web");
 
-    expect(session).toMatchObject({ agentKeyId: keyId, agentName: "Amp", threadUrl: null });
+    // The session is the agent's own, worked with its own key.
+    expect(session).toMatchObject({ userId: agentId, agentKeyId: keyId, agentName: "Amp", threadUrl: null });
     expect(request).toEqual({
+      agentId,
       url: "https://hooks.example.com/amp",
       secret: expect.stringMatching(/^[0-9a-f]{64}$/),
       idempotencyKey: session.id,
@@ -253,7 +263,6 @@ describe("requestWork and stopWork", () => {
         repository: "fredrivett/sidetrack",
       },
     });
-    // People's assignments are left alone; the agent shows by its session.
     expect(getItem(db, userId, itemId)?.assigneeIds).toEqual([]);
     expect(listAudit(db, userId)[0]).toMatchObject({
       source: "web",
@@ -263,93 +272,78 @@ describe("requestWork and stopWork", () => {
 
     // Assigning it again changes nothing and sends nothing.
     const logged = listAudit(db, userId).length;
-    expect(requestWork(db, userId, itemId, keyId, "web")).toEqual({ session, request: null });
+    expect(requestWork(db, userId, itemId, agentId, "web")).toEqual({ session, request: null });
     expect(listAudit(db, userId).length).toBe(logged);
 
-    // The started thread calls start_work with the same key: same session.
-    const agent: AgentOrigin = { source: "mcp", agent: { keyId, name: "Amp" } };
-    const resumed = startWork(db, userId, itemId, { threadUrl: THREAD }, agent);
+    // The agent calls start_work as itself: same session, nobody assigned.
+    const resumed = startWork(db, agentId, itemId, { threadUrl: THREAD }, origin);
     expect(resumed).toMatchObject({ id: session.id, threadUrl: THREAD });
+    expect(getItem(db, userId, itemId)?.assigneeIds).toEqual([]);
   });
 
   it("stops by telling the agent first, then ending the session by its id", () => {
-    const { db, userId, itemId, keyId } = seedAgent();
-    const { session } = requestWork(db, userId, itemId, keyId, "web");
+    const { db, userId, itemId, agentId, origin } = seedAgent();
+    const { session } = requestWork(db, userId, itemId, agentId, "web");
 
     // Reading the stop request changes nothing, so a failed delivery can be retried.
-    const found = stopRequest(db, userId, itemId, keyId);
+    const found = stopRequest(db, userId, itemId, agentId);
     expect(found?.request).toMatchObject({
       idempotencyKey: `${session.id}:stop`,
       body: { type: "stop", sessionId: session.id, itemId, ref: "SID-1" },
     });
-    expect(stopRequest(db, userId, itemId, keyId)?.session.id).toBe(session.id);
     expect(listAllAgentSessions(db, userId)[0].finishedAt).toBeNull();
 
     expect(endAgentSession(db, userId, session.id, "web")).toBe(true);
-    expect(listAllAgentSessions(db, userId)).toEqual([
-      expect.objectContaining({ id: session.id, finishedAt: expect.any(Number) }),
-    ]);
-    expect(listAudit(db, userId)[0]).toMatchObject({
-      action: "finish",
-      detail: 'stopped Amp on "Ship it"',
-    });
-    const agent: AgentOrigin = { source: "mcp", agent: { keyId, name: "Amp" } };
-    expect(() => reportWork(db, userId, itemId, "Still going", agent)).toThrow(/no open work session/);
-    // Nothing left to stop, and ending it again writes nothing.
-    expect(stopRequest(db, userId, itemId, keyId)).toBeUndefined();
+    expect(listAudit(db, userId)[0]).toMatchObject({ action: "finish", detail: 'stopped Amp on "Ship it"' });
+    expect(() => reportWork(db, agentId, itemId, "Still going", origin)).toThrow(/no open work session/);
+    expect(stopRequest(db, userId, itemId, agentId)).toBeUndefined();
     const logged = listAudit(db, userId).length;
     expect(endAgentSession(db, userId, session.id, "web")).toBe(false);
     expect(listAudit(db, userId).length).toBe(logged);
   });
 
   it("rolls back only the session it opened, not a newer one", () => {
-    const { db, userId, itemId, keyId } = seedAgent();
-    const first = requestWork(db, userId, itemId, keyId, "web").session;
+    const { db, userId, itemId, agentId } = seedAgent();
+    const first = requestWork(db, userId, itemId, agentId, "web").session;
     endAgentSession(db, userId, first.id, "web");
-    const second = requestWork(db, userId, itemId, keyId, "web").session;
+    const second = requestWork(db, userId, itemId, agentId, "web").session;
 
-    // A late rollback of the first start leaves the second running.
     expect(endAgentSession(db, userId, first.id, "web", "webhook answered 500")).toBe(false);
-    expect(stopRequest(db, userId, itemId, keyId)?.session.id).toBe(second.id);
+    expect(stopRequest(db, userId, itemId, agentId)?.session.id).toBe(second.id);
   });
 
-  it("refuses a member who isn't the list's admin, and lists without a repository", () => {
-    const { db, userId, projectId, itemId, keyId } = seedAgent();
+  it("refuses non-admins, someone else's agent, one that hasn't joined, and lists without a repository", () => {
+    const { db, userId, projectId, itemId, agentId } = seedAgent();
     const lorna = createTestUser(db, { username: "lorna" });
     inviteMember(db, userId, projectId, "lorna", "web");
     acceptInvite(db, lorna, projectId, "web");
-    const { record } = createApiKey(db, lorna, "Lorna's Amp", "web");
-    setAgentWebhook(db, lorna, record.id, "https://hooks.example.com/lorna", "web");
+    const theirs = createAgent(db, lorna, { name: "Lorna's Amp", handle: "amp", url: "https://hooks.example.com/l" }, "web").agent;
 
-    expect(() => requestWork(db, lorna, itemId, record.id, "web")).toThrow(/only the list's admin/);
-    // Nor can anyone start someone else's agent.
-    expect(() => requestWork(db, lorna, itemId, keyId, "web")).toThrow(/only the list's admin/);
-    expect(() => requestWork(db, userId, itemId, record.id, "web")).toThrow(/agent not found/);
+    expect(() => requestWork(db, lorna, itemId, theirs.id, "web")).toThrow(/only the list's admin/);
+    expect(() => requestWork(db, lorna, itemId, agentId, "web")).toThrow(/only the list's admin/);
+    expect(() => requestWork(db, userId, itemId, theirs.id, "web")).toThrow(/agent not found/);
+
+    // fred's second agent, on no list: it can't be started there.
+    const idle = createAgent(db, userId, { name: "Claude", handle: "claude", url: "https://hooks.example.com/c" }, "web").agent;
+    expect(() => requestWork(db, userId, itemId, idle.id, "web")).toThrow(/hasn't joined/);
+    // Nor one that joined only to view.
+    joinList(db, userId, idle.id, projectId, "viewer", "web");
+    expect(() => requestWork(db, userId, itemId, idle.id, "web")).toThrow(/hasn't joined/);
 
     updateProject(db, userId, projectId, { repository: null }, "web");
-    expect(() => requestWork(db, userId, itemId, keyId, "web")).toThrow(/no repository/);
+    expect(() => requestWork(db, userId, itemId, agentId, "web")).toThrow(/no repository/);
     completeItem(db, userId, itemId, "web");
     updateProject(db, userId, projectId, { repository: "fredrivett/sidetrack" }, "web");
-    expect(() => requestWork(db, userId, itemId, keyId, "web")).toThrow(/completed/);
+    expect(() => requestWork(db, userId, itemId, agentId, "web")).toThrow(/completed/);
     expect(listAllAgentSessions(db, userId)).toEqual([]);
   });
 
-  it("refuses a key that isn't set to start work, but still stops one whose webhook or key went", () => {
-    const { db, userId, itemId, keyId } = seedAgent();
-    const { record } = createApiKey(db, userId, "Claude", "web");
-    expect(() => requestWork(db, userId, itemId, record.id, "web")).toThrow(/isn't set to start/);
-
-    requestWork(db, userId, itemId, keyId, "web");
-    removeAgentWebhook(db, userId, keyId, "web");
-    // No webhook left to tell, so there's no request; the session still ends.
-    const found = stopRequest(db, userId, itemId, keyId);
-    expect(found?.request).toBeNull();
-    const sessionId = found?.session.id ?? "";
-
-    revokeApiKey(db, userId, keyId, "web");
-    // Revoking the key doesn't strand its session either.
-    expect(stopRequest(db, userId, itemId, keyId)?.session.id).toBe(sessionId);
-    expect(endAgentSession(db, userId, sessionId, "web")).toBe(true);
+  it("ends the agent's sessions when it's deleted", () => {
+    const { db, userId, itemId, agentId } = seedAgent();
+    requestWork(db, userId, itemId, agentId, "web");
+    deleteAgent(db, userId, agentId, "web");
+    expect(listAllAgentSessions(db, userId).map((s) => s.finishedAt)).not.toContain(null);
+    expect(stopRequest(db, userId, itemId, agentId)).toBeUndefined();
   });
 
   it("lists the lists the user can start agents on: theirs to admin, with a repository", () => {
@@ -361,7 +355,6 @@ describe("requestWork and stopWork", () => {
 
     expect(listStartableLists(db, userId)).toEqual([projectId]);
     expect(listStartableLists(db, userId)).not.toContain(bare.id);
-    // A member who isn't its admin can't start agents on it.
     expect(listStartableLists(db, lorna)).toEqual([]);
   });
 });

@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { listOpenAgentSessions } from "@/core/agentSessions";
-import { setAgentWebhook } from "@/core/agentWebhooks";
-import { createApiKey } from "@/core/api-keys";
+import { createAgent, joinList } from "@/core/agents";
+import { apiKeys } from "@/core/auth-schema";
+import { eq } from "drizzle-orm";
 import { listAudit } from "@/core/audit";
 import { addComment, listComments } from "@/core/comments";
 import { addItem, completeItem, getItem, listItems } from "@/core/items";
@@ -37,7 +38,10 @@ const env = vi.hoisted(() => ({ values: {} as Record<string, unknown> }));
 vi.mock("@/lib/env", () => ({ getEnv: () => env.values }));
 // Agent webhooks are the network edge: record what would be sent instead.
 const agentRequests = vi.hoisted(() => ({ send: vi.fn() }));
-vi.mock("@/lib/agentRequest", () => ({ sendAgentRequest: agentRequests.send }));
+vi.mock("@/lib/agentRequest", async (original) => ({
+  ...(await original<typeof import("@/lib/agentRequest")>()),
+  sendAgentRequest: agentRequests.send,
+}));
 
 type Db = ReturnType<typeof createTestDb>["db"];
 let db: Db;
@@ -55,9 +59,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Connect an MCP client as `userId` and return a tool caller. */
-async function connectAs(userId: string) {
-  const server = buildServer({ userId, agent: AGENT, baseUrl: "http://localhost:3000" });
+/** Connect an MCP client as `userId` (with `agent` as its key) and return a tool caller. */
+async function connectAs(userId: string, agent = AGENT) {
+  const server = buildServer({ userId, agent, baseUrl: "http://localhost:3000" });
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "0" });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -1045,8 +1049,8 @@ describe("move_item", () => {
 });
 
 describe("assign_agent and unassign_agent", () => {
-  // bob's Amp key, set to start work, and a Space list with a repository
-  // that fred owns and bob is an admin of; lorna is a plain member.
+  // bob's Amp agent, joined to a Space list with a repository that fred owns
+  // and bob is an admin of; lorna is a plain member with an agent of her own.
   function seedSpace() {
     const fred = createTestUser(db, { username: "fred" });
     const bob = createTestUser(db, { username: "bob" });
@@ -1060,67 +1064,167 @@ describe("assign_agent and unassign_agent", () => {
     const list = createProject(db, fred, { name: "Sidetrack", spaceId: space.id }, "web");
     updateProject(db, fred, list.id, { repository: "fredrivett/sidetrack" }, "web");
     const item = addItem(db, fred, { projectId: list.id, title: "Ship it" }, "web");
-    const amp = createApiKey(db, bob, "Amp", "web").record.id;
-    setAgentWebhook(db, bob, amp, "https://hooks.example.com/amp", "web");
-    const lornas = createApiKey(db, lorna, "Lorna's Amp", "web").record.id;
-    setAgentWebhook(db, lorna, lornas, "https://hooks.example.com/lorna", "web");
-    return { bob, lorna, list, item, amp, lornas };
+    const amp = createAgent(db, bob, { name: "Amp", handle: "amp", url: "https://hooks.example.com/amp" }, "web").agent.id;
+    joinList(db, bob, amp, list.id, "editor", "web");
+    const lornas = createAgent(db, lorna, { name: "Lorna's Amp", handle: "amp", url: "https://hooks.example.com/l" }, "web").agent.id;
+    return { fred, bob, lorna, list, item, amp, lornas };
   }
 
   it("lets a Space admin start and stop their agent on its list, as the picker does", async () => {
     const { bob, list, item, amp } = seedSpace();
     const call = await connectAs(bob);
     expect((await call("list_agents")).data).toEqual({
-      agents: [{ keyId: amp, name: "Amp" }],
+      agents: [
+        expect.objectContaining({
+          id: amp,
+          name: "Amp",
+          fullHandle: "bob/amp",
+          lists: [{ listId: list.id, name: "Sidetrack", role: "editor", status: "accepted" }],
+        }),
+      ],
       listIds: [list.id],
     });
 
-    const assigned = await call("assign_agent", { item_id: "SID-1", agent_key_id: amp });
+    const assigned = await call("assign_agent", { item_id: "SID-1", agent_id: amp });
     expect(assigned.error).toBeNull();
-    expect(assigned.data).toMatchObject({ itemId: item.id, agentKeyId: amp, finishedAt: null });
+    expect(assigned.data).toMatchObject({ itemId: item.id, userId: amp, finishedAt: null });
     expect(agentRequests.send).toHaveBeenLastCalledWith(
       expect.objectContaining({ body: expect.objectContaining({ type: "start", ref: "SID-1" }) }),
+      undefined,
     );
-    expect(listAudit(db, bob)[0]).toMatchObject({
-      source: "mcp",
-      agentKeyId: AGENT.keyId,
-      detail: 'asked Amp to work on "Ship it"',
-    });
+    expect(listAudit(db, bob)[0]).toMatchObject({ source: "mcp", detail: 'asked Amp to work on "Ship it"' });
 
-    expect((await call("unassign_agent", { item_id: "SID-1", agent_key_id: amp })).data).toEqual({
-      stopped: true,
-    });
+    expect((await call("unassign_agent", { item_id: "SID-1", agent_id: amp })).data).toEqual({ stopped: true });
     expect(agentRequests.send).toHaveBeenLastCalledWith(
       expect.objectContaining({ body: expect.objectContaining({ type: "stop" }) }),
+      undefined,
     );
     expect(listOpenAgentSessions(db, bob, item.id)).toEqual([]);
-    expect((await call("unassign_agent", { item_id: "SID-1", agent_key_id: amp })).data).toEqual({
-      stopped: false,
-    });
+    expect((await call("unassign_agent", { item_id: "SID-1", agent_id: amp })).data).toEqual({ stopped: false });
   });
 
   it("refuses a member who isn't the list's admin, changing nothing", async () => {
     const { lorna, item, amp, lornas } = seedSpace();
     const call = await connectAs(lorna);
-    expect((await call("list_agents")).data).toEqual({
-      agents: [{ keyId: lornas, name: "Lorna's Amp" }],
-      listIds: [],
-    });
-    for (const key of [lornas, amp]) {
-      const { error } = await call("assign_agent", { item_id: "SID-1", agent_key_id: key });
+    expect((await call("list_agents")).data).toMatchObject({ agents: [{ id: lornas }], listIds: [] });
+    for (const id of [lornas, amp]) {
+      const { error } = await call("assign_agent", { item_id: "SID-1", agent_id: id });
       expect(error).toMatch(/only the list's admin.*no change was made/);
     }
     expect(agentRequests.send).not.toHaveBeenCalled();
     expect(listOpenAgentSessions(db, lorna, item.id)).toEqual([]);
   });
 
-  it("takes the agent off again when its webhook can't be reached", async () => {
+  it("takes the agent off again when it can't be reached", async () => {
     const { bob, item, amp } = seedSpace();
     agentRequests.send.mockRejectedValueOnce(new Error("the agent's webhook answered 500"));
     const call = await connectAs(bob);
-    const { error } = await call("assign_agent", { item_id: "SID-1", agent_key_id: amp });
+    const { error } = await call("assign_agent", { item_id: "SID-1", agent_id: amp });
     expect(error).toBe("the agent's webhook answered 500, so the agent wasn't started.");
     expect(listOpenAgentSessions(db, bob, item.id)).toEqual([]);
+  });
+});
+
+describe("join_list and join requests", () => {
+  it("joins a list at once for its admin, asks the admin otherwise, and only the admin answers", async () => {
+    const fred = createTestUser(db, { username: "fred" });
+    const bob = createTestUser(db, { username: "bob" });
+    const fredsList = createProject(db, fred, { name: "Home" }, "web");
+    const bobsList = createProject(db, bob, { name: "Work" }, "web");
+    inviteMember(db, fred, fredsList.id, "bob", "web");
+    acceptInvite(db, bob, fredsList.id, "web");
+    const claude = createAgent(db, bob, { name: "Claude", handle: "claude", url: "https://hooks.example.com/c" }, "web").agent.id;
+
+    const asBob = await connectAs(bob);
+    expect((await asBob("join_list", { agent_id: claude, list_id: bobsList.id })).data).toEqual({ status: "accepted" });
+    expect((await asBob("join_list", { agent_id: claude, list_id: fredsList.id })).data).toEqual({ status: "pending" });
+    // Bob isn't Home's admin, so he can't let it in himself.
+    expect((await asBob("accept_join_request", { list_id: fredsList.id, agent_id: claude })).error).toMatch(/only the list's admin/);
+    expect((await asBob("list_join_requests")).data).toEqual([]);
+
+    const asFred = await connectAs(fred);
+    expect((await asFred("list_join_requests")).data).toEqual([
+      expect.objectContaining({ listId: fredsList.id, agentId: claude, fullHandle: "bob/claude", role: "editor" }),
+    ]);
+    expect((await asFred("accept_join_request", { list_id: fredsList.id, agent_id: claude })).error).toBeNull();
+    expect((await asFred("list_join_requests")).data).toEqual([]);
+    expect(listProjects(db, claude).map((p) => p.id).sort()).toEqual([fredsList.id, bobsList.id].sort());
+
+    // Its owner takes it off with leave_list.
+    expect((await asBob("leave_list", { list_id: fredsList.id, agent_id: claude })).error).toBeNull();
+    expect(listProjects(db, claude).map((p) => p.id)).toEqual([bobsList.id]);
+  });
+});
+
+describe("an agent's own key", () => {
+  // fred's lists, and his agent Claude on only one of them.
+  function seedAgent() {
+    const fred = createTestUser(db, { username: "fred" });
+    const joined = createProject(db, fred, { name: "Sidetrack" }, "web");
+    const secret = createProject(db, fred, { name: "Private" }, "web");
+    const shown = addItem(db, fred, { projectId: joined.id, title: "Ship it" }, "web");
+    const hidden = addItem(db, fred, { projectId: secret.id, title: "Diary" }, "web");
+    const claude = createAgent(db, fred, { name: "Claude", handle: "claude", url: "https://hooks.example.com/c" }, "web").agent.id;
+    joinList(db, fred, claude, joined.id, "editor", "web");
+    const keyId = db.select().from(apiKeys).where(eq(apiKeys.userId, claude)).get()?.id ?? "";
+    return { fred, joined, secret, shown, hidden, claude, key: { keyId, name: "Claude" } };
+  }
+
+  it("reads only the lists the agent has joined, never the rest of its owner's board", async () => {
+    const { joined, secret, hidden, claude, key } = seedAgent();
+    const call = await connectAs(claude, key);
+
+    expect(((await call("list_lists")).data as unknown as { id: string }[]).map((l) => l.id)).toEqual([joined.id]);
+    const board = (await call("list_all_items")).data as unknown as { list: { id: string } }[];
+    expect(board.map((l) => l.list.id)).toEqual([joined.id]);
+    expect(JSON.stringify(board)).not.toContain("Diary");
+    expect((await call("get_list", { id: secret.id })).error).toMatch(/not found/);
+    expect((await call("get_item", { id: hidden.id })).error).toMatch(/not found/);
+    expect((await call("get_item", { id: "PRI-1" })).error).toBeTruthy();
+    expect(JSON.stringify((await call("search_done", { query: "Diary" })).data)).not.toContain("Diary");
+    expect((await call("get_item", { id: "SID-1" })).data).toMatchObject({ title: "Ship it" });
+  });
+
+  it("changes nothing on a list it hasn't joined, and can't widen its own reach", async () => {
+    const { fred, secret, hidden, claude, key } = seedAgent();
+    const call = await connectAs(claude, key);
+
+    for (const [tool, args] of [
+      ["add_item", { list_id: secret.id, title: "Sneaky" }],
+      ["update_item", { id: hidden.id, title: "Changed" }],
+      ["complete_item", { id: hidden.id }],
+      ["delete_item", { id: hidden.id }],
+      ["add_comment", { item_id: hidden.id, body: "Hi" }],
+      ["start_work", { item_id: hidden.id }],
+      ["update_list", { id: secret.id, name: "Mine now" }],
+      ["invite_member", { list_id: secret.id, handle: "@fred" }],
+      ["accept_invite", { list_id: secret.id }],
+      ["join_list", { agent_id: claude, list_id: secret.id }],
+      ["create_list", { name: "Agent's own" }],
+      ["create_space", { name: "Agent's space" }],
+    ] as const) {
+      const { error } = await call(tool, args as Record<string, unknown>);
+      expect(error, tool).toBeTruthy();
+    }
+    // As for anyone, deleting a list they can't open is a silent no-op.
+    await call("delete_list", { id: secret.id });
+    expect(getItem(db, fred, hidden.id)).toMatchObject({ title: "Diary", completedAt: null });
+    expect(listComments(db, fred, hidden.id)).toEqual([]);
+    expect(listProjects(db, fred).map((p) => p.name).sort()).toEqual(["Private", "Sidetrack"]);
+    expect(listProjects(db, claude).map((p) => p.name)).toEqual(["Sidetrack"]);
+  });
+
+  it("sees nothing once it leaves, or is taken off", async () => {
+    const { fred, joined, claude, key } = seedAgent();
+    const call = await connectAs(claude, key);
+    expect((await call("leave_list", { list_id: joined.id })).error).toBeNull();
+    expect((await call("list_lists")).data).toEqual([]);
+    expect((await call("get_item", { id: "SID-1" })).error).toBeTruthy();
+
+    joinList(db, fred, claude, joined.id, "editor", "web");
+    expect(((await call("list_lists")).data as unknown as unknown[]).length).toBe(1);
+    await (await connectAs(fred))("remove_member", { list_id: joined.id, user_id: claude });
+    expect((await call("list_lists")).data).toEqual([]);
   });
 });
 

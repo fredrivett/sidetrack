@@ -43,6 +43,7 @@ import { AgendaView } from "./AgendaView";
 import { DoneView } from "./DoneView";
 import { FilterMenu } from "./FilterMenu";
 import { InvitesBanner } from "./InvitesBanner";
+import type { JoinRequestView } from "@/core/agents";
 import { refreshIfCurrent } from "./LatestDeploy";
 import { ItemDetailDialog, ItemDetailView } from "./ItemDetailDialog";
 import { BoardDrag } from "./BoardDrag";
@@ -179,6 +180,7 @@ export function Kanban({
   trayOrder,
   pendingSpaceInvites,
   pendingPhotos,
+  joinRequests = [],
   checkIns = NO_CHECK_INS,
   myDay,
   dayShareInvites = NO_DAY_SHARE_INVITES,
@@ -245,6 +247,8 @@ export function Kanban({
   assigneesByProject: Record<string, AssigneeView[]>;
   prLinksByItem: Record<string, ItemPrLink[]>;
   pendingInvites: PendingInviteView[];
+  /** Agents asking to join lists the viewer admins. */
+  joinRequests?: JoinRequestView[];
   /** The Spaces the viewer has joined, with their role in each. */
   spaces: SpaceView[];
   /** The trays' ids in the viewer's order: "personal" and their Spaces. */
@@ -1174,6 +1178,7 @@ export function Kanban({
           invites={pendingInvites}
           spaceInvites={pendingSpaceInvites}
           photos={pendingPhotos}
+          joinRequests={joinRequests}
         />
         <InstallReporter done={getStarted.done} />
         {view === "brief" ? (

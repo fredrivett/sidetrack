@@ -3,8 +3,9 @@ import { nanoid } from "nanoid";
 import type { AgentRequest } from "../lib/agentRequest";
 import { formatItemRef, workBranchName } from "../lib/itemRef";
 import { normalizeWebUrl } from "../lib/url";
-import { canEditProject, hasItemAccess, isListAdmin, requireListAccess } from "./access";
-import { apiKeys } from "./auth-schema";
+import { canEditProject, hasItemAccess, isListAdmin, listAccess, requireListAccess } from "./access";
+import { agentOwner, agentRequest, agentTarget, isAgent } from "./agents";
+import { users } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
 import { assigneeLabel, getItem } from "./items";
@@ -13,7 +14,7 @@ import {
   type Item,
   type Project,
   agentSessions,
-  agentWebhooks,
+  agents,
   items,
   projects,
 } from "./schema";
@@ -152,7 +153,8 @@ export function startWork(
       });
       return;
     }
-    const assign = item.assigneeIds.length === 0;
+    // Agents aren't assigned yet: that comes with assigning them (SDT-254).
+    const assign = item.assigneeIds.length === 0 && !isAgent(t, userId);
     tx.insert(agentSessions)
       .values({
         id: nanoid(12),
@@ -295,22 +297,22 @@ export function endAgentSessions(
 }
 
 // Starting and stopping an agent from Sidetrack: the list's admin assigns one
-// of their agents (an API key with a webhook, see agentWebhooks.ts) in the
-// assignee picker. That opens the agent's session at once, with no thread
-// yet, and returns the request for the caller to send to the agent's webhook
-// once the change has committed. When the agent's thread calls start_work
-// with the same key, it resumes that session and fills in its thread URL.
+// of their agents that has joined the list (agents.ts) in the assignee
+// picker. That opens the agent's session at once, with no thread yet, and
+// returns the request for the caller to send to the agent once the change
+// has committed. When the agent calls start_work with its own key, it resumes
+// that session and fills in its thread URL.
 
-/** One of the user's agents that Sidetrack can start: a key with a webhook. */
-export type StartableAgent = { keyId: string; name: string };
+/** One of the user's agents that Sidetrack can start. */
+export type StartableAgent = { agentId: string; name: string };
 
 export function listStartableAgents(db: Db, userId: string): StartableAgent[] {
   return db
-    .select({ keyId: apiKeys.id, name: apiKeys.name })
-    .from(agentWebhooks)
-    .innerJoin(apiKeys, eq(apiKeys.id, agentWebhooks.keyId))
-    .where(eq(apiKeys.userId, userId))
-    .orderBy(asc(apiKeys.name), asc(apiKeys.id))
+    .select({ agentId: agents.userId, name: users.name })
+    .from(agents)
+    .innerJoin(users, eq(users.id, agents.userId))
+    .where(eq(agents.ownerId, userId))
+    .orderBy(asc(users.name), asc(agents.userId))
     .all();
 }
 
@@ -348,26 +350,17 @@ function projectOf(db: Db, item: Item) {
   return project;
 }
 
-/** A key's webhook, if it still has one. */
-function webhookOf(db: Db, keyId: string) {
-  return db
-    .select({ url: agentWebhooks.url, secret: agentWebhooks.secret })
-    .from(agentWebhooks)
-    .where(eq(agentWebhooks.keyId, keyId))
-    .get();
-}
-
 /**
  * Ask one of the user's agents to work on an item: open its session and
- * return the start request to send. If the agent already has a session open
- * on the item, nothing changes and there's no request, so assigning twice
- * starts it once.
+ * return the start request to send. The agent must have joined the list
+ * and be able to change it. If it already has a session open on the item,
+ * nothing changes and there's no request, so assigning twice starts it once.
  */
 export function requestWork(
   db: Db,
   userId: string,
   itemId: string,
-  keyId: string,
+  agentId: string,
   source: AuditOrigin,
 ): { session: AgentSession; request: AgentRequest | null } {
   const item = itemOrThrow(db, userId, itemId);
@@ -375,14 +368,12 @@ export function requestWork(
   const refusal = startRefusal(db, userId, project);
   const { repository } = project;
   if (refusal || !repository) throw new Error(refusal ?? "no repository");
-  const key = db
-    .select({ name: apiKeys.name })
-    .from(apiKeys)
-    .where(and(eq(apiKeys.id, keyId), eq(apiKeys.userId, userId)))
-    .get();
-  if (!key) throw new Error(`agent not found: ${keyId}`);
-  const hook = webhookOf(db, keyId);
-  if (!hook) throw new Error(`${key.name} isn't set to start work when assigned`);
+  const target = agentOwner(db, agentId) === userId ? agentTarget(db, agentId) : undefined;
+  const keyId = target?.keyId;
+  if (!target || !keyId) throw new Error(`agent not found: ${agentId}`);
+  if (listAccess(db, agentId, item.projectId) !== "edit") {
+    throw new Error(`${target.name} hasn't joined "${project.name}" as an editor`);
+  }
   if (item.completedAt !== null) {
     throw new Error(`"${item.title}" is completed; reopen it before starting an agent on it`);
   }
@@ -392,9 +383,10 @@ export function requestWork(
   const fresh: AgentSession = {
     id: nanoid(12),
     itemId,
-    userId,
+    // The agent itself: it does the work, with its own key.
+    userId: agentId,
     agentKeyId: keyId,
-    agentName: key.name,
+    agentName: target.name,
     threadUrl: null,
     branch: workBranchName(ref, item.title),
     note: null,
@@ -416,7 +408,7 @@ export function requestWork(
         projectId: item.projectId,
         itemId,
         title: item.title,
-        agent: key.name,
+        agent: target.name,
       },
     });
     return null;
@@ -425,48 +417,57 @@ export function requestWork(
   return {
     session: fresh,
     request: {
-      url: hook.url,
-      secret: hook.secret,
+      agentId,
+      url: target.url,
+      secret: target.secret,
       idempotencyKey: fresh.id,
       body: { type: "start", sessionId: fresh.id, itemId, ref, repository },
     },
   };
 }
 
+/** The user's agent's open session on an item, by the agent's id. */
+function openAgentSession(db: Db, itemId: string, agentId: string) {
+  return db
+    .select()
+    .from(agentSessions)
+    .where(
+      and(
+        eq(agentSessions.itemId, itemId),
+        eq(agentSessions.userId, agentId),
+        isNull(agentSessions.finishedAt),
+      ),
+    )
+    .orderBy(asc(agentSessions.startedAt))
+    .get();
+}
+
 /**
  * The user's agent's open session on an item and the stop request to send
- * it, or null when its key has no webhook left (or was revoked). Changes
- * nothing: send the request, then end the session with endAgentSession, so a
- * stop that couldn't be delivered can be tried again. Any agent's owner can
- * stop it, admin or not. Undefined when it has no open session there.
+ * it, or null when the agent is gone. Changes nothing: send the request,
+ * then end the session with endAgentSession, so a stop that couldn't be
+ * delivered can be tried again. Any agent's owner can stop it, admin or not.
+ * Undefined when it has no open session there.
  */
 export function stopRequest(
   db: Db,
   userId: string,
   itemId: string,
-  keyId: string,
+  agentId: string,
 ): { session: AgentSession; request: AgentRequest | null } | undefined {
   const item = itemOrThrow(db, userId, itemId);
-  const session = openSession(db, itemId, keyId);
-  // The session holds who the agent works for, so this works after the key
-  // itself is revoked.
-  if (!session || session.userId !== userId) return undefined;
-  const hook = webhookOf(db, keyId);
-  if (!hook) return { session, request: null };
+  if (agentOwner(db, agentId) !== userId) return undefined;
+  const session = openAgentSession(db, itemId, agentId);
+  if (!session) return undefined;
   const project = projectOf(db, item);
   return {
     session,
-    request: {
-      url: hook.url,
-      secret: hook.secret,
-      idempotencyKey: `${session.id}:stop`,
-      body: {
-        type: "stop",
-        sessionId: session.id,
-        itemId,
-        ref: formatItemRef(project.prefix, item.number),
-      },
-    },
+    request: agentRequest(db, agentId, `${session.id}:stop`, {
+      type: "stop",
+      sessionId: session.id,
+      itemId,
+      ref: formatItemRef(project.prefix, item.number),
+    }),
   };
 }
 
@@ -488,7 +489,8 @@ export function endAgentSession(
     .from(agentSessions)
     .where(and(eq(agentSessions.id, sessionId), isNull(agentSessions.finishedAt)))
     .get();
-  if (!session || session.userId !== userId) return false;
+  // The user's own session (a connection's), or their agent's.
+  if (!session || (session.userId !== userId && agentOwner(db, session.userId) !== userId)) return false;
   const item = getItem(db, userId, session.itemId);
   if (!item) return false;
   const now = Date.now();

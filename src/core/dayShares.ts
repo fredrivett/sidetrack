@@ -14,6 +14,7 @@ import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { splitDayNote } from "../lib/dayTags";
 import { dayOf, nextDayStartIn, startOfDayIn, startOfWeekIn } from "../lib/time";
 import { hasProjectAccess, hasWholeListAccess, inDayOf } from "./access";
+import { assertPerson } from "./agents";
 import { getDayNote, getDayTags } from "./dayNotes";
 import { getWrapUp, seenWrapUp } from "./dayWrapUps";
 import { listInvitations } from "./invitations";
@@ -308,6 +309,7 @@ export function shareDay(
   input: { person: string; within: OnlyWithin; note?: boolean; mood?: boolean },
   source: AuditOrigin,
 ): { shareId: string; personId: string; lists: string[] } {
+  assertPerson(db, userId, "share a day");
   const target = findUserByHandle(db, input.person);
   if (!target) throw new Error(`no account found for "${input.person.trim()}"`);
   if (target.id === userId) throw new Error("you can't share your day with yourself");

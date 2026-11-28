@@ -19,6 +19,7 @@ import { projectRefPrefixes } from "@/core/itemRef";
 import { getItemWithSubItems, hiddenParentTitles, listItems, reopenDueRepeats } from "@/core/items";
 import { listNotificationLevels, listNotifications } from "@/core/notifications";
 import { listFollowedItemIds } from "@/core/follows";
+import { listJoinRequests } from "@/core/agents";
 import { listAssignees, listPendingInvites } from "@/core/members";
 import { listAllPrLinks, suggestedRepositories } from "@/core/prLinks";
 import { listProjects } from "@/core/projects";
@@ -210,6 +211,7 @@ export default async function Home({
             trayOrder={listTrays(db, userId)}
             pendingSpaceInvites={listPendingSpaceInvites(db, userId)}
             pendingPhotos={listPendingSources(db, userId)}
+            joinRequests={listJoinRequests(db, userId)}
             checkIns={[...checkIns.values()]}
             myDay={myDay}
             dayShareInvites={pendingDayShares(db, userId)}
