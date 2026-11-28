@@ -81,6 +81,11 @@ export const users = sqliteTable("users", {
   twoFactorEnabled: integer("two_factor_enabled", { mode: "boolean" })
     .notNull()
     .default(false),
+  // An agent (core/agents.ts, its own row in `agents`), not a person: it
+  // can't sign in, takes no user number, and is left out wherever people
+  // are found, counted or emailed. Its username is its full handle
+  // (`fred/claude`), which no person's can be.
+  isAgent: integer("is_agent", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });

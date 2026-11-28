@@ -7,6 +7,7 @@ import { addDays, dayOf, isOnNoDate, isOnToday } from "../lib/time";
 import { normalizeRepository } from "../lib/repository";
 import { normalizeHomepageUrl } from "../lib/url";
 import { hasItemAccess, hasProjectAccess, isListAdmin, listMemberIds, requireListAccess } from "./access";
+import { assertPerson } from "./agents";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
 import type { ListChanges } from "./events";
@@ -371,6 +372,8 @@ export function createProject(
   },
   source: AuditOrigin,
 ): Project {
+  // An agent works only on the lists it has joined (agents.ts), so it owns none.
+  assertPerson(db, userId, "make lists");
   const status = input.status ?? "active";
   const space = input.spaceId ? joinedSpace(db, userId, input.spaceId) : null;
   assertStatus(status);

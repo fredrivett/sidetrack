@@ -88,11 +88,11 @@ export function AssigneeOptions({
           <DropdownMenuSeparator />
           {agents.map((a) => (
             <DropdownMenuCheckboxItem
-              key={a.keyId}
+              key={a.agentId}
               checked={a.working}
               // Starting or stopping an agent holds the item, so close the menu.
               closeOnClick
-              onCheckedChange={(on) => onAgentChange(a.keyId, on)}
+              onCheckedChange={(on) => onAgentChange(a.agentId, on)}
             >
               <Bot className="size-[18px] text-violet-600 dark:text-violet-400" />
               <span className="truncate">{a.name}</span>

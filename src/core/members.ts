@@ -1,12 +1,14 @@
 import { and, asc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { hasProjectAccess, listAccess } from "./access";
+import { hasProjectAccess, isListAdmin, listAccess } from "./access";
+import { agentOwner, assertPerson, isAgent, ownerReach, roleWithin } from "./agents";
 import { users } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
 import { type AccessLost, accessLost, type MemberExit, type PersonAt } from "./events";
 import { getProject, nextProjectPosition } from "./projects";
 import {
+  agents,
   agentSessions,
   items,
   LIST_ROLES,
@@ -36,6 +38,8 @@ export interface MemberView {
   onlyWithin: OnlyWithin | null;
   /** When onlyAssignedTo isn't the owner but someone sharing their own day: their name. */
   sharerName?: string;
+  /** An agent: who owns it. Pending, it's asking to join (agents.ts). */
+  agentOwner?: { userId: string; name: string | null };
   createdAt: number;
 }
 
@@ -74,21 +78,24 @@ export interface PendingInviteView {
 export function findUserByHandle(db: Db, raw: string) {
   const input = raw.trim();
   if (!input) return undefined;
+  // People only: an agent joins a list when its owner asks (agents.ts), and
+  // is never invited anywhere.
+  const person = eq(users.isAgent, false);
   if (input.startsWith("@")) {
     const handle = input.slice(1).toLowerCase();
-    return db.select().from(users).where(eq(users.username, handle)).get();
+    return db.select().from(users).where(and(eq(users.username, handle), person)).get();
   }
   if (input.includes("@")) {
     return db
       .select()
       .from(users)
-      .where(sql`lower(${users.email}) = ${input.toLowerCase()}`)
+      .where(and(sql`lower(${users.email}) = ${input.toLowerCase()}`, person))
       .get();
   }
   return db
     .select()
     .from(users)
-    .where(eq(users.username, input.toLowerCase()))
+    .where(and(eq(users.username, input.toLowerCase()), person))
     .get();
 }
 
@@ -224,6 +231,7 @@ export function checkListInvite(
   opts: { onlyMine?: boolean; within?: OnlyWithin | null },
 ) {
   assertListRole(role);
+  assertPerson(db, userId, "invite anyone");
   if (opts.onlyMine && role === "editor") {
     throw new Error("only viewers and commenters can be shown just your items");
   }
@@ -252,6 +260,8 @@ export function assertWithin(limited: boolean | undefined, within: OnlyWithin | 
   if (!limited) throw new Error("only someone shown just your items can be shown just your today or week");
   return within;
 }
+
+const ROLE_VERB: Record<ListRole, string> = { editor: "edit", commenter: "comment on", viewer: "view" };
 
 function assertListRole(role: string): asserts role is ListRole {
   if (!(LIST_ROLES as readonly string[]).includes(role)) throw new Error(`invalid role: ${role}`);
@@ -294,6 +304,15 @@ export function setMemberRole(
     throw new Error("only the list owner can change roles");
   }
   if (!membership) throw new Error("they aren't on this list");
+  const ownerOfAgent = agentOwner(db, targetUserId);
+  if (ownerOfAgent) {
+    // An agent sees the whole list it's on, and never does more than its owner.
+    if (onlyMine || within) throw new Error("an agent can't be shown just some items");
+    const most = ownerReach(db, ownerOfAgent, projectId);
+    if (!most || roleWithin(role, most) !== role) {
+      throw new Error(`the agent's owner can't ${ROLE_VERB[role]} this list, so it can't either`);
+    }
+  }
   // An editor sees the whole list: an edit (a sort, a move) reaches items
   // they couldn't otherwise see.
   const limitedTo =
@@ -378,6 +397,8 @@ export function acceptInvite(
   projectId: string,
   source: AuditOrigin,
 ): void {
+  // An agent's pending row is its request to join, the list admin's to answer.
+  assertPerson(db, userId, "accept invites");
   const membership = ownMembership(db, userId, projectId);
   if (!membership || membership.status !== "pending") {
     throw new Error("no pending invite for this list");
@@ -435,6 +456,7 @@ export function declineInvite(
   projectId: string,
   source: AuditOrigin,
 ): void {
+  assertPerson(db, userId, "decline invites");
   const membership = ownMembership(db, userId, projectId);
   if (!membership || membership.status !== "pending") {
     throw new Error("no pending invite for this list");
@@ -472,10 +494,15 @@ export function removeMember(
   const leaving = targetUserId === userId;
   // As well as the owner: whoever they see only the items of (setMemberRole).
   const sharer = ownMembership(db, targetUserId, projectId)?.onlyAssignedTo === userId;
-  if (!leaving && !sharer) {
+  // An agent's owner takes it off (or withdraws its request), whether or not
+  // they can still open the list.
+  const ownsAgent = agentOwner(db, targetUserId) === userId;
+  if (!leaving && !sharer && !ownsAgent) {
     const project = getProject(db, userId, projectId);
     if (!project) throw new Error(`list not found: ${projectId}`);
-    if (project.userId !== userId) {
+    // The list's admin decides which agents work on it (agents.ts).
+    const admin = isAgent(db, targetUserId) && isListAdmin(db, userId, project);
+    if (project.userId !== userId && !admin) {
       throw new Error("only the list owner can remove members");
     }
   }
@@ -540,6 +567,26 @@ export function revokeListAccess(
 ): AccessLost {
   const access = listAccess(db, userId, projectId);
   if (access === "edit") return { unassigned: 0, ended: 0 };
+  // Their agents never do more than they can (agents.ts): an agent leaves a
+  // list they can't open, request and all, and drops to what they can do.
+  // Seeing only part of it now, they can't keep an agent on it (ownerReach).
+  const reach = ownerReach(db, userId, projectId);
+  const theirAgents = db
+    .select({ id: projectMembers.id, userId: projectMembers.userId, role: projectMembers.role })
+    .from(projectMembers)
+    .innerJoin(agents, eq(agents.userId, projectMembers.userId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(agents.ownerId, userId)))
+    .all()
+    .filter((m) => !reach || roleWithin(m.role, reach) !== m.role);
+  for (const m of theirAgents) {
+    if (reach) {
+      db.update(projectMembers).set({ role: roleWithin(m.role, reach) }).where(eq(projectMembers.id, m.id)).run();
+    } else {
+      db.delete(projectMembers).where(eq(projectMembers.id, m.id)).run();
+    }
+    revokeListAccess(db, m.userId, projectId);
+  }
+  const lostAgents = theirAgents.length ? { agents: theirAgents.length } : {};
   // Their day, shared on a list they can no longer edit, isn't theirs to
   // share there any more: whoever they shared it with leaves the list, which
   // its owner never chose them for.
@@ -553,7 +600,7 @@ export function revokeListAccess(
     // Their own cleanup, as when removed: a slot only if they can't open it now.
     for (const m of sharedWith) revokeListAccess(db, m.userId, projectId);
   }
-  const shares = sharedWith.length ? { shares: sharedWith.length } : {};
+  const shares = { ...(sharedWith.length ? { shares: sharedWith.length } : {}), ...lostAgents };
   const held = db
     .select({ id: items.id, assigneeIds: items.assigneeIds })
     .from(items)
@@ -627,7 +674,11 @@ export function listMembers(
     .where(eq(projectMembers.projectId, projectId))
     .orderBy(asc(projectMembers.createdAt))
     .all()
-    .map((r) => ({
+    .map((r) => {
+      const ownerId = r.user?.isAgent ? agentOwner(db, r.user.id) : null;
+      return { r, owner: ownerId ? { userId: ownerId, name: getUserById(db, ownerId)?.name ?? null } : null };
+    })
+    .map(({ r, owner }) => ({
       userId: r.membership.userId,
       username: r.user?.username ?? null,
       displayUsername: r.user?.displayUsername ?? null,
@@ -638,6 +689,7 @@ export function listMembers(
       onlyAssignedTo: r.membership.onlyAssignedTo,
       onlyWithin: r.membership.onlyWithin,
       ...sharerName(r.membership.onlyAssignedTo),
+      ...(owner ? { agentOwner: owner } : {}),
       createdAt: r.membership.createdAt,
     }));
 }
@@ -723,6 +775,8 @@ export function suggestCollaborators(
       and(
         sql`${users.id} in ${people}`,
         ne(users.id, userId),
+        // People to invite: agents join only when their owner asks.
+        eq(users.isAgent, false),
         sql`${users.id} not in ${exclude}`,
       ),
     )
@@ -796,6 +850,8 @@ export function listAssignees(
   // generous of the two, as listAccess does.
   const byId = new Map(out.map((a) => [a.userId, a]));
   for (const { user, canEdit } of rows) {
+    // People only, for now: assigning an agent starts it (agentSessions.ts).
+    if (user.isAgent) continue;
     const seen = byId.get(user.id);
     if (seen) {
       seen.canEdit ||= Boolean(canEdit);
@@ -836,6 +892,8 @@ export function listPendingInvites(
       and(
         eq(projectMembers.userId, userId),
         eq(projectMembers.status, "pending"),
+        // An agent's pending rows are requests to join, not invites.
+        sql`not exists (select 1 from ${agents} where ${agents.userId} = ${userId})`,
         // Someone's day is accepted as one, on Check-ins (pendingDayShares).
         isNull(projectMembers.onlyWithin),
       ),

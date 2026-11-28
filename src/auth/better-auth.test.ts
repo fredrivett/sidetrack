@@ -303,3 +303,24 @@ describe("two-factor sign-in", () => {
     expect((await passwordStep("carol", password)).asked).toBe(false);
   });
 });
+
+describe("agents", () => {
+  // An agent's users row (core/agents.ts) has no password, so nothing it can
+  // reach needs a session: no Server Action, page or AI read.
+  it("can't sign in, by email or username, nor be sent a reset link", async () => {
+    const owner = await signUp("dora");
+    const { createAgent } = await import("@/core/agents");
+    const { db } = getDbModule.getDb();
+    const { agent } = createAgent(db, owner, { name: "Claude", handle: "claude", url: "https://hooks.example.com/c" }, "web");
+    const email = `${agent.id}@agents.invalid`;
+
+    for (const password of ["", "first-pass-1", "anything-at-all"]) {
+      await expect(auth.api.signInEmail({ body: { email, password } })).rejects.toThrow();
+      await expect(auth.api.signInUsername({ body: { username: "dora/claude", password } })).rejects.toThrow();
+    }
+    const sent = mail.resetUrls.length;
+    await auth.api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
+    expect(mail.resetUrls.length).toBe(sent);
+    expect(sqlite.prepare("select count(*) as n from sessions where user_id = ?").get(agent.id)).toEqual({ n: 0 });
+  });
+});

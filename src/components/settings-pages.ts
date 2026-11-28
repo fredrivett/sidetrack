@@ -1,5 +1,6 @@
 import {
   Bell,
+  Bot,
   Boxes,
   CalendarDays,
   KeyRound,
@@ -71,6 +72,12 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
   {
     label: "Connections",
     pages: [
+      {
+        href: "/settings/agents",
+        label: "Agents",
+        Icon: Bot,
+        about: "Agents Sidetrack can start, each on the lists it joins",
+      },
       {
         href: "/settings/keys",
         label: "API keys",

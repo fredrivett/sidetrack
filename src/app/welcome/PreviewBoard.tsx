@@ -356,8 +356,8 @@ function demoLog(items: Item[], today: string, now: number) {
 
 /** The viewer's agents, which the assignee pickers offer to start. */
 const AGENTS = [
-  { keyId: "amp", name: "Amp" },
-  { keyId: "claude", name: "Claude" },
+  { agentId: "amp", name: "Amp" },
+  { agentId: "claude", name: "Claude" },
 ];
 const ALL_LISTS = [...PERSONAL, ...HOME].map((l) => l.id);
 // The lists as the Brief, Done and Activity read them.
@@ -524,7 +524,8 @@ function agentSession(itemId: string, agentName: string, lastActiveAt: number): 
   return {
     id: `${agentName}-${itemId}-${lastActiveAt}`,
     itemId,
-    userId: VIEWER,
+    // The agent itself, as agentSessions.ts keeps it.
+    userId: agentName.toLowerCase(),
     agentKeyId: agentName.toLowerCase(),
     agentName,
     threadUrl: null,
@@ -682,7 +683,7 @@ export function PreviewBoard({
   };
   const saves: ItemSaves = (() => {
     const nameOf = (id: string) =>
-      PEOPLE.find((p) => p.userId === id)?.name ?? AGENTS.find((a) => a.keyId === id)?.name ?? id;
+      PEOPLE.find((p) => p.userId === id)?.name ?? AGENTS.find((a) => a.agentId === id)?.name ?? id;
     const people = (ids: string[]) => ids.flatMap((id, n) => [...(n ? [said(", ")] : []), who(nameOf(id))]);
     // Within the item's own list: a drop's top and end are that list's.
     const move = (id: string, parentId: string | null | undefined, position: string) =>
@@ -761,25 +762,25 @@ export function PreviewBoard({
         setItems((list) => list.map((i) => (ids.includes(i.id) ? { ...i, collapsed } : i))),
       // Lines are added from the item's dialog, which the preview doesn't open.
       addSubItem: async () => {},
-      startAgent: async (itemId, keyId) => {
-        const name = nameOf(keyId);
+      startAgent: async (itemId, agentId) => {
+        const name = nameOf(agentId);
         setSessions((list) => [...list, agentSession(itemId, name, Date.now())]);
         const item = itemOf(itemId);
         if (item) {
           record("start", item.projectId, [said("asked "), who(name), said(" to work on "), named(item)]);
         }
       },
-      stopAgent: async (itemId, keyId) => {
+      stopAgent: async (itemId, agentId) => {
         setSessions((list) =>
           list.map((s) =>
-            s.itemId === itemId && s.agentKeyId === keyId && s.finishedAt === null
+            s.itemId === itemId && s.userId === agentId && s.finishedAt === null
               ? { ...s, finishedAt: Date.now() }
               : s,
           ),
         );
         const item = itemOf(itemId);
         if (item) {
-          record("finish", item.projectId, [said("stopped "), who(nameOf(keyId)), said(" on "), named(item)]);
+          record("finish", item.projectId, [said("stopped "), who(nameOf(agentId)), said(" on "), named(item)]);
         }
       },
     };

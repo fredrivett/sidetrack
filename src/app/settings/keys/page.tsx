@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { ApiKeysPanel } from "@/components/ApiKeysPanel";
-import { listAgentWebhooks } from "@/core/agentWebhooks";
 import { listApiKeys } from "@/core/api-keys";
 import { getDb } from "@/core/db";
 import { requireUserId } from "@/auth/session";
@@ -22,9 +22,15 @@ export default async function ApiKeysPage() {
         connectors, scripts). Pass the key via{" "}
         <code className="font-mono">Authorization: Bearer …</code> or{" "}
         <code className="font-mono">?key=…</code> on the{" "}
-        <code className="font-mono">/mcp</code> URL.
+        <code className="font-mono">/mcp</code> URL. A key acts as you, on
+        every list you can open. For an agent that should see only some lists,
+        and that Sidetrack can start, make it an{" "}
+        <Link href="/settings/agents" className="underline underline-offset-2">
+          agent
+        </Link>{" "}
+        instead.
       </SettingsHeader>
-      <ApiKeysPanel initial={keys} webhooks={listAgentWebhooks(db, userId)} />
+      <ApiKeysPanel initial={keys} />
     </>
   );
 }
