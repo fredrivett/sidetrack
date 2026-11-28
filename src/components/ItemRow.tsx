@@ -12,6 +12,7 @@ import {
   CornerLeftUp,
   Copy,
   Eye,
+  Link2,
   IndentDecrease,
   IndentIncrease,
   ListChecks,
@@ -82,7 +83,7 @@ import {
 } from "./useItemShortcuts";
 import { useOptimisticAssignees } from "./use-optimistic-assignees";
 import { useItemChanges } from "./use-optimistic-items";
-import { useCopyItemRef } from "./useCopyItemRef";
+import { useCopyItemLink, useCopyItemRef } from "./useCopyItemRef";
 import { useFollows } from "./follows";
 import { agentLabel, AvatarStack, assigneeNames } from "./UserAvatar";
 import { useAgentAssignment, useItemAgentSessions } from "./agent-sessions";
@@ -254,6 +255,7 @@ function ItemRowView({
     deferToDialog: true,
     toast: true,
   });
+  const { copied: linkCopied, copy: copyLink } = useCopyItemLink(item.id);
 
   function toggle() {
     changes.setCompleted(item, !completed);
@@ -661,6 +663,10 @@ function ItemRowView({
             <ContextMenuShortcut>
               <Kbd>{modifierSymbol()}.</Kbd>
             </ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuItem data-replay-safe closeOnClick={false} onClick={() => void copyLink()}>
+            {linkCopied ? <Check /> : <Link2 />}
+            {linkCopied ? "Copied" : "Copy link"}
           </ContextMenuItem>
           {follows && (
             <ContextMenuItem data-replay-safe onClick={() => follows.setFollowing(item, !following)}>
