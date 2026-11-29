@@ -796,81 +796,106 @@ export function listAssignees(
   userId: string,
   projectId: string,
 ): AssigneeView[] {
-  const project = getProject(db, userId, projectId);
-  if (!project) return [];
+  return listAssigneesByList(db, userId, [projectId]).get(projectId) ?? [];
+}
 
-  const out: AssigneeView[] = [];
-  const owner = getUserById(db, project.userId);
-  if (owner) {
-    out.push({
-      userId: owner.id,
-      username: owner.username,
-      displayUsername: owner.displayUsername,
-      name: owner.name,
-      email: owner.email,
-      image: owner.image,
-      isOwner: true,
-      canEdit: true,
-    });
-  }
-
-  const rows = db
-    .select({ user: users, canEdit: sql<boolean>`${projectMembers.role} = 'editor'` })
-    .from(projectMembers)
-    .innerJoin(users, eq(users.id, projectMembers.userId))
-    .where(
-      and(
-        eq(projectMembers.projectId, projectId),
-        eq(projectMembers.status, "accepted"),
-      ),
-    )
-    .orderBy(asc(projectMembers.createdAt))
+/** listAssignees for each of `projectIds`, in one read: the board's. */
+export function listAssigneesByList(
+  db: Db,
+  userId: string,
+  projectIds: string[],
+): Map<string, AssigneeView[]> {
+  const byList = new Map(projectIds.map((id) => [id, [] as AssigneeView[]]));
+  const lists = db
+    .select({ id: projects.id, ownerId: projects.userId, spaceId: projects.spaceId })
+    .from(projects)
+    .where(and(inArray(projects.id, projectIds), hasProjectAccess(userId)))
     .all();
-  // Then the Space's accepted members.
-  if (project.spaceId) {
-    rows.push(
-      ...db
-        .select({
-          user: users,
-          canEdit: sql<boolean>`${spaceMembers.role} in ('admin', 'member')`,
-        })
-        .from(spaceMembers)
-        .innerJoin(users, eq(users.id, spaceMembers.userId))
-        .where(
-          and(
-            eq(spaceMembers.spaceId, project.spaceId),
-            eq(spaceMembers.status, "accepted"),
-          ),
-        )
-        .orderBy(asc(spaceMembers.createdAt))
-        .all(),
-    );
-  }
-  // Someone on the list both directly and through its Space gets the more
-  // generous of the two, as listAccess does.
-  const byId = new Map(out.map((a) => [a.userId, a]));
-  for (const { user, canEdit } of rows) {
-    // People only, for now: assigning an agent starts it (agentSessions.ts).
-    if (user.isAgent) continue;
-    const seen = byId.get(user.id);
-    if (seen) {
-      seen.canEdit ||= Boolean(canEdit);
-      continue;
+  if (lists.length === 0) return byList;
+  const owners = new Map(
+    db
+      .select()
+      .from(users)
+      .where(inArray(users.id, lists.map((l) => l.ownerId)))
+      .all()
+      .map((u) => [u.id, u]),
+  );
+  const listMembers = Map.groupBy(
+    db
+      .select({
+        listId: projectMembers.projectId,
+        user: users,
+        canEdit: sql<boolean>`${projectMembers.role} = 'editor'`,
+      })
+      .from(projectMembers)
+      .innerJoin(users, eq(users.id, projectMembers.userId))
+      .where(
+        and(
+          inArray(projectMembers.projectId, lists.map((l) => l.id)),
+          eq(projectMembers.status, "accepted"),
+        ),
+      )
+      .orderBy(asc(projectMembers.createdAt))
+      .all(),
+    (row) => row.listId,
+  );
+  const spaceIds = lists.flatMap((l) => (l.spaceId ? [l.spaceId] : []));
+  const spaceMembersOf = Map.groupBy(
+    spaceIds.length === 0
+      ? []
+      : db
+          .select({
+            spaceId: spaceMembers.spaceId,
+            user: users,
+            canEdit: sql<boolean>`${spaceMembers.role} in ('admin', 'member')`,
+          })
+          .from(spaceMembers)
+          .innerJoin(users, eq(users.id, spaceMembers.userId))
+          .where(
+            and(
+              inArray(spaceMembers.spaceId, spaceIds),
+              eq(spaceMembers.status, "accepted"),
+            ),
+          )
+          .orderBy(asc(spaceMembers.createdAt))
+          .all(),
+    (row) => row.spaceId,
+  );
+  const assignee = (user: typeof users.$inferSelect, isOwner: boolean, canEdit: boolean): AssigneeView => ({
+    userId: user.id,
+    username: user.username,
+    displayUsername: user.displayUsername,
+    name: user.name,
+    email: user.email,
+    image: user.image,
+    isOwner,
+    canEdit,
+  });
+  for (const list of lists) {
+    const owner = owners.get(list.ownerId);
+    const out = owner ? [assignee(owner, true, true)] : [];
+    // Then its accepted members, then its Space's. Someone on the list both
+    // directly and through its Space gets the more generous of the two, as
+    // listAccess does.
+    const byId = new Map(out.map((a) => [a.userId, a]));
+    for (const { user, canEdit } of [
+      ...(listMembers.get(list.id) ?? []),
+      ...(list.spaceId ? (spaceMembersOf.get(list.spaceId) ?? []) : []),
+    ]) {
+      // People only, for now: assigning an agent starts it (agentSessions.ts).
+      if (user.isAgent) continue;
+      const seen = byId.get(user.id);
+      if (seen) {
+        seen.canEdit ||= Boolean(canEdit);
+        continue;
+      }
+      const person = assignee(user, false, Boolean(canEdit));
+      byId.set(user.id, person);
+      out.push(person);
     }
-    const person: AssigneeView = {
-      userId: user.id,
-      username: user.username,
-      displayUsername: user.displayUsername,
-      name: user.name,
-      email: user.email,
-      image: user.image,
-      isOwner: false,
-      canEdit: Boolean(canEdit),
-    };
-    byId.set(user.id, person);
-    out.push(person);
+    byList.set(list.id, out);
   }
-  return out;
+  return byList;
 }
 
 /** The caller's own pending invites, with the project name and owner. */

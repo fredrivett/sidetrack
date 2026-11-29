@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { isEmoji } from "@/lib/projectIcon";
 import { hasItemAccess, hasProjectAccess, hasWholeListAccess, requireListAccess } from "./access";
@@ -17,29 +17,52 @@ export function listLabels(
   userId: string,
   projectId: string,
 ): Label[] {
+  return listLabelsByList(db, userId, [projectId]).get(projectId) ?? [];
+}
+
+/** listLabels for each of `projectIds`, in one read: the board's. */
+export function listLabelsByList(
+  db: Db,
+  userId: string,
+  projectIds: string[],
+): Map<string, Label[]> {
+  const byList = new Map(projectIds.map((id) => [id, [] as Label[]]));
   const all = db
     .select({ labels })
     .from(labels)
     .innerJoin(projects, eq(projects.id, labels.projectId))
-    .where(and(eq(labels.projectId, projectId), hasProjectAccess(userId)))
+    .where(and(inArray(labels.projectId, projectIds), hasProjectAccess(userId)))
     .orderBy(asc(labels.name))
-    .all();
-  const whole = db
-    .select({ id: projects.id })
-    .from(projects)
-    .where(and(eq(projects.id, projectId), hasWholeListAccess(userId)))
-    .get();
-  if (all.length === 0 || whole) return all.map((row) => row.labels);
-  const seen = new Set(
+    .all()
+    .map((row) => row.labels);
+  if (all.length === 0) return byList;
+  const whole = new Set(
     db
-      .select({ labels: items.labels })
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(inArray(projects.id, projectIds), hasWholeListAccess(userId)))
+      .all()
+      .map((p) => p.id),
+  );
+  // On each list seen in part, the label names on items they can see.
+  const partial = [...new Set(all.map((l) => l.projectId))].filter((id) => !whole.has(id));
+  const seen = new Map(partial.map((id) => [id, new Set<string>()]));
+  if (partial.length > 0) {
+    for (const item of db
+      .select({ projectId: items.projectId, labels: items.labels })
       .from(items)
       .innerJoin(projects, eq(projects.id, items.projectId))
-      .where(and(eq(items.projectId, projectId), hasItemAccess(userId)))
-      .all()
-      .flatMap((i) => i.labels),
-  );
-  return all.flatMap((row) => (seen.has(row.labels.name) ? [row.labels] : []));
+      .where(and(inArray(items.projectId, partial), hasItemAccess(userId)))
+      .all()) {
+      for (const name of item.labels) seen.get(item.projectId)?.add(name);
+    }
+  }
+  for (const label of all) {
+    if (whole.has(label.projectId) || seen.get(label.projectId)?.has(label.name)) {
+      byList.get(label.projectId)?.push(label);
+    }
+  }
+  return byList;
 }
 
 /** A label's emoji as someone chose it, or as Jev suggested it (`chosen` false). */

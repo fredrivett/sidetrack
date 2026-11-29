@@ -20,9 +20,9 @@ import {
 import { nanoid } from "nanoid";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listAudit } from "./audit";
-import { addLabel, listLabels, updateLabel } from "./labels";
+import { addLabel, listLabels, listLabelsByList, updateLabel } from "./labels";
 import { createTestDb, createTestUser } from "./test-helpers";
-import { addItem, getItem, getItemWithSubItems, hiddenParentTitles, readGroups, listDoneBefore, listItems, listSubItems, setItemParent } from "./items";
+import { addItem, getItem, getItemWithSubItems, hiddenParentTitles, readGroups, listDoneBefore, listItems, listItemsByList, listSubItems, setItemParent } from "./items";
 import { countCommentsByItem, listComments, listMentionable, listRecentComments } from "./comments";
 import { buildAgendaBrief } from "./agendaBrief";
 import { resolveItemRef } from "./itemRef";
@@ -42,7 +42,7 @@ import { addComment, mentionNotice } from "./comments";
 import { plainText } from "./describe";
 import { listFollowedItemIds } from "./follows";
 import { completeItem, deleteItem, setItemsCollapsed, updateItem } from "./items";
-import { acceptInvite, inviteMember, listAssignees, listMembers, listPendingInvites, removeMember, setMemberRole } from "./members";
+import { acceptInvite, inviteMember, listAssignees, listAssigneesByList, listMembers, listPendingInvites, removeMember, setMemberRole } from "./members";
 import { invitePeople } from "./invites";
 import { linkItemToPr, listItemsForPr, setPrState } from "./prLinks";
 import { updateProject } from "./projects";
@@ -348,6 +348,38 @@ describe("a membership shown only someone's items", () => {
     // Nor can she act on what she can't see.
     expect(() => addComment(db, jo, party.id, "hi", "web")).toThrow(/not found/);
     expect(addComment(db, jo, swim.id, "Go Lorna", "web").body).toBe("Go Lorna");
+  });
+
+  it("reads many lists at once as it reads each, for her too", () => {
+    const { db, lorna, fred, jo, vic, list } = setup();
+    // Jo's own list, in her Space with Lorna, has a visible "fun" of its own.
+    const space = createSpace(db, jo, { name: "Home" }, "web");
+    const chores = createProject(db, jo, { name: "Chores", spaceId: space.id }, "web");
+    inviteSpaceMember(db, jo, space.id, "lorna", "web");
+    acceptSpaceInvite(db, lorna, space.id, "web");
+    addItem(db, jo, { projectId: chores.id, title: "Hoover", labels: ["fun", "home"] }, "web");
+    const hidden = createProject(db, fred, { name: "Fred's" }, "web");
+    addItem(db, fred, { projectId: hidden.id, title: "SECRET", labels: ["mine"] }, "web");
+    const ids = [list.id, chores.id, hidden.id];
+    for (const u of [jo, vic, lorna, fred]) {
+      expect(listItemsByList(db, u, ids, { includeCompleted: true })).toEqual(
+        new Map(ids.map((id) => [id, listItems(db, u, id, { includeCompleted: true })])),
+      );
+      expect(listLabelsByList(db, u, ids)).toEqual(new Map(ids.map((id) => [id, listLabels(db, u, id)])));
+      expect(listAssigneesByList(db, u, ids)).toEqual(new Map(ids.map((id) => [id, listAssignees(db, u, id)])));
+    }
+    // Chores' "fun" doesn't give away the hidden one on Lorna's list.
+    const labels = listLabelsByList(db, jo, ids);
+    expect([...labels].map(([id, l]) => [id, l.map((x) => x.name)])).toEqual([
+      [list.id, []],
+      [chores.id, ["fun", "home"]],
+      [hidden.id, []],
+    ]);
+    const people = listAssigneesByList(db, jo, ids);
+    expect(people.get(chores.id)?.map((a) => [a.userId, a.isOwner])).toEqual([[jo, true], [lorna, false]]);
+    // (Frozen time: her members all joined at once, in no particular order.)
+    expect(people.get(list.id)?.map((a) => a.userId).sort()).toEqual([lorna, fred, vic, jo].sort());
+    expect(people.get(hidden.id)).toEqual([]);
   });
 
   it("keeps hidden labels and hidden items' names out of her activity", () => {
