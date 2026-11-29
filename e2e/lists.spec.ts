@@ -1,3 +1,5 @@
+import { getDb } from "@/core/db";
+import { updateProject } from "@/core/projects";
 import { expect, test } from "./fixtures";
 
 test("creates a list", async ({ page, user }) => {
@@ -234,6 +236,14 @@ test("copies a list's link and a Space's, and they open them", async ({ page, us
   // The Space's link opens its card in settings.
   await page.goto(spaceLink);
   await expect(page.locator(`[id="${new URL(spaceLink).hash.slice(1)}"]`)).toBeVisible();
+});
+
+test("a link to an archived list opens the Archived view", async ({ page, user }) => {
+  const home = user.addList("Home");
+  updateProject(getDb().db, user.id, home.id, { status: "archived" }, "web");
+  await page.goto(`/board?p=${home.id}`);
+  await expect(page).toHaveURL(/\/archived$/);
+  await expect(page.getByText("Home")).toBeVisible();
 });
 
 test.describe("on a phone", () => {

@@ -742,7 +742,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     async ({ id }) => {
       const { db } = getDb();
       if (!getProject(db, userId, id)) return notFound("list", id);
-      return json(updateProject(db, userId, id, { doneClearedAt: Date.now() }, SOURCE));
+      return json(withListUrl(updateProject(db, userId, id, { doneClearedAt: Date.now() }, SOURCE)));
     },
   );
 
@@ -760,7 +760,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     async ({ id, position }) => {
       const { db } = getDb();
       if (!getProject(db, userId, id)) return notFound("list", id);
-      return json(reorderProject(db, userId, id, position, SOURCE));
+      return json(withListUrl(reorderProject(db, userId, id, position, SOURCE)));
     },
   );
 

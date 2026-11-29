@@ -7,7 +7,7 @@ import { type McpContext, registerTools } from "./tools";
 // start_work / report_work / finish_work descriptions in tools.ts.
 const INSTRUCTIONS = `Sidetrack is the user's task board: lists of items, each with a short ref such as SDT-42. An item can have sub-items, one level deep, which the board shows as its checklist.
 
-Items, lists and Spaces each come back with a \`url\` that opens them for anyone who can see them. When you point the user at one, in a reply, a pull request description or a comment, write it as a Markdown link with the url, e.g. [SDT-42](https://sidetrack.it/item/…), rather than the bare ref or name. Never build a url yourself: use the one the tools return, or call get_item, get_list or list_spaces for it.
+The items, lists and Spaces the tools return carry a \`url\` that opens them for anyone who can see them. When you point the user at one, in a reply, a pull request description or a comment, write it as a Markdown link with the url, e.g. [SDT-42](https://sidetrack.it/item/…), rather than the bare ref or name. Never build a url yourself: use the one the tools return, or call get_item, get_list or list_spaces for it. A pull request's title keeps the bare bracketed ref, never a link.
 
 When the user asks what's new in Sidetrack, or why something in it works the way it does or seems to have changed, check list_changes, its changelog, before answering or calling it a bug.
 

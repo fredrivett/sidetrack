@@ -1,4 +1,5 @@
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { limitedListsById, listAccessById } from "@/core/access";
 import { AgentSessionsProvider } from "@/components/agent-sessions";
 import { CommentCountsProvider } from "@/components/comment-counts";
@@ -87,6 +88,14 @@ export default async function Home({
   // rather than sit on this board.
   const shownForDay = (id: string) => Boolean(limited.get(id)?.within);
   const projects = allProjects.filter((p) => !shownForDay(p.id));
+  // A link to a list (?p=, which Copy link makes) that isn't on this board
+  // opens where it is, rather than at nothing. An item's link keeps its view:
+  // its dialog opens over any.
+  const linked = typeof p === "string" && typeof item !== "string" ? allProjects.find((l) => l.id === p) : undefined;
+  if (linked && view === "board") {
+    if (linked.status === "archived") redirect("/archived");
+    if (shownForDay(linked.id)) redirect("/check-ins");
+  }
   const checkIns = new Map<string, CheckIn>();
   for (const p of allProjects) {
     const l = limited.get(p.id);
