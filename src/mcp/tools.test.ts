@@ -103,6 +103,34 @@ describe("tool output", () => {
     expect((invites.data.lists as object[])[0]).not.toHaveProperty("projectName");
   });
 
+  it("gives every item, list and Space a url that opens it", async () => {
+    const fred = createTestUser(db, { username: "fred" });
+    const list = createProject(db, fred, { name: "Home" }, "web");
+    const space = createSpace(db, fred, { name: "Household" }, "web");
+    const item = addItem(db, fred, { projectId: list.id, title: "Tidy flat" }, "web");
+    const call = await connectAs(fred);
+    const base = "http://localhost:3000";
+
+    const added = (await call("add_item", { list_id: list.id, title: "Water plants" })).data as {
+      created: { id: string; url: string };
+      items: { title: string; url: string }[];
+    };
+    expect(added.created.url).toBe(`${base}/item/${added.created.id}`);
+    expect(added.items.find((i) => i.title === "Tidy flat")?.url).toBe(`${base}/item/${item.id}`);
+    expect((await call("start_work", { item_id: "HOM-1" })).data).toMatchObject({ url: `${base}/item/${item.id}` });
+    expect((await call("list_lists")).data).toEqual([expect.objectContaining({ url: `${base}/board?p=${list.id}` })]);
+    expect((await call("get_list", { id: list.id })).data).toMatchObject({
+      list: { url: `${base}/board?p=${list.id}` },
+    });
+    expect((await call("clear_done", { id: list.id })).data).toMatchObject({ url: `${base}/board?p=${list.id}` });
+    expect((await call("reorder_list", { id: list.id, position: "end" })).data).toMatchObject({
+      url: `${base}/board?p=${list.id}`,
+    });
+    expect((await call("list_spaces")).data).toEqual([
+      expect.objectContaining({ url: `${base}/settings/spaces#space-${space.id}` }),
+    ]);
+  });
+
   it("gives a repeat rule as one field, and a finished repeat the day it comes back in the user's zone", async () => {
     const fred = createTestUser(db, { username: "fred" });
     setTimeZone(db, fred, "Pacific/Auckland");

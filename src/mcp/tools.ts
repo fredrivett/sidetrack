@@ -156,7 +156,8 @@ import {
 } from "@/core/invitations";
 import { collaboratorAccess, type InvitePlace } from "@/core/invites";
 import { getEnv } from "@/lib/env";
-import { formatItemRef, itemPath, workPrTitle } from "@/lib/itemRef";
+import { formatItemRef, workPrTitle } from "@/lib/itemRef";
+import { itemPath, listPath, spacePath } from "@/lib/links";
 import { askAboutDraft } from "@/lib/itemSuggest";
 import {
   MAX_REPEAT_EVERY,
@@ -344,20 +345,22 @@ function resolvePositionArg(
 
 // Items are stored without their (project-owned) prefix; attach the display
 // `ref` at the edge so agents can echo "ENG-42" back to the user — qualified
-// ("alice/ENG-42") when the prefix clashes on the viewer's board.
-function withItemRef(db: Db, userId: string, item: Item) {
+// ("alice/ENG-42") when the prefix clashes on the viewer's board — and the
+// `url` that opens it, which agents give the user rather than the bare ref.
+function withItemRef(db: Db, userId: string, item: Item, baseUrl: string) {
   const refPrefix = projectRefPrefixes(db, userId)[item.projectId];
   return {
     ...item,
     ref: refPrefix ? formatItemRef(refPrefix, item.number) : null,
+    url: baseUrl + itemPath(item.id),
   };
 }
 
-// Items with display refs, sub-items nested under their parent as `children`
-// (left off items that have none).
-function withRefs(prefix: string, list: Item[]) {
+// Items with display refs and urls, sub-items nested under their parent as
+// `children` (left off items that have none).
+function withRefs(prefix: string, list: Item[], baseUrl: string) {
   return nestItems(
-    list.map((i) => ({ ...i, ref: formatItemRef(prefix, i.number) })),
+    list.map((i) => ({ ...i, ref: formatItemRef(prefix, i.number), url: baseUrl + itemPath(i.id) })),
   ).map(({ children, ...it }) => (children.length ? { ...it, children } : it));
 }
 
@@ -398,13 +401,16 @@ export function registerTools(server: McpServer, ctx: McpContext) {
   // browser reports one).
   const json = (value: unknown) =>
     jsonFor(value, getTimeZone(getDb().db, userId) ?? "UTC");
+  // A list or Space with the `url` that opens it, for agents to give the user.
+  const withListUrl = <T extends { id: string }>(l: T) => ({ ...l, url: ctx.baseUrl + listPath(l.id) });
+  const withSpaceUrl = <T extends { id: string }>(sp: T) => ({ ...sp, url: ctx.baseUrl + spacePath(sp.id) });
 
   server.registerTool(
     "list_lists",
     {
       title: "List lists",
       description:
-        "List the user's lists in board order (left to right, per their own board). Returns id, name, status, summary, summaryUpdatedAt and more. " +
+        "List the user's lists in board order (left to right, per their own board). Returns id, name, status, summary, summaryUpdatedAt, url (the link that opens the list on the board) and more. " +
         "status is active (on the board) or archived (off the board and every other view, kept for reference in the Archived view). " +
         "Archived lists are left out unless include_archived is true. " +
         "spaceId is the Space the list is in (null for none); everyone in that Space can see it, and its admins and members can edit it. list_spaces gives each Space's name. " +
@@ -418,7 +424,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       return json(
         listProjects(db, userId)
           .filter((l) => include_archived || l.status !== "archived")
-          .map((l) => ({ ...l, access: access.get(l.id) ?? "view" })),
+          .map((l) => withListUrl({ ...l, access: access.get(l.id) ?? "view" })),
       );
     },
   );
@@ -444,8 +450,8 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const refPrefix =
         projectRefPrefixes(db, userId)[result.project.id] ?? result.project.prefix;
       return json({
-        list: result.project,
-        items: withRefs(refPrefix, result.items),
+        list: withListUrl(result.project),
+        items: withRefs(refPrefix, result.items, ctx.baseUrl),
       });
     },
   );
@@ -481,8 +487,8 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         })
           .filter(({ project }) => include_archived || project.status !== "archived")
           .map(({ project, items }) => ({
-            list: project,
-            items: withRefs(refs[project.id] ?? project.prefix, items),
+            list: withListUrl(project),
+            items: withRefs(refs[project.id] ?? project.prefix, items, ctx.baseUrl),
           })),
       );
     },
@@ -534,6 +540,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         items: keep.map((it) => ({
           ...it,
           ref: formatItemRef(refs[it.projectId] ?? "", it.number),
+          url: ctx.baseUrl + itemPath(it.id),
           listName: names.get(it.projectId) ?? null,
           ...(it.parentId ? { parentTitle: titles.get(it.parentId) } : {}),
         })),
@@ -616,8 +623,8 @@ export function registerTools(server: McpServer, ctx: McpContext) {
           if (keep.length === 0) return [];
           return [
             {
-              list: project,
-              items: withRefs(refs[project.id] ?? project.prefix, keep).map((it) =>
+              list: withListUrl(project),
+              items: withRefs(refs[project.id] ?? project.prefix, keep, ctx.baseUrl).map((it) =>
                 it.parentId
                   ? { ...it, parentTitle: parentTitle(it.parentId) }
                   : it,
@@ -652,20 +659,19 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const { db } = getDb();
       const chosen = icon !== undefined;
       const homepageUrl = homepage_url;
-      return json(
-        createProject(
-          db,
-          userId,
-          {
-            ...input,
-            homepageUrl,
-            icon: chosen ? icon : await autoNewListIcon(db, userId, { ...input, homepageUrl }),
-            iconChosen: chosen,
-            spaceId: space_id,
-          },
-          SOURCE,
-        ),
+      const created = createProject(
+        db,
+        userId,
+        {
+          ...input,
+          homepageUrl,
+          icon: chosen ? icon : await autoNewListIcon(db, userId, { ...input, homepageUrl }),
+          iconChosen: chosen,
+          spaceId: space_id,
+        },
+        SOURCE,
       );
+      return json(withListUrl(created));
     },
   );
 
@@ -711,11 +717,12 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         ),
         SOURCE,
       );
-      if (space_id === undefined) return json(updated);
+      if (space_id === undefined) return json(withListUrl(updated));
       setProjectSpace(db, userId, id, space_id, SOURCE);
       // An admin taking someone else's list out of the Space can lose it.
+      const moved = getProject(db, userId, id);
       return json(
-        getProject(db, userId, id) ?? {
+        (moved && withListUrl(moved)) ?? {
           id,
           note: "The list left its Space and went back to its owner, so the user no longer has access to it.",
         },
@@ -735,7 +742,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     async ({ id }) => {
       const { db } = getDb();
       if (!getProject(db, userId, id)) return notFound("list", id);
-      return json(updateProject(db, userId, id, { doneClearedAt: Date.now() }, SOURCE));
+      return json(withListUrl(updateProject(db, userId, id, { doneClearedAt: Date.now() }, SOURCE)));
     },
   );
 
@@ -753,7 +760,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     async ({ id, position }) => {
       const { db } = getDb();
       if (!getProject(db, userId, id)) return notFound("list", id);
-      return json(reorderProject(db, userId, id, position, SOURCE));
+      return json(withListUrl(reorderProject(db, userId, id, position, SOURCE)));
     },
   );
 
@@ -795,20 +802,19 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const { db } = getDb();
       const { item, error } = resolveItemArg(db, userId, id);
       if (error) return error;
-      const withRef = withItemRef(db, userId, item);
+      const withRef = withItemRef(db, userId, item, ctx.baseUrl);
       const prefix = projectRefPrefixes(db, userId)[item.projectId] ?? "";
       const children = listSubItems(db, userId, item.id);
       return json({
         ...withRef,
-        url: `${ctx.baseUrl}${itemPath(item.id)}`,
-        children: withRefs(prefix, children),
+        children: withRefs(prefix, children, ctx.baseUrl),
         agents: listOpenAgentSessions(db, userId, item.id),
         comments: listComments(db, userId, item.id),
         fromPhoto: photoOf(getItemSource(db, userId, item.id)),
         ...(item.smartRule !== null && { smart: getSmartDue(db, userId, item.id) }),
         ...(() => {
           const by = item.replacedById ? getItem(db, userId, item.replacedById) : undefined;
-          return by ? { replacedBy: withItemRef(db, userId, by).ref } : {};
+          return by ? { replacedBy: withItemRef(db, userId, by, ctx.baseUrl).ref } : {};
         })(),
       });
     },
@@ -946,7 +952,11 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       return json(
         listRecentComments(db, userId, { projectId: list_id, limit }).map((c) => ({
           ...c,
-          item: { ...c.item, ref: formatItemRef(refs[c.item.projectId] ?? "", c.item.number) },
+          item: {
+            ...c.item,
+            ref: formatItemRef(refs[c.item.projectId] ?? "", c.item.number),
+            url: ctx.baseUrl + itemPath(c.item.id),
+          },
         })),
       );
     },
@@ -1101,12 +1111,17 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         : { duplicateId: null };
       const duplicate = before.find((it) => it.id === duplicateId);
       return json({
-        created: { ...created, ref: formatItemRef(refPrefix, created.number) },
-        items: withRefs(refPrefix, listItems(db, userId, list_id)),
+        created: {
+          ...created,
+          ref: formatItemRef(refPrefix, created.number),
+          url: ctx.baseUrl + itemPath(created.id),
+        },
+        items: withRefs(refPrefix, listItems(db, userId, list_id), ctx.baseUrl),
         ...(duplicate && {
           possible_duplicate: {
             id: duplicate.id,
             ref: formatItemRef(refPrefix, duplicate.number),
+            url: ctx.baseUrl + itemPath(duplicate.id),
             title: duplicate.title,
           },
         }),
@@ -1361,8 +1376,12 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       );
       const refPrefix = projectRefPrefixes(db, userId)[updated.projectId];
       return json({
-        updated: { ...updated, ref: formatItemRef(refPrefix, updated.number) },
-        items: withRefs(refPrefix, listItems(db, userId, updated.projectId)),
+        updated: {
+          ...updated,
+          ref: formatItemRef(refPrefix, updated.number),
+          url: ctx.baseUrl + itemPath(updated.id),
+        },
+        items: withRefs(refPrefix, listItems(db, userId, updated.projectId), ctx.baseUrl),
       });
     },
   );
@@ -1371,7 +1390,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
   const smartResult = (id: string) => {
     const { db } = getDb();
     const it = getItem(db, userId, id);
-    return json({ item: it && withItemRef(db, userId, it), smart: getSmartDue(db, userId, id) });
+    return json({ item: it && withItemRef(db, userId, it, ctx.baseUrl), smart: getSmartDue(db, userId, id) });
   };
 
   server.registerTool(
@@ -1470,7 +1489,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const { item, error } = resolveItemArg(db, userId, id);
       if (error) return error;
       return json(
-        withItemRef(db, userId, completeItem(db, userId, item.id, SOURCE)),
+        withItemRef(db, userId, completeItem(db, userId, item.id, SOURCE), ctx.baseUrl),
       );
     },
   );
@@ -1502,7 +1521,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         replacedById = r.item.id;
       }
       return json(
-        withItemRef(db, userId, cancelItem(db, userId, item.id, { reason, replacedById }, SOURCE)),
+        withItemRef(db, userId, cancelItem(db, userId, item.id, { reason, replacedById }, SOURCE), ctx.baseUrl),
       );
     },
   );
@@ -1522,7 +1541,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const { item, error } = resolveItemArg(db, userId, id);
       if (error) return error;
       return json(
-        withItemRef(db, userId, uncompleteItem(db, userId, item.id, SOURCE)),
+        withItemRef(db, userId, uncompleteItem(db, userId, item.id, SOURCE), ctx.baseUrl),
       );
     },
   );
@@ -1556,6 +1575,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
           db,
           userId,
           reorderItem(db, userId, item.id, pos.position ?? "end", SOURCE),
+          ctx.baseUrl,
         ),
       );
     },
@@ -1591,7 +1611,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       }
       const changed = sortItems(db, userId, list_id, by, SOURCE, priority) !== null;
       const refPrefix = projectRefPrefixes(db, userId)[list_id] ?? project.prefix;
-      return json({ changed, items: withRefs(refPrefix, listItems(db, userId, list_id)) });
+      return json({ changed, items: withRefs(refPrefix, listItems(db, userId, list_id), ctx.baseUrl) });
     },
   );
 
@@ -1630,6 +1650,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
             db,
             userId,
             setItemParent(db, userId, item.id, parentId, SOURCE, pos.position),
+            ctx.baseUrl,
           ),
         );
       } catch (e) {
@@ -1658,7 +1679,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const { item, error } = resolveItemArg(db, userId, id);
       if (error) return error;
       try {
-        return json(withItemRef(db, userId, addParentItem(db, userId, item.id, title, SOURCE)));
+        return json(withItemRef(db, userId, addParentItem(db, userId, item.id, title, SOURCE), ctx.baseUrl));
       } catch (e) {
         return errorText(`${(e as Error).message} — no change was made.`);
       }
@@ -1716,7 +1737,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
           SOURCE,
         );
         // The token is spent: the move changed what it named.
-        return json({ moved: true, ...plan, token: undefined, item: withItemRef(db, userId, moved) });
+        return json({ moved: true, ...plan, token: undefined, item: withItemRef(db, userId, moved, ctx.baseUrl) });
       } catch (e) {
         return errorText(`${(e as Error).message} — no change was made.`);
       }
@@ -1735,7 +1756,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const { db } = getDb();
       const { item, error } = resolveItemArg(db, userId, id);
       if (error) return error;
-      const { ref } = withItemRef(db, userId, item);
+      const { ref } = withItemRef(db, userId, item, ctx.baseUrl);
       deleteItem(db, userId, item.id, SOURCE);
       return json({ ok: true, ref });
     },
@@ -1825,7 +1846,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const items = listItemsForPr(db, userId, prUrl)
         .map((link) => getItem(db, userId, link.itemId))
         .filter((item): item is Item => item !== undefined)
-        .map((item) => withItemRef(db, userId, item));
+        .map((item) => withItemRef(db, userId, item, ctx.baseUrl));
       return json(items);
     },
   );
@@ -1874,6 +1895,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "Calling it again on the same item resumes your session (and updates thread_url). Refused for a completed item. " +
         "Returns the session plus `branch` and `pr_title`: name your git branch `branch` and title your pull request `pr_title` " +
         "(the item's ref in square brackets at the end), then link the PR with link_item_to_pr. " +
+        "It also returns the item's `url`: link it in the pull request description. " +
         "One pull request covers one item: for work that needs several PRs, give the item a sub-item per PR and start work on each sub-item, not the parent. " +
         "While working, call report_work at milestones. Your session lasts until the PR merges (completing the item ends it) or closes, unless another PR for the item is still open; call finish_work only when the work ends without merging. " +
         "item_id accepts the item's short ref (e.g. \"ENG-42\") or its internal id.",
@@ -1888,10 +1910,11 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         // The ref as the user's board shows it: owner-qualified (alice/ENG-42)
         // when the prefix clashes there, like every other tool's `ref`. The
         // branch, stored on the session, always uses the bare ref.
-        const { ref } = withItemRef(db, userId, item);
+        const { ref, url } = withItemRef(db, userId, item, ctx.baseUrl);
         return json({
           session,
           ref,
+          url,
           branch: session.branch,
           pr_title: workPrTitle(ref ?? "", item.title),
         });
@@ -2163,6 +2186,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         items: found.items.map((it) => ({
           ...it,
           ref: formatItemRef(refs[it.projectId] ?? "", it.number),
+          url: ctx.baseUrl + itemPath(it.id),
           listName: names.get(it.projectId) ?? null,
         })),
       });
@@ -2303,6 +2327,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     const shape = (it: LabelUsage["active"][number]) => ({
       id: it.id,
       ref: formatItemRef(prefix, it.number),
+      url: ctx.baseUrl + itemPath(it.id),
       title: it.title,
     });
     return { active: u.active.map(shape), done: u.done.map(shape) };
@@ -2917,13 +2942,13 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       title: "List Spaces",
       description:
         "List the Spaces the user has joined, in the order their board shows them. A Space is a group of people who share every list in it. " +
-        "Each has id, name, icon, color (null is grey) and the user's role: admin (manages its people and the Space itself), member (edits its lists), commenter (sees its lists and comments) or viewer (sees its lists only). " +
+        "Each has id, name, icon, color (null is grey), url (the link that opens its card in Spaces settings) and the user's role: admin (manages its people and the Space itself), member (edits its lists), commenter (sees its lists and comments) or viewer (sees its lists only). " +
         "A list's spaceId (list_lists) says which Space it's in. Pending Space invites are in list_pending_invites.",
       inputSchema: {},
     },
     async () => {
       const { db } = getDb();
-      return json(listSpaces(db, userId));
+      return json(listSpaces(db, userId).map(withSpaceUrl));
     },
   );
 
@@ -2943,7 +2968,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     },
     async ({ name, icon, color }) => {
       const { db } = getDb();
-      return json(createSpace(db, userId, { name, icon, color }, SOURCE));
+      return json(withSpaceUrl(createSpace(db, userId, { name, icon, color }, SOURCE)));
     },
   );
 
@@ -2965,7 +2990,8 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const { db } = getDb();
       if (!isJoined(db, space_id)) return notFound("space", space_id);
       updateSpace(db, userId, space_id, { name, icon, color }, SOURCE);
-      return json(listSpaces(db, userId).find((s) => s.id === space_id));
+      const updated = listSpaces(db, userId).find((s) => s.id === space_id);
+      return json(updated && withSpaceUrl(updated));
     },
   );
 

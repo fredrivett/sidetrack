@@ -56,17 +56,6 @@ export function formatItemRef(prefix: string, number: number): string {
 }
 
 /**
- * The path of the link to an item, e.g. "/item/V1StGXR8_Z5jdHi6B-myT". It
- * names the item by id, not ref: a ref is read against the recipient's own
- * lists, where `SID-3` can be a different item (or ambiguous), while an id
- * means the same item to everyone and survives a move to another list. The
- * /item page also takes a typed ref, `/item/SID-42` or `/item/alice/SID-42`.
- */
-export function itemPath(id: string): string {
-  return `/item/${encodeURIComponent(id)}`;
-}
-
-/**
  * The git branch an agent works on an item in: the lowercased bare ref, then
  * the title as a slug, e.g. `sdt-42-show-agent-work-sessions`. The ref leads
  * so the branch reads back to its item, unpadded like the ref everywhere else.

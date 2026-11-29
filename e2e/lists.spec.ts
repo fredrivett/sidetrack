@@ -1,3 +1,5 @@
+import { getDb } from "@/core/db";
+import { updateProject } from "@/core/projects";
 import { expect, test } from "./fixtures";
 
 test("creates a list", async ({ page, user }) => {
@@ -212,6 +214,36 @@ test("drags a list along its tray, and into a Space once confirmed", async ({ pa
   await page.reload();
   await expectLists("Work", ["Garden"]);
   await expectLists("Personal", ["Home"]);
+});
+
+test("copies a list's link and a Space's, and they open them", async ({ page, user, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  user.addList("Home");
+  user.addSpace("Work", [user.addList("Garden").id]);
+  await page.goto("/board");
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+
+  await page.getByRole("button", { name: "List options" }).first().click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  await expect(page.getByRole("menuitem", { name: "Copied" })).toBeVisible();
+  expect(await copied()).toMatch(/\/board\?p=[\w-]+$/);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Work options" }).click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  const spaceLink = await copied();
+  expect(spaceLink).toMatch(/\/settings\/spaces#space-[\w-]+$/);
+  // The Space's link opens its card in settings.
+  await page.goto(spaceLink);
+  await expect(page.locator(`[id="${new URL(spaceLink).hash.slice(1)}"]`)).toBeVisible();
+});
+
+test("a link to an archived list opens the Archived view", async ({ page, user }) => {
+  const home = user.addList("Home");
+  updateProject(getDb().db, user.id, home.id, { status: "archived" }, "web");
+  await page.goto(`/board?p=${home.id}`);
+  await expect(page).toHaveURL(/\/archived$/);
+  await expect(page.getByText("Home")).toBeVisible();
 });
 
 test.describe("on a phone", () => {

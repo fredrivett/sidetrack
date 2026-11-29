@@ -61,6 +61,7 @@ import { NewParentDialog } from "./NewParentDialog";
 import { Kbd } from "@/components/ui/kbd";
 import { toggleAssignee } from "@/lib/assignees";
 import { formatItemRef } from "@/lib/itemRef";
+import { itemPath } from "@/lib/links";
 import { sameContent } from "@/lib/same-content";
 import { repeatOf } from "@/lib/repeat";
 import { AssigneeOptions } from "./AssigneeOptions";
@@ -83,7 +84,8 @@ import {
 } from "./useItemShortcuts";
 import { useOptimisticAssignees } from "./use-optimistic-assignees";
 import { useItemChanges } from "./use-optimistic-items";
-import { useCopyItemLink, useCopyItemRef } from "./useCopyItemRef";
+import { useCopyItemRef } from "./useCopyItemRef";
+import { useCopyLink } from "./useCopyLink";
 import { useFollows } from "./follows";
 import { agentLabel, AvatarStack, assigneeNames } from "./UserAvatar";
 import { useAgentAssignment, useItemAgentSessions } from "./agent-sessions";
@@ -255,7 +257,7 @@ function ItemRowView({
     deferToDialog: true,
     toast: true,
   });
-  const { copied: linkCopied, copy: copyLink } = useCopyItemLink(item.id);
+  const { copied: linkCopied, copy: copyLink } = useCopyLink(itemPath(item.id));
 
   function toggle() {
     changes.setCompleted(item, !completed);
