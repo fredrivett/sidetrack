@@ -485,6 +485,16 @@ export const AGENDA_SECTIONS = [
 export type AgendaSection = (typeof AGENDA_SECTIONS)[number];
 
 /**
+ * The Agenda's sections in the order it shows them on `today`. At the
+ * weekend This week is This weekend, already under way, so it comes before
+ * Tomorrow. Before today is known, the weekday order.
+ */
+export function agendaSections(today: string | null | undefined): readonly AgendaSection[] {
+  if (!today || weekday(today) % 6 !== 0) return AGENDA_SECTIONS;
+  return ["Overdue", "Today", "This week", "Tomorrow", "Next week", "Later", "No date"];
+}
+
+/**
  * Which section of the Agenda view an item shows in on `today`, or null when
  * it's off it. Every open item is on it, and so is one finished today, crossed
  * out in place. A dated item goes under Overdue once its last day has passed;

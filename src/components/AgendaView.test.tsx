@@ -151,7 +151,8 @@ describe("AgendaView", () => {
 
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.replace(/\d+$/, "")),
-    ).toEqual(["Overdue", "Today", "Tomorrow", "This weekend", "Next week", "Later", "No date"]);
+      // It's Saturday: the weekend, under way, comes before Tomorrow.
+    ).toEqual(["Overdue", "Today", "This weekend", "Tomorrow", "Next week", "Later", "No date"]);
     const rows: Array<[RegExp, string[]]> = [
       [/^Overdue/, ["Call the bank"]],
       [/^Today/, ["Bins"]],
