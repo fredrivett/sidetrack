@@ -10,7 +10,7 @@ import { getDb } from "@/core/db";
 import { auditLog, meta, projects } from "@/core/schema";
 import { acceptInvitation, findInvitation } from "@/core/invitations";
 import { getUserNumber } from "@/core/users";
-import { notifySignup, sendPasswordResetEmail } from "@/lib/email";
+import { notifySignup, notifyWelcome, sendPasswordResetEmail } from "@/lib/email";
 import { SIGNUP_LOCK_KEY } from "./signup";
 import { getEnv } from "@/lib/env";
 import { normalizeWebUrl } from "@/lib/url";
@@ -298,6 +298,15 @@ export const auth = betterAuth({
             // Set by the users_number trigger in the insert (migration 0051).
             userNumber: getUserNumber(db, user.id) ?? userCount(),
             invitedBy,
+          });
+          // Not awaited either. Server-side sign-ups (seed, tests) have no
+          // request, so they fall back to the configured URL.
+          void notifyWelcome({
+            to: user.email,
+            name: user.name,
+            baseUrl:
+              env.BETTER_AUTH_URL?.replace(/\/$/, "") ??
+              (ctx?.request ? new URL(ctx.request.url).origin : ""),
           });
         },
       },

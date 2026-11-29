@@ -2157,11 +2157,13 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       description:
         "Set how much the user hears about a scope, as in Settings → Notifications. scope is \"all\" (everything), " +
         "\"space:<space id>\" or \"list:<list id>\" for one they're in (the most specific one set wins), " +
-        "\"reminders\" for due reminders, or \"agents\" for what isn't a person's doing (other people's agents, GitHub, Sidetrack itself). " +
+        "\"reminders\" for due reminders, \"agents\" for what isn't a person's doing (other people's agents, GitHub, Sidetrack itself), " +
+        "or \"email\" for the email sent when someone mentions them in a comment. " +
         "level is all (push everything), default (push what's aimed at them or what they follow; the rest goes to the inbox only) " +
         "or mine (only what's aimed at them); null goes back to what the scope inherits. " +
         "For reminders, all pushes them, default keeps them to the inbox and mine turns them off; " +
-        "for agents, all hears them like people's changes, default keeps them to the inbox and mine keeps only what's aimed at the user. " +
+        "for agents, all hears them like people's changes, default keeps them to the inbox and mine keeps only what's aimed at the user; " +
+        "for email, all sends mention emails and mine turns them off (default isn't allowed). " +
         "Change it only when the user asks, and tell them what they'll now hear. Returns { levels }, every scope they've set.",
       inputSchema: {
         scope: z.string().min(1),

@@ -10,13 +10,19 @@ const mail = vi.hoisted(() => {
   process.env.ALLOW_SIGNUP = "true";
   process.env.BETTER_AUTH_SECRET = "test-secret-for-the-better-auth-suite-0123456789";
   process.env.BETTER_AUTH_URL = "http://localhost:3000";
-  return { resetUrls: [] as string[] };
+  return {
+    resetUrls: [] as string[],
+    welcomes: [] as string[],
+  };
 });
 vi.mock("@/lib/email", () => ({
   sendPasswordResetEmail: async ({ url }: { url: string }) => {
     mail.resetUrls.push(url);
   },
   notifySignup: async () => {},
+  notifyWelcome: async (sent: { to: string }) => {
+    mail.welcomes.push(sent.to);
+  },
 }));
 
 import { describeEvent, namesFor, plainText } from "@/core/describe";
@@ -301,5 +307,12 @@ describe("two-factor sign-in", () => {
       ),
     ).toBe(0);
     expect((await passwordStep("carol", password)).asked).toBe(false);
+  });
+});
+
+describe("the welcome email", () => {
+  it("is sent to each new account", async () => {
+    await signUp("ada");
+    expect(mail.welcomes).toContain("ada@example.com");
   });
 });

@@ -302,12 +302,14 @@ function mentionMessage({
   itemTitle,
   body,
   url,
+  settingsUrl,
 }: MentionEmail): { subject: string; text: string } {
   return {
     subject: `${authorName} mentioned you on ${itemRef}: ${itemTitle}`,
     text:
       `${authorName} mentioned you in a comment on ${itemRef} "${itemTitle}":` +
-      `\n\n${body}\n\nOpen Sidetrack to reply: ${url}`,
+      `\n\n${body}\n\nReply here: ${url}` +
+      `\n\nYou can turn off emails like this one in your notification settings: ${settingsUrl}`,
   };
 }
 
@@ -318,7 +320,10 @@ export interface MentionEmail {
   itemRef: string;
   itemTitle: string;
   body: string;
+  /** The item, which opens on the Brief. */
   url: string;
+  /** Notification settings, where mention emails can be turned off. */
+  settingsUrl: string;
 }
 
 /** Pure-dependency core for the mention email; app code uses `notifyMentions`. */
@@ -345,17 +350,110 @@ export async function deliverMentionEmail(
  * and swallowed. The web action and the MCP tool both call this.
  */
 export async function notifyMentions(
-  notice: Omit<MentionEmail, "to" | "url"> & { to: { email: string }[] },
-  url: string,
+  { itemId, ...notice }: Omit<MentionEmail, "to" | "url" | "settingsUrl"> & {
+    itemId: string;
+    to: { email: string }[];
+  },
+  baseUrl: string,
 ): Promise<void> {
   const deps = liveDeps();
+  const url = `${baseUrl}/brief?item=${encodeURIComponent(itemId)}`;
+  const settingsUrl = `${baseUrl}/settings/notifications`;
   await Promise.all(
     notice.to.map(({ email }) =>
-      deliverMentionEmail({ ...notice, to: email, url }, deps).catch((err) => {
+      deliverMentionEmail({ ...notice, to: email, url, settingsUrl }, deps).catch((err) => {
         console.error("[mention] email send failed:", err);
       }),
     ),
   );
+}
+
+/** The welcome sent at signup. */
+export interface WelcomeEmail {
+  to: string;
+  name: string;
+  /** The instance's base URL, for the Brief. */
+  baseUrl: string;
+  /** Who replies reach (SIGNUP_NOTIFY_EMAIL); without one, it doesn't ask for them. */
+  replyTo?: string;
+  /**
+   * Fred's own letter, sent only by sidetrack.it (isFredsInstance). A copy
+   * someone runs themselves sends the plain welcome: the letter is his.
+   */
+  personal?: boolean;
+}
+
+/** Whether this is Fred's own instance, sidetrack.it, judged by its base URL. */
+export function isFredsInstance(baseUrl: string | undefined): boolean {
+  try {
+    return new URL(baseUrl ?? "").hostname === "sidetrack.it";
+  } catch {
+    return false;
+  }
+}
+
+// Single source of truth for the welcome email's copy.
+function welcomeMessage({ name, baseUrl, replyTo, personal }: Omit<WelcomeEmail, "to">): {
+  subject: string;
+  text: string;
+} {
+  const first = name.trim().split(/\s+/)[0];
+  if (personal) {
+    return {
+      subject: "Welcome to Sidetrack",
+      text:
+        `Hey ${first},\n\nFred here. Thanks so much for signing up!` +
+        "\n\nI built Sidetrack as a way to manage all the different things I want to get done, " +
+        "in a way that my wife, our agents and I can all work on." +
+        "\n\nIt's a little passion project. It might work for you or it might not, but either way " +
+        "I'd love to hear your raw, constructive feedback." +
+        "\n\nIf you ever have any issues, just reply to this email, or hit the feedback icon in the app " +
+        "(it creates an item in my Sidetrack Feedback list)." +
+        "\n\nTo a productive, calmer future!\nFred",
+    };
+  }
+  return {
+    subject: "Welcome to Sidetrack",
+    text:
+      `Hi ${first},\n\nThanks for signing up. Your Brief is where each day starts: ` +
+      `what's due, what's next, and a step to get going. It's here: ${baseUrl}/brief` +
+      "\n\nOne tip: add Sidetrack to your phone's Home Screen, so it's a tap away and can " +
+      "nudge you when something's due. In Safari, tap Share, then Add to Home Screen. " +
+      "In Chrome, tap ⋮, then Add to Home screen." +
+      (replyTo ? "\n\nIf anything's confusing or broken, just reply to this email." : ""),
+  };
+}
+
+/** Pure-dependency core for the welcome email; app code uses `notifyWelcome`. */
+export async function deliverWelcomeEmail({ to, ...welcome }: WelcomeEmail, deps: EmailDeps): Promise<void> {
+  const { subject, text } = welcomeMessage(welcome);
+  await deliverEmail(
+    {
+      to,
+      subject,
+      text,
+      ...(welcome.replyTo && { replyTo: welcome.replyTo }),
+      logLine: `[email] no SMTP_URL or RESEND_API_KEY set — welcome for ${to}`,
+      errorLabel: "welcome email",
+    },
+    deps,
+  );
+}
+
+/**
+ * Welcomes a new account, best-effort like `notifySignup`: the account
+ * already exists, so a failed send is logged and swallowed.
+ */
+export async function notifyWelcome(opts: { to: string; name: string; baseUrl: string }): Promise<void> {
+  const env = getEnv();
+  try {
+    await deliverWelcomeEmail(
+      { ...opts, replyTo: env.SIGNUP_NOTIFY_EMAIL, personal: isFredsInstance(env.BETTER_AUTH_URL) },
+      liveDeps(),
+    );
+  } catch (err) {
+    console.error("[email] welcome email failed:", err);
+  }
 }
 
 /** A new account, for the operator's signup notice. */

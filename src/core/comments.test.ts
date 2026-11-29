@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { setNotificationLevel } from "./notifications";
 import { describe, expect, it, vi } from "vitest";
 import { listAudit } from "./audit";
 import {
@@ -184,6 +185,20 @@ describe("comments", () => {
     });
     expect(notice?.to.map((t) => t.userId)).toEqual([alice]);
     expect(mentionNotice(db, bob, comment)).toBeNull();
+  });
+
+  it("doesn't email someone who turned mention emails off", () => {
+    const { db, owner, alice, projectId, itemId } = seed();
+    inviteMember(db, owner, projectId, "alice", "web");
+    acceptInvite(db, alice, projectId, "web");
+    const comment = addComment(db, owner, itemId, "@alice can you check?", "web");
+    expect(mentionNotice(db, owner, comment)).toMatchObject({ itemId, to: [{ userId: alice }] });
+    setNotificationLevel(db, alice, "email", "mine");
+    expect(mentionNotice(db, owner, comment)).toBeNull();
+    setNotificationLevel(db, alice, "email", "all");
+    expect(mentionNotice(db, owner, comment)?.to.map((t) => t.userId)).toEqual([alice]);
+    // On or off: there's no inbox for email.
+    expect(() => setNotificationLevel(db, alice, "email", "default")).toThrow();
   });
 
   it("tells an edit's newly mentioned people only, and the user when an agent asks", () => {

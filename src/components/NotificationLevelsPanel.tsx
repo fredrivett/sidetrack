@@ -34,10 +34,17 @@ const AGENTS: Array<{ level: NotificationLevel; label: string; hint: string }> =
   { level: "mine", label: "Only for me", hint: "Only when they assign or mention you." },
 ];
 
+// Mention emails are on or off, stored as levels for the "email" scope.
+const EMAIL: Array<{ level: NotificationLevel; label: string; hint: string }> = [
+  { level: "all", label: "Email me", hint: "An email when someone mentions you in a comment." },
+  { level: "mine", label: "Off", hint: "No emails when you're mentioned. You're still notified here." },
+];
+
 export function NotificationLevelsPanel({
   level,
   reminders,
   agents,
+  email,
   overrides,
 }: {
   /** Their level for everything. */
@@ -46,6 +53,8 @@ export function NotificationLevelsPanel({
   reminders: NotificationLevel;
   /** How they hear what other people's agents, GitHub and Sidetrack do. */
   agents: NotificationLevel;
+  /** Whether they're emailed when mentioned: "all" or "mine" (off). */
+  email: NotificationLevel;
   /** Spaces and lists with a level of their own. */
   overrides: Array<{ scope: string; name: string; kind: "Space" | "List"; level: NotificationLevel }>;
 }) {
@@ -86,6 +95,7 @@ export function NotificationLevelsPanel({
         "Other people's agents, GitHub and Sidetrack itself. Your own agents notify you only when they finish or something's for you.",
     },
     { scope: "reminders", title: "Due reminders", value: reminders, options: REMINDERS },
+    { scope: "email", title: "Mention emails", value: email, options: EMAIL },
   ];
 
   return (

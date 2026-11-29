@@ -38,6 +38,7 @@ export default async function NotificationsPage() {
         level={levels.all ?? "default"}
         reminders={levels.reminders ?? "all"}
         agents={levels.agents ?? "default"}
+        email={levels.email ?? "all"}
         overrides={overrides}
       />
     </>

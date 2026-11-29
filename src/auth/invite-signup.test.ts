@@ -13,6 +13,7 @@ const notifySignup = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@/lib/email", () => ({
   sendPasswordResetEmail: async () => {},
   notifySignup,
+  notifyWelcome: async () => {},
 }));
 
 import { listDayShares } from "@/core/dayShares";
