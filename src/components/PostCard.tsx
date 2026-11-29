@@ -1,10 +1,11 @@
 "use client";
 
-import { CheckCheck, Megaphone, X } from "lucide-react";
+import { BookOpen, CheckCheck, Megaphone, X } from "lucide-react";
 import Link from "next/link";
 import { createContext, use, useOptimistic, useTransition } from "react";
 import { markPostsSeenAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -124,8 +125,10 @@ export function PostStack({ className }: { className?: string }) {
           }}
         />
       ))}
-      <article
-        key={front.slug}
+      {/* Right-click offers what its buttons do. */}
+      <ContextMenu key={front.slug}>
+      <ContextMenuTrigger
+        render={<article />}
         className="relative z-10 flex flex-col gap-2 rounded-xl border border-border bg-background p-4 shadow-sm"
       >
         {front.image && <PostDrawing image={front.image} className="mx-auto w-40" />}
@@ -147,7 +150,18 @@ export function PostStack({ className }: { className?: string }) {
         >
           <X />
         </Button>
-      </article>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-40">
+        <ContextMenuItem onClick={() => read(front.slug)}>
+          <BookOpen />
+          Read
+        </ContextMenuItem>
+        <ContextMenuItem onClick={() => dismiss(front.slug)}>
+          <X />
+          Dismiss
+        </ContextMenuItem>
+      </ContextMenuContent>
+      </ContextMenu>
     </section>
   );
 }

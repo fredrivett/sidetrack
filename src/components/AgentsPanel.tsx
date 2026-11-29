@@ -14,7 +14,7 @@ import {
   setAgentUrlAction,
 } from "@/app/actions";
 import { Button } from "@/components/ui/button";
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
   DropdownMenu,
@@ -354,9 +354,14 @@ function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }
             <p className="text-xs text-muted-foreground">On no lists yet: it can&apos;t see anything.</p>
           ) : (
             <ul className="flex flex-wrap gap-1.5">
-              {agent.lists.map((l) => (
-                <li
-                  key={l.projectId}
+              {agent.lists.map((l) => {
+                const takeOff = () => hold(() => removeMemberAction(l.projectId, agent.id), "Couldn't take it off the list.");
+                const takeOffLabel = l.status === "pending" ? `Withdraw request to join ${l.name}` : `Take ${agent.name} off ${l.name}`;
+                return (
+                // Its own right-click menu, over the agent's.
+                <ContextMenu key={l.projectId} onOpenChange={(open, details) => open && pending && details.cancel()}>
+                <ContextMenuTrigger
+                  render={<li />}
                   className="flex items-center gap-1 rounded-full border border-border py-0.5 pr-1 pl-2.5 text-xs"
                 >
                   <span>{l.name}</span>
@@ -365,15 +370,23 @@ function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }
                   </span>
                   <button
                     type="button"
-                    aria-label={l.status === "pending" ? `Withdraw request to join ${l.name}` : `Take ${agent.name} off ${l.name}`}
+                    aria-label={takeOffLabel}
                     aria-disabled={pending || undefined}
                     className="rounded-full p-0.5 hover:bg-accent aria-disabled:opacity-50"
-                    onClick={() => hold(() => removeMemberAction(l.projectId, agent.id), "Couldn't take it off the list.")}
+                    onClick={takeOff}
                   >
                     <X className="size-3" />
                   </button>
-                </li>
-              ))}
+                </ContextMenuTrigger>
+                <ContextMenuContent>
+                  <ContextMenuItem variant="destructive" onClick={takeOff}>
+                    <X />
+                    {takeOffLabel}
+                  </ContextMenuItem>
+                </ContextMenuContent>
+                </ContextMenu>
+                );
+              })}
             </ul>
           )}
           {joinable.length > 0 && (

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 import type { RowDrag } from "./ItemRow";
 
@@ -6,7 +7,8 @@ import type { RowDrag } from "./ItemRow";
  * One line of a checklist: its checkbox, then its title and badges as a
  * button that opens it, then what's at the end (people, remove). The item
  * dialog's checklist and New item's draft one both use it, so a line looks
- * and hovers the same before and after the item is added.
+ * and hovers the same before and after the item is added. `menu` is what
+ * right-clicking the line offers; the line has no ⋯ of its own.
  */
 export function ChecklistLine({
   checkbox,
@@ -20,6 +22,7 @@ export function ChecklistLine({
   drag,
   lifted = false,
   itemRef,
+  menu,
 }: {
   checkbox: ReactNode;
   title: string;
@@ -35,8 +38,10 @@ export function ChecklistLine({
   /** The copy following the pointer while it's dragged. */
   lifted?: boolean;
   itemRef?: string;
+  /** Its right-click menu's items, mounted only while it's open. */
+  menu?: ReactNode;
 }) {
-  return (
+  const line = (
     <div
       {...drag?.attributes}
       {...drag?.listeners}
@@ -69,5 +74,12 @@ export function ChecklistLine({
       </button>
       {end}
     </div>
+  );
+  if (!menu) return line;
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger render={line} />
+      <ContextMenuContent className="w-52">{menu}</ContextMenuContent>
+    </ContextMenu>
   );
 }

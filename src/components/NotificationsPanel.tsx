@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BellOff, Send } from "lucide-react";
+import { Bell, BellOff, Send, Trash2 } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import {
   sendTestPushAction,
 } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { PushDevice } from "@/core/push";
 import { isInstalled, isIos } from "@/lib/device";
 import { formatRelative } from "@/lib/time";
@@ -237,7 +238,9 @@ export function NotificationsPanel({
           <h3 className="text-xs font-medium text-muted-foreground">Devices</h3>
           <ul className="divide-y divide-border rounded-md border border-border">
             {devices.map((device) => (
-              <li key={device.endpoint} className="flex items-center gap-3 px-3 py-2">
+              // Right-click removes it too.
+              <ContextMenu key={device.endpoint}>
+              <ContextMenuTrigger render={<li />} className="flex items-center gap-3 px-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">
                     {device.deviceLabel}
@@ -258,7 +261,14 @@ export function NotificationsPanel({
                 >
                   Remove
                 </Button>
-              </li>
+              </ContextMenuTrigger>
+              <ContextMenuContent className="w-44">
+                <ContextMenuItem variant="destructive" onClick={() => remove(device.endpoint)}>
+                  <Trash2 />
+                  Remove device
+                </ContextMenuItem>
+              </ContextMenuContent>
+              </ContextMenu>
             ))}
           </ul>
         </div>

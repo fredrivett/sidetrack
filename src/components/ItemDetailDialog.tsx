@@ -67,7 +67,15 @@ import {
   ResponsiveDialogViews,
   pinnedHeader,
 } from "@/components/ui/responsive-dialog";
+import {
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+} from "@/components/ui/context-menu";
 import { AssigneeOptions } from "./AssigneeOptions";
+import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 import { AuditEntryRow } from "./AuditDialog";
 import { PrLink } from "./PrLink";
 import { SourcePhoto } from "./SourcePhoto";
@@ -298,6 +306,90 @@ function ThreadLink({ url, children }: { url: string; children: React.ReactNode 
 }
 
 /**
+ * A sub-item's right-click menu, the way its card's is on the board (it has
+ * no ⋯): open it, copy its ID or link, and for those who can change the
+ * list, assign it, take it out of its parent, or delete it, asking first.
+ * Mounted only while open, so a Delete armed last time starts unarmed.
+ */
+function StepMenu({
+  child,
+  itemRef,
+  parentTitle,
+  assignees,
+  assigneeIds,
+  viewerId,
+  readOnly,
+  onOpen,
+  onAssign,
+}: {
+  child: Item;
+  itemRef: string;
+  parentTitle: string;
+  assignees: AssigneeView[];
+  assigneeIds: string[];
+  viewerId: string;
+  readOnly: boolean;
+  onOpen: () => void;
+  onAssign: (assigneeIds: string[]) => void;
+}) {
+  const changes = useItemChanges();
+  const { copied, copy } = useCopyItemRef(itemRef, { active: false });
+  const { copied: linkCopied, copy: copyLink } = useCopyLink(itemPath(child.id));
+  const tap = useTapToConfirm();
+  return (
+    <>
+      <ContextMenuItem onClick={onOpen}>
+        <Eye />
+        View item
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      {/* The copies stay open, so they can say Copied. */}
+      <ContextMenuItem closeOnClick={false} onClick={() => void copy()}>
+        {copied ? <Check /> : <Copy />}
+        {copied ? "Copied" : "Copy ID"}
+      </ContextMenuItem>
+      <ContextMenuItem closeOnClick={false} onClick={() => void copyLink()}>
+        {linkCopied ? <Check /> : <Link2 />}
+        {linkCopied ? "Copied" : "Copy link"}
+      </ContextMenuItem>
+      {!readOnly && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>
+              <UserRound />
+              {assigneeIds.length ? "Assignees" : "Assign to"}
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent data-assignee-picker className="w-52">
+              <AssigneeOptions
+                selected={assigneeIds}
+                assignees={assignees}
+                viewerId={viewerId}
+                onChange={onAssign}
+              />
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+          <ContextMenuItem onClick={() => changes.setParent(child, null)}>
+            <IndentDecrease />
+            <span className="truncate">Move out of “{parentTitle}”</span>
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            variant="destructive"
+            closeOnClick={tap.isArmed()}
+            onClick={() => tap.confirm(() => changes.deleteItem(child))}
+            className={tap.isArmed() ? ARMED_MENU_ITEM : undefined}
+          >
+            <Trash2 />
+            {tap.isArmed() ? "Confirm delete?" : "Delete item"}
+          </ContextMenuItem>
+        </>
+      )}
+    </>
+  );
+}
+
+/**
  * A task's sub-items, each ticked off in place, with an input that stays
  * focused after Enter so a whole checklist goes in one line after another.
  */
@@ -418,6 +510,21 @@ function Checklist({
         done={done}
         autoFocus={!lifted && child.id === focusId}
         onOpen={() => onOpenItem(child)}
+        menu={
+          !lifted && (
+            <StepMenu
+              child={child}
+              itemRef={formatItemRef(prefix, child.number)}
+              parentTitle={parent.title}
+              assignees={assignees}
+              assigneeIds={childAssigneeIds}
+              viewerId={viewerId}
+              readOnly={readOnly}
+              onOpen={() => onOpenItem(child)}
+              onAssign={(ids) => onAssign(child.id, ids)}
+            />
+          )
+        }
         checkbox={
           <Checkbox
             checked={done}

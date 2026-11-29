@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
-import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
+import { ARMED_BUTTON, ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 import { createApiKeyAction, revokeApiKeyAction } from "@/app/actions";
 import { RelativeTime } from "./RelativeTime";
 
@@ -128,8 +129,16 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
         ) : (
           <ul className="divide-y divide-border rounded-lg border">
             {initial.map((k) => (
-              <li
+              // Right-click revokes too, asking first as the button does.
+              <ContextMenu
                 key={k.id}
+                onOpenChange={(open, details) => {
+                  if (open && pending) return details.cancel();
+                  if (!open) tap.reset();
+                }}
+              >
+              <ContextMenuTrigger
+                render={<li />}
                 className="flex items-start justify-between gap-3 p-3"
               >
                 <div className="min-w-0 flex-1">
@@ -148,7 +157,19 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
                 >
                   {tap.isArmed(k.id) ? "Confirm?" : "Revoke"}
                 </Button>
-              </li>
+              </ContextMenuTrigger>
+              <ContextMenuContent className="w-44">
+                <ContextMenuItem
+                  variant="destructive"
+                  closeOnClick={tap.isArmed(k.id)}
+                  onClick={() => tap.confirm(() => onRevoke(k.id), k.id)}
+                  className={tap.isArmed(k.id) ? ARMED_MENU_ITEM : undefined}
+                >
+                  <Trash2 />
+                  {tap.isArmed(k.id) ? "Confirm revoke?" : "Revoke key"}
+                </ContextMenuItem>
+              </ContextMenuContent>
+              </ContextMenu>
             ))}
           </ul>
         )}
