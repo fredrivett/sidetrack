@@ -76,8 +76,18 @@ export function listItems(
   projectId: string,
   opts: { includeCompleted?: boolean; completedSince?: number } = {},
 ): Item[] {
+  return listItemsByList(db, userId, [projectId], opts).get(projectId) ?? [];
+}
+
+/** listItems for each of `projectIds`, in one read: the board's. */
+export function listItemsByList(
+  db: Db,
+  userId: string,
+  projectIds: string[],
+  opts: { includeCompleted?: boolean; completedSince?: number } = {},
+): Map<string, Item[]> {
   const baseConds = [
-    eq(items.projectId, projectId),
+    inArray(items.projectId, projectIds),
     hasItemAccess(userId),
   ];
   if (!opts.includeCompleted) baseConds.push(isNull(items.completedAt));
@@ -87,14 +97,17 @@ export function listItems(
       sql`exists (select 1 from items g where (g.id = ${group} or g.parent_id = ${group}) and (g.completed_at is null or g.completed_at >= ${opts.completedSince}))`,
     );
   }
-  return db
+  const byList = new Map(projectIds.map((id) => [id, [] as Item[]]));
+  for (const row of db
     .select({ items })
     .from(items)
     .innerJoin(projects, eq(projects.id, items.projectId))
     .where(and(...baseConds))
     .orderBy(asc(items.position), asc(items.id))
-    .all()
-    .map((row) => row.items);
+    .all()) {
+    byList.get(row.items.projectId)?.push(row.items);
+  }
+  return byList;
 }
 
 /**

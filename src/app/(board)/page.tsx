@@ -15,14 +15,14 @@ import { countCommentsByItem } from "@/core/comments";
 import { sharedDayNote } from "@/core/dayNotes";
 import { daysSharedWhole, dayOnWholeLists, myDayView, pendingDayShares } from "@/core/dayShares";
 import { listInvitations } from "@/core/invitations";
-import { listLabels } from "@/core/labels";
+import { listLabelsByList } from "@/core/labels";
 import { getDb } from "@/core/db";
 import { projectRefPrefixes } from "@/core/itemRef";
-import { getItemWithSubItems, hiddenParentTitles, listItems, reopenDueRepeats } from "@/core/items";
+import { getItemWithSubItems, hiddenParentTitles, listItemsByList, reopenDueRepeats } from "@/core/items";
 import { listNotificationLevels, listNotifications } from "@/core/notifications";
 import { listFollowedItemIds } from "@/core/follows";
 import { listJoinRequests } from "@/core/agents";
-import { listAssignees, listPendingInvites } from "@/core/members";
+import { listAssigneesByList, listPendingInvites } from "@/core/members";
 import { listAllPrLinks, suggestedRepositories } from "@/core/prLinks";
 import { listProjects } from "@/core/projects";
 import { listPendingSources } from "@/core/sources";
@@ -157,19 +157,15 @@ export default async function Home({
   const completedSince = weekStartBound(timeZone ?? undefined);
   const serverToday = timeZone ? todayIn(timeZone) : null;
   const cookieStore = await cookies();
+  const allIds = allProjects.map((p) => p.id);
   const itemsByProject = Object.fromEntries(
-    allProjects.map((p) => [
-      p.id,
-      listItems(db, userId, p.id, { includeCompleted: true, completedSince }),
-    ]),
+    listItemsByList(db, userId, allIds, { includeCompleted: true, completedSince }),
   );
   const labelsByProject = Object.fromEntries(
-    projects.map((p) => [p.id, listLabels(db, userId, p.id)]),
+    listLabelsByList(db, userId, projects.map((p) => p.id)),
   );
   // Who each project's items can be assigned to: its owner + accepted members.
-  const assigneesByProject = Object.fromEntries(
-    allProjects.map((p) => [p.id, listAssignees(db, userId, p.id)]),
-  );
+  const assigneesByProject = Object.fromEntries(listAssigneesByList(db, userId, allIds));
   const prLinksByItem: Record<string, ItemPrLink[]> = {};
   for (const link of listAllPrLinks(db, userId)) {
     (prLinksByItem[link.itemId] ??= []).push(link);
