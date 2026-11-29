@@ -42,7 +42,10 @@ let canHover = true;
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
-    matches: query === "(hover: hover)" && canHover,
+    // Live, as a real MediaQueryList's is: the menu keeps the one it made.
+    get matches() {
+      return query === "(hover: hover)" && canHover;
+    },
     media: query,
     addEventListener() {},
     removeEventListener() {},

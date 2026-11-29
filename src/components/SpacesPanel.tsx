@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, Plus } from "lucide-react";
+import { Boxes, LogOut, Plus, UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -15,6 +15,13 @@ import {
   updateSpaceAction,
 } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { Input } from "@/components/ui/input";
 import type { InvitationView } from "@/core/invitations";
 import type { CollaboratorView } from "@/core/members";
@@ -25,11 +32,11 @@ import { InvitedRow } from "./CheckInsView";
 import { everyoneIn, PeopleInput } from "./PeopleInput";
 import { EditableText } from "./EditableText";
 import { ProjectIcon } from "./ProjectIcon";
-import { RoleSelect } from "./RoleSelect";
+import { RoleOptions, RoleSelect } from "./RoleSelect";
 import { IconPicker } from "./ProjectIconPicker";
 import { SpaceColorPicker, spaceTint } from "./SpaceColor";
 import { runAction } from "./run-action";
-import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
+import { ARMED_BUTTON, ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 
 // The roles someone can be invited with: admins are made from members.
 const INVITE_ROLES = SPACE_ROLES.filter(
@@ -325,9 +332,53 @@ function SpaceCard({
           const key = `remove:${m.userId}`;
           const removeLabel = self ? "Leave" : m.status === "pending" ? "Revoke" : "Remove";
           const canRemove = self ? !lastAdmin : isAdmin;
+          const remove = () =>
+            tap.confirm(
+              () =>
+                save(
+                  () => removeSpaceMemberAction(space.id, m.userId),
+                  self ? `leave ${space.name}` : `remove ${displayName(m)}`,
+                ),
+              key,
+            );
+          const pendingMember = m.status === "pending" && m.role !== "admin";
+          // What they can do, if the viewer may change it: for someone yet to
+          // join, what they'll be able to do (admins are made from people who
+          // have); for the rest, any role, unless they're the last admin.
+          const role =
+            isAdmin && (pendingMember || !(m.role === "admin" && admins.length === 1))
+              ? {
+                  value: m.role,
+                  roles: pendingMember ? INVITE_ROLES : SPACE_ROLES,
+                  scope: "space" as const,
+                  onChange: (next: SpaceRole) =>
+                    save(
+                      () => setSpaceMemberRoleAction(space.id, m.userId, next),
+                      `change ${displayName(m)}'s role`,
+                    ),
+                  onlyMine: {
+                    ...limit(m),
+                    onChange: (on: false) =>
+                      save(
+                        () => setSpaceMemberRoleAction(space.id, m.userId, m.role, on),
+                        `change what ${displayName(m)} sees`,
+                      ),
+                  },
+                  within: m.onlyWithin,
+                }
+              : null;
           return (
-            <li
+            // Right-click offers the row's role and remove, as its controls do.
+            <ContextMenu
               key={m.userId}
+              disabled={!role && !canRemove}
+              onOpenChange={(open, details) => {
+                if (open && saving) return details.cancel();
+                if (!open && tap.isArmed(key)) tap.reset();
+              }}
+            >
+            <ContextMenuTrigger
+              render={<li />}
               className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
               <div className="min-w-0">
@@ -345,60 +396,8 @@ function SpaceCard({
                     Pending
                   </span>
                 )}
-                {m.status === "pending" && m.role !== "admin" ? (
-                  // What they'll be able to do once they join; admins are
-                  // made from people who have.
-                  isAdmin ? (
-                    <RoleSelect
-                      label={`What ${displayName(m)} can do`}
-                      value={m.role}
-                      roles={INVITE_ROLES}
-                      scope="space"
-                      onChange={(next) =>
-                        save(
-                          () => setSpaceMemberRoleAction(space.id, m.userId, next),
-                          `change ${displayName(m)}'s role`,
-                        )
-                      }
-                      onlyMine={{
-                        ...limit(m),
-                        onChange: (on) =>
-                          save(
-                            () => setSpaceMemberRoleAction(space.id, m.userId, m.role, on),
-                            `change what ${displayName(m)} sees`,
-                          ),
-                      }}
-                      within={m.onlyWithin}
-                    />
-                  ) : (
-                    m.role !== "member" && (
-                      <span className={`${BADGE} bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400`}>
-                        {roleName(m.role)}
-                      </span>
-                    )
-                  )
-                ) : isAdmin && !(m.role === "admin" && admins.length === 1) ? (
-                  <RoleSelect
-                    label={`What ${displayName(m)} can do`}
-                    value={m.role}
-                    roles={SPACE_ROLES}
-                    scope="space"
-                    onChange={(next) =>
-                      save(
-                        () => setSpaceMemberRoleAction(space.id, m.userId, next),
-                        `change ${displayName(m)}'s role`,
-                      )
-                    }
-                    onlyMine={{
-                      ...limit(m),
-                      onChange: (on) =>
-                        save(
-                          () => setSpaceMemberRoleAction(space.id, m.userId, m.role, on),
-                          `change what ${displayName(m)} sees`,
-                        ),
-                    }}
-                    within={m.onlyWithin}
-                  />
+                {role ? (
+                  <RoleSelect label={`What ${displayName(m)} can do`} {...role} />
                 ) : (
                   m.role !== "member" && (
                     <span className={`${BADGE} ${m.role === "admin" ? "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-400" : "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"}`}>
@@ -409,16 +408,7 @@ function SpaceCard({
                 {canRemove && (
                   <button
                     type="button"
-                    onClick={() =>
-                      tap.confirm(
-                        () =>
-                          save(
-                            () => removeSpaceMemberAction(space.id, m.userId),
-                            self ? `leave ${space.name}` : `remove ${displayName(m)}`,
-                          ),
-                        key,
-                      )
-                    }
+                    onClick={remove}
                     aria-label={
                       tap.isArmed(key)
                         ? `Confirm: ${removeLabel.toLowerCase()} ${self ? space.name : displayName(m)}`
@@ -434,7 +424,23 @@ function SpaceCard({
                   </button>
                 )}
               </div>
-            </li>
+            </ContextMenuTrigger>
+            <ContextMenuContent className="w-64">
+              {role && <RoleOptions {...role} />}
+              {role && canRemove && <ContextMenuSeparator />}
+              {canRemove && (
+                <ContextMenuItem
+                  variant="destructive"
+                  closeOnClick={tap.isArmed(key)}
+                  onClick={remove}
+                  className={tap.isArmed(key) ? ARMED_MENU_ITEM : undefined}
+                >
+                  {self ? <LogOut /> : <UserMinus />}
+                  {tap.isArmed(key) ? "Confirm?" : `${removeLabel} ${self ? space.name : displayName(m)}`}
+                </ContextMenuItem>
+              )}
+            </ContextMenuContent>
+            </ContextMenu>
           );
         })}
       </ul>

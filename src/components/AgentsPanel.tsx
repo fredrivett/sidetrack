@@ -14,6 +14,7 @@ import {
   setAgentUrlAction,
 } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
   DropdownMenu,
@@ -211,204 +212,229 @@ function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }
   const joinable = lists.filter((l) => !on.has(l.id));
   const last = agent.lastDelivery;
 
+  // The agent's actions, from its ⋯ and from right-click on its card.
+  const actions = (
+    <>
+      <DropdownMenuItem onClick={() => setEditingUrl(true)}>Change delivery URL…</DropdownMenuItem>
+      <DropdownMenuItem
+        onClick={() =>
+          hold(async () => {
+            const { key } = await rotateAgentKeyAction(agent.id);
+            setShown({ title: `Copy ${agent.name}'s new API key now. The old one has stopped working.`, label: "API key", value: key });
+          }, "Couldn't replace the key.")
+        }
+      >
+        Replace API key
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onClick={() =>
+          hold(async () => {
+            const { secret } = await rotateAgentSecretAction(agent.id);
+            setShown({ title: `Copy ${agent.name}'s new signing secret now. Requests are signed with it from now on.`, label: "Signing secret", value: secret });
+          }, "Couldn't replace the secret.")
+        }
+      >
+        Replace signing secret
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        variant="destructive"
+        closeOnClick={tap.isArmed(agent.id)}
+        className={tap.isArmed(agent.id) ? ARMED_MENU_ITEM : undefined}
+        onClick={() =>
+          tap.confirm(() => hold(() => deleteAgentAction(agent.id), "Couldn't delete the agent."), agent.id)
+        }
+      >
+        {tap.isArmed(agent.id) ? "Confirm delete?" : "Delete agent"}
+      </DropdownMenuItem>
+    </>
+  );
+
   return (
-    <article
-      aria-busy={pending}
-      className="space-y-3 rounded-lg border border-border p-4 transition-opacity aria-busy:opacity-60"
-    >
-      <div className="flex items-start gap-3">
-        <Bot className="mt-0.5 size-5 shrink-0 text-violet-600 dark:text-violet-400" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{agent.name}</p>
-          <p className="text-xs text-muted-foreground">
-            <span className="font-mono">@{agent.fullHandle}</span>
-            {agent.keyPrefix && (
-              <>
-                {" "}· key <span className="font-mono">{agent.keyPrefix}…</span> · last used{" "}
-                <RelativeTime ts={agent.keyLastUsedAt} />
-              </>
-            )}
-          </p>
-        </div>
-        <DropdownMenu onOpenChange={(open, details) => open && pending && details.cancel()}>
-          <DropdownMenuTrigger
-            render={<Button variant="ghost" size="icon-sm" aria-label={`${agent.name}'s options`} />}
-          >
-            <MoreHorizontal />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem onClick={() => setEditingUrl(true)}>Change delivery URL…</DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                hold(async () => {
-                  const { key } = await rotateAgentKeyAction(agent.id);
-                  setShown({ title: `Copy ${agent.name}'s new API key now. The old one has stopped working.`, label: "API key", value: key });
-                }, "Couldn't replace the key.")
-              }
-            >
-              Replace API key
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                hold(async () => {
-                  const { secret } = await rotateAgentSecretAction(agent.id);
-                  setShown({ title: `Copy ${agent.name}'s new signing secret now. Requests are signed with it from now on.`, label: "Signing secret", value: secret });
-                }, "Couldn't replace the secret.")
-              }
-            >
-              Replace signing secret
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              closeOnClick={tap.isArmed(agent.id)}
-              className={tap.isArmed(agent.id) ? ARMED_MENU_ITEM : undefined}
-              onClick={() =>
-                tap.confirm(() => hold(() => deleteAgentAction(agent.id), "Couldn't delete the agent."), agent.id)
-              }
-            >
-              {tap.isArmed(agent.id) ? "Confirm delete?" : "Delete agent"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      {shown && <OnceBox title={shown.title} values={[shown]} onDone={() => setShown(null)} />}
-
-      {editingUrl && (
-        <form
-          className="flex gap-2"
-          action={() => {
-            if (!url.trim()) return;
-            hold(async () => {
-              await setAgentUrlAction(agent.id, url);
-              setEditingUrl(false);
-              setUrl("");
-            }, "Couldn't change the URL.");
-          }}
-        >
-          <Input
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://…"
-            aria-label="New delivery URL"
-            className="h-8 flex-1 text-xs"
-            autoComplete="off"
-            autoFocus
+    <ContextMenu onOpenChange={(open, details) => open && pending && details.cancel()}>
+      <ContextMenuTrigger
+        render={
+          <article
+            aria-busy={pending}
+            className="space-y-3 rounded-lg border border-border p-4 transition-opacity aria-busy:opacity-60"
           />
-          <Button type="submit" size="sm" disabled={!url.trim()} aria-disabled={pending || undefined}>
-            Save
-          </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => (setEditingUrl(false), setUrl(""))}>
-            Cancel
-          </Button>
-        </form>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span>
-          {last ? (
-            <>
-              Last delivery{" "}
-              <span className={last.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
-                {last.ok ? `answered ${last.status}` : last.status ? `failed: answered ${last.status}` : "failed: couldn't reach it"}
-              </span>{" "}
-              <RelativeTime ts={last.at} />
-            </>
-          ) : (
-            "Nothing delivered yet"
-          )}
-        </span>
-        <Button
-          variant="outline"
-          size="xs"
-          aria-disabled={pending || undefined}
-          className="aria-disabled:opacity-50"
-          onClick={() =>
-            hold(async () => {
-              setTest(null);
-              const r = await sendAgentTestAction(agent.id);
-              setTest(r.ok ? "Test delivered." : `Test failed: ${r.error}.`);
-            }, "Couldn't send the test.")
-          }
-        >
-          Send test
-        </Button>
-        {test && <span role="status">{test}</span>}
-      </div>
-
-      <div className="space-y-2">
-        <p className="text-xs font-medium">Lists</p>
-        {agent.lists.length === 0 ? (
-          <p className="text-xs text-muted-foreground">On no lists yet: it can&apos;t see anything.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-1.5">
-            {agent.lists.map((l) => (
-              <li
-                key={l.projectId}
-                className="flex items-center gap-1 rounded-full border border-border py-0.5 pr-1 pl-2.5 text-xs"
-              >
-                <span>{l.name}</span>
-                <span className="text-muted-foreground">
-                  · {l.status === "pending" ? "waiting for its admin" : roleName(l.role)}
-                </span>
-                <button
-                  type="button"
-                  aria-label={l.status === "pending" ? `Withdraw request to join ${l.name}` : `Take ${agent.name} off ${l.name}`}
-                  aria-disabled={pending || undefined}
-                  className="rounded-full p-0.5 hover:bg-accent aria-disabled:opacity-50"
-                  onClick={() => hold(() => removeMemberAction(l.projectId, agent.id), "Couldn't take it off the list.")}
-                >
-                  <X className="size-3" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {joinable.length > 0 && (
-          <div className="flex items-center gap-2">
-            <DropdownMenu onOpenChange={(open, details) => open && pending && details.cancel()}>
-              <DropdownMenuTrigger
-                render={<Button variant="outline" size="xs" aria-disabled={pending || undefined} className="aria-disabled:opacity-50" />}
-              >
-                <Plus data-icon="inline-start" />
-                Join a list…
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-64">
-                <DropdownMenuGroup>
-                <DropdownMenuLabel>Joins as: {roleName(role)}</DropdownMenuLabel>
-                {joinable.map((l) => {
-                  // Never more than the viewer can do there (agents.ts).
-                  const tooMuch = RANK[ROLE_ACCESS[role]] > RANK[l.access];
-                  return (
-                    <DropdownMenuItem
-                      key={l.id}
-                      disabled={tooMuch}
-                      className="items-start"
-                      onClick={() => hold(async () => void (await joinListAction(agent.id, l.id, role)), "Couldn't join the list.")}
-                    >
-                      <span className="flex flex-col">
-                        <span>{l.name}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {tooMuch
-                            ? `You can't ${l.access === "comment" ? "edit" : "change"} it yourself`
-                            : l.admin
-                              ? "Joins at once"
-                              : "Its admin is asked first"}
-                        </span>
-                      </span>
-                    </DropdownMenuItem>
-                  );
-                })}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <RoleSelect label="Join as" value={role} roles={LIST_ROLES} scope="list" disabled={pending} onChange={setRole} />
+        }
+      >
+        <div className="flex items-start gap-3">
+          <Bot className="mt-0.5 size-5 shrink-0 text-violet-600 dark:text-violet-400" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{agent.name}</p>
+            <p className="text-xs text-muted-foreground">
+              <span className="font-mono">@{agent.fullHandle}</span>
+              {agent.keyPrefix && (
+                <>
+                  {" "}· key <span className="font-mono">{agent.keyPrefix}…</span> · last used{" "}
+                  <RelativeTime ts={agent.keyLastUsedAt} />
+                </>
+              )}
+            </p>
           </div>
-        )}
-      </div>
+          <DropdownMenu onOpenChange={(open, details) => open && pending && details.cancel()}>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon-sm" aria-label={`${agent.name}'s options`} />}
+            >
+              <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">{actions}</DropdownMenuContent>
+          </DropdownMenu>
+        </div>
 
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-    </article>
+        {shown && <OnceBox title={shown.title} values={[shown]} onDone={() => setShown(null)} />}
+
+        {editingUrl && (
+          <form
+            className="flex gap-2"
+            action={() => {
+              if (!url.trim()) return;
+              hold(async () => {
+                await setAgentUrlAction(agent.id, url);
+                setEditingUrl(false);
+                setUrl("");
+              }, "Couldn't change the URL.");
+            }}
+          >
+            <Input
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://…"
+              aria-label="New delivery URL"
+              className="h-8 flex-1 text-xs"
+              autoComplete="off"
+              autoFocus
+            />
+            <Button type="submit" size="sm" disabled={!url.trim()} aria-disabled={pending || undefined}>
+              Save
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => (setEditingUrl(false), setUrl(""))}>
+              Cancel
+            </Button>
+          </form>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>
+            {last ? (
+              <>
+                Last delivery{" "}
+                <span className={last.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
+                  {last.ok ? `answered ${last.status}` : last.status ? `failed: answered ${last.status}` : "failed: couldn't reach it"}
+                </span>{" "}
+                <RelativeTime ts={last.at} />
+              </>
+            ) : (
+              "Nothing delivered yet"
+            )}
+          </span>
+          <Button
+            variant="outline"
+            size="xs"
+            aria-disabled={pending || undefined}
+            className="aria-disabled:opacity-50"
+            onClick={() =>
+              hold(async () => {
+                setTest(null);
+                const r = await sendAgentTestAction(agent.id);
+                setTest(r.ok ? "Test delivered." : `Test failed: ${r.error}.`);
+              }, "Couldn't send the test.")
+            }
+          >
+            Send test
+          </Button>
+          {test && <span role="status">{test}</span>}
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-medium">Lists</p>
+          {agent.lists.length === 0 ? (
+            <p className="text-xs text-muted-foreground">On no lists yet: it can&apos;t see anything.</p>
+          ) : (
+            <ul className="flex flex-wrap gap-1.5">
+              {agent.lists.map((l) => {
+                const takeOff = () => hold(() => removeMemberAction(l.projectId, agent.id), "Couldn't take it off the list.");
+                const takeOffLabel = l.status === "pending" ? `Withdraw request to join ${l.name}` : `Take ${agent.name} off ${l.name}`;
+                return (
+                // Its own right-click menu, over the agent's.
+                <ContextMenu key={l.projectId} onOpenChange={(open, details) => open && pending && details.cancel()}>
+                <ContextMenuTrigger
+                  render={<li />}
+                  className="flex items-center gap-1 rounded-full border border-border py-0.5 pr-1 pl-2.5 text-xs"
+                >
+                  <span>{l.name}</span>
+                  <span className="text-muted-foreground">
+                    · {l.status === "pending" ? "waiting for its admin" : roleName(l.role)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={takeOffLabel}
+                    aria-disabled={pending || undefined}
+                    className="rounded-full p-0.5 hover:bg-accent aria-disabled:opacity-50"
+                    onClick={takeOff}
+                  >
+                    <X className="size-3" />
+                  </button>
+                </ContextMenuTrigger>
+                <ContextMenuContent>
+                  <ContextMenuItem variant="destructive" onClick={takeOff}>
+                    <X />
+                    {takeOffLabel}
+                  </ContextMenuItem>
+                </ContextMenuContent>
+                </ContextMenu>
+                );
+              })}
+            </ul>
+          )}
+          {joinable.length > 0 && (
+            <div className="flex items-center gap-2">
+              <DropdownMenu onOpenChange={(open, details) => open && pending && details.cancel()}>
+                <DropdownMenuTrigger
+                  render={<Button variant="outline" size="xs" aria-disabled={pending || undefined} className="aria-disabled:opacity-50" />}
+                >
+                  <Plus data-icon="inline-start" />
+                  Join a list…
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-64">
+                  <DropdownMenuGroup>
+                  <DropdownMenuLabel>Joins as: {roleName(role)}</DropdownMenuLabel>
+                  {joinable.map((l) => {
+                    // Never more than the viewer can do there (agents.ts).
+                    const tooMuch = RANK[ROLE_ACCESS[role]] > RANK[l.access];
+                    return (
+                      <DropdownMenuItem
+                        key={l.id}
+                        disabled={tooMuch}
+                        className="items-start"
+                        onClick={() => hold(async () => void (await joinListAction(agent.id, l.id, role)), "Couldn't join the list.")}
+                      >
+                        <span className="flex flex-col">
+                          <span>{l.name}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {tooMuch
+                              ? `You can't ${l.access === "comment" ? "edit" : "change"} it yourself`
+                              : l.admin
+                                ? "Joins at once"
+                                : "Its admin is asked first"}
+                          </span>
+                        </span>
+                      </DropdownMenuItem>
+                    );
+                  })}
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <RoleSelect label="Join as" value={role} roles={LIST_ROLES} scope="list" disabled={pending} onChange={setRole} />
+            </div>
+          )}
+        </div>
+
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-48">{actions}</ContextMenuContent>
+    </ContextMenu>
   );
 }

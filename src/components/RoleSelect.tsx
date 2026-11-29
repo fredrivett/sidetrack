@@ -45,8 +45,7 @@ export function RoleSelect<R extends ListRole | SpaceRole>({
   /** With a limit, how much of their days it shows: set from Share my day. */
   within?: OnlyWithin | null;
 }) {
-  const limitable = onlyMine && LIMITABLE.has(value);
-  const whose = limitable && (onlyMine.value ? "my" : onlyMine.someoneElse ? `${onlyMine.someoneElse}’s` : null);
+  const whose = whoseLimit(value, onlyMine);
   return (
     // aria-disabled rather than disabled while saving, so the trigger keeps
     // keyboard focus; it just won't open.
@@ -61,31 +60,68 @@ export function RoleSelect<R extends ListRole | SpaceRole>({
         <ChevronDown className="size-3 opacity-50" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuRadioGroup
-          value={value}
-          onValueChange={(next: R) => next !== value && onChange(next)}
-        >
-          {roles.map((r) => (
-            <DropdownMenuRadioItem key={r} value={r} closeOnClick className="items-start">
-              <span className="flex flex-col">
-                <span>{roleName(r)}</span>
-                <span className="text-xs text-neutral-500">{roleHint(r, scope)}</span>
-              </span>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        {whose && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem checked onCheckedChange={(on) => !on && onlyMine.onChange(false)} className="items-start">
-              <span className="flex flex-col">
-                <span>Only {whoseWords(whose, within)}</span>
-                <span className="text-xs text-neutral-500">Untick to show them everything {scope === "list" ? "on it" : "in it"}</span>
-              </span>
-            </DropdownMenuCheckboxItem>
-          </>
-        )}
+        <RoleOptions value={value} roles={roles} scope={scope} onChange={onChange} onlyMine={onlyMine} within={within} />
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function whoseLimit(value: string, onlyMine: RoleProps<string>["onlyMine"]) {
+  return (
+    onlyMine &&
+    LIMITABLE.has(value) &&
+    (onlyMine.value ? "my" : onlyMine.someoneElse ? `${onlyMine.someoneElse}’s` : null)
+  );
+}
+
+type RoleProps<R> = {
+  value: R;
+  roles: readonly R[];
+  scope: "list" | "space";
+  onChange: (role: R) => void;
+  onlyMine?: { value: boolean; someoneElse?: string; onChange: (onlyMine: false) => void };
+  within?: OnlyWithin | null;
+};
+
+/**
+ * RoleSelect's choices, for any menu: its own, or a row's right-click menu
+ * (base-ui Menus all, so these items work in each).
+ */
+export function RoleOptions<R extends ListRole | SpaceRole>({
+  value,
+  roles,
+  scope,
+  onChange,
+  onlyMine,
+  within,
+}: RoleProps<R>) {
+  const whose = whoseLimit(value, onlyMine);
+  return (
+    <>
+      <DropdownMenuRadioGroup
+        value={value}
+        onValueChange={(next: R) => next !== value && onChange(next)}
+      >
+        {roles.map((r) => (
+          <DropdownMenuRadioItem key={r} value={r} closeOnClick className="items-start">
+            <span className="flex flex-col">
+              <span>{roleName(r)}</span>
+              <span className="text-xs text-neutral-500">{roleHint(r, scope)}</span>
+            </span>
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+      {whose && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuCheckboxItem checked onCheckedChange={(on) => !on && onlyMine?.onChange(false)} className="items-start">
+            <span className="flex flex-col">
+              <span>Only {whoseWords(whose, within)}</span>
+              <span className="text-xs text-neutral-500">Untick to show them everything {scope === "list" ? "on it" : "in it"}</span>
+            </span>
+          </DropdownMenuCheckboxItem>
+        </>
+      )}
+    </>
   );
 }

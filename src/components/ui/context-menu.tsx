@@ -5,8 +5,56 @@ import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu
 import { cn } from "@/lib/utils"
 import { ChevronRightIcon, CheckIcon } from "lucide-react"
 
-function ContextMenu({ ...props }: ContextMenuPrimitive.Root.Props) {
-  return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />
+// Right-click menus are a shortcut for a pointer that hovers. Without one
+// (touch) they're off: a long-press would fight touch drags and text
+// selection, and every menu here is also a ⋯ button or a tap away. One query
+// for every menu, since a board has a trigger per row.
+let hoverQuery: MediaQueryList | undefined
+const hover = () => (hoverQuery ??= window.matchMedia("(hover: hover)"))
+function subscribeHover(onChange: () => void) {
+  hover().addEventListener("change", onChange)
+  return () => hover().removeEventListener("change", onChange)
+}
+function useCanHover() {
+  return React.useSyncExternalStore(subscribeHover, () => hover().matches, () => false)
+}
+
+function ContextMenu({ disabled, ...props }: ContextMenuPrimitive.Root.Props) {
+  const canHover = useCanHover()
+  return (
+    <ContextMenuPrimitive.Root
+      data-slot="context-menu"
+      disabled={disabled || !canHover}
+      {...props}
+    />
+  )
+}
+
+/**
+ * Whether a right-click should get the browser's own menu, which does what
+ * ours can't: paste and spelling in a field, open or copy a link, copy the
+ * selected text. `onSelection` is whether the press landed on text selected
+ * before it: a Mac selects the word under the pointer as the press goes down,
+ * so the selection by the time of the click doesn't say.
+ */
+function wantsBrowserMenu(target: HTMLElement, onSelection: boolean) {
+  if (onSelection || target.isContentEditable) return true
+  if (target.closest("textarea, a[href]")) return true
+  const input = target.closest("input")
+  return !!input && !NOT_TEXT.has(input.type)
+}
+const NOT_TEXT = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image", "hidden"])
+
+/** Whether the point is on the selected text. */
+function onSelectedText(x: number, y: number) {
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed) return false
+  for (let i = 0; i < selection.rangeCount; i++) {
+    for (const r of selection.getRangeAt(i).getClientRects()) {
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return true
+    }
+  }
+  return false
 }
 
 function ContextMenuPortal({ ...props }: ContextMenuPrimitive.Portal.Props) {
@@ -15,14 +63,55 @@ function ContextMenuPortal({ ...props }: ContextMenuPrimitive.Portal.Props) {
   )
 }
 
+/**
+ * The area that opens the menu on right-click, keeping the browser's menu
+ * for fields, links and selected text inside it (wantsBrowserMenu). Triggers
+ * nest: the innermost one under the pointer opens, so an item's menu opens
+ * over its list's. Its text still selects, unlike shadcn's, since most are
+ * cards worth copying from; a draggable one opts out with select-none.
+ */
 function ContextMenuTrigger({
-  className,
+  onContextMenu,
+  onMouseDown,
+  style,
   ...props
 }: ContextMenuPrimitive.Trigger.Props) {
+  const canHover = useCanHover()
+  const pressedOnSelection = React.useRef(false)
   return (
     <ContextMenuPrimitive.Trigger
       data-slot="context-menu-trigger"
-      className={cn("select-none", className)}
+      // Where it's off, a long-press previews links again, unless the
+      // trigger says otherwise.
+      style={
+        canHover || typeof style === "function"
+          ? style
+          : { WebkitTouchCallout: "default", ...style }
+      }
+      onMouseDown={(event) => {
+        onMouseDown?.(event)
+        pressedOnSelection.current = onSelectedText(event.clientX, event.clientY)
+      }}
+      onContextMenu={(event) => {
+        onContextMenu?.(event)
+        const target = event.target as HTMLElement
+        // React bubbles events out of portals, so a right-click in a dialog
+        // or popover opened from this card arrives here too: it's not the
+        // card's, and gets whichever menu is where it landed.
+        if (!event.currentTarget.contains(target)) {
+          event.preventBaseUIHandler()
+          return
+        }
+        const onSelection = pressedOnSelection.current
+        pressedOnSelection.current = false
+        if (!wantsBrowserMenu(target, onSelection)) return
+        event.preventBaseUIHandler()
+        // Nor any trigger around this one. Each also cancels the browser's
+        // menu from a document listener, which stopPropagation can't reach:
+        // React listens on the document too (Next mounts it there), first.
+        event.stopPropagation()
+        event.nativeEvent.stopImmediatePropagation()
+      }}
       {...props}
     />
   )

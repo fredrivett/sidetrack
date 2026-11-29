@@ -18,7 +18,7 @@ import { DraggableItemList, isHiddenParent, type ItemGroup, ItemGroupView, withH
 import { Fold } from "./ui/fold";
 import { ProjectDetailDialog } from "./ProjectDetailDialog";
 import { ProjectIconPicker, useListIcon } from "./ProjectIconPicker";
-import { ProjectMenu } from "./ProjectMenu";
+import { listMenuKey, ProjectContextMenu, ProjectMenu } from "./ProjectMenu";
 import { StatusBadge } from "./StatusBadge";
 import { SummaryBlock } from "./SummaryBlock";
 import { useCollapsedItems } from "./use-collapsed-items";
@@ -171,6 +171,28 @@ export const ProjectColumn = memo(function ProjectColumn({
   const listIcon = useListIcon(project);
   const deferred = useShownItems(project.id, eager);
 
+  // The list's menu, from its ⋯ and from right-click on the card.
+  const menu = {
+    canEdit: project.access === "edit",
+    projectId: project.id,
+    prevId,
+    nextId,
+    firstId,
+    lastId,
+    name: project.name,
+    prefix: project.prefix,
+    status: project.status,
+    isOwner: project.isOwner,
+    spaceId: project.spaceId,
+    spaces,
+    doneInList: inList.length - active.length,
+    onShowActivity,
+    onShowDetails: () => setDetailsOpen(true),
+    onAddItem,
+    onShare,
+    aiEnabled,
+  };
+
   return (
     <ListSaveContext value={listSave}>
     <DraggableColumnCard
@@ -180,6 +202,7 @@ export const ProjectColumn = memo(function ProjectColumn({
       data-project-id={project.id}
       aria-busy={listSave.saving || held || undefined}
       style={{ opacity: listSave.saving || held ? 0.7 : 1 }}
+      data-menu={listMenuKey(project.id)}
       header={
         <>
           {/* Icon, title row and ⋯ menu are all 32px tall so they line up. */}
@@ -281,26 +304,7 @@ export const ProjectColumn = memo(function ProjectColumn({
             <Plus className="size-4" />
           </button>
           )}
-          <ProjectMenu
-            canEdit={project.access === "edit"}
-            projectId={project.id}
-            prevId={prevId}
-            nextId={nextId}
-            firstId={firstId}
-            lastId={lastId}
-            name={project.name}
-            prefix={project.prefix}
-            status={project.status}
-            isOwner={project.isOwner}
-            spaceId={project.spaceId}
-            spaces={spaces}
-            doneInList={inList.length - active.length}
-            onShowActivity={onShowActivity}
-            onShowDetails={() => setDetailsOpen(true)}
-            onAddItem={onAddItem}
-            onShare={onShare}
-            aiEnabled={aiEnabled}
-          />
+          <ProjectMenu {...menu} />
         </>
       }
     >
@@ -408,6 +412,8 @@ export const ProjectColumn = memo(function ProjectColumn({
         onOpenChange={setDetailsOpen}
       />
     </DraggableColumnCard>
+    {/* Beside the card, not in it, so clicks in the menu don't reach it. */}
+    <ProjectContextMenu {...menu} />
     </ListSaveContext>
   );
 });

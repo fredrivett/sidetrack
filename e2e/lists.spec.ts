@@ -272,3 +272,16 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("textbox", { name: "Homepage" })).toBeFocused();
   });
 });
+
+test("archives a list from its right-click menu", async ({ page, user }) => {
+  user.addList("Home", ["Water plants"]);
+  user.addList("Garden");
+  await page.goto("/board");
+  // Anywhere on the card outside an item opens the list's menu, as its ⋯ does.
+  await page.getByRole("button", { name: "Home", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Archive list" }).click();
+  await expect(page.getByRole("button", { name: "Add item to Home" })).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Add item to Garden" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add item to Home" })).toBeHidden();
+});

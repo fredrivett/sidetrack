@@ -66,7 +66,7 @@ import type { InvitationView } from "@/core/invitations";
 import { ShareDayDialog } from "./ShareDayDialog";
 import { InstallReporter } from "./GetStarted";
 import type { GetStarted } from "@/lib/getStarted";
-import { SpaceMenu } from "./SpaceMenu";
+import { SpaceContextMenu, SpaceMenu } from "./SpaceMenu";
 import { saveCollapsedTrays, SpaceTray } from "./SpaceTray";
 import { useDayStart, useToday } from "./use-day-start";
 import { claimDrafts } from "./use-draft";
@@ -1276,6 +1276,21 @@ export function Kanban({
                 const lists = railLists.filter(inTray);
                 const spaceId = tray.id === "personal" ? "" : tray.id;
                 const saving = movingTrays.includes(tray.id);
+                // The tray's menu, from its ⋯ and from right-click on it.
+                const menu = {
+                  editId: tray.admin ? tray.id : null,
+                  name: tray.name,
+                  prevId: trays[at - 1]?.id ?? null,
+                  nextId: trays[at + 1]?.id ?? null,
+                  firstId: trays[0].id,
+                  lastId: trays[trays.length - 1].id,
+                  saving,
+                  onMove: (ref: string) => moveTray(tray, ref),
+                  onSetNotifications:
+                    tray.id === "personal"
+                      ? undefined
+                      : { spaceId: tray.id, set: (level: NotificationLevel | null) => setTrayNotifications(tray, level) },
+                };
                 return (
                   <SpaceTray
                     key={tray.id}
@@ -1286,23 +1301,8 @@ export function Kanban({
                     lists={lists}
                     collapsed={collapsedTrays.has(tray.id)}
                     saving={saving}
-                    menu={
-                      <SpaceMenu
-                        editId={tray.admin ? tray.id : null}
-                        name={tray.name}
-                        prevId={trays[at - 1]?.id ?? null}
-                        nextId={trays[at + 1]?.id ?? null}
-                        firstId={trays[0].id}
-                        lastId={trays[trays.length - 1].id}
-                        saving={saving}
-                        onMove={(ref) => moveTray(tray, ref)}
-                        onSetNotifications={
-                          tray.id === "personal"
-                            ? undefined
-                            : { spaceId: tray.id, set: (level) => setTrayNotifications(tray, level) }
-                        }
-                      />
-                    }
+                    menu={<SpaceMenu {...menu} />}
+                    contextMenu={<SpaceContextMenu trayId={tray.id} {...menu} />}
                     onToggle={() => setTrayCollapsed(tray.id, !collapsedTrays.has(tray.id))}
                     onAddList={tray.canAdd ? () => setNewList({ open: true, spaceId }) : undefined}
                     onOpenList={openList}

@@ -134,6 +134,22 @@ test("deletes an item from its right-click menu", async ({ page, user }) => {
   await expect(row(page, "Water plants")).toBeHidden();
 });
 
+test("deletes a sub-item from its right-click menu in the item's dialog", async ({ page, user }) => {
+  const home = user.addList("Home");
+  user.addItem(home.id, "Spring clean", [], undefined, ["Windows", "Oven"]);
+  await page.goto("/board");
+  await row(page, "Spring clean").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Oven", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete item" }).click();
+  await page.getByRole("menuitem", { name: "Confirm delete?" }).click();
+  await expect(dialog.getByRole("button", { name: "Oven", exact: true })).toBeHidden();
+  // The dialog comes back open after a reload.
+  await page.reload();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Windows", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Oven", exact: true })).toBeHidden();
+});
+
 test("adds what an agent read off a photo, after review", async ({ page, user }) => {
   const home = user.addList("Home", ["Water plants"]);
   const [water] = listItems(getDb().db, user.id, home.id);
