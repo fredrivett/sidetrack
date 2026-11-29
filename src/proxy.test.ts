@@ -40,6 +40,11 @@ describe("proxy, signed out", () => {
     );
   });
 
+  it("keeps a list's or Space's link through sign-in, which a #fragment wouldn't", () => {
+    expect(signedOut("/list/L1").headers.get("location")).toBe("https://sidetrack.test/login?next=%2Flist%2FL1");
+    expect(signedOut("/space/S1").headers.get("location")).toBe("https://sidetrack.test/login?next=%2Fspace%2FS1");
+  });
+
   it("shows the landing page at /", () => {
     expect(signedOut("/").headers.get("x-middleware-rewrite")).toBe("https://sidetrack.test/welcome");
   });

@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { NotificationLevel } from "@/core/schema";
-import { spacePath } from "@/lib/links";
+import { spacePath, spaceSettingsPath } from "@/lib/links";
 import { MoveMenuItems } from "./MoveMenuItems";
 import { NotificationsSubmenu } from "./notification-levels";
 import { useCopyLink } from "./useCopyLink";
@@ -69,7 +69,7 @@ export function SpaceMenu({
             {editId && (
               <DropdownMenuItem
                 render={
-                  <Link href={spacePath(editId)}>
+                  <Link href={spaceSettingsPath(editId)}>
                     <Pencil />
                     Edit space
                   </Link>
