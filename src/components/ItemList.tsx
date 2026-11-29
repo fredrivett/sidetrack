@@ -597,7 +597,9 @@ export function ItemGroupView({
             : undefined,
       })}
       {(expanded || closing) &&
-        (sortable ? (
+        // A checklist to reorder only once there's one: a drag context
+        // each costs more to mount than the rows, and the Brief has hundreds.
+        (sortable && children.length > 0 ? (
           <SortableChecklist
             items={children}
             indent="ml-4 pl-5"

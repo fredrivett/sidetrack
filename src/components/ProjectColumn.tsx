@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, MessageSquare, Plus } from "lucide-react";
-import { Activity, memo, type ReactNode, startTransition, useEffect, useLayoutEffect, useState } from "react";
+import { memo, type ReactNode, useState } from "react";
 import { updateProjectAction } from "@/app/actions";
 import type { AssigneeView } from "@/core/members";
 import type { Item, ItemPrLink } from "@/core/schema";
@@ -14,6 +14,7 @@ import { isLaterGroup } from "@/lib/time";
 import type { ProjectView } from "./Kanban";
 import { EditableText } from "./EditableText";
 import { ItemDetailDialog } from "./ItemDetailDialog";
+import { Deferred } from "./Deferred";
 import { DraggableColumnCard } from "./ListDrag";
 import { DraggableItemList, isHiddenParent, type ItemGroup, ItemGroupView, withHiddenParents } from "./ItemList";
 import { Fold } from "./ui/fold";
@@ -77,7 +78,7 @@ export const ProjectColumn = memo(function ProjectColumn({
   draggable: boolean;
   /** Dragged somewhere, until its move is confirmed and saved. */
   held: boolean;
-  /** Among the board's first lists, so its items render with the page. */
+  /** Among the board's first lists, so its items render as the board comes up (Deferred). */
   eager: boolean;
 }) {
   // Items arrive in list order, flat. Group sub-items under their parent; the
@@ -171,7 +172,6 @@ export const ProjectColumn = memo(function ProjectColumn({
   // until they land, whichever control started them.
   const listSave = useNewListSave();
   const listIcon = useListIcon(project);
-  const deferred = useShownItems(project.id, eager);
 
   // The list's menu, from its ⋯ and from right-click on the card.
   const menu = {
@@ -320,7 +320,7 @@ export const ProjectColumn = memo(function ProjectColumn({
         />
       )}
 
-      <Deferred {...deferred}>
+      <Deferred eager={eager} now={() => nearListInView(project.id)}>
       {/* Keyed by what it shows, so each swap mounts it afresh and slides in:
           Done this week from the badge's side, the list back from the other. */}
       <div
@@ -432,6 +432,23 @@ export const ProjectColumn = memo(function ProjectColumn({
  * so scrolling re-renders nothing.
  */
 export const LIST_IN_VIEW = "list-in-view";
+
+/** How many lists' items render as the board comes up, about a wide screen's worth; the rest come in once it's up (Deferred). */
+export const EAGER_LISTS = 4;
+
+/**
+ * Whether a list is the one in view or beside it, where the board scrolls
+ * back to: it renders as the board comes up too. Read from the board as it
+ * mounts, as the server can't, left to right past folded trays (inert).
+ */
+function nearListInView(id: string) {
+  const onScreen = [...document.querySelectorAll<HTMLElement>("[data-project-id]")]
+    .filter((el) => !el.closest("[inert]"))
+    .map((el) => el.dataset.projectId);
+  const at = onScreen.indexOf(listInView() ?? undefined);
+  const i = onScreen.indexOf(id);
+  return at >= 0 && i >= 0 && Math.abs(i - at) <= EAGER_LISTS / 2;
+}
 export function listInView(): string | null {
   try {
     const id: unknown = JSON.parse(readStored("session", LIST_IN_VIEW) ?? "null");
@@ -439,44 +456,6 @@ export function listInView(): string | null {
   } catch {
     return null;
   }
-}
-
-/** Set once the board has first come up; columns mounted after render at once. */
-let boardUp = false;
-
-/**
- * Whether a column's items wait: on the page's first load, a list past the
- * first few on screen (`eager`) leaves its items out of the page, in a hidden
- * Activity, which the server doesn't render. Once the board is up they come
- * in, in a transition: React renders them in slices between frames, so the
- * first click doesn't wait on lists off screen. The list a reload comes back
- * to renders before the first paint. Columns mounted later (back from
- * Agenda, a list moved to another tray) render at once, as before.
- */
-function useShownItems(projectId: string, eager: boolean) {
-  const [lazy] = useState(() => !eager && !boardUp);
-  const [shown, setShown] = useState(!lazy);
-  // Only as it mounts: the list a reload scrolls back to, which is in
-  // sessionStorage, so the server render (and hydrating it) can't know it.
-  // Set in a layout effect so it renders before the first paint.
-  useLayoutEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!shown && listInView() === projectId) setShown(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
-    boardUp = true;
-    if (!shown) startTransition(() => setShown(true));
-  }, [shown]);
-  return { lazy, shown };
-}
-
-/**
- * A column's items, in a hidden Activity until shown if they wait. Columns
- * that don't wait keep no Activity, which would otherwise hydrate them last.
- */
-function Deferred({ lazy, shown, children }: { lazy: boolean; shown: boolean; children: ReactNode }) {
-  return lazy ? <Activity mode={shown ? "visible" : "hidden"}>{children}</Activity> : children;
 }
 
 /**
