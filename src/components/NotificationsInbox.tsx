@@ -317,8 +317,8 @@ export function NotificationsInbox({
 }
 
 /**
- * An item a notification names, drawn as an item: its circle, ticked when
- * done, then its title. The title underlines while the row is hovered or
+ * An item a notification names, drawn as an item: its circle, ticked and
+ * struck through when done, then its title. The title underlines while the row is hovered or
  * focused, as the row is what opens it, but not while a list chip is. The circle keeps to the first word,
  * so a wrapped title never leaves it alone at a line's end.
  */
@@ -326,8 +326,11 @@ function ItemName({ name, done }: { name: string; done?: boolean }) {
   const Icon = done ? CircleCheck : Circle;
   const space = name.search(/\s/);
   const [first, rest] = space < 0 ? [name, ""] : [name.slice(0, space), name.slice(space)];
-  const underline =
-    "underline decoration-transparent underline-offset-2 transition-colors group-hover/row:decoration-current group-has-[>button:focus-visible]/row:decoration-current group-has-[[data-list-chip]:hover]/row:decoration-transparent";
+  // A done title is struck through, as on the board. A line can't both strike
+  // and underline, so its hover cue is the text brightening instead.
+  const underline = done
+    ? "line-through transition-colors group-hover/row:text-foreground group-has-[>button:focus-visible]/row:text-foreground group-has-[[data-list-chip]:hover]/row:text-muted-foreground"
+    : "underline decoration-transparent underline-offset-2 transition-colors group-hover/row:decoration-current group-has-[>button:focus-visible]/row:decoration-current group-has-[[data-list-chip]:hover]/row:decoration-transparent";
   return (
     <span className={cn("font-medium", done ? "text-muted-foreground" : "text-foreground")}>
       <span className="whitespace-nowrap">
