@@ -3,7 +3,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { AssigneeView } from "@/core/members";
 import { linkItemRefs } from "@/lib/itemRefLinks";
-import { itemRefPath } from "@/lib/links";
+import { isAppPath, itemRefPath } from "@/lib/links";
 import { type MdNode, replaceMentions } from "@/lib/mentions";
 import { useItemRefPrefixes } from "./item-refs";
 
@@ -37,7 +37,7 @@ const components: Components = {
   li: ({ children }) => <li className="pl-0.5">{children}</li>,
   // A link into Sidetrack (an item ref) opens in this tab; any other opens a new one.
   a: ({ children, href }) => {
-    const here = href?.startsWith("/") && !href.startsWith("//");
+    const here = isAppPath(href);
     return (
       <a
         href={href}

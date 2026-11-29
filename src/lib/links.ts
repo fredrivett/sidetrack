@@ -31,3 +31,11 @@ export function spacePath(id: string): string {
 export function spaceSettingsPath(id: string): string {
   return `/settings/spaces#space-${encodeURIComponent(id)}`;
 }
+
+/**
+ * Whether a link's href stays in Sidetrack: a path from the root. Not `//host`,
+ * and not `/\host` or `/<tab>/host`, which browsers read as `//host` too.
+ */
+export function isAppPath(href: string | undefined): boolean {
+  return href !== undefined && /^\/(?![/\\\t\r\n])/.test(href);
+}

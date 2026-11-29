@@ -26,6 +26,15 @@ describe("splitItemRefs", () => {
     expect(splitItemRefs("alice/SID-4 and SID-4", PREFIXES)).toEqual([{ ref: "alice/SID-4" }, " and ", { ref: "SID-4" }]);
   });
 
+  it("takes a prefix with digits or a dotted owner, and is not thrown by regex characters in one", () => {
+    expect(splitItemRefs("ENG2-3 and a.b_c/SID-4", ["ENG2", "a.b_c/SID"])).toEqual([
+      { ref: "ENG2-3" },
+      " and ",
+      { ref: "a.b_c/SID-4" },
+    ]);
+    expect(splitItemRefs("aXb/SID-4", ["a.b/SID"])).toEqual(["aXb/SID-4"]);
+  });
+
   it("finds nothing without prefixes", () => {
     expect(splitItemRefs("SDT-1", [])).toEqual(["SDT-1"]);
   });
