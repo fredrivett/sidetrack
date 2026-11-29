@@ -16,6 +16,7 @@ import {
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
+import { CloseOnOpenItemRef } from "./item-refs";
 import { Reactions } from "./Reactions";
 import { DueBadge } from "./DueBadge";
 import { runAction } from "./run-action";
@@ -376,6 +377,7 @@ export function AuditDialog({
   const maybeMore = shownCount === limit && limit < 500;
 
   return (
+    <CloseOnOpenItemRef close={onClose}>
     <ResponsiveDialog open={open} onOpenChange={(o) => !o && onClose()}>
       {/* A fixed height, so neither the modal nor the drawer jumps as entries
           load or a filter empties the list. */}
@@ -479,5 +481,6 @@ export function AuditDialog({
         </div>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
+    </CloseOnOpenItemRef>
   );
 }

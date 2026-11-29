@@ -50,8 +50,9 @@ import { BoardDrag } from "./BoardDrag";
 import { NewItemDialog } from "./NewItemDialog";
 import { NotificationsInbox } from "./NotificationsInbox";
 import { PostsMenu, PostsProvider } from "./PostCard";
+import { formatItemRef } from "@/lib/itemRef";
 import { FollowsProvider } from "./follows";
-import { ItemRefsProvider } from "./item-refs";
+import { ItemRefsProvider, type OpenItemRef, OpenItemRefProvider } from "./item-refs";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { NotificationLevelsProvider, saveLevel } from "./notification-levels";
 import { type FeedbackAbout, FeedbackDialog } from "./FeedbackDialog";
@@ -808,6 +809,19 @@ export function Kanban({
     // Once, on load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // An item named by its ref as the board shows it (a link in a comment or
+  // description), opened over whatever's showing. Not one the board hasn't
+  // loaded, nor an old ref from before a move: those load the page.
+  const openItemRef: OpenItemRef = (ref, beforeOpen) => {
+    const item = detailItems.find((i) => {
+      const prefix = projects.find((p) => p.id === i.projectId)?.refPrefix;
+      return prefix !== undefined && formatItemRef(prefix, i.number) === ref;
+    });
+    if (!item) return false;
+    beforeOpen?.();
+    paletteDetail.openDetail(item);
+    return true;
+  };
   const paletteProject = projects.find(
     (p) => p.id === paletteDetail.item?.projectId,
   );
@@ -1061,6 +1075,7 @@ export function Kanban({
 
   return (
     <ItemRefsProvider prefixes={projects.map((p) => p.refPrefix)}>
+    <OpenItemRefProvider open={openItemRef}>
     <FollowsProvider followedItemIds={shownFollowed}>
     <SelectedItemContext value={selection}>
     <NotificationLevelsProvider levels={notificationLevels}>
@@ -1436,6 +1451,7 @@ export function Kanban({
     </NotificationLevelsProvider>
     </SelectedItemContext>
     </FollowsProvider>
+    </OpenItemRefProvider>
     </ItemRefsProvider>
   );
 }
