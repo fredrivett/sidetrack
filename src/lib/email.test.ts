@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   deliverInviteEmail,
+  deliverComeBackEmail,
   deliverJoinInviteEmail,
   deliverMentionEmail,
   deliverPasswordResetEmail,
@@ -363,6 +364,33 @@ describe("deliverSignupNotificationEmail", () => {
     const body = JSON.parse(String(calls[0].init.body));
     expect(body.to).toEqual(["fred@example.com"]);
     expect(body.reply_to).toBe("ada@example.com");
+  });
+});
+
+describe("deliverComeBackEmail", () => {
+  const send = async (replyTo?: string) => {
+    const smtp = smtpStub();
+    await deliverComeBackEmail(
+      { to: "ada@example.com", name: "Ada Lovelace", baseUrl: "https://s.example.com", replyTo },
+      { env: { ...noEnv, SMTP_URL: "smtp://localhost:1025" }, fetchFn: fetchStub({}).fn, log: () => {}, sendSmtp: smtp.fn },
+    );
+    return smtp.calls[0].message;
+  };
+
+  it("asks what got in the way, linking their Brief", async () => {
+    const message = await send("fred@example.com");
+    expect(message.subject).toBe("Anything get in the way?");
+    expect(message.text).toMatch(/^Hey Ada,\n\nFred again\./);
+    expect(message.text).toContain("I'd really like to know: just reply to this.");
+    expect(message.text).toContain("on your mind most: https://s.example.com/brief");
+    expect(message.text).toMatch(/\(This is the only one of these you'll get\.\)$/);
+    expect(message.replyTo).toBe("fred@example.com");
+  });
+
+  it("points at the feedback icon when replies reach nobody", async () => {
+    const message = await send();
+    expect(message.text).toContain("I'd really like to know: hit the feedback icon in the app.");
+    expect(message.replyTo).toBeUndefined();
   });
 });
 

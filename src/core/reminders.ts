@@ -14,7 +14,7 @@ import { items, type NotificationLevel, notificationSettings, notifications, pro
 const REMIND_HOUR = 8;
 
 /** The hour (0 to 23) it is at `now` in `timeZone`. */
-function hourIn(now: number, timeZone: string): number {
+export function hourIn(now: number, timeZone: string): number {
   const hour = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "numeric", hourCycle: "h23" })
     .formatToParts(new Date(now))
     .find((p) => p.type === "hour")?.value;

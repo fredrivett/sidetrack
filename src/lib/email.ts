@@ -457,6 +457,59 @@ export async function notifyWelcome(opts: { to: string; name: string; baseUrl: s
   }
 }
 
+/** The come-back nudge, a week after signup without a list. Fred's letter, so sidetrack.it only. */
+export interface ComeBackEmail {
+  to: string;
+  name: string;
+  /** The instance's base URL, for the Brief. */
+  baseUrl: string;
+  /** Who replies reach (SIGNUP_NOTIFY_EMAIL); without one, it points at the feedback icon. */
+  replyTo?: string;
+}
+
+/** Pure-dependency core for the come-back nudge; app code uses `notifyComeBack`. */
+export async function deliverComeBackEmail(
+  { to, name, baseUrl, replyTo }: ComeBackEmail,
+  deps: EmailDeps,
+): Promise<void> {
+  const first = name.trim().split(/\s+/)[0];
+  await deliverEmail(
+    {
+      to,
+      subject: "Anything get in the way?",
+      text:
+        `Hey ${first},\n\nFred again. You signed up for Sidetrack a week ago but haven't made a list yet.` +
+        "\n\nTotally fine if it's not for you. But if something got in the way or didn't make sense, " +
+        `I'd really like to know: ${replyTo ? "just reply to this" : "hit the feedback icon in the app"}.` +
+        "\n\nIf you'd like to give it another go, start with one list for whatever's on your mind most: " +
+        `${baseUrl}/brief` +
+        "\n\nFred\n\n(This is the only one of these you'll get.)",
+      ...(replyTo && { replyTo }),
+      logLine: `[email] no SMTP_URL or RESEND_API_KEY set — come-back nudge for ${to}`,
+      errorLabel: "come-back email",
+    },
+    deps,
+  );
+}
+
+/** Sends the come-back nudge, best-effort: a failed send is logged and swallowed. */
+export async function notifyComeBack(opts: { email: string; name: string }): Promise<void> {
+  const env = getEnv();
+  try {
+    await deliverComeBackEmail(
+      {
+        to: opts.email,
+        name: opts.name,
+        baseUrl: (env.BETTER_AUTH_URL ?? "").replace(/\/$/, ""),
+        replyTo: env.SIGNUP_NOTIFY_EMAIL,
+      },
+      liveDeps(),
+    );
+  } catch (err) {
+    console.error("[email] come-back email failed:", err);
+  }
+}
+
 /** A new account, for the operator's signup notice. */
 export interface SignupNotice {
   to: string;
