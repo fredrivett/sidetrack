@@ -18,7 +18,7 @@ import type { AssigneeView } from "@/core/members";
 import type { Item, ItemPrLink, OnlyWithin } from "@/core/schema";
 import type { SeenWrapUp } from "@/core/dayWrapUps";
 import { nestItems } from "@/lib/itemTree";
-import { addDays, AGENDA_SECTIONS, agendaSection, type AgendaSection, weekday } from "@/lib/time";
+import { addDays, agendaSection, agendaSections, type AgendaSection, weekday } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -200,6 +200,7 @@ export function CheckInsView({
   // from all the items sent, so a checklist's count still covers every step.
   const groups = ({ all: items, shown }: ReturnType<typeof dayItems>, today: string) => {
     const many = new Set(items.filter((i) => shown.has(i.id)).map((i) => i.projectId)).size > 1;
+    const order = agendaSections(today);
     // Someone else's item holding sub-items of theirs shows by its title alone.
     return nestItems(withHiddenParents(items, titles))
       .filter((g) => shown.has(g.id))
@@ -212,7 +213,7 @@ export function CheckInsView({
           const section = agendaSection(!i.dueDate && group.dueDate ? { ...i, dueDate: group.dueDate, dueFrom: group.dueFrom } : i, undefined, today);
           return section ? [{ section, due: i.dueDate ?? group.dueDate ?? "" }] : [];
         })
-        .sort((a, b) => AGENDA_SECTIONS.indexOf(a.section) - AGENDA_SECTIONS.indexOf(b.section) || a.due.localeCompare(b.due))[0];
+        .sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section) || a.due.localeCompare(b.due))[0];
       return {
         section: group.completedAt === null ? (soonest?.section ?? "No date") : null,
         due: soonest?.due ?? "",
@@ -400,7 +401,7 @@ function DayCard({
   const planned = items.filter((i) => !i.cancelled);
   const done = planned.filter((i) => i.completedAt !== null).length;
   // Each section runs by due day, ties keeping list order (as the Brief does).
-  const sections = AGENDA_SECTIONS.map(
+  const sections = agendaSections(today).map(
     (label) => [label, groups.filter((g) => g.section === label).sort((a, b) => a.due.localeCompare(b.due))] as const,
   ).filter(([, rows]) => rows.length > 0);
   const finished = groups.filter((g) => g.section === null && !g.cancelled);
