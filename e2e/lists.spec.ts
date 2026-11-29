@@ -23,9 +23,13 @@ test("with no list, adding an item makes one first, then goes on to the item", a
   await expect(page.getByRole("button", { name: "Create your first list" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add for today" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Give something a date" })).toBeHidden();
-  // …but C, which can't be hidden, makes the list and carries on.
-  await page.keyboard.press("c");
+  // …but C, which can't be hidden, makes the list and carries on. The
+  // server's page shows the Brief before the keys work: press until it opens.
   const list = page.getByRole("dialog", { name: "New list" });
+  await expect(async () => {
+    await page.keyboard.press("c");
+    await expect(list).toBeVisible({ timeout: 500 });
+  }).toPass();
   await list.getByPlaceholder("List name, e.g. Home or Buy").fill("Errands");
   await list.getByRole("button", { name: "Create" }).click();
   const item = page.getByRole("dialog", { name: "New item" });
