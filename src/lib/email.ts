@@ -407,7 +407,8 @@ function welcomeMessage({ name, baseUrl, replyTo, personal }: Omit<WelcomeEmail,
         "in a way that my wife, our agents and I can all work on." +
         "\n\nIt's a little passion project. It might work for you or it might not, but either way " +
         "I'd love to hear your raw, constructive feedback." +
-        "\n\nIf you ever have any issues, just reply to this email, or hit the feedback icon in the app " +
+        // Asks for replies only when they reach someone (SIGNUP_NOTIFY_EMAIL).
+        `\n\nIf you ever have any issues, ${replyTo ? "just reply to this email, or " : ""}hit the feedback icon in the app ` +
         "(it creates an item in my Sidetrack Feedback list)." +
         "\n\nTo a productive, calmer future!\nFred",
     };

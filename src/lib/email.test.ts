@@ -396,7 +396,10 @@ describe("deliverWelcomeEmail", () => {
     expect(message.text).toMatch(/^Hey Ada,\n\nFred here\./);
     expect(message.text).toMatch(/calmer future!\nFred$/);
     expect(message.replyTo).toBe("fred@example.com");
+    expect(message.text).toContain("just reply to this email");
     expect((await send({ replyTo: "fred@example.com" })).text).not.toContain("Fred here");
+    // Nobody to reach: it points at the feedback icon alone.
+    expect((await send({ personal: true })).text).toContain("If you ever have any issues, hit the feedback icon");
   });
 
   // Only sidetrack.it is Fred's: a copy someone runs themselves isn't.

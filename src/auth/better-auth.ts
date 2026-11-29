@@ -302,8 +302,8 @@ export const auth = betterAuth({
             userNumber: getUserNumber(db, user.id) ?? userCount(),
             invitedBy,
           });
-          // Not awaited either. Server-side sign-ups (seed, tests) have no
-          // request, so they fall back to the configured URL.
+          // Not awaited either. Links use BETTER_AUTH_URL; without it, the
+          // request's origin (a server-side sign-up has neither: dev only).
           void notifyWelcome({
             to: user.email,
             name: user.name,
