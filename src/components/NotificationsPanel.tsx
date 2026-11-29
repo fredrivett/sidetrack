@@ -239,7 +239,7 @@ export function NotificationsPanel({
           <ul className="divide-y divide-border rounded-md border border-border">
             {devices.map((device) => (
               // Right-click removes it too.
-              <ContextMenu key={device.endpoint}>
+              <ContextMenu key={device.endpoint} onOpenChange={(open, details) => open && pending && details.cancel()}>
               <ContextMenuTrigger render={<li />} className="flex items-center gap-3 px-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">

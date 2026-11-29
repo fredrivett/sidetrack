@@ -360,7 +360,16 @@ function StepMenu({
               <UserRound />
               {assigneeIds.length ? "Assignees" : "Assign to"}
             </ContextMenuSubTrigger>
-            <ContextMenuSubContent data-assignee-picker className="w-52">
+            {/* Not data-assignee-picker: that hands the keys to the dialog's
+                item, the parent. I (the hint on your row) is this one's here. */}
+            <ContextMenuSubContent
+              className="w-52"
+              onKeyDown={(e) => {
+                if (e.key.toLowerCase() !== "i" || e.metaKey || e.ctrlKey || e.altKey) return;
+                e.preventDefault();
+                onAssign(toggleAssignee(assigneeIds, viewerId));
+              }}
+            >
               <AssigneeOptions
                 selected={assigneeIds}
                 assignees={assignees}

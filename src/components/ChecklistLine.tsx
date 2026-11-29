@@ -38,7 +38,8 @@ export function ChecklistLine({
   /** The copy following the pointer while it's dragged. */
   lifted?: boolean;
   itemRef?: string;
-  /** Its right-click menu's items, mounted only while it's open. */
+  /** Its right-click menu's items, mounted only while it's open; off while
+   * `disabled`. */
   menu?: ReactNode;
 }) {
   const line = (
@@ -77,7 +78,7 @@ export function ChecklistLine({
   );
   if (!menu) return line;
   return (
-    <ContextMenu>
+    <ContextMenu disabled={disabled}>
       <ContextMenuTrigger render={line} />
       <ContextMenuContent className="w-52">{menu}</ContextMenuContent>
     </ContextMenu>

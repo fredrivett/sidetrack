@@ -134,7 +134,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
                 key={k.id}
                 onOpenChange={(open, details) => {
                   if (open && pending) return details.cancel();
-                  if (!open) tap.reset();
+                  if (!open && tap.isArmed(k.id)) tap.reset();
                 }}
               >
               <ContextMenuTrigger

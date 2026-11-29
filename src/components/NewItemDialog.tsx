@@ -1003,18 +1003,16 @@ export function NewItemDialog({
                     onOpen={() => setLineView({ id: sub.id, direction: "forward" })}
                     disabled={pending}
                     menu={
-                      !pending && (
-                        <>
-                          <ContextMenuItem onClick={() => setLineView({ id: sub.id, direction: "forward" })}>
-                            <Pencil />
-                            Edit sub-item
-                          </ContextMenuItem>
-                          <ContextMenuItem variant="destructive" onClick={() => removeLine(sub.id)}>
-                            <X />
-                            Remove sub-item
-                          </ContextMenuItem>
-                        </>
-                      )
+                      <>
+                        <ContextMenuItem onClick={() => setLineView({ id: sub.id, direction: "forward" })}>
+                          <Pencil />
+                          Edit sub-item
+                        </ContextMenuItem>
+                        <ContextMenuItem variant="destructive" onClick={() => removeLine(sub.id)}>
+                          <X />
+                          Remove sub-item
+                        </ContextMenuItem>
+                      </>
                     }
                     checkbox={
                       <Checkbox

@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, LogOut, Plus } from "lucide-react";
+import { Boxes, LogOut, Plus, UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -435,7 +435,7 @@ function SpaceCard({
                   onClick={remove}
                   className={tap.isArmed(key) ? ARMED_MENU_ITEM : undefined}
                 >
-                  <LogOut />
+                  {self ? <LogOut /> : <UserMinus />}
                   {tap.isArmed(key) ? "Confirm?" : `${removeLabel} ${self ? space.name : displayName(m)}`}
                 </ContextMenuItem>
               )}
