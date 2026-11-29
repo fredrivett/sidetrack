@@ -56,7 +56,8 @@ import { ShortcutsDialog } from "./ShortcutsDialog";
 import { NotificationLevelsProvider, saveLevel } from "./notification-levels";
 import { type FeedbackAbout, FeedbackDialog } from "./FeedbackDialog";
 import { NewProjectDialog } from "./NewProjectDialog";
-import { LIST_IN_VIEW, listInView, ProjectColumn } from "./ProjectColumn";
+import { EAGER_LISTS, LIST_IN_VIEW, listInView, ProjectColumn } from "./ProjectColumn";
+import { DeferringView } from "./Deferred";
 import { PullToSearch } from "./PullToSearch";
 import { runAction } from "./run-action";
 import { ShareDialog } from "./ShareDialog";
@@ -123,8 +124,6 @@ const NO_DAY_SHARE_INVITES: DayShareInvite[] = [];
 
 /** How many more older finished items the Done view loads at a time. */
 const DONE_PAGE = 50;
-/** How many lists' items render with the page, about a wide screen's worth; the rest come in once the board is up (ProjectColumn). */
-const EAGER_LISTS = 4;
 // One empty list each, so a list with nothing in it keeps the same props.
 const NO_ITEMS: Item[] = [];
 const NO_TITLES: Record<string, string> = {};
@@ -590,16 +589,15 @@ export function Kanban({
     const shown = listInView();
     if (value && shown && trayByList[shown] === trayId) writeStored("session", LIST_IN_VIEW, null);
   }
-  // The lists whose items render with the page: the first few on screen,
+  // The lists whose items render as the board comes up (Deferred), on the
+  // page's first load or back from another view: the first few on screen,
   // tray by tray past folded ones, and a link's list (a push's), which the
-  // board opens on. Worked out once, from what the server rendered.
-  const [eagerLists] = useState(() => {
-    const onScreen =
-      spaces.length === 0
-        ? active
-        : trays.filter((t) => !collapsedTrays.has(t.id)).flatMap((t) => active.filter((p) => trayOf(p) === t.id));
-    return new Set([...onScreen.slice(0, EAGER_LISTS).map((p) => p.id), ...(initialListId ? [initialListId] : [])]);
-  });
+  // board opens on. Each column also renders if it's by the list in view.
+  const onScreen =
+    spaces.length === 0
+      ? active
+      : trays.filter((t) => !collapsedTrays.has(t.id)).flatMap((t) => active.filter((p) => trayOf(p) === t.id));
+  const eagerLists = new Set([...onScreen.slice(0, EAGER_LISTS).map((p) => p.id), ...(initialListId ? [initialListId] : [])]);
   // The board's lists as a list drag shows them: the one in hand where it
   // would drop, on the tray it would go to.
   const railLists = listDrag ? moveInLists(active, listDrag) : active;
@@ -911,8 +909,7 @@ export function Kanban({
         aiEnabled={aiEnabled}
         draggable={draggable}
         held={movingLists.includes(p.id) || confirmingList?.id === p.id}
-        // Archived lists, a view of their own, are few.
-        eager={group === archived || eagerLists.has(p.id)}
+        eager={eagerLists.has(p.id)}
       />
     ));
 
@@ -1265,72 +1262,74 @@ export function Kanban({
             </BoardRail>
           </>
         ) : (
-          <BoardRail ref={railRef}>
-            {spaces.length === 0 ? (
-              <>
-                {active.length === 0 && (
-                  <div className="m-auto text-sm text-neutral-500">
-                    {archived.length > 0
-                      ? "Every list is archived — restore one from Archived lists in the account menu, or tap + Add list."
-                      : "No lists yet — tap + Add list to start."}
-                  </div>
-                )}
-                {columns(railLists, true)}
-                <AddProjectButton onClick={() => setNewList({ open: true, spaceId: "" })} />
-              </>
-            ) : (
-              trays.map((tray, at) => {
-                const inTray = (p: ProjectView) => trayOf(p) === tray.id;
-                const lists = railLists.filter(inTray);
-                const spaceId = tray.id === "personal" ? "" : tray.id;
-                const saving = movingTrays.includes(tray.id);
-                // The tray's menu, from its ⋯ and from right-click on it.
-                const menu = {
-                  editId: tray.admin ? tray.id : null,
-                  name: tray.name,
-                  prevId: trays[at - 1]?.id ?? null,
-                  nextId: trays[at + 1]?.id ?? null,
-                  firstId: trays[0].id,
-                  lastId: trays[trays.length - 1].id,
-                  saving,
-                  onMove: (ref: string) => moveTray(tray, ref),
-                  onSetNotifications:
-                    tray.id === "personal"
-                      ? undefined
-                      : { spaceId: tray.id, set: (level: NotificationLevel | null) => setTrayNotifications(tray, level) },
-                };
-                return (
-                  <SpaceTray
-                    key={tray.id}
-                    trayId={tray.id}
-                    name={tray.name}
-                    icon={tray.icon}
-                    color={tray.color}
-                    lists={lists}
-                    collapsed={collapsedTrays.has(tray.id)}
-                    saving={saving}
-                    menu={<SpaceMenu {...menu} />}
-                    contextMenu={<SpaceContextMenu trayId={tray.id} {...menu} />}
-                    onToggle={() => setTrayCollapsed(tray.id, !collapsedTrays.has(tray.id))}
-                    onAddList={tray.canAdd ? () => setNewList({ open: true, spaceId }) : undefined}
-                    onOpenList={openList}
-                  >
-                    {lists.length === 0 && !tray.canAdd ? (
-                      <p className="m-auto text-sm text-neutral-500">No lists in {tray.name} yet.</p>
-                    ) : lists.length === 0 ? (
-                      <AddProjectButton
-                        shortcut={tray.id === "personal"}
-                        onClick={() => setNewList({ open: true, spaceId })}
-                      />
-                    ) : (
-                      // Moves stay within the tray, where the new order shows.
-                      columns(lists, true)
-                    )}
-                  </SpaceTray>
-                );
-              })
-            )}
-          </BoardRail>
+          <DeferringView>
+            <BoardRail ref={railRef}>
+              {spaces.length === 0 ? (
+                <>
+                  {active.length === 0 && (
+                    <div className="m-auto text-sm text-neutral-500">
+                      {archived.length > 0
+                        ? "Every list is archived — restore one from Archived lists in the account menu, or tap + Add list."
+                        : "No lists yet — tap + Add list to start."}
+                    </div>
+                  )}
+                  {columns(railLists, true)}
+                  <AddProjectButton onClick={() => setNewList({ open: true, spaceId: "" })} />
+                </>
+              ) : (
+                trays.map((tray, at) => {
+                  const inTray = (p: ProjectView) => trayOf(p) === tray.id;
+                  const lists = railLists.filter(inTray);
+                  const spaceId = tray.id === "personal" ? "" : tray.id;
+                  const saving = movingTrays.includes(tray.id);
+                  // The tray's menu, from its ⋯ and from right-click on it.
+                  const menu = {
+                    editId: tray.admin ? tray.id : null,
+                    name: tray.name,
+                    prevId: trays[at - 1]?.id ?? null,
+                    nextId: trays[at + 1]?.id ?? null,
+                    firstId: trays[0].id,
+                    lastId: trays[trays.length - 1].id,
+                    saving,
+                    onMove: (ref: string) => moveTray(tray, ref),
+                    onSetNotifications:
+                      tray.id === "personal"
+                        ? undefined
+                        : { spaceId: tray.id, set: (level: NotificationLevel | null) => setTrayNotifications(tray, level) },
+                  };
+                  return (
+                    <SpaceTray
+                      key={tray.id}
+                      trayId={tray.id}
+                      name={tray.name}
+                      icon={tray.icon}
+                      color={tray.color}
+                      lists={lists}
+                      collapsed={collapsedTrays.has(tray.id)}
+                      saving={saving}
+                      menu={<SpaceMenu {...menu} />}
+                      contextMenu={<SpaceContextMenu trayId={tray.id} {...menu} />}
+                      onToggle={() => setTrayCollapsed(tray.id, !collapsedTrays.has(tray.id))}
+                      onAddList={tray.canAdd ? () => setNewList({ open: true, spaceId }) : undefined}
+                      onOpenList={openList}
+                    >
+                      {lists.length === 0 && !tray.canAdd ? (
+                        <p className="m-auto text-sm text-neutral-500">No lists in {tray.name} yet.</p>
+                      ) : lists.length === 0 ? (
+                        <AddProjectButton
+                          shortcut={tray.id === "personal"}
+                          onClick={() => setNewList({ open: true, spaceId })}
+                        />
+                      ) : (
+                        // Moves stay within the tray, where the new order shows.
+                        columns(lists, true)
+                      )}
+                    </SpaceTray>
+                  );
+                })
+              )}
+            </BoardRail>
+          </DeferringView>
         )}
 
         <AuditDialog

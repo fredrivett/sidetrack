@@ -32,6 +32,7 @@ import { MoveToTomorrowDialog } from "./MoveToTomorrowDialog";
 import type { ProjectView } from "./Kanban";
 import { Button } from "./ui/button";
 import { Fold } from "./ui/fold";
+import { Deferred, DeferringView } from "./Deferred";
 import { ProjectIcon } from "./ProjectIcon";
 import { runAction } from "./run-action";
 import { useToday } from "./use-day-start";
@@ -45,6 +46,8 @@ const openCount = (rows: Item[]) => rows.filter((i) => i.completedAt === null).l
 
 /** How many of a list's undated items No date shows until asked for the rest. */
 const NO_DATE_SHOWN = 10;
+/** About a tall screen's worth of rows: sections below them wait while the Brief comes up. */
+const EAGER_ROWS = 20;
 const noSubscribe = () => () => {};
 
 /** A top-level row in a Brief section or No date card, and its sub-items' ids. */
@@ -529,6 +532,7 @@ export function AgendaView({
           </aside>
         )}
 
+        <DeferringView>
         <div className="min-w-0 space-y-4">
 
         {getStarted && <GetStartedStack {...getStarted} />}
@@ -537,8 +541,15 @@ export function AgendaView({
           <p className="py-8 text-center text-sm text-neutral-400">Nothing to do.</p>
         )}
 
-        {sections.map(([label, rows]) =>
-          label === "Overdue" ? (
+        {sections.map(([label, rows], at) => {
+          // A section below about a screen of rows waits (Deferred).
+          const eager =
+            sections
+              .slice(0, at)
+              .reduce((n, [l, r]) => n + (l === "Overdue" && overdueCollapsed ? 0 : r.length), 0) <
+            EAGER_ROWS;
+          const body = <Deferred eager={eager}>{renderRows(label, rows)}</Deferred>;
+          return label === "Overdue" ? (
             <OverdueCard
               key={label}
               id={overdueId}
@@ -546,7 +557,7 @@ export function AgendaView({
               collapsed={overdueCollapsed}
               onToggle={toggleOverdue}
             >
-              {renderRows(label, rows)}
+              {body}
             </OverdueCard>
           ) : label === "No date" ? (
             // Larger than the dated sections' labels, and folds away: undated
@@ -567,7 +578,7 @@ export function AgendaView({
                   {chevron(noDateCollapsed, "size-4")}
                 </button>
               </h2>
-              {fold(noDateId, noDateCollapsed, renderRows(label, rows))}
+              {fold(noDateId, noDateCollapsed, body)}
             </section>
           ) : (
             <section key={label} className="space-y-1.5">
@@ -579,11 +590,12 @@ export function AgendaView({
                   {openCount(rows)}
                 </span>
               </h2>
-              {renderRows(label, rows)}
+              {body}
             </section>
-          ),
-        )}
+          );
+        })}
         </div>
+        </DeferringView>
       </div>
 
       {detail.item && detailProject && (
