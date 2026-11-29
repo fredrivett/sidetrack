@@ -93,6 +93,7 @@ const list = (
     refPrefix: name.slice(0, 3).toUpperCase(),
     summary: "",
     isOwner: true,
+    access: "edit",
     spaceId,
   }) as unknown as ProjectView;
 
@@ -131,6 +132,8 @@ const board = (
     initialItemId={null}
     notifications={[]}
     followedItemIds={followedItemIds}
+    // New each render, as the page sends it.
+    checkIns={[]}
     notificationLevels={{}}
     initialItemExtra={[]}
     filters={filters}
@@ -410,6 +413,23 @@ describe("Kanban, re-rendering rows", () => {
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(columnRenders("a")).toBeGreaterThan(0);
       expect(columnRenders("b")).toBe(0);
+    });
+
+    it("re-renders only the list an item is added to, though the refresh sends everything again", () => {
+      // As the page sends them: each list with its item count.
+      const sent = (seqA: number) => lists.map((l) => ({ ...l, itemSeq: l.id === "a" ? seqA : 2 }));
+      const work2 = [item(2), item(3)];
+      const { rerender } = render(board(sent(1), [], { a: [home], b: work2 }, ["i2"]));
+      vi.mocked(useCollapsedItems).mockClear();
+      rowRenders.mockClear();
+      // Every list and item a new object, Home's count moved on, and the
+      // new item followed by whoever added it.
+      const added = item(4, { projectId: "a", title: "Feed cat", position: "a2" });
+      rerender(board(sent(2), [], { a: [{ ...home }, added], b: work2.map((i) => ({ ...i })) }, ["i2", "i4"]));
+      expect(screen.getByText("Feed cat")).toBeTruthy();
+      expect(columnRenders("b")).toBe(0);
+      // The new row, and no other.
+      expect(new Set(rowRenders.mock.calls.map(([, id]) => id))).toEqual(new Set(["i4"]));
     });
 
     // ⌘K's matches from older Done are a copy the saved rows go into too.

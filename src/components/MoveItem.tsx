@@ -49,9 +49,12 @@ import { LabelBadge, useListLabels } from "./Labels";
 import { ProjectIcon } from "./ProjectIcon";
 import { runAction } from "./run-action";
 
+/** A list an item can move to: what the picker shows of it. */
+type MoveTarget = Pick<ProjectView, "id" | "name" | "icon" | "homepageUrl">;
+
 /** The lists an item can move to, on their trays: Personal and each Space. */
 export interface MoveTargets {
-  groups: { id: string; name: string; lists: ProjectView[] }[];
+  groups: { id: string; name: string; lists: MoveTarget[] }[];
   /**
    * Ask to move `item` to list `projectId`: opens the confirmation sheet.
    * `position` is where among its top-level items (see moveItem); the top
@@ -71,7 +74,7 @@ function ListOption({
   list,
   current,
 }: {
-  list: ProjectView;
+  list: MoveTarget;
   current: boolean;
 }) {
   return (

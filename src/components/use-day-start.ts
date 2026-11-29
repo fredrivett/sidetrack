@@ -4,6 +4,7 @@ import {
   createContext,
   createElement,
   useContext,
+  useMemo,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -106,11 +107,13 @@ export function ServerTodayProvider({
   locale,
   children,
 }: Guess & { children: ReactNode }) {
-  return createElement(
-    ServerGuess.Provider,
-    { value: { today, dayStart, weekStart, locale } },
-    children,
+  // The same object while the day is, as each refresh renders this again
+  // and every list reads it.
+  const value = useMemo(
+    () => ({ today, dayStart, weekStart, locale }),
+    [today, dayStart, weekStart, locale],
   );
+  return createElement(ServerGuess.Provider, { value }, children);
 }
 
 /**
