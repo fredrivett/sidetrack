@@ -170,7 +170,7 @@ describe("resolveItemRef with shared projects", () => {
 
 describe("ambiguousChoices", () => {
   it("offers each item once, in the list it's in, with the owner-qualified ref", () => {
-    const { db, fred, bob, item } = seedShared();
+    const { db, bob, item } = seedShared();
     const own = createProject(db, bob, { name: "Engineering" }, "web");
     const mine = addItem(db, bob, { projectId: own.id, title: "mine" }, "web");
     const r = resolveItemRef(db, bob, "ENG-1");
