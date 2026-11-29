@@ -16,6 +16,8 @@ export type ResolveItemResult =
         prefix: string;
         /** Owner's username — the qualifier to disambiguate (`owner/PREFIX-N`). */
         ownerUsername: string | null;
+        /** What that list has at the ref's number, if the viewer can see it. */
+        item: Item | null;
       }[];
     }
   | { status: "not_found"; reason: "format" | "user" | "prefix" | "number" };
@@ -119,6 +121,7 @@ export function resolveItemRef(
         projectName: p.name,
         prefix: p.prefix,
         ownerUsername: p.ownerUsername,
+        item: itemByNumber(db, userId, p.id, parsed.number),
       })),
     };
   }

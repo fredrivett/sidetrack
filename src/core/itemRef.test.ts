@@ -125,7 +125,7 @@ describe("resolveItemRef with shared projects", () => {
   });
 
   it("a bare ref is ambiguous when the member's own prefix clashes", () => {
-    const { db, bob } = seedShared();
+    const { db, bob, item } = seedShared();
     // Bob also owns an ENG project → "ENG-1" now matches two accessible boards.
     const own = createProject(db, bob, { name: "Engineering" }, "web");
     const mine = addItem(
@@ -143,6 +143,18 @@ describe("resolveItemRef with shared projects", () => {
         "fred",
       ]);
     }
+
+    // Each candidate carries the item it has at that number, for a picker.
+    if (r.status === "ambiguous") {
+      expect(Object.fromEntries(r.candidates.map((c) => [c.ownerUsername, c.item?.id]))).toEqual({
+        bob: mine.id,
+        fred: item.id,
+      });
+    }
+    // A list with no item at that number has none to offer.
+    const none = resolveItemRef(db, bob, "ENG-2");
+    expect(none.status).toBe("ambiguous");
+    if (none.status === "ambiguous") expect(none.candidates.map((c) => c.item)).toEqual([null, null]);
 
     // Qualifying with each owner pins it unambiguously.
     const fredRef = resolveItemRef(db, bob, "fred/ENG-1");
