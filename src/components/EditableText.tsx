@@ -142,7 +142,11 @@ export function EditableText({
     return (
       <button
         type="button"
-        onClick={() => !(hold && saving) && startEditing()}
+        onClick={(e) => {
+          // A link in the rendered text opens its page; it doesn't start an edit.
+          if ((e.target as HTMLElement).closest("a")) return;
+          if (!(hold && saving)) startEditing();
+        }}
         aria-disabled={(hold && saving) || undefined}
         aria-busy={(hold && saving) || undefined}
         className={`text-left ${shown ? "" : "text-neutral-400"} ${hold && saving ? "opacity-60" : ""} ${className}`}
