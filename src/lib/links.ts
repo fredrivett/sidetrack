@@ -12,6 +12,11 @@ export function itemPath(id: string): string {
   return `/item/${encodeURIComponent(id)}`;
 }
 
+/** An item by the ref a person typed, e.g. "/item/SDT-42" or "/item/alice/SDT-42". */
+export function itemRefPath(ref: string): string {
+  return `/item/${ref.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 /** A list, wherever it is for the viewer: the board, Archived or Check-ins. */
 export function listPath(id: string): string {
   return `/list/${encodeURIComponent(id)}`;
@@ -25,4 +30,12 @@ export function spacePath(id: string): string {
 /** Where /space/<id> lands: the Space's card in Spaces settings. */
 export function spaceSettingsPath(id: string): string {
   return `/settings/spaces#space-${encodeURIComponent(id)}`;
+}
+
+/**
+ * Whether a link's href stays in Sidetrack: a path from the root. Not `//host`,
+ * and not `/\host` or `/<tab>/host`, which browsers read as `//host` too.
+ */
+export function isAppPath(href: string | undefined): boolean {
+  return href !== undefined && /^\/(?![/\\\t\r\n])/.test(href);
 }

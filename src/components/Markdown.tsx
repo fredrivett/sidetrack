@@ -1,7 +1,11 @@
+import { useMemo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { AssigneeView } from "@/core/members";
+import { linkItemRefs } from "@/lib/itemRefLinks";
+import { isAppPath, itemRefPath } from "@/lib/links";
 import { type MdNode, replaceMentions } from "@/lib/mentions";
+import { useItemRefPrefixes } from "./item-refs";
 
 const codeClassName =
   "rounded bg-neutral-100 px-1 py-0.5 font-mono text-[0.85em] text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100";
@@ -31,16 +35,19 @@ const components: Components = {
     </ol>
   ),
   li: ({ children }) => <li className="pl-0.5">{children}</li>,
-  a: ({ children, href }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer noopener"
-      className="text-blue-600 underline underline-offset-2 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-    >
-      {children}
-    </a>
-  ),
+  // A link into Sidetrack (an item ref) opens in this tab; any other opens a new one.
+  a: ({ children, href }) => {
+    const here = isAppPath(href);
+    return (
+      <a
+        href={href}
+        {...(here ? {} : { target: "_blank", rel: "noreferrer noopener" })}
+        className="text-blue-600 underline underline-offset-2 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+      >
+        {children}
+      </a>
+    );
+  },
   strong: ({ children }) => (
     <strong className="font-semibold text-neutral-800 dark:text-neutral-100">
       {children}
@@ -91,7 +98,8 @@ function remarkMentions(people: MentionPerson[]) {
 // Renders a markdown string with GitHub-flavored extensions (tables, task
 // lists, strikethrough, autolinks). Block-level margins collapse at the edges
 // so it sits flush inside a field. `mentions` highlights `@username` for each
-// of those people, as in comments.
+// of those people, as in comments. Refs to the viewer's items (SDT-42) link to
+// them, on the board (see ItemRefsProvider).
 export function Markdown({
   children,
   mentions,
@@ -99,9 +107,18 @@ export function Markdown({
   children: string;
   mentions?: MentionPerson[];
 }) {
+  const prefixes = useItemRefPrefixes();
+  const remarkPlugins = useMemo(
+    () => [
+      remarkGfm,
+      ...(mentions?.length ? [remarkMentions(mentions)] : []),
+      ...(prefixes.length ? [() => (tree: MdNode) => linkItemRefs(tree, prefixes, itemRefPath)] : []),
+    ],
+    [mentions, prefixes],
+  );
   return (
     <ReactMarkdown
-      remarkPlugins={mentions?.length ? [remarkGfm, remarkMentions(mentions)] : [remarkGfm]}
+      remarkPlugins={remarkPlugins}
       components={components}
     >
       {children}
