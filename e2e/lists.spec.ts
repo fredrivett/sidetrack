@@ -226,24 +226,36 @@ test("copies a list's link and a Space's, and they open them", async ({ page, us
   await page.getByRole("button", { name: "List options" }).first().click();
   await page.getByRole("menuitem", { name: "Copy link" }).click();
   await expect(page.getByRole("menuitem", { name: "Copied" })).toBeVisible();
-  expect(await copied()).toMatch(/\/board\?p=[\w-]+$/);
+  const listLink = await copied();
+  expect(listLink).toMatch(/\/list\/[\w-]+$/);
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Work options" }).click();
   await page.getByRole("menuitem", { name: "Copy link" }).click();
   const spaceLink = await copied();
-  expect(spaceLink).toMatch(/\/settings\/spaces#space-[\w-]+$/);
+  expect(spaceLink).toMatch(/\/space\/[\w-]+$/);
   // The Space's link opens its card in settings.
   await page.goto(spaceLink);
-  await expect(page.locator(`[id="${new URL(spaceLink).hash.slice(1)}"]`)).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/spaces#space-[\w-]+$/);
+  await expect(page.locator(`[id="${new URL(page.url()).hash.slice(1)}"]`)).toBeVisible();
+  // And the list's link opens the board on it.
+  await page.goto(listLink);
+  await expect(page).toHaveURL(/\/board\?p=[\w-]+$/);
 });
 
-test("a link to an archived list opens the Archived view", async ({ page, user }) => {
+test("a link to an archived list opens the Archived view, and one that isn't there says so", async ({ page, user }) => {
   const home = user.addList("Home");
   updateProject(getDb().db, user.id, home.id, { status: "archived" }, "web");
-  await page.goto(`/board?p=${home.id}`);
-  await expect(page).toHaveURL(/\/archived$/);
-  await expect(page.getByText("Home")).toBeVisible();
+  // /list, and the older /board?p= form that notifications used to make.
+  for (const path of [`/list/${home.id}`, `/board?p=${home.id}`]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/archived$/);
+    await expect(page.getByText("Home")).toBeVisible();
+  }
+  await page.goto("/list/nope");
+  await expect(page.getByText("Page not found")).toBeVisible();
+  await page.goto("/space/nope");
+  await expect(page.getByText("Page not found")).toBeVisible();
 });
 
 test.describe("on a phone", () => {

@@ -3,6 +3,7 @@ import { roleWords, whoseWords } from "../lib/roles";
 import { nanoid } from "nanoid";
 import { getEnv } from "../lib/env";
 import { formatItemRef } from "../lib/itemRef";
+import { listPath } from "../lib/links";
 import { getPostHog } from "../lib/posthog";
 import { isEmoji } from "../lib/projectIcon";
 import { dayOf } from "../lib/time";
@@ -1027,7 +1028,7 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
           ...base,
           title: name,
           list: place.list,
-          url: event.type === "member.invited" ? `/board?p=${encodeURIComponent(event.projectId)}` : "/",
+          url: event.type === "member.invited" ? listPath(event.projectId) : "/",
           invite: { who: event.member.name, place: name },
           parts: [
             who,
@@ -1052,7 +1053,7 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
           ...base,
           title: list.name,
           list: place.list,
-          url: `/board?p=${encodeURIComponent(event.projectId)}`,
+          url: listPath(event.projectId),
           parts: [
             who,
             t(" asked for their agent "),
@@ -1111,7 +1112,7 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
           ...base,
           title: list.name,
           list: place.list,
-          url: `/board?p=${encodeURIComponent(event.projectId)}`,
+          url: listPath(event.projectId),
           parts: [
             who,
             t(` made you ${roleWords(event.role)} of `),
@@ -1144,8 +1145,8 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
           ...base,
           title: name,
           list: place.list,
-          // An archived list shows in the Archived view, not on the board.
-          url: status?.to === "archived" ? "/archived" : `/board?p=${encodeURIComponent(event.projectId)}`,
+          // /list opens it where it is: Archived, once archived.
+          url: listPath(event.projectId),
           parts,
           snippet: null,
         },

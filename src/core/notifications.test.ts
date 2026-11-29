@@ -696,7 +696,7 @@ describe("notifications", () => {
   it("tells a list's or Space's members when it's archived, restored or deleted", () => {
     const { db, fred, alice, listId } = seed();
     updateProject(db, fred, listId, { status: "archived" }, "web");
-    expect(listNotifications(db, alice)[0]).toMatchObject({ url: "/archived", reason: "member" });
+    expect(listNotifications(db, alice)[0]).toMatchObject({ url: `/list/${listId}`, reason: "member" });
     updateProject(db, fred, listId, { status: "active", name: "Flat" }, "web");
     // One notification each, for the stronger reason.
     expect(unread(db, alice)).toEqual(['Fred restored "Flat"', 'Fred archived "Flat"']);

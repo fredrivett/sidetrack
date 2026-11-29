@@ -118,16 +118,16 @@ describe("tool output", () => {
     expect(added.created.url).toBe(`${base}/item/${added.created.id}`);
     expect(added.items.find((i) => i.title === "Tidy flat")?.url).toBe(`${base}/item/${item.id}`);
     expect((await call("start_work", { item_id: "HOM-1" })).data).toMatchObject({ url: `${base}/item/${item.id}` });
-    expect((await call("list_lists")).data).toEqual([expect.objectContaining({ url: `${base}/board?p=${list.id}` })]);
+    expect((await call("list_lists")).data).toEqual([expect.objectContaining({ url: `${base}/list/${list.id}` })]);
     expect((await call("get_list", { id: list.id })).data).toMatchObject({
-      list: { url: `${base}/board?p=${list.id}` },
+      list: { url: `${base}/list/${list.id}` },
     });
-    expect((await call("clear_done", { id: list.id })).data).toMatchObject({ url: `${base}/board?p=${list.id}` });
+    expect((await call("clear_done", { id: list.id })).data).toMatchObject({ url: `${base}/list/${list.id}` });
     expect((await call("reorder_list", { id: list.id, position: "end" })).data).toMatchObject({
-      url: `${base}/board?p=${list.id}`,
+      url: `${base}/list/${list.id}`,
     });
     expect((await call("list_spaces")).data).toEqual([
-      expect.objectContaining({ url: `${base}/settings/spaces#space-${space.id}` }),
+      expect.objectContaining({ url: `${base}/space/${space.id}` }),
     ]);
   });
 

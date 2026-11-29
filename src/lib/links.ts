@@ -12,12 +12,17 @@ export function itemPath(id: string): string {
   return `/item/${encodeURIComponent(id)}`;
 }
 
-/** A list: the board, centred on it. */
+/** A list, wherever it is for the viewer: the board, Archived or Check-ins. */
 export function listPath(id: string): string {
-  return `/board?p=${encodeURIComponent(id)}`;
+  return `/list/${encodeURIComponent(id)}`;
 }
 
-/** A Space: its card in Spaces settings. */
+/** A Space, which opens its card in Spaces settings. */
 export function spacePath(id: string): string {
+  return `/space/${encodeURIComponent(id)}`;
+}
+
+/** Where /space/<id> lands: the Space's card in Spaces settings. */
+export function spaceSettingsPath(id: string): string {
   return `/settings/spaces#space-${encodeURIComponent(id)}`;
 }
