@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { projectRefPrefixes, resolveItemRef } from "./itemRef";
+import { ambiguousChoices, projectRefPrefixes, resolveItemRef } from "./itemRef";
 import { addItem } from "./items";
 import { acceptInvite, inviteMember } from "./members";
+import { moveItem, previewMoveItem } from "./move";
 import { createProject } from "./projects";
+import { eq } from "drizzle-orm";
+import { projects as projectsTable } from "./schema";
 import { createTestDb, createTestUser } from "./test-helpers";
 
 function seed() {
@@ -125,7 +128,7 @@ describe("resolveItemRef with shared projects", () => {
   });
 
   it("a bare ref is ambiguous when the member's own prefix clashes", () => {
-    const { db, bob } = seedShared();
+    const { db, bob, item } = seedShared();
     // Bob also owns an ENG project → "ENG-1" now matches two accessible boards.
     const own = createProject(db, bob, { name: "Engineering" }, "web");
     const mine = addItem(
@@ -144,12 +147,64 @@ describe("resolveItemRef with shared projects", () => {
       ]);
     }
 
+    // Each candidate carries the item it has at that number, for a picker.
+    if (r.status === "ambiguous") {
+      expect(Object.fromEntries(r.candidates.map((c) => [c.ownerUsername, c.item?.id]))).toEqual({
+        bob: mine.id,
+        fred: item.id,
+      });
+    }
+    // A list with no item at that number has none to offer.
+    const none = resolveItemRef(db, bob, "ENG-2");
+    expect(none.status).toBe("ambiguous");
+    if (none.status === "ambiguous") expect(none.candidates.map((c) => c.item)).toEqual([null, null]);
+
     // Qualifying with each owner pins it unambiguously.
     const fredRef = resolveItemRef(db, bob, "fred/ENG-1");
     const bobRef = resolveItemRef(db, bob, "bob/ENG-1");
     expect(fredRef.status).toBe("ok");
     expect(bobRef.status).toBe("ok");
     if (bobRef.status === "ok") expect(bobRef.item.id).toBe(mine.id);
+  });
+});
+
+describe("ambiguousChoices", () => {
+  it("offers each item once, in the list it's in, with the owner-qualified ref", () => {
+    const { db, bob, item } = seedShared();
+    const own = createProject(db, bob, { name: "Engineering" }, "web");
+    const mine = addItem(db, bob, { projectId: own.id, title: "mine" }, "web");
+    const r = resolveItemRef(db, bob, "ENG-1");
+    if (r.status !== "ambiguous") throw new Error("expected ambiguous");
+    const choices = ambiguousChoices(db, bob, r.candidates);
+    expect(choices.map((c) => [c.item.id, c.listName, c.ref]).sort()).toEqual(
+      [
+        [mine.id, "Engineering", "bob/ENG-1"],
+        [item.id, "Engineering", "fred/ENG-1"],
+      ].sort(),
+    );
+    // No ENG-2 anywhere: nothing to offer.
+    const none = resolveItemRef(db, bob, "ENG-2");
+    if (none.status !== "ambiguous") throw new Error("expected ambiguous");
+    expect(ambiguousChoices(db, bob, none.candidates)).toEqual([]);
+  });
+
+  it("offers an item once when both lists reach it, one by the number it left behind", () => {
+    const { db, fred, bob, project, item } = seedShared();
+    // Bob's own ENG is empty, so a move into it gives the item number 1 there too.
+    const own = createProject(db, bob, { name: "Bob's work" }, "web");
+    db.update(projectsTable).set({ prefix: "ENG" }).where(eq(projectsTable.id, own.id)).run();
+    inviteMember(db, bob, own.id, "fred", "web");
+    acceptInvite(db, fred, own.id, "web");
+    moveItem(db, fred, item.id, { projectId: own.id, token: previewMoveItem(db, fred, item.id, own.id).token }, "web");
+
+    const r = resolveItemRef(db, fred, "ENG-1");
+    if (r.status !== "ambiguous") throw new Error("expected ambiguous");
+    // Fred's old list reaches it through its alias, Bob's list directly.
+    expect(r.candidates.map((c) => c.item?.id)).toEqual([item.id, item.id]);
+    const choices = ambiguousChoices(db, fred, r.candidates);
+    expect(choices).toHaveLength(1);
+    expect(choices[0]).toMatchObject({ listName: "Bob's work", ref: "bob/ENG-1" });
+    expect(project.id).not.toBe(own.id);
   });
 });
 

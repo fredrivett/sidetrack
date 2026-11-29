@@ -3,7 +3,7 @@ import { getDb } from "@/core/db";
 import { listItems } from "@/core/items";
 import { addLabel } from "@/core/labels";
 import { getProject } from "@/core/projects";
-import { expect, test } from "./fixtures";
+import { createPerson, expect, test } from "./fixtures";
 
 /** An item's title on the board, which opens it. */
 const row = (page: Page, title: string) =>
@@ -396,4 +396,15 @@ test("copies an item's link from its details", async ({ page, user, context }) =
   // And the link opens it.
   await page.goto(link);
   await expect(page.getByRole("dialog").getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
+});
+
+test("a typed ref in two of your lists asks which one you mean", async ({ page, user }) => {
+  user.addList("Home", ["Water plants"]);
+  // Jo's list shares Home's prefix, HOM, so HOM-1 is in both.
+  const jo = await createPerson();
+  jo.shareList("Home", ["Feed the cat"], user.id, user.username, "editor");
+  await page.goto("/item/HOM-1");
+  await expect(page.getByRole("heading", { name: "Which one?" })).toBeVisible();
+  await page.getByRole("link", { name: /Feed the cat/ }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Feed the cat", exact: true })).toBeVisible();
 });
