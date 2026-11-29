@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   deliverInviteEmail,
   deliverJoinInviteEmail,
+  deliverMentionEmail,
   deliverPasswordResetEmail,
+  deliverWelcomeEmail,
+  isFredsInstance,
   deliverSignupNotificationEmail,
   redactSmtpUrl,
   type OutboundEmail,
@@ -360,6 +363,80 @@ describe("deliverSignupNotificationEmail", () => {
     const body = JSON.parse(String(calls[0].init.body));
     expect(body.to).toEqual(["fred@example.com"]);
     expect(body.reply_to).toBe("ada@example.com");
+  });
+});
+
+describe("deliverWelcomeEmail", () => {
+  const welcome = {
+    to: "ada@example.com",
+    name: "Ada Lovelace",
+    baseUrl: "https://s.example.com",
+  };
+  const send = async (extra: { replyTo?: string; personal?: boolean } = {}) => {
+    const smtp = smtpStub();
+    await deliverWelcomeEmail(
+      { ...welcome, ...extra },
+      { env: { ...noEnv, SMTP_URL: "smtp://localhost:1025" }, fetchFn: fetchStub({}).fn, log: () => {}, sendSmtp: smtp.fn },
+    );
+    return smtp.calls[0].message;
+  };
+
+  it("greets them by first name, linking their Brief", async () => {
+    const message = await send({ replyTo: "fred@example.com" });
+    expect(message.to).toBe("ada@example.com");
+    expect(message.subject).toBe("Welcome to Sidetrack");
+    expect(message.text).toMatch(/^Hi Ada,/);
+    expect(message.text).toContain("https://s.example.com/brief");
+    expect(message.replyTo).toBe("fred@example.com");
+    expect(message.text).toContain("just reply to this email");
+  });
+
+  it("sends Fred's own letter only when asked", async () => {
+    const message = await send({ replyTo: "fred@example.com", personal: true });
+    expect(message.text).toMatch(/^Hey Ada,\n\nFred here\./);
+    expect(message.text).toMatch(/calmer future!\nFred$/);
+    expect(message.replyTo).toBe("fred@example.com");
+    expect(message.text).toContain("just reply to this email");
+    expect((await send({ replyTo: "fred@example.com" })).text).not.toContain("Fred here");
+    // Nobody to reach: it points at the feedback icon alone.
+    expect((await send({ personal: true })).text).toContain("If you ever have any issues, hit the feedback icon");
+  });
+
+  // Only sidetrack.it is Fred's: a copy someone runs themselves isn't.
+  it("knows Fred's instance by its host", () => {
+    expect(isFredsInstance("https://sidetrack.it")).toBe(true);
+    expect(isFredsInstance("https://sidetrack.it/")).toBe(true);
+    expect(isFredsInstance("https://tasks.example.com")).toBe(false);
+    expect(isFredsInstance("https://sidetrack.it.example.com")).toBe(false);
+    expect(isFredsInstance(undefined)).toBe(false);
+  });
+
+  // Without anyone to reach, a reply would go nowhere: it mustn't ask for one.
+  it("doesn't ask for a reply when there's nobody to reply to", async () => {
+    const message = await send();
+    expect(message.replyTo).toBeUndefined();
+    expect(message.text).not.toContain("reply");
+  });
+});
+
+describe("deliverMentionEmail", () => {
+  it("links to the item and to where mention emails turn off", async () => {
+    const smtp = smtpStub();
+    await deliverMentionEmail(
+      {
+        to: "ada@example.com",
+        authorName: "Fred",
+        itemRef: "HOM-4",
+        itemTitle: "Fix tap",
+        body: "@ada can you look?",
+        url: "https://s.example.com/brief?item=abc",
+        settingsUrl: "https://s.example.com/settings/notifications",
+      },
+      { env: { ...noEnv, SMTP_URL: "smtp://localhost:1025" }, fetchFn: fetchStub({}).fn, log: () => {}, sendSmtp: smtp.fn },
+    );
+    const { text } = smtp.calls[0].message;
+    expect(text).toContain("Reply here: https://s.example.com/brief?item=abc");
+    expect(text).toContain("https://s.example.com/settings/notifications");
   });
 });
 

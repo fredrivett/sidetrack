@@ -19,6 +19,10 @@ const env = {
   // is the template, and no test calls Claude.
   ANTHROPIC_API_KEY: "",
   TYPESAFE_API_KEY: "",
+  // No mail either, even where .env.local has a transport: signing up sends a
+  // welcome, which a test must never deliver. Emails are logged instead.
+  RESEND_API_KEY: "",
+  SMTP_URL: "",
 };
 Object.assign(process.env, env);
 

@@ -925,8 +925,9 @@ export type NotificationLevel = (typeof NOTIFICATION_LEVELS)[number];
 // and "mine" turns them off. What isn't a person's doing (other people's
 // agents, GitHub, Sidetrack itself) has one too, "agents": "all" hears it
 // like people's, "default" (also with none set) keeps it to the inbox and
-// "mine" keeps only what's aimed at them. Per person and seen by nobody else, so not
-// audited, like following an item.
+// "mine" keeps only what's aimed at them. Emails about mentions have "email":
+// "all" (also with none set) sends them and "mine" turns them off. Per person
+// and seen by nobody else, so not audited, like following an item.
 export const notificationSettings = sqliteTable(
   "notification_settings",
   {

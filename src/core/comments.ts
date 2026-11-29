@@ -11,7 +11,16 @@ import type { PersonAt } from "./events";
 import { listAssignees, personAt } from "./members";
 import { getProject } from "./projects";
 import { listReactions, reactionKey, type ReactionView } from "./reactions";
-import { type Comment, COMMENT_MAX, comments, type Item, items, projects, reactions } from "./schema";
+import {
+  type Comment,
+  COMMENT_MAX,
+  comments,
+  type Item,
+  items,
+  notificationSettings,
+  projects,
+  reactions,
+} from "./schema";
 
 // Comments are accessed through their item → project, like PR links: whoever
 // can open an item can read and add its comments, and only a comment's author
@@ -154,9 +163,22 @@ export interface MentionNotice {
   to: { userId: string; email: string; name: string | null }[];
   /** Who wrote it, and the agent that wrote it for them. */
   authorName: string;
+  /** The item's id, which the email links to. */
+  itemId: string;
   itemRef: string;
   itemTitle: string;
   body: string;
+}
+
+/** Whether `userId` turned mention emails off (the "email" scope at "mine", Notifications). */
+function mentionEmailsOff(db: Db, userId: string): boolean {
+  return (
+    db
+      .select({ level: notificationSettings.level })
+      .from(notificationSettings)
+      .where(and(eq(notificationSettings.userId, userId), eq(notificationSettings.scope, "email")))
+      .get()?.level === "mine"
+  );
 }
 
 /** The people `body` @mentions on the list who `before`, the text it
@@ -198,7 +220,8 @@ export function mentionNotice(
     p.email &&
     (comment.agentName || p.userId !== comment.userId) &&
     // Someone shown only part of the list isn't emailed an item they can't see.
-    canSeeItem(db, p.userId, item.id, item.projectId)
+    canSeeItem(db, p.userId, item.id, item.projectId) &&
+    !mentionEmailsOff(db, p.userId)
       ? [{ userId: p.userId, email: p.email, name: p.name }]
       : [],
   );
@@ -209,6 +232,7 @@ export function mentionNotice(
   return {
     to,
     authorName: comment.agentName ? `${comment.agentName} (for ${author})` : author,
+    itemId: item.id,
     itemRef: formatItemRef(project.prefix, item.number),
     itemTitle: item.title,
     body: comment.body,

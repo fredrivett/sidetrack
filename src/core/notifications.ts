@@ -533,6 +533,7 @@ export function setNotificationLevel(
     scope === "all" ||
     scope === "reminders" ||
     scope === "agents" ||
+    scope === "email" ||
     (kind === "list" &&
       id &&
       db
@@ -545,6 +546,8 @@ export function setNotificationLevel(
   if (level !== null && !(NOTIFICATION_LEVELS as readonly string[]).includes(level)) {
     throw new Error(`unknown notification level: ${level}`);
   }
+  // Mention emails are on ("all") or off ("mine"): there's no inbox for email.
+  if (scope === "email" && level === "default") throw new Error("mention emails are on or off");
   const where = and(eq(notificationSettings.userId, userId), eq(notificationSettings.scope, scope));
   if (level === null) {
     // audit-exempt: a personal preference, seen by nobody else.

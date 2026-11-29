@@ -34,6 +34,16 @@ test("moves between settings through the Settings page on a phone", async ({ pag
   await expect(page).toHaveURL(/\/brief$/);
 });
 
+test("turns mention emails off, and keeps it off", async ({ page, user }) => {
+  void user;
+  await page.goto("/settings/notifications");
+  await page.getByRole("button", { name: "Mention emails" }).click();
+  await page.getByRole("menuitemradio", { name: /^Off/ }).click();
+  await expect(page.getByRole("button", { name: "Mention emails" })).toHaveText(/Off/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Mention emails" })).toHaveText(/Off/);
+});
+
 test("revokes an API key from its right-click menu", async ({ page, user }) => {
   createApiKey(getDb().db, user.id, "Laptop script", "web");
   await page.goto("/settings/keys");
