@@ -20,6 +20,13 @@ export async function register() {
   // Keeps the AI prices on /admin current, when AI is set up.
   const { scheduleAiPriceChecks } = await import("./core/aiUsage");
   scheduleAiPriceChecks(getDb().db);
+  // A week after signup, one email to anyone who hasn't made a list. Fred's
+  // letter, so only his instance sends it.
+  const { isFredsInstance, notifyComeBack } = await import("./lib/email");
+  if (isFredsInstance(getEnv().BETTER_AUTH_URL)) {
+    const { scheduleComeBackNudges } = await import("./core/comeBack");
+    scheduleComeBackNudges(getDb().db, notifyComeBack);
+  }
   // Copies connected calendars' events, when calendars are set up.
   const { calendarConfig, startCalendarSync } = await import("./core/calendars");
   const calendars = calendarConfig();
