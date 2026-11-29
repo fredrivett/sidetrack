@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireUserId } from "@/auth/session";
 import { AuthShell, AuthTitle } from "@/components/AuthShell";
 import { getDb } from "@/core/db";
-import { resolveItemRef } from "@/core/itemRef";
+import { ambiguousChoices, resolveItemRef } from "@/core/itemRef";
 import { itemPath } from "@/lib/links";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +25,8 @@ export default async function ItemLink({ params }: { params: Promise<{ ref: stri
   if (found.status === "ok") {
     item = found.item;
   } else if (found.status === "ambiguous") {
-    // Only lists that have the number: with one, there's nothing to ask.
-    const options = found.candidates.flatMap((c) => (c.item ? [{ ...c, item: c.item }] : []));
+    // Only items there are: with one, there's nothing to ask.
+    const options = ambiguousChoices(db, userId, found.candidates);
     if (options.length === 0) notFound();
     if (options.length > 1) {
       return (
@@ -43,8 +43,8 @@ export default async function ItemLink({ params }: { params: Promise<{ ref: stri
                 >
                   <span className="block font-medium">{o.item.title}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {o.projectName}
-                    {o.ownerUsername && ` · ${o.ownerUsername}/${o.prefix}-${o.item.number}`}
+                    {o.listName}
+                    {o.ref && ` · ${o.ref}`}
                   </span>
                 </Link>
               </li>
