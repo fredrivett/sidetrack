@@ -17,7 +17,7 @@ import type { AssigneeView } from "@/core/members";
 import type { Item, ItemPrLink } from "@/core/schema";
 import { formatItemRef } from "@/lib/itemRef";
 import { nestItems } from "@/lib/itemTree";
-import { AGENDA_SECTIONS, agendaSection, type AgendaSection, weekday } from "@/lib/time";
+import { agendaSection, agendaSections, type AgendaSection, weekday } from "@/lib/time";
 import { isYours } from "@/lib/filters";
 import { useAgendaSaves } from "./agenda-saves";
 import { AgendaGreeting } from "./AgendaGreeting";
@@ -149,7 +149,8 @@ function FoldChevron({ collapsed, className }: { collapsed: boolean; className: 
 /**
  * One scroll across every active list, from what's late to what has no date:
  * Overdue, Today, Tomorrow, This week (This weekend on a Saturday or
- * Sunday), Next week, Later, then No date (see agendaSection). Every open
+ * Sunday, before Tomorrow), Next week, Later, then No date (see
+ * agendaSection, agendaSections). Every open
  * item assigned to the viewer is on it, and on a list nobody else can be
  * assigned on, every unassigned one too (isYours); items finished today
  * stay crossed out in place. Dated sections run by due day, ties keeping
@@ -313,7 +314,7 @@ export function AgendaView({
         isYours(i, i.parentId ? byId.get(i.parentId) : undefined, viewerId, alone),
     )
     .sort((a, b) => dueOf(a).localeCompare(dueOf(b)));
-  const sections = AGENDA_SECTIONS.map(
+  const sections = agendaSections(today).map(
     (label) => [label, onAgenda.filter((i) => sectionOf.get(i.id) === label)] as const,
   ).filter(([, rows]) => rows.length > 0);
 

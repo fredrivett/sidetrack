@@ -52,6 +52,8 @@ export interface AccessLost {
   ended: number;
   /** Their day shares on a list they no longer edit, ended (revokeListAccess). */
   shares?: number;
+  /** Their agents there, taken off or given less to do, never more than them (revokeListAccess). */
+  agents?: number;
 }
 
 export interface DueAt {
@@ -277,6 +279,26 @@ export type ChangeEvent =
       how: MemberExit;
       lost?: AccessLost;
     }
+  // Agents on a list (agents.ts): its owner asked for it to join, and it
+  // joined (at once, where they're the list's admin, or once the admin
+  // accepted: `requestedBy` is then the owner), or the admin turned it away.
+  // Leaving, or a new role, are member.removed and member.role.
+  | {
+      type: "agent.join.requested" | "agent.joined";
+      projectId: string;
+      listName: string;
+      membershipId: string;
+      agent: PersonAt;
+      role: ListRole;
+      requestedBy?: string;
+    }
+  | {
+      type: "agent.join.declined";
+      projectId: string;
+      listName: string;
+      membershipId: string;
+      agent: PersonAt;
+    }
   // Labels
   | {
       type: "label.created";
@@ -444,6 +466,12 @@ export type AccountEvent =
   /** `replaced`: a new URL or secret for a key that already had one. */
   | { type: "api_key.webhook.set"; keyId: string; name: string; replaced: boolean }
   | { type: "api_key.webhook.removed"; keyId: string; name: string }
+  /** An agent made in Settings → Agents; `handle` is its full one, "@fred/claude". */
+  | { type: "agent.created"; agentId: string; name: string; handle: string }
+  /** Where it's reached, its API key or its signing secret, replaced. Never with the new one. */
+  | { type: "agent.changed"; agentId: string; name: string; what: "url" | "key" | "secret" }
+  /** `lists`: how many it was on or had asked to join. */
+  | { type: "agent.deleted"; agentId: string; name: string; handle: string; lists: number }
   /** `first`: the secret that set the webhook up. */
   | { type: "github.secret.added"; webhookId: string; secretId: string; name: string; first: boolean }
   | { type: "github.secret.removed"; webhookId: string; secretId: string; name: string }
@@ -584,6 +612,13 @@ export function auditColumns(event: ChangeEvent): {
     case "member.declined":
     case "member.removed":
       return member("delete", event.membershipId, event.projectId);
+    case "agent.join.requested":
+      return member("create", event.membershipId, event.projectId);
+    case "agent.joined":
+      // At once, the row is new; once accepted, the request becomes it.
+      return member(event.requestedBy ? "update" : "create", event.membershipId, event.projectId);
+    case "agent.join.declined":
+      return member("delete", event.membershipId, event.projectId);
     case "label.created":
     case "label.updated":
     case "label.deleted":
@@ -659,6 +694,12 @@ export function auditColumns(event: ChangeEvent): {
       return account(event.replaced ? "update" : "create", "api_key", event.keyId);
     case "api_key.webhook.removed":
       return account("update", "api_key", event.keyId);
+    case "agent.created":
+      return account("create", "agent", event.agentId);
+    case "agent.changed":
+      return account("update", "agent", event.agentId);
+    case "agent.deleted":
+      return account("delete", "agent", event.agentId);
     case "github.secret.added":
       return account(event.first ? "create" : "update", "webhook", event.webhookId);
     case "github.secret.removed":

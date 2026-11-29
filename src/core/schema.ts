@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import type { Repeat, RepeatOn, RepeatUnit } from "../lib/repeat";
 import type { StoredGreeting } from "./agendaGreeting";
-import { apiKeys, users } from "./auth-schema";
+import { users } from "./auth-schema";
 import type { ChangeEvent } from "./events";
 import type { InvitePlace } from "./invites";
 
@@ -81,6 +81,9 @@ export const AUDIT_ENTITIES = [
   // something in a list, its project and, for an item's activity or
   // comment, the item as parentId.
   "reaction",
+  // An agent (agents.ts) made, changed or deleted by its owner; entityId is
+  // its user id, no project. Joining lists is logged as member rows.
+  "agent",
 ] as const;
 export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
 
@@ -722,19 +725,37 @@ export type SourceLineStatus = (typeof SOURCE_LINE_STATUSES)[number];
  */
 export type SourceRegion = { x: number; y: number; w: number; h: number; angle?: number };
 
-// An API key whose agent Sidetrack can start: assigning the agent to an item
-// posts to `url` (say, an Amp plugin's webhook), signed with `secret` so the
-// receiver knows the request came from here. One per key, gone with the key.
-// Both are credentials: settings never shows the URL back, and the secret is
-// handed out once, when it's made. Stored as is, since signing needs it.
-export const agentWebhooks = sqliteTable("agent_webhooks", {
-  keyId: text("key_id")
-    .primaryKey()
-    .references(() => apiKeys.id, { onDelete: "cascade" }),
-  url: text("url").notNull(),
-  secret: text("secret").notNull(),
-  createdAt: integer("created_at").notNull(),
-});
+// An agent: a principal Sidetrack can call on, with its own users row
+// (users.isAgent), API key and list memberships, so it sees only the lists
+// it has joined (core/agents.ts). Owned by a person, who made it in
+// Settings → Agents. Starting it posts to `url` (say, an Amp plugin's
+// webhook), signed with `secret` so the receiver knows the request came from
+// here. Both are credentials: settings never shows the URL back, and the
+// secret is handed out once, when it's made. Stored as is, since signing
+// needs it. The last delivery's outcome is kept to show beside it, never
+// with the URL in it. Gone with its users row.
+export const agents = sqliteTable(
+  "agents",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // The owner's own name for it, as in `@owner/handle`: USERNAME_RE's rules.
+    handle: text("handle").notNull(),
+    url: text("url").notNull(),
+    secret: text("secret").notNull(),
+    lastDeliveryAt: integer("last_delivery_at"),
+    // The answer's HTTP status, or null when it couldn't be reached.
+    lastDeliveryStatus: integer("last_delivery_status"),
+    lastDeliveryOk: integer("last_delivery_ok", { mode: "boolean" }),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("agents_owner_handle").on(t.ownerId, t.handle)],
+);
+export type Agent = typeof agents.$inferSelect;
 
 export const CALENDAR_KINDS = ["icloud"] as const;
 export type CalendarKind = (typeof CALENDAR_KINDS)[number];

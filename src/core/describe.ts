@@ -200,6 +200,7 @@ function lostText(lost: AccessLost | undefined): Part[] {
     ...(lost.unassigned ? [t(`, unassigned from ${n(lost.unassigned, "item")}`)] : []),
     ...(lost.ended ? [t(`, ended ${n(lost.ended, "agent session")}`)] : []),
     ...(lost.shares ? [t(`, stopped sharing their day with ${n(lost.shares, "person", "people")}`)] : []),
+    ...(lost.agents ? [t(`, and took their ${n(lost.agents, "agent")} down to match`)] : []),
   ];
 }
 
@@ -487,6 +488,24 @@ export function describeEvent(event: ChangeEvent, names: Names): Part[] {
             : [t("removed "), person(event.member)];
       return [...what, ...lostText(event.lost)];
     }
+    case "agent.join.requested":
+      return [
+        t("asked for "),
+        person(event.agent),
+        t(" to join "),
+        list(event.listName),
+        ...(event.role !== "editor" ? [t(` as ${roleWords(event.role)}`)] : []),
+      ];
+    case "agent.joined":
+      return [
+        t(event.requestedBy ? "let " : "added "),
+        person(event.agent),
+        t(event.requestedBy ? " join " : " to "),
+        list(event.listName),
+        ...(event.role !== "editor" ? [t(` as ${roleWords(event.role)}`)] : []),
+      ];
+    case "agent.join.declined":
+      return [t("turned down "), person(event.agent), t("'s request to join "), list(event.listName)];
     case "label.created":
       return [
         t("added label "),
@@ -637,6 +656,16 @@ export function describeEvent(event: ChangeEvent, names: Names): Part[] {
         : [t("set API key "), key(event.name), t(" to start work when assigned")];
     case "api_key.webhook.removed":
       return [t("stopped API key "), key(event.name), t(" starting work when assigned")];
+    case "agent.created":
+      return [t("made agent "), key(event.name), t(` (${event.handle})`)];
+    case "agent.changed":
+      return [
+        t(event.what === "url" ? "changed where agent " : `replaced agent `),
+        key(event.name),
+        t(event.what === "url" ? " is reached" : event.what === "key" ? "'s API key" : "'s signing secret"),
+      ];
+    case "agent.deleted":
+      return [t("deleted agent "), key(event.name), t(` (${event.handle})`)];
     case "github.secret.added":
       return event.first
         ? [t("set up the GitHub webhook with secret "), key(event.name)]

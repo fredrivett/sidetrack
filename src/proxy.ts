@@ -77,7 +77,8 @@ export function proxy(request: NextRequest) {
       return NextResponse.rewrite(new URL("/welcome", request.url));
     }
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
+    // With its search, so a link to an item (?item=) still opens it after signing in.
+    loginUrl.searchParams.set("next", pathname + request.nextUrl.search);
     return NextResponse.redirect(loginUrl);
   }
 

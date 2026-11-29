@@ -5,6 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor, username } from "better-auth/plugins";
+import { isAgent } from "@/core/agents";
 import { users as authUsers, verifications } from "@/core/auth-schema";
 import { getDb } from "@/core/db";
 import { auditLog, meta, projects } from "@/core/schema";
@@ -228,6 +229,8 @@ export const auth = betterAuth({
     // failed send surfacing as a 500) reveal that the account exists.
     // Failures are logged for the operator instead.
     sendResetPassword: async ({ user, url }) => {
+      // An agent has no password, and its address goes nowhere (agents.ts).
+      if (isAgent(db, user.id)) return;
       void sendPasswordResetEmail({ to: user.email, url }).catch((error) => {
         console.error("[auth] failed to send password reset email:", error);
       });

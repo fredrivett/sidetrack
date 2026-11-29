@@ -18,7 +18,7 @@ import type { AssigneeView } from "@/core/members";
 import type { Item, ItemPrLink, OnlyWithin } from "@/core/schema";
 import type { SeenWrapUp } from "@/core/dayWrapUps";
 import { nestItems } from "@/lib/itemTree";
-import { addDays, AGENDA_SECTIONS, agendaSection, type AgendaSection, weekday } from "@/lib/time";
+import { addDays, agendaSection, agendaSections, type AgendaSection, weekday } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -30,12 +30,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { OverdueCard } from "./AgendaView";
 import { ItemDetailDialog } from "./ItemDetailDialog";
 import { isHiddenParent, ItemGroupView, withHiddenParents } from "./ItemList";
 import { UserAvatar } from "./UserAvatar";
 import type { ProjectView } from "./Kanban";
 import { runAction } from "./run-action";
+import { useCardMenu } from "./RowMenu";
 import { useItemDetailDialog } from "./use-item-detail-dialog";
 import { Reactions } from "./Reactions";
 import type { ReactionView } from "@/core/reactions";
@@ -198,6 +200,7 @@ export function CheckInsView({
   // from all the items sent, so a checklist's count still covers every step.
   const groups = ({ all: items, shown }: ReturnType<typeof dayItems>, today: string) => {
     const many = new Set(items.filter((i) => shown.has(i.id)).map((i) => i.projectId)).size > 1;
+    const order = agendaSections(today);
     // Someone else's item holding sub-items of theirs shows by its title alone.
     return nestItems(withHiddenParents(items, titles))
       .filter((g) => shown.has(g.id))
@@ -210,7 +213,7 @@ export function CheckInsView({
           const section = agendaSection(!i.dueDate && group.dueDate ? { ...i, dueDate: group.dueDate, dueFrom: group.dueFrom } : i, undefined, today);
           return section ? [{ section, due: i.dueDate ?? group.dueDate ?? "" }] : [];
         })
-        .sort((a, b) => AGENDA_SECTIONS.indexOf(a.section) - AGENDA_SECTIONS.indexOf(b.section) || a.due.localeCompare(b.due))[0];
+        .sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section) || a.due.localeCompare(b.due))[0];
       return {
         section: group.completedAt === null ? (soonest?.section ?? "No date") : null,
         due: soonest?.due ?? "",
@@ -299,7 +302,9 @@ export function CheckInsView({
                     title={`${c.name}’s ${span}`}
                     person={{ userId: c.personId, displayUsername: c.username, name: c.name, email: null, image: c.image }}
                     sub={c.within === "today" ? dayName(c.day) : `Week of ${dayName(c.day)}`}
-                    menu={<StopSeeingMenu personId={c.personId} name={c.name} span={span} instead={preview?.onNeedsAccount} />}
+                    actions={(hold) => (
+                      <StopSeeingItem personId={c.personId} name={c.name} span={span} hold={hold} instead={preview?.onNeedsAccount} />
+                    )}
                     note={c.note}
                     mood={c.mood}
                     wrapUp={c.wrapUp}
@@ -355,7 +360,7 @@ function DayCard({
   title,
   person,
   sub,
-  menu,
+  actions,
   note,
   mood,
   wrapUp,
@@ -371,8 +376,9 @@ function DayCard({
   title: string;
   person: { userId: string; displayUsername: string | null; name: string; email: null; image: string | null };
   sub: string;
-  /** The card's ⋯ menu, for someone else's day. */
-  menu?: ReactNode;
+  /** The items of the card's menu, for someone else's day: from its ⋯ and
+   * from right-click on the card. `hold` dims the card while a change saves. */
+  actions?: (hold: (save: () => Promise<unknown>) => void) => ReactNode;
   note: string | null;
   mood: string[];
   /** How the day went, once it's closed: shown under the note, never over it. */
@@ -395,7 +401,7 @@ function DayCard({
   const planned = items.filter((i) => !i.cancelled);
   const done = planned.filter((i) => i.completedAt !== null).length;
   // Each section runs by due day, ties keeping list order (as the Brief does).
-  const sections = AGENDA_SECTIONS.map(
+  const sections = agendaSections(today).map(
     (label) => [label, groups.filter((g) => g.section === label).sort((a, b) => a.due.localeCompare(b.due))] as const,
   ).filter(([, rows]) => rows.length > 0);
   const finished = groups.filter((g) => g.section === null && !g.cancelled);
@@ -404,10 +410,21 @@ function DayCard({
   // not the viewer's to keep tidy.
   const [overdueCollapsed, setOverdueCollapsed] = useState(false);
   const overdueId = useId();
-  return (
+  const [saving, start] = useTransition();
+  const menu =
+    actions?.((save) => {
+      if (!saving)
+        start(async () => {
+          await save();
+        });
+    }) ?? null;
+  const menuKey = `day:${person.userId}`;
+  const card = (
     <section
       aria-label={label}
-      className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-800 dark:bg-neutral-950"
+      aria-busy={saving || undefined}
+      data-menu={menu ? menuKey : undefined}
+      className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition-opacity aria-busy:opacity-60 dark:border-stone-800 dark:bg-neutral-950"
     >
       <header className="flex items-center gap-3 bg-gradient-to-br from-amber-50 via-stone-50 to-rose-50 px-4 pt-4 pb-3 dark:from-amber-950/30 dark:via-neutral-900 dark:to-rose-950/30">
         <UserAvatar user={person} size={44} className="ring-2 ring-white dark:ring-neutral-900" />
@@ -415,7 +432,20 @@ function DayCard({
           <p className="truncate font-display text-[22px] leading-tight text-neutral-900 italic dark:text-neutral-100">{title}</p>
           <p className="text-xs text-neutral-500">{sub}</p>
         </div>
-        {menu && <div className="ml-auto shrink-0">{menu}</div>}
+        {menu && (
+          <div className="ml-auto shrink-0">
+            <DropdownMenu onOpenChange={(open, details) => open && saving && details.cancel()}>
+              <DropdownMenuTrigger
+                aria-label={`${label} options`}
+                aria-disabled={saving || undefined}
+                className="rounded p-1 text-neutral-500 hover:bg-white/60 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:hover:bg-neutral-800"
+              >
+                <Ellipsis aria-hidden className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-52">{menu}</DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
       </header>
       {(mood.length > 0 || note) && (
         <div className="space-y-2 border-b border-stone-100 bg-stone-50/60 px-4 py-3 dark:border-stone-800/60 dark:bg-neutral-900/40">
@@ -555,6 +585,19 @@ function DayCard({
       {footer}
     </section>
   );
+  return (
+    <>
+      {card}
+      {/* Beside the card, not in it, so clicks in the menu don't reach it. */}
+      {menu && <DayCardMenu menuKey={menuKey}>{menu}</DayCardMenu>}
+    </>
+  );
+}
+
+/** A day card's items in the board's right-click menu (RowMenus), while it's this card's. */
+function DayCardMenu({ menuKey, children }: { menuKey: string; children: ReactNode }) {
+  const menu = useCardMenu(menuKey);
+  return menu && <ContextMenuContent className="min-w-52">{children}</ContextMenuContent>;
 }
 
 /**
@@ -578,58 +621,69 @@ function ShareRow({
         await runAction(action(), what);
       });
   };
+  // What they see, from the row's ⋯ and from right-click on it.
+  const actions = (
+    <>
+      <DropdownMenuRadioGroup
+        value={s.within}
+        onValueChange={(v) => v !== s.within && save(() => updateDayShareAction(s.personId, { within: v as OnlyWithin }), `change what ${s.name} sees`)}
+      >
+        <DropdownMenuRadioItem value="today">Just today</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="week">This week</DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuCheckboxItem
+        checked={s.mood}
+        onCheckedChange={(on) => save(() => updateDayShareAction(s.personId, { mood: on }), `change what ${s.name} sees`)}
+      >
+        How today feels
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuCheckboxItem
+        checked={s.note}
+        onCheckedChange={(on) => save(() => updateDayShareAction(s.personId, { note: on }), `change what ${s.name} sees`)}
+      >
+        My day note
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        variant="destructive"
+        onClick={() => save(() => stopDayShareAction(s.personId), `stop sharing your day with ${s.name}`)}
+      >
+        Stop sharing with {s.name}
+      </DropdownMenuItem>
+    </>
+  );
   return (
-    <div
-      aria-disabled={saving || undefined}
-      aria-busy={saving || undefined}
-      className="flex min-h-8 items-center gap-2 text-sm aria-disabled:opacity-50"
-    >
-      <UserAvatar
-        user={{ userId: s.personId, displayUsername: s.username, name: s.name, email: null, image: s.image }}
-        size={22}
-      />
-      <span className="min-w-0 flex-1 truncate">
-        {s.name} <span className="text-xs text-neutral-500">{seesWords(s)}</span>
-      </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={`What ${s.name} sees`}
-          aria-disabled={saving || undefined}
-          className="rounded p-1 text-neutral-500 hover:bg-neutral-100 aria-disabled:pointer-events-none dark:hover:bg-neutral-800"
-        >
-          <Ellipsis aria-hidden className="size-4" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-52">
-          <DropdownMenuRadioGroup
-            value={s.within}
-            onValueChange={(v) => v !== s.within && save(() => updateDayShareAction(s.personId, { within: v as OnlyWithin }), `change what ${s.name} sees`)}
+    <ContextMenu onOpenChange={(open, details) => open && saving && details.cancel()}>
+      <ContextMenuTrigger
+        render={
+          <div
+            aria-disabled={saving || undefined}
+            aria-busy={saving || undefined}
+            className="flex min-h-8 items-center gap-2 text-sm aria-disabled:opacity-50"
+          />
+        }
+      >
+        <UserAvatar
+          user={{ userId: s.personId, displayUsername: s.username, name: s.name, email: null, image: s.image }}
+          size={22}
+        />
+        <span className="min-w-0 flex-1 truncate">
+          {s.name} <span className="text-xs text-neutral-500">{seesWords(s)}</span>
+        </span>
+        <DropdownMenu onOpenChange={(open, details) => open && saving && details.cancel()}>
+          <DropdownMenuTrigger
+            aria-label={`What ${s.name} sees`}
+            aria-disabled={saving || undefined}
+            className="rounded p-1 text-neutral-500 hover:bg-neutral-100 aria-disabled:pointer-events-none dark:hover:bg-neutral-800"
           >
-            <DropdownMenuRadioItem value="today">Just today</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="week">This week</DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuCheckboxItem
-            checked={s.mood}
-            onCheckedChange={(on) => save(() => updateDayShareAction(s.personId, { mood: on }), `change what ${s.name} sees`)}
-          >
-            How today feels
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuCheckboxItem
-            checked={s.note}
-            onCheckedChange={(on) => save(() => updateDayShareAction(s.personId, { note: on }), `change what ${s.name} sees`)}
-          >
-            My day note
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={() => save(() => stopDayShareAction(s.personId), `stop sharing your day with ${s.name}`)}
-          >
-            Stop sharing with {s.name}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+            <Ellipsis aria-hidden className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-52">{actions}</DropdownMenuContent>
+        </DropdownMenu>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="min-w-52">{actions}</ContextMenuContent>
+    </ContextMenu>
   );
 }
 
@@ -652,82 +706,80 @@ export function InvitedRow({ invitation: i }: { invitation: InvitationView }) {
       if (refused) toast.error(refused);
       else if (ok && done) toast.success(done);
     });
+  // From the row's ⋯ and from right-click on it.
+  const actions = (
+    <>
+      <DropdownMenuItem onClick={() => save(() => resendInvitationAction(i.id), `send ${i.email} their invite again`, `Invite sent to ${i.email} again`)}>
+        Send invite again
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem variant="destructive" onClick={() => save(() => cancelInvitationAction(i.id), `cancel ${i.email}'s invite`)}>
+        Cancel invite
+      </DropdownMenuItem>
+    </>
+  );
   return (
-    <div
-      aria-disabled={saving || undefined}
-      aria-busy={saving || undefined}
-      className="flex min-h-8 items-center gap-2 text-sm aria-disabled:opacity-50"
-    >
-      <span className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500 dark:bg-neutral-800">
-        <Mail aria-hidden className="size-3" />
-      </span>
-      <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate">{i.email}</span>
-        <span className="block text-xs text-neutral-500">{i.expired ? "Invite expired" : "Invited, not joined yet"}</span>
-      </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={`Invite to ${i.email}`}
-          aria-disabled={saving || undefined}
-          className="rounded p-1 text-neutral-500 hover:bg-neutral-100 aria-disabled:pointer-events-none dark:hover:bg-neutral-800"
-        >
-          <Ellipsis aria-hidden className="size-4" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-52">
-          <DropdownMenuItem onClick={() => save(() => resendInvitationAction(i.id), `send ${i.email} their invite again`, `Invite sent to ${i.email} again`)}>
-            Send invite again
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={() => save(() => cancelInvitationAction(i.id), `cancel ${i.email}'s invite`)}>
-            Cancel invite
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+    <ContextMenu onOpenChange={(open, details) => open && saving && details.cancel()}>
+      <ContextMenuTrigger
+        render={
+          <div
+            aria-disabled={saving || undefined}
+            aria-busy={saving || undefined}
+            className="flex min-h-8 items-center gap-2 text-sm aria-disabled:opacity-50"
+          />
+        }
+      >
+        <span className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500 dark:bg-neutral-800">
+          <Mail aria-hidden className="size-3" />
+        </span>
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block truncate">{i.email}</span>
+          <span className="block text-xs text-neutral-500">{i.expired ? "Invite expired" : "Invited, not joined yet"}</span>
+        </span>
+        <DropdownMenu onOpenChange={(open, details) => open && saving && details.cancel()}>
+          <DropdownMenuTrigger
+            aria-label={`Invite to ${i.email}`}
+            aria-disabled={saving || undefined}
+            className="rounded p-1 text-neutral-500 hover:bg-neutral-100 aria-disabled:pointer-events-none dark:hover:bg-neutral-800"
+          >
+            <Ellipsis aria-hidden className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-52">{actions}</DropdownMenuContent>
+        </DropdownMenu>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="min-w-52">{actions}</ContextMenuContent>
+    </ContextMenu>
   );
 }
 
 /**
- * Someone else's day card's ⋯ menu: stop seeing it, which ends the share
- * (they'd have to share it again). Holds the menu while it saves.
+ * Someone else's day card's menu item: stop seeing it, which ends the share
+ * (they'd have to share it again). Holds the card while it saves.
  */
-function StopSeeingMenu({
+function StopSeeingItem({
   personId,
   name,
   span,
+  hold,
   instead,
 }: {
   personId: string;
   name: string;
   span: string;
+  hold: (save: () => Promise<unknown>) => void;
   /** Done instead of saving, in the landing page's preview. */
   instead?: () => void;
 }) {
-  const [saving, start] = useTransition();
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`${name}’s ${span} options`}
-        aria-disabled={saving || undefined}
-        className="rounded p-1 text-neutral-500 hover:bg-white/60 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:hover:bg-neutral-800"
-      >
-        <Ellipsis aria-hidden className="size-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52">
-        <DropdownMenuItem
-          variant="destructive"
-          onClick={() => {
-            if (instead) instead();
-            else if (!saving)
-              start(async () => {
-                await runAction(leaveDayShareAction(personId), `stop seeing ${name}’s ${span}`);
-              });
-          }}
-        >
-          Stop seeing {name}’s {span}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <DropdownMenuItem
+      variant="destructive"
+      onClick={() => {
+        if (instead) instead();
+        else hold(() => runAction(leaveDayShareAction(personId), `stop seeing ${name}’s ${span}`));
+      }}
+    >
+      Stop seeing {name}’s {span}
+    </DropdownMenuItem>
   );
 }
 

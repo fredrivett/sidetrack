@@ -3,11 +3,13 @@ import { roleWords, whoseWords } from "../lib/roles";
 import { nanoid } from "nanoid";
 import { getEnv } from "../lib/env";
 import { formatItemRef } from "../lib/itemRef";
+import { listPath } from "../lib/links";
 import { getPostHog } from "../lib/posthog";
 import { isEmoji } from "../lib/projectIcon";
 import { dayOf } from "../lib/time";
 import { type PushMessage, sendPush } from "../lib/push";
-import { canSeeItem, hasItemAccess, hasProjectAccess, listAccess, listMemberIds } from "./access";
+import { canSeeItem, hasItemAccess, hasProjectAccess, isListAdmin, listAccess, listMemberIds } from "./access";
+import { agentIdsAmong } from "./agents";
 import { users } from "./auth-schema";
 import { onChanges } from "./changes";
 import type { Db } from "./db";
@@ -265,6 +267,15 @@ function rule(
         groupKey: event.inviteId ? `invite:${event.inviteId}` : `list:${event.projectId}`,
         projectId: event.projectId,
       };
+    case "agent.join.requested": {
+      // Asked of the list's admins, who let it join or not (agents.ts).
+      const list = db.select().from(projects).where(eq(projects.id, event.projectId)).get();
+      return {
+        to: as("invited", list ? listMemberIds(db, event.projectId).filter((u) => isListAdmin(db, u, list)) : []),
+        groupKey: `list:${event.projectId}`,
+        projectId: event.projectId,
+      };
+    }
     case "member.joined":
       return {
         to: as("joined", listPeople(event.projectId)),
@@ -380,9 +391,12 @@ export function writeNotifications(
     if (!had || strength(reason) < strength(had)) best.set(userId, reason);
   }
   const { projectId, spaceId, itemId } = r;
+  // People only: an agent hears what's for it from its requests (agents.ts).
+  const bots = agentIdsAmong(db, [...best.keys()]);
   // An invitee is told before they can open the place they're invited to.
   const to = [...best].filter(
     ([u, reason]) =>
+      !bots.has(u) &&
       (u !== change.actor || (change.agent !== null && tierOf(reason) === "direct")) &&
       (reason === "invited" ||
         !projectId ||
@@ -736,6 +750,7 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
       events.flatMap((e) =>
         e.type === "member.joined" ||
         e.type === "member.invited" ||
+        e.type === "agent.join.requested" ||
         e.type === "member.role" ||
         e.type === "list.updated" ||
         e.type === "list.created"
@@ -796,7 +811,16 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
     events.flatMap((e) => (e.type === type ? [e.membershipId] : []));
   const listInvites = inviteIds("member.invited");
   const spaceInvites = inviteIds("space.member.invited");
+  // An agent's request, while it's still to answer.
+  const joinRequests = events.flatMap((e) => (e.type === "agent.join.requested" ? [e.membershipId] : []));
   const standing = new Set([
+    ...(joinRequests.length
+      ? db
+          .select({ id: projectMembers.id })
+          .from(projectMembers)
+          .where(and(inArray(projectMembers.id, joinRequests), eq(projectMembers.status, "pending")))
+          .all()
+      : []),
     ...(listInvites.length
       ? db
           .select({ id: projectMembers.id })
@@ -1007,7 +1031,7 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
           ...base,
           title: name,
           list: place.list,
-          url: event.type === "member.invited" ? `/board?p=${encodeURIComponent(event.projectId)}` : "/",
+          url: event.type === "member.invited" ? listPath(event.projectId) : "/",
           invite: { who: event.member.name, place: name },
           parts: [
             who,
@@ -1016,6 +1040,30 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
             t(" to "),
             place,
             ...asRole(event.role, event.onlyAssignedTo, event.onlyWithin),
+          ],
+          snippet: null,
+        },
+      ];
+    }
+    // An agent asking to join a list the reader admins, while it still is:
+    // the board shows the request to answer.
+    if (event.type === "agent.join.requested") {
+      const list = lists.get(event.projectId);
+      if (!list || !standing.has(event.membershipId)) return [];
+      const place = listPart(event.projectId, list.name, list);
+      return [
+        {
+          ...base,
+          title: list.name,
+          list: place.list,
+          url: listPath(event.projectId),
+          parts: [
+            who,
+            t(" asked for their agent "),
+            { text: event.agent.name, em: "person" },
+            t(" to join "),
+            place,
+            ...asRole(event.role),
           ],
           snippet: null,
         },
@@ -1067,7 +1115,7 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
           ...base,
           title: list.name,
           list: place.list,
-          url: `/board?p=${encodeURIComponent(event.projectId)}`,
+          url: listPath(event.projectId),
           parts: [
             who,
             t(` made you ${roleWords(event.role)} of `),
@@ -1100,8 +1148,8 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
           ...base,
           title: name,
           list: place.list,
-          // An archived list shows in the Archived view, not on the board.
-          url: status?.to === "archived" ? "/archived" : `/board?p=${encodeURIComponent(event.projectId)}`,
+          // /list opens it where it is: Archived, once archived.
+          url: listPath(event.projectId),
           parts,
           snippet: null,
         },

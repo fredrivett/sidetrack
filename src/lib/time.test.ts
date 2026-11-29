@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addDays,
+  agendaSections,
   dayLabel,
   dayOf,
   dueLabel,
@@ -174,6 +175,14 @@ describe("calendar days", () => {
     ]);
     // Monday starts a new week, across a month end.
     expect(quickDues("2026-11-30")[2]).toEqual(["This week", span("2026-11-30", "2026-12-06")]);
+  });
+
+  it("puts This weekend before Tomorrow on the Agenda at the weekend", () => {
+    const order = (today: string) => agendaSections(today).filter((s) => s === "Tomorrow" || s === "This week");
+    expect(order("2026-11-27")).toEqual(["Tomorrow", "This week"]); // Friday
+    expect(order("2026-11-28")).toEqual(["This week", "Tomorrow"]); // Saturday
+    expect(order("2026-11-29")).toEqual(["This week", "Tomorrow"]); // Sunday
+    expect(order("2026-11-30")).toEqual(["Tomorrow", "This week"]); // Monday
   });
 
   it("reads typed due days, looking ahead from the app's today", () => {

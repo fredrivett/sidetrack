@@ -29,6 +29,7 @@ describe("sendAgentRequest", () => {
   afterAll(() => new Promise<void>((r) => server.close(() => r())));
 
   const request = (path: string): AgentRequest => ({
+    agentId: "agent-1",
     url: `${base}${path}?token=hook-credential`,
     secret: "s3cret",
     idempotencyKey: "sess-1",

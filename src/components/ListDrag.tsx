@@ -222,7 +222,7 @@ export function ListDragging({
 
     // The card in hand: a copy of the column, lifted off the board.
     const clone = el.cloneNode(true) as HTMLElement;
-    for (const attr of ["data-project-id", "data-placeholder", "aria-busy"]) clone.removeAttribute(attr);
+    for (const attr of ["data-project-id", "data-menu", "data-placeholder", "aria-busy"]) clone.removeAttribute(attr);
     for (const row of clone.querySelectorAll("[data-item-row], [data-row-id]")) {
       row.removeAttribute("data-item-row");
       row.removeAttribute("data-row-id");

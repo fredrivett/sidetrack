@@ -211,6 +211,8 @@ export function dailyUsage(
       twoFactor: users.twoFactorEnabled,
     })
     .from(users)
+    // People: an agent's activity counts towards its owner's agents below.
+    .where(eq(users.isAgent, false))
     .orderBy(asc(users.createdAt))
     .all()
     .map(({ agentKeys, push, emailIn, calendars, sharing, twoFactor, ...user }): UserUsage => {

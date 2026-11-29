@@ -1,3 +1,5 @@
+import { createApiKey } from "@/core/api-keys";
+import { getDb } from "@/core/db";
 import { expect, test } from "./fixtures";
 
 test("moves between settings with the sidebar on desktop", async ({ page, user }) => {
@@ -40,4 +42,15 @@ test("turns mention emails off, and keeps it off", async ({ page, user }) => {
   await expect(page.getByRole("button", { name: "Mention emails" })).toHaveText(/Off/);
   await page.reload();
   await expect(page.getByRole("button", { name: "Mention emails" })).toHaveText(/Off/);
+});
+
+test("revokes an API key from its right-click menu", async ({ page, user }) => {
+  createApiKey(getDb().db, user.id, "Laptop script", "web");
+  await page.goto("/settings/keys");
+  await page.getByText("Laptop script").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Revoke key" }).click();
+  await page.getByRole("menuitem", { name: "Confirm revoke?" }).click();
+  await expect(page.getByText("Laptop script")).toBeHidden();
+  await page.reload();
+  await expect(page.getByText("No keys yet.")).toBeVisible();
 });

@@ -11,14 +11,19 @@ export const description =
 // 1. Start an orb thread in this project to be the dispatcher, and set the
 //    project environment variable SIDETRACK_DISPATCHER_THREAD to its ID
 //    (T-…). Every other thread loads this plugin and does nothing.
-// 2. In Sidetrack, Settings → API keys, on the key Amp's Sidetrack MCP server
-//    uses (started threads call start_work with it, which links them to the
-//    item), click "Start work when assigned". Store the signing secret it
-//    shows as the project secret SIDETRACK_AGENT_SECRET.
-// 3. In the dispatcher thread, reload the plugin (or restart the orb's
-//    processes, so it sees the new variables). It writes the webhook URL to
-//    the file it logs, readable only by you: open it from the Terminal tab and
-//    paste it into Sidetrack. The URL is a credential: keep it out of chats.
+// 2. In the dispatcher thread, reload the plugin (or restart the orb's
+//    processes). It writes the webhook URL to the file it logs, readable only
+//    by you: open it from the Terminal tab. The URL is a credential: keep it
+//    out of chats.
+// 3. In Sidetrack, Settings → Agents, make an agent (say "Amp", handle amp)
+//    with that URL as its delivery URL. Store the signing secret it shows as
+//    the project secret SIDETRACK_AGENT_SECRET, and add a second Sidetrack MCP
+//    server in Amp, named sidetrack-agent, with the agent's API key: started
+//    threads use it, so they act as the agent, on the lists it has joined
+//    only. Your own Sidetrack MCP server, on a plain key, stays as it is for
+//    your own threads. Restart the orb's processes, then press Send test:
+//    this logs it.
+// 4. Join the agent to the lists it should work on (Join a list…).
 //
 // Then a list's admin assigns Amp to an item, on a list with a repository.
 // Sidetrack posts a signed start request; this starts an orb thread on the
@@ -31,6 +36,9 @@ const DISPATCHER_ENV = 'SIDETRACK_DISPATCHER_THREAD'
 /** The first message of a thread started on an item. */
 function startMessage(ref: string): string {
 	return (
+		// The agent's own server, so the thread sees only the lists the agent joined.
+		`Use the sidetrack-agent MCP server for every Sidetrack call in this thread, not any other Sidetrack server: ` +
+		`it acts as the Amp agent Sidetrack started. ` +
 		`Work on Sidetrack item ${ref}. Read it with get_item, then call start_work with this thread's URL; ` +
 		`Sidetrack already shows you on it, and start_work links this thread there. ` +
 		`Do the work following the repository's AGENTS.md, as far as that guidance takes you, ` +
@@ -109,6 +117,11 @@ export default async function sidetrackDispatch(amp: PluginAPI) {
 		// Refused requests aren't retried: the same bytes would be refused again.
 		if ('refused' in request) {
 			amp.logger.log(`Refused request ${event.id}: ${request.refused}.`)
+			return
+		}
+		// Send test in Settings → Agents: answered 2xx, and nothing else.
+		if (request.type === 'test') {
+			amp.logger.log(`Test request from Sidetrack for @${request.agent}.`)
 			return
 		}
 		// A delivery that waited past its deadline in the queue hasn't done

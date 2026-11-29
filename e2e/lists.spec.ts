@@ -1,3 +1,5 @@
+import { getDb } from "@/core/db";
+import { updateProject } from "@/core/projects";
 import { expect, test } from "./fixtures";
 
 test("creates a list", async ({ page, user }) => {
@@ -214,6 +216,48 @@ test("drags a list along its tray, and into a Space once confirmed", async ({ pa
   await expectLists("Personal", ["Home"]);
 });
 
+test("copies a list's link and a Space's, and they open them", async ({ page, user, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  user.addList("Home");
+  user.addSpace("Work", [user.addList("Garden").id]);
+  await page.goto("/board");
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+
+  await page.getByRole("button", { name: "List options" }).first().click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  await expect(page.getByRole("menuitem", { name: "Copied" })).toBeVisible();
+  const listLink = await copied();
+  expect(listLink).toMatch(/\/list\/[\w-]+$/);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Work options" }).click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  const spaceLink = await copied();
+  expect(spaceLink).toMatch(/\/space\/[\w-]+$/);
+  // The Space's link opens its card in settings.
+  await page.goto(spaceLink);
+  await expect(page).toHaveURL(/\/settings\/spaces#space-[\w-]+$/);
+  await expect(page.locator(`[id="${new URL(page.url()).hash.slice(1)}"]`)).toBeVisible();
+  // And the list's link opens the board on it.
+  await page.goto(listLink);
+  await expect(page).toHaveURL(/\/board\?p=[\w-]+$/);
+});
+
+test("a link to an archived list opens the Archived view, and one that isn't there says so", async ({ page, user }) => {
+  const home = user.addList("Home");
+  updateProject(getDb().db, user.id, home.id, { status: "archived" }, "web");
+  // /list, and the older /board?p= form that notifications used to make.
+  for (const path of [`/list/${home.id}`, `/board?p=${home.id}`]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/archived$/);
+    await expect(page.getByText("Home")).toBeVisible();
+  }
+  await page.goto("/list/nope");
+  await expect(page.getByText("Page not found")).toBeVisible();
+  await page.goto("/space/nope");
+  await expect(page.getByText("Page not found")).toBeVisible();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -227,4 +271,17 @@ test.describe("on a phone", () => {
     // to keep the keyboard down.
     await expect(page.getByRole("textbox", { name: "Homepage" })).toBeFocused();
   });
+});
+
+test("archives a list from its right-click menu", async ({ page, user }) => {
+  user.addList("Home", ["Water plants"]);
+  user.addList("Garden");
+  await page.goto("/board");
+  // Anywhere on the card outside an item opens the list's menu, as its ⋯ does.
+  await page.getByRole("button", { name: "Home", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Archive list" }).click();
+  await expect(page.getByRole("button", { name: "Add item to Home" })).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Add item to Garden" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add item to Home" })).toBeHidden();
 });

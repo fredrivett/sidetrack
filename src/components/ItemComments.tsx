@@ -22,6 +22,7 @@ import { COMMENT_MAX, type Item } from "@/core/schema";
 import { modifierSymbol } from "@/lib/keyboard";
 import { formatRelative } from "@/lib/time";
 import { Button } from "@/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -204,10 +205,10 @@ export function ItemComments({
 
 /**
  * One comment as a card: who wrote it and when, then what it says. `own`
- * gives it a ⋯ menu to delete it, and with `onEdited` makes it editable in
- * place, for the viewer's own
- * comments on the item they're looking at. `context` goes between the header
- * and the text, such as the item a comment is on in a feed across items.
+ * gives it a ⋯ menu to delete it, which right-click opens too, and with
+ * `onEdited` makes it editable in place, for the viewer's own comments on
+ * the item they're looking at. `context` goes between the header and the
+ * text, such as the item a comment is on in a feed across items.
  */
 export function CommentCard({
   comment: c,
@@ -231,7 +232,14 @@ export function CommentCard({
   const users = c.author ? [c.author] : [];
   const onEdited = own?.onEdited;
   const agents = c.agentName ? [{ id: c.id, name: c.agentName }] : [];
-  return (
+  // Your own comment's actions, from its ⋯ and from right-click on it.
+  const actions = own && (
+    <DropdownMenuItem variant="destructive" onClick={own.onDelete}>
+      <Trash2 />
+      Delete comment
+    </DropdownMenuItem>
+  );
+  const card = (
     <li className="group/comment group/reactable relative rounded-lg bg-neutral-50 px-3 pt-2 pb-2.5 ring-1 ring-neutral-950/5 dark:bg-white/[0.03] dark:ring-white/5">
       <div className="flex h-6 items-center gap-2 text-[13px]">
         {/* The agent ahead of the person it wrote for, as in Activity. */}
@@ -261,12 +269,7 @@ export function CommentCard({
             >
               <MoreHorizontal className="size-4" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem variant="destructive" onClick={own.onDelete}>
-                <Trash2 />
-                Delete comment
-              </DropdownMenuItem>
-            </DropdownMenuContent>
+            <DropdownMenuContent align="end">{actions}</DropdownMenuContent>
           </DropdownMenu>
         )}
       </div>
@@ -306,6 +309,13 @@ export function CommentCard({
         />
       )}
     </li>
+  );
+  if (!own) return card;
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger render={card} />
+      <ContextMenuContent>{actions}</ContextMenuContent>
+    </ContextMenu>
   );
 }
 

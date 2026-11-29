@@ -26,8 +26,8 @@ export interface ItemSaves {
   setItemParent: (id: string, parentId: string | null, position?: string) => Promise<unknown>;
   setItemsCollapsed: (ids: string[], collapsed: boolean) => Promise<unknown>;
   addSubItem: (parentId: string, line: Parameters<typeof addSubItemAction>[1]) => Promise<unknown>;
-  startAgent: (itemId: string, keyId: string) => Promise<unknown>;
-  stopAgent: (itemId: string, keyId: string) => Promise<unknown>;
+  startAgent: (itemId: string, agentId: string) => Promise<unknown>;
+  stopAgent: (itemId: string, agentId: string) => Promise<unknown>;
 }
 
 // Each action is looked up when it's called, not when this loads, so a test
@@ -38,8 +38,8 @@ export const defaultItemSaves: ItemSaves = {
   setItemParent: (id, parentId, position) => setItemParentAction(id, parentId, position),
   setItemsCollapsed: (ids, collapsed) => setItemsCollapsedAction(ids, collapsed),
   addSubItem: (parentId, line) => addSubItemAction(parentId, line),
-  startAgent: (itemId, keyId) => startAgentAction(itemId, keyId),
-  stopAgent: (itemId, keyId) => stopAgentAction(itemId, keyId),
+  startAgent: (itemId, agentId) => startAgentAction(itemId, agentId),
+  stopAgent: (itemId, agentId) => stopAgentAction(itemId, agentId),
 };
 export const ItemSavesContext = createContext<ItemSaves>(defaultItemSaves);
 export const useItemSaves = () => useContext(ItemSavesContext);

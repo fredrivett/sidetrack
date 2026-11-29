@@ -22,6 +22,32 @@ function generate(): string {
   return KEY_PREFIX + randomBytes(KEY_BYTES).toString("hex");
 }
 
+/**
+ * Write a new key for `userId` and return it with its plaintext, auditing
+ * nothing: the caller's transaction records the change (createApiKey, or an
+ * agent's key in agents.ts).
+ */
+// audit-exempt: runs inside the caller's audited transaction.
+export function insertApiKey(
+  db: Db,
+  userId: string,
+  name: string,
+): { record: Omit<ApiKey, "keyHash">; plaintext: string } {
+  const plaintext = generate();
+  const record = {
+    id: nanoid(12),
+    userId,
+    name,
+    // First 11 chars: "sk_" + 8 hex. Enough to disambiguate keys in the
+    // UI without exposing material that could narrow a brute force.
+    prefix: plaintext.slice(0, 11),
+    createdAt: new Date(),
+    lastUsedAt: null,
+  };
+  db.insert(apiKeys).values({ ...record, keyHash: hash(plaintext) }).run();
+  return { record, plaintext };
+}
+
 export function createApiKey(
   db: Db,
   userId: string,
@@ -30,43 +56,16 @@ export function createApiKey(
 ): { record: Omit<ApiKey, "keyHash">; plaintext: string } {
   const trimmed = name.trim();
   if (!trimmed) throw new Error("key name required");
-  const plaintext = generate();
-  const id = nanoid(12);
-  const now = new Date();
-  const prefix = plaintext.slice(0, 11);
-
-  db.transaction((tx) => {
-    tx.insert(apiKeys)
-      .values({
-        id,
-        userId,
-        name: trimmed,
-        // First 11 chars: "sk_" + 8 hex. Enough to disambiguate keys in the
-        // UI without exposing material that could narrow a brute force.
-        prefix,
-        keyHash: hash(plaintext),
-        createdAt: now,
-        lastUsedAt: null,
-      })
-      .run();
+  return db.transaction((tx) => {
+    const created = insertApiKey(tx as unknown as Db, userId, trimmed);
+    const { id, prefix } = created.record;
     recordAudit(tx as unknown as Db, {
       actor: userId,
       source,
       event: { type: "api_key.created", keyId: id, name: trimmed, prefix },
     });
+    return created;
   });
-
-  return {
-    record: {
-      id,
-      userId,
-      name: trimmed,
-      prefix,
-      createdAt: now,
-      lastUsedAt: null,
-    },
-    plaintext,
-  };
 }
 
 export function listApiKeys(

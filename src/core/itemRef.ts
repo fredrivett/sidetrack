@@ -4,6 +4,7 @@ import { hasProjectAccess } from "./access";
 import { users } from "./auth-schema";
 import type { Db } from "./db";
 import { getItem } from "./items";
+import { getProject } from "./projects";
 import { type Item, itemRefAliases, items, projects } from "./schema";
 
 export type ResolveItemResult =
@@ -16,6 +17,8 @@ export type ResolveItemResult =
         prefix: string;
         /** Owner's username — the qualifier to disambiguate (`owner/PREFIX-N`). */
         ownerUsername: string | null;
+        /** What that list has at the ref's number, if the viewer can see it. */
+        item: Item | null;
       }[];
     }
   | { status: "not_found"; reason: "format" | "user" | "prefix" | "number" };
@@ -119,12 +122,45 @@ export function resolveItemRef(
         projectName: p.name,
         prefix: p.prefix,
         ownerUsername: p.ownerUsername,
+        item: itemByNumber(db, userId, p.id, parsed.number),
       })),
     };
   }
 
   const item = itemByNumber(db, userId, matches[0].id, parsed.number);
   return item ? { status: "ok", item } : { status: "not_found", reason: "number" };
+}
+
+/**
+ * What to offer someone whose typed ref is ambiguous: each item the ref could
+ * mean, once, with its list and, when the list is the one that numbers it
+ * that way, the owner-qualified ref. Lists with nothing at that number are
+ * left out. Two lists can reach the same item (an item moved from one clashing
+ * list into the other keeps its old number as an alias), so it's de-duplicated
+ * by item, preferring the list it's in now.
+ */
+export function ambiguousChoices(
+  db: Db,
+  userId: string,
+  candidates: Extract<ResolveItemResult, { status: "ambiguous" }>["candidates"],
+): { item: Item; listName: string; ref: string | null }[] {
+  const byItem = new Map<string, (typeof candidates)[number] & { item: Item }>();
+  for (const c of candidates) {
+    if (!c.item) continue;
+    const had = byItem.get(c.item.id);
+    if (!had || (c.projectId === c.item.projectId && had.projectId !== had.item.projectId)) {
+      byItem.set(c.item.id, { ...c, item: c.item });
+    }
+  }
+  return [...byItem.values()].map((c) => {
+    const here = c.projectId === c.item.projectId;
+    return {
+      item: c.item,
+      // An alias hit came through its old list: name the list it's in now.
+      listName: here ? c.projectName : (getProject(db, userId, c.item.projectId)?.name ?? c.projectName),
+      ref: here && c.ownerUsername ? `${c.ownerUsername}/${c.prefix}-${c.item.number}` : null,
+    };
+  });
 }
 
 /**

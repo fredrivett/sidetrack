@@ -43,6 +43,7 @@ import { AgendaView } from "./AgendaView";
 import { DoneView } from "./DoneView";
 import { FilterMenu } from "./FilterMenu";
 import { InvitesBanner } from "./InvitesBanner";
+import type { JoinRequestView } from "@/core/agents";
 import { refreshIfCurrent } from "./LatestDeploy";
 import { ItemDetailDialog, ItemDetailView } from "./ItemDetailDialog";
 import { BoardDrag } from "./BoardDrag";
@@ -54,7 +55,7 @@ import { ShortcutsDialog } from "./ShortcutsDialog";
 import { NotificationLevelsProvider, saveLevel } from "./notification-levels";
 import { type FeedbackAbout, FeedbackDialog } from "./FeedbackDialog";
 import { NewProjectDialog } from "./NewProjectDialog";
-import { ProjectColumn } from "./ProjectColumn";
+import { LIST_IN_VIEW, listInView, ProjectColumn } from "./ProjectColumn";
 import { PullToSearch } from "./PullToSearch";
 import { runAction } from "./run-action";
 import { ShareDialog } from "./ShareDialog";
@@ -65,11 +66,11 @@ import type { InvitationView } from "@/core/invitations";
 import { ShareDayDialog } from "./ShareDayDialog";
 import { InstallReporter } from "./GetStarted";
 import type { GetStarted } from "@/lib/getStarted";
-import { SpaceMenu } from "./SpaceMenu";
+import { SpaceContextMenu, SpaceMenu } from "./SpaceMenu";
 import { saveCollapsedTrays, SpaceTray } from "./SpaceTray";
 import { useDayStart, useToday } from "./use-day-start";
 import { claimDrafts } from "./use-draft";
-import { readStored, useStoredState, writeStored } from "./use-stored-state";
+import { useStoredState, writeStored } from "./use-stored-state";
 import { useItemDetailDialog } from "./use-item-detail-dialog";
 import { useSameContent } from "./use-same-content";
 import { LabelsContext } from "./Labels";
@@ -115,28 +116,14 @@ const BOARD_VIEWS = [
 /** The switch's views, plus Done and Archived, which the account menu opens (/done, /archived). */
 export type BoardView = (typeof BOARD_VIEWS)[number][0] | "done" | "archived";
 
-/**
- * The list most in view on the board, kept for this tab so a reload comes
- * back to it. Not in the URL: Next's router isn't told of a replaceState,
- * so after one that changes the search, its next refresh misses, and two in
- * a row reload the whole page (vercel/next.js#98323). Written, not watched,
- * so scrolling re-renders nothing.
- */
-const LIST_IN_VIEW = "list-in-view";
-function listInView(): string | null {
-  try {
-    const id: unknown = JSON.parse(readStored("session", LIST_IN_VIEW) ?? "null");
-    return typeof id === "string" ? id : null;
-  } catch {
-    return null;
-  }
-}
 
 const NO_CHECK_INS: CheckIn[] = [];
 const NO_DAY_SHARE_INVITES: DayShareInvite[] = [];
 
 /** How many more older finished items the Done view loads at a time. */
 const DONE_PAGE = 50;
+/** How many lists' items render with the page, about a wide screen's worth; the rest come in once the board is up (ProjectColumn). */
+const EAGER_LISTS = 4;
 // One empty list each, so a list with nothing in it keeps the same props.
 const NO_ITEMS: Item[] = [];
 const NO_TITLES: Record<string, string> = {};
@@ -179,6 +166,7 @@ export function Kanban({
   trayOrder,
   pendingSpaceInvites,
   pendingPhotos,
+  joinRequests = [],
   checkIns = NO_CHECK_INS,
   myDay,
   dayShareInvites = NO_DAY_SHARE_INVITES,
@@ -245,6 +233,8 @@ export function Kanban({
   assigneesByProject: Record<string, AssigneeView[]>;
   prLinksByItem: Record<string, ItemPrLink[]>;
   pendingInvites: PendingInviteView[];
+  /** Agents asking to join lists the viewer admins. */
+  joinRequests?: JoinRequestView[];
   /** The Spaces the viewer has joined, with their role in each. */
   spaces: SpaceView[];
   /** The trays' ids in the viewer's order: "personal" and their Spaces. */
@@ -596,6 +586,16 @@ export function Kanban({
     const shown = listInView();
     if (value && shown && trayByList[shown] === trayId) writeStored("session", LIST_IN_VIEW, null);
   }
+  // The lists whose items render with the page: the first few on screen,
+  // tray by tray past folded ones, and a link's list (a push's), which the
+  // board opens on. Worked out once, from what the server rendered.
+  const [eagerLists] = useState(() => {
+    const onScreen =
+      spaces.length === 0
+        ? active
+        : trays.filter((t) => !collapsedTrays.has(t.id)).flatMap((t) => active.filter((p) => trayOf(p) === t.id));
+    return new Set([...onScreen.slice(0, EAGER_LISTS).map((p) => p.id), ...(initialListId ? [initialListId] : [])]);
+  });
   // The board's lists as a list drag shows them: the one in hand where it
   // would drop, on the tray it would go to.
   const railLists = listDrag ? moveInLists(active, listDrag) : active;
@@ -904,6 +904,8 @@ export function Kanban({
         aiEnabled={aiEnabled}
         draggable={draggable}
         held={movingLists.includes(p.id) || confirmingList?.id === p.id}
+        // Archived lists, a view of their own, are few.
+        eager={group === archived || eagerLists.has(p.id)}
       />
     ));
 
@@ -1174,6 +1176,7 @@ export function Kanban({
           invites={pendingInvites}
           spaceInvites={pendingSpaceInvites}
           photos={pendingPhotos}
+          joinRequests={joinRequests}
         />
         <InstallReporter done={getStarted.done} />
         {view === "brief" ? (
@@ -1273,6 +1276,21 @@ export function Kanban({
                 const lists = railLists.filter(inTray);
                 const spaceId = tray.id === "personal" ? "" : tray.id;
                 const saving = movingTrays.includes(tray.id);
+                // The tray's menu, from its ⋯ and from right-click on it.
+                const menu = {
+                  editId: tray.admin ? tray.id : null,
+                  name: tray.name,
+                  prevId: trays[at - 1]?.id ?? null,
+                  nextId: trays[at + 1]?.id ?? null,
+                  firstId: trays[0].id,
+                  lastId: trays[trays.length - 1].id,
+                  saving,
+                  onMove: (ref: string) => moveTray(tray, ref),
+                  onSetNotifications:
+                    tray.id === "personal"
+                      ? undefined
+                      : { spaceId: tray.id, set: (level: NotificationLevel | null) => setTrayNotifications(tray, level) },
+                };
                 return (
                   <SpaceTray
                     key={tray.id}
@@ -1283,23 +1301,8 @@ export function Kanban({
                     lists={lists}
                     collapsed={collapsedTrays.has(tray.id)}
                     saving={saving}
-                    menu={
-                      <SpaceMenu
-                        editId={tray.admin ? tray.id : null}
-                        name={tray.name}
-                        prevId={trays[at - 1]?.id ?? null}
-                        nextId={trays[at + 1]?.id ?? null}
-                        firstId={trays[0].id}
-                        lastId={trays[trays.length - 1].id}
-                        saving={saving}
-                        onMove={(ref) => moveTray(tray, ref)}
-                        onSetNotifications={
-                          tray.id === "personal"
-                            ? undefined
-                            : { spaceId: tray.id, set: (level) => setTrayNotifications(tray, level) }
-                        }
-                      />
-                    }
+                    menu={<SpaceMenu {...menu} />}
+                    contextMenu={<SpaceContextMenu trayId={tray.id} {...menu} />}
                     onToggle={() => setTrayCollapsed(tray.id, !collapsedTrays.has(tray.id))}
                     onAddList={tray.canAdd ? () => setNewList({ open: true, spaceId }) : undefined}
                     onOpenList={openList}

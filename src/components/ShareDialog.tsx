@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { UserPlus } from "lucide-react";
+import { UserMinus, UserPlus } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import {
   inviteAnyoneAction,
@@ -15,6 +15,13 @@ import type { CollaboratorView, MemberView } from "@/core/members";
 import { LIST_ROLES, type ListRole } from "@/core/schema";
 import { Button } from "@/components/ui/button";
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
   ResponsiveDialog,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
@@ -23,11 +30,11 @@ import {
 } from "@/components/ui/responsive-dialog";
 import { InvitedRow } from "./CheckInsView";
 import { everyoneIn, PeopleInput } from "./PeopleInput";
-import { RoleSelect } from "./RoleSelect";
+import { RoleOptions, RoleSelect } from "./RoleSelect";
 import { runAction } from "./run-action";
 import { useDraft } from "./use-draft";
 import { useStoredState } from "./use-stored-state";
-import { useTapToConfirm } from "./use-tap-to-confirm";
+import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 
 function displayName(m: CollaboratorView) {
   return m.displayUsername ? `@${m.displayUsername}` : (m.name ?? m.email ?? m.userId);
@@ -274,9 +281,28 @@ export function ShareDialog({
           )}
           {members.length > 0 && (
             <ul className="space-y-1">
-              {members.map((m) => (
-                <li
+              {members.map((m) => {
+                const role = {
+                  value: m.role,
+                  roles: LIST_ROLES,
+                  scope: "list" as const,
+                  onChange: (next: ListRole) => changeRole(m.userId, next),
+                  onlyMine: { ...limit(m), onChange: (on: false) => changeRole(m.userId, m.role, on) },
+                  within: m.onlyWithin,
+                };
+                const removeWord = m.status === "pending" ? "Revoke" : "Remove";
+                const removeThem = () => tap.confirm(() => remove(m.userId), m.userId);
+                return (
+                // Right-click offers the row's role and remove, as its controls do.
+                <ContextMenu
                   key={m.userId}
+                  onOpenChange={(open, details) => {
+                    if (open && pending) return details.cancel();
+                    if (!open && tap.isArmed(m.userId)) tap.reset();
+                  }}
+                >
+                <ContextMenuTrigger
+                  render={<li />}
                   className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 >
                   <div className="min-w-0">
@@ -293,19 +319,10 @@ export function ShareDialog({
                         Pending
                       </span>
                     )}
-                    <RoleSelect
-                      label={`What ${displayName(m)} can do`}
-                      value={m.role}
-                      roles={LIST_ROLES}
-              scope="list"
-                      disabled={pending}
-                      onChange={(next) => changeRole(m.userId, next)}
-                      onlyMine={{ ...limit(m), onChange: (on) => changeRole(m.userId, m.role, on) }}
-                      within={m.onlyWithin}
-                    />
+                    <RoleSelect label={`What ${displayName(m)} can do`} disabled={pending} {...role} />
                     <button
                       type="button"
-                      onClick={() => tap.confirm(() => remove(m.userId), m.userId)}
+                      onClick={removeThem}
                       disabled={pending}
                       className={`rounded px-1.5 py-0.5 text-xs disabled:opacity-50 ${
                         tap.isArmed(m.userId)
@@ -325,8 +342,23 @@ export function ShareDialog({
                           : "Remove"}
                     </button>
                   </div>
-                </li>
-              ))}
+                </ContextMenuTrigger>
+                <ContextMenuContent className="w-64">
+                  <RoleOptions {...role} />
+                  <ContextMenuSeparator />
+                  <ContextMenuItem
+                    variant="destructive"
+                    closeOnClick={tap.isArmed(m.userId)}
+                    onClick={removeThem}
+                    className={tap.isArmed(m.userId) ? ARMED_MENU_ITEM : undefined}
+                  >
+                    <UserMinus />
+                    {tap.isArmed(m.userId) ? "Confirm?" : `${removeWord} ${displayName(m)}`}
+                  </ContextMenuItem>
+                </ContextMenuContent>
+                </ContextMenu>
+                );
+              })}
             </ul>
           )}
           {joinLinks.length > 0 && (

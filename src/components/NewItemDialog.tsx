@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, IndentIncrease, List, ListPlus, Plus, X } from "lucide-react";
+import { Check, Copy, IndentIncrease, List, ListPlus, Pencil, Plus, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -25,6 +25,7 @@ import { cutTitle, placeParts, ruleParts, type TitlePart } from "@/lib/titlePart
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChecklistLine } from "@/components/ChecklistLine";
+import { ContextMenuItem } from "@/components/ui/context-menu";
 import { MentionTextarea } from "@/components/MentionTextarea";
 import { clearDrafts, readDraft, useDraft } from "@/components/use-draft";
 import { useStoredState } from "@/components/use-stored-state";
@@ -296,6 +297,13 @@ export function NewItemDialog({
       subRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [subItems.length]);
+  // From the line's ✕ or its right-click menu.
+  function removeLine(id: string) {
+    setSubItems((cur) => cur.filter((l) => l.id !== id));
+    clearDrafts(lineDescriptionKey(id));
+    // The line unmounts, so keep focus in the checklist.
+    subRef.current?.focus();
+  }
   // Bumped each time the dialog opens, so an add that finishes after the dialog
   // was closed (and maybe reopened) can't write into the new session's form.
   const session = useRef(0);
@@ -994,6 +1002,18 @@ export function NewItemDialog({
                     done={sub.done}
                     onOpen={() => setLineView({ id: sub.id, direction: "forward" })}
                     disabled={pending}
+                    menu={
+                      <>
+                        <ContextMenuItem onClick={() => setLineView({ id: sub.id, direction: "forward" })}>
+                          <Pencil />
+                          Edit sub-item
+                        </ContextMenuItem>
+                        <ContextMenuItem variant="destructive" onClick={() => removeLine(sub.id)}>
+                          <X />
+                          Remove sub-item
+                        </ContextMenuItem>
+                      </>
+                    }
                     checkbox={
                       <Checkbox
                         checked={sub.done}
@@ -1032,12 +1052,7 @@ export function NewItemDialog({
                           variant="ghost"
                           size="icon-xs"
                           disabled={pending}
-                          onClick={() => {
-                            setSubItems((cur) => cur.filter((l) => l.id !== sub.id));
-                            clearDrafts(lineDescriptionKey(sub.id));
-                            // The button unmounts, so keep focus in the checklist.
-                            subRef.current?.focus();
-                          }}
+                          onClick={() => removeLine(sub.id)}
                           aria-label={`Remove sub-item ${sub.title}`}
                           className="text-neutral-400 touch:size-8"
                         >

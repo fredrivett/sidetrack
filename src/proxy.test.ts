@@ -31,6 +31,20 @@ describe("proxy, signed out", () => {
     );
   });
 
+  it("keeps an item link's search through sign-in", () => {
+    expect(signedOut("/board?p=L1&item=I1").headers.get("location")).toBe(
+      "https://sidetrack.test/login?next=%2Fboard%3Fp%3DL1%26item%3DI1",
+    );
+    expect(signedOut("/item/alice/SDT-4").headers.get("location")).toBe(
+      "https://sidetrack.test/login?next=%2Fitem%2Falice%2FSDT-4",
+    );
+  });
+
+  it("keeps a list's or Space's link through sign-in, which a #fragment wouldn't", () => {
+    expect(signedOut("/list/L1").headers.get("location")).toBe("https://sidetrack.test/login?next=%2Flist%2FL1");
+    expect(signedOut("/space/S1").headers.get("location")).toBe("https://sidetrack.test/login?next=%2Fspace%2FS1");
+  });
+
   it("shows the landing page at /", () => {
     expect(signedOut("/").headers.get("x-middleware-rewrite")).toBe("https://sidetrack.test/welcome");
   });

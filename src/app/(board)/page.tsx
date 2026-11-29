@@ -1,8 +1,10 @@
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { limitedListsById, listAccessById } from "@/core/access";
 import { AgentSessionsProvider } from "@/components/agent-sessions";
 import { CommentCountsProvider } from "@/components/comment-counts";
 import { Kanban } from "@/components/Kanban";
+import { RowMenus } from "@/components/RowMenu";
 import {
   listAllAgentSessions,
   listStartableAgents,
@@ -19,6 +21,7 @@ import { projectRefPrefixes } from "@/core/itemRef";
 import { getItemWithSubItems, hiddenParentTitles, listItems, reopenDueRepeats } from "@/core/items";
 import { listNotificationLevels, listNotifications } from "@/core/notifications";
 import { listFollowedItemIds } from "@/core/follows";
+import { listJoinRequests } from "@/core/agents";
 import { listAssignees, listPendingInvites } from "@/core/members";
 import { listAllPrLinks, suggestedRepositories } from "@/core/prLinks";
 import { listProjects } from "@/core/projects";
@@ -33,6 +36,7 @@ import { cookieLocale, dayOf, LOCALE_COOKIE, startOfDayIn, startOfWeekIn, weekSt
 import { ServerTodayProvider } from "@/components/use-day-start";
 import type { ItemPrLink } from "@/core/schema";
 import { requireUserId } from "@/auth/session";
+import { listPath } from "@/lib/links";
 import { PostHogIdentify } from "@/components/PostHogIdentify";
 import type { CheckIn } from "@/components/CheckInsView";
 import { listReactions, reactionKey } from "@/core/reactions";
@@ -85,6 +89,13 @@ export default async function Home({
   // rather than sit on this board.
   const shownForDay = (id: string) => Boolean(limited.get(id)?.within);
   const projects = allProjects.filter((p) => !shownForDay(p.id));
+  // An older link to a list (?p=) that isn't on this board opens where it
+  // is, at /list, rather than at nothing. An item's link keeps its view: its
+  // dialog opens over any.
+  const linked = typeof p === "string" && typeof item !== "string" ? allProjects.find((l) => l.id === p) : undefined;
+  if (linked && view === "board" && (linked.status === "archived" || shownForDay(linked.id))) {
+    redirect(listPath(linked.id));
+  }
   const checkIns = new Map<string, CheckIn>();
   for (const p of allProjects) {
     const l = limited.get(p.id);
@@ -182,6 +193,9 @@ export default async function Home({
         startableIn={listStartableLists(db, userId)}
       >
         <CommentCountsProvider counts={countCommentsByItem(db, userId)}>
+          {/* The board's one right-click menu, out here so the board's own
+              updates don't re-render it, and with it everything inside. */}
+          <RowMenus>
           <Kanban
             viewerId={userId}
             viewer={viewer}
@@ -210,6 +224,7 @@ export default async function Home({
             trayOrder={listTrays(db, userId)}
             pendingSpaceInvites={listPendingSpaceInvites(db, userId)}
             pendingPhotos={listPendingSources(db, userId)}
+            joinRequests={listJoinRequests(db, userId)}
             checkIns={[...checkIns.values()]}
             myDay={myDay}
             dayShareInvites={pendingDayShares(db, userId)}
@@ -242,6 +257,7 @@ export default async function Home({
             admin={getEnv().ADMIN_USER_IDS.includes(userId)}
             seq={seq}
           />
+          </RowMenus>
         </CommentCountsProvider>
         <PostHogIdentify userId={userId} username={viewer?.displayUsername ?? null} />
       </AgentSessionsProvider>

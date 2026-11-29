@@ -43,4 +43,25 @@ describe("EditableText", () => {
     await act(async () => settle(true));
     expect(screen.getByRole("button").getAttribute("aria-busy")).toBeNull();
   });
+
+  it("opens a link in the text without starting an edit", () => {
+    render(
+      <EditableText
+        value="See [docs](https://example.com)"
+        onSave={async () => true}
+        renderValue={() => (
+          <>
+            See <a href="https://example.com">docs</a>
+          </>
+        )}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("link", { name: "docs" }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+
+    // Elsewhere in the text still starts an edit.
+    fireEvent.click(screen.getByRole("button"));
+    expect(screen.getByRole("textbox")).toBeTruthy();
+  });
 });

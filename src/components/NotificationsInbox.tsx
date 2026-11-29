@@ -1,9 +1,10 @@
 "use client";
 
-import { Bell, CalendarClock, Check, CheckCheck, Circle, CircleCheck } from "lucide-react";
+import { Bell, CalendarClock, Check, CheckCheck, Circle, CircleCheck, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { markNotificationsReadAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -53,6 +54,12 @@ export function NotificationsInbox({
     if (!("setAppBadge" in navigator)) return;
     (count ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(() => {});
   }, [count]);
+
+  function openNotification(n: NotificationView) {
+    setOpen(false);
+    if (isNew(n)) markSeen([n.id], false);
+    onOpenNotification(n);
+  }
 
   function markSeen(ids: string[], all: boolean) {
     if (ids.length === 0) return;
@@ -143,8 +150,10 @@ export function NotificationsInbox({
         ) : (
           <ul className="max-h-[min(40rem,calc(var(--available-height)-3rem))] divide-y divide-border/60 overflow-y-auto">
             {notifications.map((n) => (
-              <li
-                key={n.id}
+              // Right-click offers what the row's taps do: open it, or mark it seen.
+              <ContextMenu key={n.id}>
+              <ContextMenuTrigger
+                render={<li />}
                 // ⌘. copies its item's ref while hovered (CopyHoveredItemRef).
                 data-item-ref={n.itemRef}
                 // The row's button covers it, under the list chips, which are
@@ -160,11 +169,7 @@ export function NotificationsInbox({
                 <button
                   type="button"
                   aria-labelledby={`notification-${n.id}`}
-                  onClick={() => {
-                    setOpen(false);
-                    if (isNew(n)) markSeen([n.id], false);
-                    onOpenNotification(n);
-                  }}
+                  onClick={() => openNotification(n)}
                   className="absolute inset-0 focus-visible:outline-none"
                 />
                 {n.agentName ? (
@@ -289,7 +294,20 @@ export function NotificationsInbox({
                     </button>
                   )}
                 </span>
-              </li>
+              </ContextMenuTrigger>
+              <ContextMenuContent className="w-44">
+                <ContextMenuItem onClick={() => openNotification(n)}>
+                  <ExternalLink />
+                  Open
+                </ContextMenuItem>
+                {isNew(n) && (
+                  <ContextMenuItem onClick={() => markSeen([n.id], false)}>
+                    <Check />
+                    Mark seen
+                  </ContextMenuItem>
+                )}
+              </ContextMenuContent>
+              </ContextMenu>
             ))}
           </ul>
         )}

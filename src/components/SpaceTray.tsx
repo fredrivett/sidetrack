@@ -4,6 +4,9 @@ import type { SpaceColor } from "@/core/schema";
 import { ProjectIcon } from "./ProjectIcon";
 import { spaceTint } from "./SpaceColor";
 
+/** A tray's key in the board's right-click menu (RowMenus, SpaceContextMenu). */
+export const trayMenuKey = (trayId: string) => `tray:${trayId}`;
+
 // No "use client": the board page reads the cookie name on the server. The
 // tray holds no state of its own; Kanban owns which trays are collapsed.
 
@@ -43,6 +46,7 @@ export function SpaceTray({
   collapsed,
   saving = false,
   menu,
+  contextMenu,
   onToggle,
   onAddList,
   onOpenList,
@@ -60,6 +64,9 @@ export function SpaceTray({
   saving?: boolean;
   /** The tray's ⋯ menu, after the +. */
   menu?: ReactNode;
+  /** The same items in the board's right-click menu (SpaceContextMenu), for
+   * a right-click on the tray outside its lists. */
+  contextMenu?: ReactNode;
   onToggle: () => void;
   /** Omit to leave out the add list button, as the landing page's preview does. */
   onAddList?: () => void;
@@ -69,8 +76,10 @@ export function SpaceTray({
 }) {
   const ease = "duration-300 ease-out motion-reduce:transition-none";
   return (
+    <>
     <section
       data-tray-id={trayId}
+      data-menu={contextMenu && trayId ? trayMenuKey(trayId) : undefined}
       aria-label={name}
       aria-busy={saving || undefined}
       style={{ opacity: saving ? 0.7 : 1 }}
@@ -181,5 +190,8 @@ export function SpaceTray({
         ))}
       </ul>
     </section>
+    {/* Beside the tray, not in it, so clicks in the menu don't reach it. */}
+    {contextMenu}
+    </>
   );
 }

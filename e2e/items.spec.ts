@@ -3,7 +3,7 @@ import { getDb } from "@/core/db";
 import { listItems } from "@/core/items";
 import { addLabel } from "@/core/labels";
 import { getProject } from "@/core/projects";
-import { expect, test } from "./fixtures";
+import { createPerson, expect, test } from "./fixtures";
 
 /** An item's title on the board, which opens it. */
 const row = (page: Page, title: string) =>
@@ -132,6 +132,22 @@ test("deletes an item from its right-click menu", async ({ page, user }) => {
   await page.reload();
   await expect(row(page, "Refill salt")).toBeVisible();
   await expect(row(page, "Water plants")).toBeHidden();
+});
+
+test("deletes a sub-item from its right-click menu in the item's dialog", async ({ page, user }) => {
+  const home = user.addList("Home");
+  user.addItem(home.id, "Spring clean", [], undefined, ["Windows", "Oven"]);
+  await page.goto("/board");
+  await row(page, "Spring clean").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Oven", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete item" }).click();
+  await page.getByRole("menuitem", { name: "Confirm delete?" }).click();
+  await expect(dialog.getByRole("button", { name: "Oven", exact: true })).toBeHidden();
+  // The dialog comes back open after a reload.
+  await page.reload();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Windows", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Oven", exact: true })).toBeHidden();
 });
 
 test("adds what an agent read off a photo, after review", async ({ page, user }) => {
@@ -357,4 +373,38 @@ test("sends an item to Someday, under Later, and a date brings it back", async (
   // Back in the list, its name now carrying the date.
   await expect(page.getByRole("button", { name: "Redo the garden Tomorrow", exact: true })).toBeVisible();
   await expect(later).toBeHidden();
+});
+
+test("a link to an item opens it", async ({ page, user }) => {
+  user.addList("Home", ["Water plants"]);
+  await page.goto("/item/HOM-1");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
+
+  // One that isn't there says so.
+  await page.goto("/item/HOM-99");
+  await expect(page.getByText("Page not found")).toBeVisible();
+});
+
+test("copies an item's link from its details", async ({ page, user, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  user.addList("Home", ["Water plants"]);
+  await page.goto("/board");
+  await row(page, "Water plants").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Copy link" }).click();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toMatch(/\/item\/[\w-]+$/);
+  // And the link opens it.
+  await page.goto(link);
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
+});
+
+test("a typed ref in two of your lists asks which one you mean", async ({ page, user }) => {
+  user.addList("Home", ["Water plants"]);
+  // Jo's list shares Home's prefix, HOM, so HOM-1 is in both.
+  const jo = await createPerson();
+  jo.shareList("Home", ["Feed the cat"], user.id, user.username, "editor");
+  await page.goto("/item/HOM-1");
+  await expect(page.getByRole("heading", { name: "Which one?" })).toBeVisible();
+  await page.getByRole("link", { name: /Feed the cat/ }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Feed the cat", exact: true })).toBeVisible();
 });

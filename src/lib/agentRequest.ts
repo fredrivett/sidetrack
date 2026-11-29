@@ -1,5 +1,5 @@
-// A request to start or stop an agent, sent to the webhook saved on its API
-// key (Settings → API keys). Signed with the key's secret, so the receiver,
+// A request to start or stop an agent, sent to the delivery URL saved on it
+// (Settings → Agents). Signed with the agent's secret, so the receiver,
 // such as the Amp dispatcher plugin, can trust that it came from Sidetrack:
 //
 //   X-Sidetrack-Timestamp: <unix seconds>
@@ -21,9 +21,13 @@ export type AgentRequestBody =
       /** The list's GitHub repository, "owner/repo". */
       repository: string;
     }
-  | { type: "stop"; sessionId: string; itemId: string; ref: string };
+  | { type: "stop"; sessionId: string; itemId: string; ref: string }
+  /** Sent by Send test in Settings → Agents, to check the agent is reached. */
+  | { type: "test"; agent: string };
 
 export type AgentRequest = {
+  /** The agent it's for, whose last delivery it updates. */
+  agentId: string;
   url: string;
   secret: string;
   idempotencyKey: string;
@@ -35,16 +39,26 @@ export function signAgentRequest(secret: string, timestamp: number, body: string
   return `sha256=${createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex")}`;
 }
 
+/** Why a request didn't go through: the status it answered, or null when it couldn't be reached. */
+export class AgentRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null,
+  ) {
+    super(message);
+  }
+}
+
 /**
- * POST the request, resolving once the webhook answers 2xx and rejecting
- * otherwise (any other status, a private address, a network error, or after
- * 5 seconds). Redirects aren't followed. The error never quotes the URL,
- * which is a credential.
+ * POST the request, resolving with the status once the webhook answers 2xx
+ * and rejecting with an AgentRequestError otherwise (any other status, a
+ * private address, a network error, or after 5 seconds). Redirects aren't
+ * followed. The error never quotes the URL, which is a credential.
  */
 export async function sendAgentRequest(
   request: AgentRequest,
   opts: { allowAddress?: (address: string) => boolean } = {},
-): Promise<void> {
+): Promise<number> {
   const body = JSON.stringify(request.body);
   const timestamp = Math.floor(Date.now() / 1000);
   let status: number;
@@ -63,11 +77,12 @@ export async function sendAgentRequest(
       },
     }));
   } catch {
-    throw new Error("couldn't reach the agent's webhook");
+    throw new AgentRequestError("couldn't reach the agent's webhook", null);
   }
   if (status < 200 || status >= 300) {
-    throw new Error(`the agent's webhook answered ${status}`);
+    throw new AgentRequestError(`the agent's webhook answered ${status}`, status);
   }
+  return status;
 }
 
 /** How old a signed request may be when it's received. */
@@ -113,6 +128,13 @@ export function readAgentRequest(
     return { refused: "body isn't JSON" };
   }
   const r = (parsed ?? {}) as Record<string, unknown>;
+  if (r.type === "test") {
+    // Its agent's full handle, as Sidetrack names it: owner/handle.
+    if (typeof r.agent !== "string" || !/^[a-z0-9_.]{1,30}\/[a-z0-9_.]{1,30}$/i.test(r.agent)) {
+      return { refused: "bad agent" };
+    }
+    return { type: "test", agent: r.agent };
+  }
   const { sessionId, itemId, ref } = r;
   if (typeof sessionId !== "string" || !ID.test(sessionId)) return { refused: "bad sessionId" };
   if (typeof itemId !== "string" || !ID.test(itemId)) return { refused: "bad itemId" };
