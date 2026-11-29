@@ -12,6 +12,11 @@ export function itemPath(id: string): string {
   return `/item/${encodeURIComponent(id)}`;
 }
 
+/** An item by the ref a person typed, e.g. "/item/SDT-42" or "/item/alice/SDT-42". */
+export function itemRefPath(ref: string): string {
+  return `/item/${ref.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 /** A list, wherever it is for the viewer: the board, Archived or Check-ins. */
 export function listPath(id: string): string {
   return `/list/${encodeURIComponent(id)}`;

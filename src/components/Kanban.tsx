@@ -51,6 +51,7 @@ import { NewItemDialog } from "./NewItemDialog";
 import { NotificationsInbox } from "./NotificationsInbox";
 import { PostsMenu, PostsProvider } from "./PostCard";
 import { FollowsProvider } from "./follows";
+import { ItemRefsProvider } from "./item-refs";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { NotificationLevelsProvider, saveLevel } from "./notification-levels";
 import { type FeedbackAbout, FeedbackDialog } from "./FeedbackDialog";
@@ -1053,6 +1054,7 @@ export function Kanban({
   );
 
   return (
+    <ItemRefsProvider prefixes={projects.map((p) => p.refPrefix)}>
     <FollowsProvider followedItemIds={shownFollowed}>
     <SelectedItemContext value={selection}>
     <NotificationLevelsProvider levels={notificationLevels}>
@@ -1428,6 +1430,7 @@ export function Kanban({
     </NotificationLevelsProvider>
     </SelectedItemContext>
     </FollowsProvider>
+    </ItemRefsProvider>
   );
 }
 

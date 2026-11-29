@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { getDb } from "@/core/db";
-import { listItems } from "@/core/items";
+import { addComment } from "@/core/comments";
+import { addItem, listItems } from "@/core/items";
 import { addLabel } from "@/core/labels";
 import { getProject } from "@/core/projects";
 import { createPerson, expect, test } from "./fixtures";
@@ -407,4 +408,18 @@ test("a typed ref in two of your lists asks which one you mean", async ({ page, 
   await expect(page.getByRole("heading", { name: "Which one?" })).toBeVisible();
   await page.getByRole("link", { name: /Feed the cat/ }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Feed the cat", exact: true })).toBeVisible();
+});
+
+test("an item ref in a description or comment links to that item", async ({ page, user }) => {
+  const home = user.addList("Home", ["Water plants"]);
+  const { db } = getDb();
+  const note = addItem(db, user.id, { projectId: home.id, title: "Feed the cat", description: "After HOM-1, not UTF-8 or `HOM-1`." }, "web");
+  addComment(db, user.id, note.id, "Same as HOM-1?", "web");
+  await page.goto("/board");
+  await page.getByRole("button", { name: /^Feed the cat/ }).click();
+  const dialog = page.getByRole("dialog");
+  // Only the real ref is a link: not UTF-8, nor the one in code.
+  await expect(dialog.getByRole("link")).toHaveText(["HOM-1", "HOM-1"]);
+  await dialog.getByRole("link", { name: "HOM-1" }).first().click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
 });
