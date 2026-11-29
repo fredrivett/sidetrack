@@ -86,7 +86,7 @@ import { useOptimisticAssignees } from "./use-optimistic-assignees";
 import { useItemChanges } from "./use-optimistic-items";
 import { useCopyItemRef } from "./useCopyItemRef";
 import { useCopyLink } from "./useCopyLink";
-import { useFollows } from "./follows";
+import { useFollowing } from "./follows";
 import { agentLabel, AvatarStack, assigneeNames } from "./UserAvatar";
 import { useAgentAssignment, useItemAgentSessions } from "./agent-sessions";
 import { useItemSaves } from "./item-saves";
@@ -250,8 +250,8 @@ function ItemRowView({
   // ⌘./Ctrl+. copies the ref while the card is hovered (Linear's shortcut),
   // deferring to an open detail dialog so we don't copy the wrong ref. The
   // card shows no ref to update, so the shortcut confirms with a toast.
-  const follows = useFollows();
-  const following = follows?.isFollowing(item.id) ?? false;
+  const follows = useFollowing(item.id);
+  const following = follows?.following ?? false;
   const { copied, copy } = useCopyItemRef(ref, {
     active: owns,
     deferToDialog: true,

@@ -375,13 +375,16 @@ export function Kanban({
   // Which items are on a day on Check-ins is worked out on the server
   // (dayOnWholeLists, mySharedDay), so rows that are on one, or are someone's
   // whose day it is, may have moved in or out of it: Check-ins reloads for
-  // them (below), rather than the page after every tick elsewhere.
+  // them (below), rather than the page after every tick elsewhere. Kept
+  // while the same, as each refresh sends checkIns and myDay anew: merge
+  // depends on it, and every row on the saves that depend on merge.
+  const dayIds = useSameContent({
+    people: [...checkIns.map((c) => c.personId), ...(myDay?.shares.length ? [viewerId] : [])],
+    items: [...checkIns.flatMap((c) => c.alsoItemIds), ...(myDay?.itemIds ?? [])],
+  });
   const onDays = useMemo(
-    () => ({
-      people: new Set([...checkIns.map((c) => c.personId), ...(myDay?.shares.length ? [viewerId] : [])]),
-      items: new Set([...checkIns.flatMap((c) => c.alsoItemIds), ...(myDay?.itemIds ?? [])]),
-    }),
-    [checkIns, myDay, viewerId],
+    () => ({ people: new Set(dayIds.people), items: new Set(dayIds.items) }),
+    [dayIds],
   );
   const daysStale = useRef(false);
   // Shows rows at once: a live update's, which shouldn't wait for anything.
@@ -656,8 +659,11 @@ export function Kanban({
       : null;
   // Where an item can move: the board's lists, on their trays (one group
   // without Spaces), in the viewer's order, leaving out lists they can only
-  // view or comment on. Nowhere with a single list.
-  const movable = active.filter((p) => p.access === "edit");
+  // view or comment on. Nowhere with a single list. Only what the picker
+  // shows, so an item added (a list's item count) doesn't change it.
+  const movable = active
+    .filter((p) => p.access === "edit")
+    .map(({ id, name, icon, homepageUrl }) => ({ id, name, icon, homepageUrl }));
   const moveGroups =
     spaces.length === 0
       ? [{ id: "personal", name: "Lists", lists: movable }]

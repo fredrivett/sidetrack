@@ -100,7 +100,7 @@ import type { ItemHistory } from "./use-item-detail-dialog";
 import { useItemChanges } from "./use-optimistic-items";
 import { useCopyItemRef } from "./useCopyItemRef";
 import { useCopyLink } from "./useCopyLink";
-import { useFollows } from "./follows";
+import { useFollowing } from "./follows";
 import { Struck } from "./Struck";
 import { CancelItemDialog, CancelledChip } from "./CancelItem";
 import { NewParentDialog } from "./NewParentDialog";
@@ -857,8 +857,8 @@ export function ItemDetailView({
   // While the dialog is open, ⌘./Ctrl+. copies the ref (Linear's shortcut).
   const { copied, copy } = useCopyItemRef(ref, { active: open });
   const { copied: linkCopied, copy: copyLink } = useCopyLink(itemPath(item.id));
-  const follows = useFollows();
-  const following = follows?.isFollowing(item.id) ?? false;
+  const follows = useFollowing(item.id);
+  const following = follows?.following ?? false;
 
   // Linear's assignment shortcuts while the dialog owns the screen: A opens the
   // picker, I adds or removes me. Stays armed while the picker is open so the I

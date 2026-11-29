@@ -6,6 +6,7 @@ import { updateProjectAction } from "@/app/actions";
 import type { AssigneeView } from "@/core/members";
 import type { Item, ItemPrLink } from "@/core/schema";
 import { whoseWords } from "@/lib/roles";
+import { sameContent } from "@/lib/same-content";
 import type { SpaceView } from "@/core/spaces";
 import { filtersByDue, type ItemFilters, matchesFilters, shownInGroups } from "@/lib/filters";
 import { nestItems } from "@/lib/itemTree";
@@ -29,9 +30,10 @@ import { runAction } from "./run-action";
 import { ListSaveContext, useNewListSave } from "./use-list-saves";
 
 /**
- * One list's column. Memoized, so a change to one list (a tick, a saved row)
- * re-renders that column alone, not every list on the board: its props stay
- * the same objects while the list is as it was.
+ * One list's column. Memoized on what it shows, so a change to one list (a
+ * tick, a saved row, an item added) re-renders that column alone, not every
+ * list on the board, though each refresh sends the board's data again as new
+ * objects.
  */
 export const ProjectColumn = memo(function ProjectColumn({
   project,
@@ -416,7 +418,11 @@ export const ProjectColumn = memo(function ProjectColumn({
     <ProjectContextMenu {...menu} />
     </ListSaveContext>
   );
-});
+}, (prev, next) =>
+  (Object.keys({ ...prev, ...next }) as (keyof typeof prev)[]).every((k) =>
+    sameContent(prev[k], next[k], 4),
+  ),
+);
 
 /**
  * The list most in view on the board, kept for this tab so a reload comes

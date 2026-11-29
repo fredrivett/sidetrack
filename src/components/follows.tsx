@@ -1,56 +1,88 @@
 "use client";
 
-import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { setFollowingAction } from "@/app/actions";
 import type { Item } from "@/core/schema";
 import { runAction } from "./run-action";
-import { useSameContent } from "./use-same-content";
-
-interface Follows {
-  isFollowing: (itemId: string) => boolean;
-  setFollowing: (item: Item, following: boolean) => void;
-}
-
-// Null outside the board (the landing page's preview), where there's
-// nothing to follow, so the rows leave Follow out.
-const FollowsContext = createContext<Follows | null>(null);
-export const useFollows = () => useContext(FollowsContext);
 
 /**
  * The items the viewer follows, and Follow/Unfollow for them. Optimistic,
  * like ticking: the menu shows the new state at once, and goes back with a
- * toast if the save fails.
+ * toast if the save fails. A store each row reads its own item from
+ * (useFollowing), as RowMenus is: adding an item or commenting follows it,
+ * and a context of the whole set would re-render every row for that.
  */
+function createFollowsStore(initial: string[]) {
+  let followed = new Set(initial);
+  // Choices made since this page loaded, before the server says so.
+  const chosen = new Map<string, boolean>();
+  const listeners = new Set<() => void>();
+  const emit = () => listeners.forEach((l) => l());
+  return {
+    isFollowing: (id: string) => chosen.get(id) ?? followed.has(id),
+    setFollowed(ids: string[]) {
+      followed = new Set(ids);
+      emit();
+    },
+    setFollowing(item: Item, following: boolean) {
+      chosen.set(item.id, following);
+      emit();
+      void runAction(
+        setFollowingAction(item.id, following),
+        `${following ? "follow" : "unfollow"} “${item.title}”`,
+      ).then((ok) => {
+        if (ok) return;
+        chosen.delete(item.id);
+        emit();
+      });
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+type FollowsStore = ReturnType<typeof createFollowsStore>;
+
+// Null outside the board (the landing page's preview), where there's
+// nothing to follow, so the rows leave Follow out.
+const FollowsContext = createContext<FollowsStore | null>(null);
+
+const noFollows = () => () => {};
+
 export function FollowsProvider({
-  followedItemIds: sent,
+  followedItemIds,
   children,
 }: {
   followedItemIds: string[];
   children: ReactNode;
 }) {
-  const followedItemIds = useSameContent(sent);
-  // Choices made since this page loaded, before the server says so.
-  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
-  // The same value until either changes, as every row reads it.
-  const value = useMemo<Follows>(() => {
-    const followed = new Set(followedItemIds);
-    return {
-      isFollowing: (id) => chosen.get(id) ?? followed.has(id),
-      setFollowing(item, following) {
-        setChosen((m) => new Map(m).set(item.id, following));
-        void runAction(
-          setFollowingAction(item.id, following),
-          `${following ? "follow" : "unfollow"} “${item.title}”`,
-        ).then((ok) => {
-          if (ok) return;
-          setChosen((m) => {
-            const next = new Map(m);
-            next.delete(item.id);
-            return next;
-          });
-        });
-      },
-    };
-  }, [followedItemIds, chosen]);
-  return <FollowsContext value={value}>{children}</FollowsContext>;
+  const [store] = useState(() => createFollowsStore(followedItemIds));
+  // Before paint, so a row the server now says is followed shows it as the
+  // rest of the refresh does.
+  useLayoutEffect(() => store.setFollowed(followedItemIds), [store, followedItemIds]);
+  return <FollowsContext value={store}>{children}</FollowsContext>;
+}
+
+/** Whether the viewer follows `itemId`, and Follow/Unfollow; null outside the board. */
+export function useFollowing(itemId: string): {
+  following: boolean;
+  setFollowing: (item: Item, following: boolean) => void;
+} | null {
+  const store = useContext(FollowsContext);
+  const following = useSyncExternalStore(
+    store?.subscribe ?? noFollows,
+    () => store?.isFollowing(itemId) ?? false,
+    () => store?.isFollowing(itemId) ?? false,
+  );
+  return store && { following, setFollowing: store.setFollowing };
 }
