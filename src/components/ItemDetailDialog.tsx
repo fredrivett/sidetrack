@@ -41,6 +41,7 @@ import type { AgentSession, Item, ItemPrLink } from "@/core/schema";
 import { toggleAssignee } from "@/lib/assignees";
 import { useItemSaves } from "./item-saves";
 import { formatItemRef } from "@/lib/itemRef";
+import { itemPath } from "@/lib/links";
 import { modifierSymbol } from "@/lib/keyboard";
 import { repeatOf } from "@/lib/repeat";
 import { dayLabel, formatRelative } from "@/lib/time";
@@ -89,7 +90,8 @@ import { rowAfterDelete, SelectedItemContext, useItemShortcuts } from "./useItem
 import { useOptimisticAssignees } from "./use-optimistic-assignees";
 import type { ItemHistory } from "./use-item-detail-dialog";
 import { useItemChanges } from "./use-optimistic-items";
-import { useCopyItemLink, useCopyItemRef } from "./useCopyItemRef";
+import { useCopyItemRef } from "./useCopyItemRef";
+import { useCopyLink } from "./useCopyLink";
 import { useFollows } from "./follows";
 import { Struck } from "./Struck";
 import { CancelItemDialog, CancelledChip } from "./CancelItem";
@@ -738,7 +740,7 @@ export function ItemDetailView({
 
   // While the dialog is open, ⌘./Ctrl+. copies the ref (Linear's shortcut).
   const { copied, copy } = useCopyItemRef(ref, { active: open });
-  const { copied: linkCopied, copy: copyLink } = useCopyItemLink(item.id);
+  const { copied: linkCopied, copy: copyLink } = useCopyLink(itemPath(item.id));
   const follows = useFollows();
   const following = follows?.isFollowing(item.id) ?? false;
 

@@ -7,12 +7,14 @@ import {
   ArrowDownUp,
   Boxes,
   CalendarClock,
+  Check,
   CheckCheck,
   Clock,
   Hash,
   type LucideIcon,
   History,
   Info,
+  Link2,
   LogOut,
   Plus,
   Sparkles,
@@ -47,10 +49,12 @@ import type { ItemSort } from "@/core/items";
 import type { ProjectStatus } from "@/core/schema";
 import type { SpaceView } from "@/core/spaces";
 import { validatePrefix } from "@/lib/itemRef";
+import { listPath } from "@/lib/links";
 import { MoveMenuItems } from "./MoveMenuItems";
 import { NotificationsSubmenu, saveLevel } from "./notification-levels";
 import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 import { runAction } from "./run-action";
+import { useCopyLink } from "./useCopyLink";
 import { useListSave, useRemoveList } from "./use-list-saves";
 
 // Each sort runs one way: soonest due first, newest first, A to Z, and
@@ -121,6 +125,7 @@ export function ProjectMenu({
   const removeList = useRemoveList();
   // Delete and Leave take a second tap: the first turns them into "Confirm …?".
   const tap = useTapToConfirm();
+  const { copied, copy: copyLink } = useCopyLink(listPath(projectId));
 
   function run(fn: () => Promise<unknown>, what: string) {
     save(() => runAction(fn(), what));
@@ -263,6 +268,11 @@ export function ProjectMenu({
         <DropdownMenuItem data-replay-safe onClick={onShowDetails}>
           <Info />
           List details
+        </DropdownMenuItem>
+        {/* Stays open, so the item can say Copied. */}
+        <DropdownMenuItem data-replay-safe closeOnClick={false} onClick={() => void copyLink()}>
+          {copied ? <Check /> : <Link2 />}
+          {copied ? "Copied" : "Copy link"}
         </DropdownMenuItem>
         {canEdit && (
           <DropdownMenuItem data-replay-safe onClick={() => onAddItem(projectId)}>
