@@ -15,3 +15,26 @@ export function ItemRefsProvider({ prefixes, children }: { prefixes: string[]; c
   const value = useMemo(() => (key ? key.split("\n") : []), [key]);
   return <ItemRefsContext value={value}>{children}</ItemRefsContext>;
 }
+
+/**
+ * Opens the item a ref names, in place over whatever's showing, if it's one
+ * on the board. `beforeOpen` runs first, only when it is: the dialog the click
+ * was in closes itself there. False when it isn't, and the link goes on as
+ * a page load, which also asks which when the ref matches in two lists.
+ */
+export type OpenItemRef = (ref: string, beforeOpen?: () => void) => boolean;
+
+const OpenItemRefContext = createContext<OpenItemRef | null>(null);
+export const useOpenItemRef = () => useContext(OpenItemRefContext);
+
+export function OpenItemRefProvider({ open, children }: { open: OpenItemRef; children: ReactNode }) {
+  return <OpenItemRefContext value={open}>{children}</OpenItemRefContext>;
+}
+
+/** An item's dialog is closed by opening another item from its text, rather than left under it. */
+export function CloseOnOpenItemRef({ close, children }: { close: () => void; children: ReactNode }) {
+  const outer = useOpenItemRef();
+  return (
+    <OpenItemRefContext value={outer && ((ref) => outer(ref, close))}>{children}</OpenItemRefContext>
+  );
+}

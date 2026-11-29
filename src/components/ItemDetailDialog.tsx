@@ -93,6 +93,7 @@ import { SortableChecklist } from "./ItemList";
 import type { RowDrag } from "./ItemRow";
 import { MoveToListPicker, useMoveItem } from "./MoveItem";
 import { AssigneeChip, CHIP, DueChip, EMPTY_CHIP, Field, RepeatChip } from "./DialogFields";
+import { CloseOnOpenItemRef } from "./item-refs";
 import { InlineCode, Markdown } from "./Markdown";
 import { rowAfterDelete, SelectedItemContext, useItemShortcuts } from "./useItemShortcuts";
 import { useOptimisticAssignees } from "./use-optimistic-assignees";
@@ -741,6 +742,7 @@ export function ItemDetailDialog({
   history?: ItemHistory;
 }) {
   return (
+    <CloseOnOpenItemRef close={() => onOpenChange(false)}>
     <ResponsiveDialog open={props.open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent
         // Opened to read as much as to edit, and its single-key shortcuts
@@ -761,6 +763,7 @@ export function ItemDetailDialog({
         </ResponsiveDialogViews>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
+    </CloseOnOpenItemRef>
   );
 }
 

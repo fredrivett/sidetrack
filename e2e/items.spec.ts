@@ -420,6 +420,34 @@ test("an item ref in a description or comment links to that item", async ({ page
   const dialog = page.getByRole("dialog");
   // Only the real ref is a link: not UTF-8, nor the one in code.
   await expect(dialog.getByRole("link")).toHaveText(["HOM-1", "HOM-1"]);
+  // Opened in place: the page isn't reloaded or navigated, and one dialog shows, not two.
+  await page.evaluate(() => ((window as unknown as { kept: boolean }).kept = true));
   await dialog.getByRole("link", { name: "HOM-1" }).first().click();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(page).toHaveURL(/\/board$/);
+  expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
+});
+
+test("a ref the board hasn't loaded opens by loading the page", async ({ page, user }) => {
+  const home = user.addList("Home", ["Water plants"]);
+  const { db } = getDb();
+  // HOM-9 isn't an item, so there's nothing to open in place: the link goes on to its page.
+  addItem(db, user.id, { projectId: home.id, title: "Feed the cat", description: "See HOM-9." }, "web");
+  await page.goto("/board");
+  await page.getByRole("button", { name: /^Feed the cat/ }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "HOM-9" }).click();
+  await expect(page.getByText("Page not found")).toBeVisible();
+});
+
+test("a ref in the board's own dialog opens the other item in its place", async ({ page, user }) => {
+  const home = user.addList("Home", ["Water plants"]);
+  const note = addItem(getDb().db, user.id, { projectId: home.id, title: "Feed the cat", description: "After HOM-1." }, "web");
+  // Opened from a link, so it's the board-level dialog that closes and reopens.
+  await page.goto(`/item/${note.id}`);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Feed the cat", exact: true })).toBeVisible();
+  await dialog.getByRole("link", { name: "HOM-1" }).click();
+  await expect(dialog.getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
+  await expect(dialog).toHaveCount(1);
 });

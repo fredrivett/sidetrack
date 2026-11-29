@@ -1,11 +1,11 @@
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { AssigneeView } from "@/core/members";
 import { linkItemRefs } from "@/lib/itemRefLinks";
 import { isAppPath, itemRefPath } from "@/lib/links";
 import { type MdNode, replaceMentions } from "@/lib/mentions";
-import { useItemRefPrefixes } from "./item-refs";
+import { useItemRefPrefixes, useOpenItemRef } from "./item-refs";
 
 const codeClassName =
   "rounded bg-neutral-100 px-1 py-0.5 font-mono text-[0.85em] text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100";
@@ -13,6 +13,34 @@ const codeClassName =
 // Element styling lives here rather than relying on a `prose` plugin — the app
 // deliberately stays lightweight and doesn't pull in @tailwindcss/typography.
 // Classes lean on the same muted neutral palette the rest of the dialog uses.
+// A link into Sidetrack (an item ref) opens in this tab, and, when the item
+// is on the board, in place: the page isn't reloaded. Any other link opens a
+// new tab.
+function MarkdownLink({ children, href }: { children?: ReactNode; href?: string }) {
+  const openItemRef = useOpenItemRef();
+  const here = isAppPath(href);
+  return (
+    <a
+      href={href}
+      {...(here ? {} : { target: "_blank", rel: "noreferrer noopener" })}
+      onClick={(e) => {
+        // A modified click is the browser's: a new tab, say.
+        if (!href?.startsWith("/item/") || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        let ref: string;
+        try {
+          ref = decodeURIComponent(href.slice("/item/".length));
+        } catch {
+          return;
+        }
+        if (openItemRef?.(ref)) e.preventDefault();
+      }}
+      className="text-blue-600 underline underline-offset-2 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+    >
+      {children}
+    </a>
+  );
+}
+
 const components: Components = {
   p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
   h1: ({ children }) => (
@@ -35,19 +63,7 @@ const components: Components = {
     </ol>
   ),
   li: ({ children }) => <li className="pl-0.5">{children}</li>,
-  // A link into Sidetrack (an item ref) opens in this tab; any other opens a new one.
-  a: ({ children, href }) => {
-    const here = isAppPath(href);
-    return (
-      <a
-        href={href}
-        {...(here ? {} : { target: "_blank", rel: "noreferrer noopener" })}
-        className="text-blue-600 underline underline-offset-2 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-      >
-        {children}
-      </a>
-    );
-  },
+  a: MarkdownLink,
   strong: ({ children }) => (
     <strong className="font-semibold text-neutral-800 dark:text-neutral-100">
       {children}
