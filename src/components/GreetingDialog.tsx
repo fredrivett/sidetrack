@@ -15,6 +15,7 @@ import {
   ResponsiveDialogViews,
 } from "./ui/responsive-dialog";
 import { useItemTrail } from "./use-item-detail-dialog";
+import { CloseOnOpenItemRef } from "./item-refs";
 
 /** What each thing it could say is called, in the reader's words. */
 const MOMENT_NAME: Record<string, string> = {
@@ -118,6 +119,7 @@ export function GreetingDialog({
   );
 
   return (
+    <CloseOnOpenItemRef close={() => onOpenChange(false)}>
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent
         // Choices to press; going back focuses the one it came from.
@@ -194,6 +196,7 @@ export function GreetingDialog({
         </ResponsiveDialogViews>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
+    </CloseOnOpenItemRef>
   );
 }
 

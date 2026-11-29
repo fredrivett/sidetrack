@@ -447,6 +447,23 @@ test("a ref in the board's own dialog opens the other item in its place", async 
   await page.goto(`/item/${note.id}`);
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Feed the cat", exact: true })).toBeVisible();
+  // A page load would lose this marker (and end on the same dialog).
+  await page.evaluate(() => ((window as unknown as { kept: boolean }).kept = true));
+  await dialog.getByRole("link", { name: "HOM-1" }).click();
+  await expect(dialog.getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
+  await expect(dialog).toHaveCount(1);
+  expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
+});
+
+test("a ref in a comment in Activity opens the item in place of Activity", async ({ page, user }) => {
+  const home = user.addList("Home", ["Water plants"]);
+  const note = addItem(getDb().db, user.id, { projectId: home.id, title: "Feed the cat" }, "web");
+  addComment(getDb().db, user.id, note.id, "Same as HOM-1?", "web");
+  await page.goto("/board");
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("menuitem", { name: /Activity/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "comments" }).click();
   await dialog.getByRole("link", { name: "HOM-1" }).click();
   await expect(dialog.getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
   await expect(dialog).toHaveCount(1);

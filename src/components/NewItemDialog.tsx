@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/responsive-dialog";
 import { useCopy } from "@/components/ui/use-copy";
 import { AssigneeOptions } from "./AssigneeOptions";
+import { CloseOnOpenItemRef } from "./item-refs";
 import { CreatableCombobox } from "./CreatableCombobox";
 import { useToday } from "./use-day-start";
 import type { RenderItem } from "./GreetingDialog";
@@ -676,6 +677,7 @@ export function NewItemDialog({
   }
 
   return (
+    <CloseOnOpenItemRef close={close}>
     <ResponsiveDialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <ResponsiveDialogContent initialFocus={titleRef}>
         <ResponsiveDialogViews
@@ -1120,5 +1122,6 @@ export function NewItemDialog({
         </ResponsiveDialogViews>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
+    </CloseOnOpenItemRef>
   );
 }
