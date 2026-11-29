@@ -31,6 +31,7 @@ import {
   sortItemsAction,
   updateProjectAction,
 } from "@/app/actions";
+import { ContextMenuContent } from "@/components/ui/context-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,6 +55,7 @@ import { MoveMenuItems } from "./MoveMenuItems";
 import { NotificationsSubmenu, saveLevel } from "./notification-levels";
 import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 import { runAction } from "./run-action";
+import { useCardMenu } from "./RowMenu";
 import { useCopyLink } from "./useCopyLink";
 import { useListSave, useRemoveList } from "./use-list-saves";
 
@@ -74,26 +76,7 @@ const UNDO = (
   </span>
 );
 
-export function ProjectMenu({
-  projectId,
-  prevId,
-  nextId,
-  firstId,
-  lastId,
-  name,
-  prefix,
-  status,
-  isOwner,
-  spaceId,
-  spaces,
-  doneInList,
-  onShowActivity,
-  onShowDetails,
-  onAddItem,
-  onShare,
-  aiEnabled,
-  canEdit,
-}: {
+type ProjectMenuProps = {
   projectId: string;
   prevId: string | null;
   nextId: string | null;
@@ -118,13 +101,90 @@ export function ProjectMenu({
   /** Whether the viewer can change the list's items. Viewers and commenters
    * can still reorder it on their own board and follow it. */
   canEdit: boolean;
+};
+
+/**
+ * A list's actions, both ways in: the ⋯ in its header (ProjectMenu) and
+ * right-click anywhere on its card outside an item (ProjectContextMenu).
+ */
+export function ProjectMenu(props: ProjectMenuProps) {
+  const { saving } = useListSave();
+  return (
+    <DropdownMenu
+      // aria-disabled rather than disabled while saving, so the trigger the
+      // closing menu hands focus back to keeps it; it just won't open.
+      onOpenChange={(open, details) => open && saving && details.cancel()}
+    >
+      <DropdownMenuTrigger
+        aria-label="List options"
+        data-replay-safe
+        aria-disabled={saving || undefined}
+        // The after: box grows the tap target to 32x40 on touch without
+        // moving the ⋯, which lines up with the rows' avatars (ColumnCard).
+        // It reaches right, into the column's padding, not left over the
+        // add-item button.
+        className="relative rounded p-1 text-neutral-500 hover:bg-neutral-100 aria-disabled:opacity-50 touch:text-lg touch:leading-6 touch:after:absolute touch:after:left-0 touch:after:-right-2 touch:after:-inset-y-1 dark:hover:bg-neutral-800"
+      >
+        ⋯
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44">
+        <ProjectMenuItems {...props} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * The list's items in the board's right-click menu (RowMenus), while it's
+ * this list's: its card carries `data-menu={listMenuKey(id)}`.
+ */
+export function ProjectContextMenu(props: ProjectMenuProps) {
+  const menu = useCardMenu(listMenuKey(props.projectId));
+  return (
+    menu && (
+      <ContextMenuContent className="w-44">
+        <ProjectMenuItems open={menu.open} {...props} />
+      </ContextMenuContent>
+    )
+  );
+}
+
+export const listMenuKey = (projectId: string) => `list:${projectId}`;
+
+// The menu's items, for the ⋯ and the right-click menu alike.
+function ProjectMenuItems({
+  open,
+  projectId,
+  prevId,
+  nextId,
+  firstId,
+  lastId,
+  name,
+  prefix,
+  status,
+  isOwner,
+  spaceId,
+  spaces,
+  doneInList,
+  onShowActivity,
+  onShowDetails,
+  onAddItem,
+  onShare,
+  aiEnabled,
+  canEdit,
+}: ProjectMenuProps & {
+  /** Whether the right-click menu is open; it stays mounted once closed. */
+  open?: boolean;
 }) {
   // Changes to the list hold on its column until they land; deleting or
   // leaving takes it off the board at once.
-  const { saving, save } = useListSave();
+  const { save } = useListSave();
   const removeList = useRemoveList();
   // Delete and Leave take a second tap: the first turns them into "Confirm …?".
   const tap = useTapToConfirm();
+  // A Delete, Leave or Remove armed last time starts unarmed next time. (The
+  // ⋯'s items unmount as it closes, which does the same.)
+  if (open === false && (tap.isArmed() || tap.isArmed("space"))) tap.reset();
   const { copied, copy: copyLink } = useCopyLink(listPath(projectId));
 
   function run(fn: () => Promise<unknown>, what: string) {
@@ -244,168 +304,147 @@ export function ProjectMenu({
   }
 
   return (
-    <DropdownMenu
-      onOpenChange={(open, details) => {
-        // aria-disabled rather than disabled while saving, so the trigger the
-        // closing menu hands focus back to keeps it; it just won't open.
-        if (open && saving) return details.cancel();
-        if (!open) tap.reset();
-      }}
-    >
-      <DropdownMenuTrigger
-        aria-label="List options"
-        data-replay-safe
-        aria-disabled={saving || undefined}
-        // The after: box grows the tap target to 32x40 on touch without
-        // moving the ⋯, which lines up with the rows' avatars (ColumnCard).
-        // It reaches right, into the column's padding, not left over the
-        // add-item button.
-        className="relative rounded p-1 text-neutral-500 hover:bg-neutral-100 aria-disabled:opacity-50 touch:text-lg touch:leading-6 touch:after:absolute touch:after:left-0 touch:after:-right-2 touch:after:-inset-y-1 dark:hover:bg-neutral-800"
-      >
-        ⋯
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem data-replay-safe onClick={onShowDetails}>
-          <Info />
-          List details
+    <>
+      <DropdownMenuItem data-replay-safe onClick={onShowDetails}>
+        <Info />
+        List details
+      </DropdownMenuItem>
+      {/* Stays open, so the item can say Copied. */}
+      <DropdownMenuItem data-replay-safe closeOnClick={false} onClick={() => void copyLink()}>
+        {copied ? <Check /> : <Link2 />}
+        {copied ? "Copied" : "Copy link"}
+      </DropdownMenuItem>
+      {canEdit && (
+        <DropdownMenuItem data-replay-safe onClick={() => onAddItem(projectId)}>
+          <Plus />
+          Add new item
+          <DropdownMenuShortcut>
+            <Kbd>C</Kbd>
+          </DropdownMenuShortcut>
         </DropdownMenuItem>
-        {/* Stays open, so the item can say Copied. */}
-        <DropdownMenuItem data-replay-safe closeOnClick={false} onClick={() => void copyLink()}>
-          {copied ? <Check /> : <Link2 />}
-          {copied ? "Copied" : "Copy link"}
-        </DropdownMenuItem>
-        {canEdit && (
-          <DropdownMenuItem data-replay-safe onClick={() => onAddItem(projectId)}>
-            <Plus />
-            Add new item
-            <DropdownMenuShortcut>
-              <Kbd>C</Kbd>
-            </DropdownMenuShortcut>
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        <MoveMenuItems
-          prevId={prevId}
-          nextId={nextId}
-          firstId={firstId}
-          lastId={lastId}
-          onMove={(ref) => run(() => reorderProjectAction(projectId, ref), `move “${name}”`)}
-        />
-        {canEdit && (
-          <>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger data-replay-safe>
-                <ArrowDownUp />
-                Sort items by
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                {SORTS.filter(([by]) => aiEnabled || by !== "priority").map(([by, label, Icon]) => (
-                  <DropdownMenuItem data-replay-safe key={by} onClick={() => sortItems(by, label.toLowerCase())}>
-                    <Icon />
-                    {label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            <DropdownMenuItem data-replay-safe disabled={doneInList === 0} onClick={clearDone}>
-              <CheckCheck />
-              Tidy done items
-            </DropdownMenuItem>
-          </>
-        )}
-        <DropdownMenuItem data-replay-safe onClick={() => onShowActivity(projectId)}>
-          <History />
-          Activity
-        </DropdownMenuItem>
-        <NotificationsSubmenu
-          scope={`list:${projectId}`}
-          parent={space ? { scope: `space:${space.id}`, name: space.name } : null}
-          onChoose={(level) => save(() => saveLevel(`list:${projectId}`, level, name))}
-        />
-        {canEdit && <DropdownMenuSeparator />}
-        {!canEdit ? null : status === "archived" ? (
-          <DropdownMenuItem data-replay-safe onClick={restore}>
-            <ArchiveRestore />
-            Restore list
-          </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem data-replay-safe onClick={archive}>
-            <Archive />
-            Archive list
-          </DropdownMenuItem>
-        )}
-        {isOwner && (
-          <DropdownMenuItem data-replay-safe onClick={() => onShare(projectId, name)}>
-            <UserPlus />
-            Share…
-          </DropdownMenuItem>
-        )}
-        {(canMove || canTakeOut) && (
+      )}
+      <DropdownMenuSeparator />
+      <MoveMenuItems
+        prevId={prevId}
+        nextId={nextId}
+        firstId={firstId}
+        lastId={lastId}
+        onMove={(ref) => run(() => reorderProjectAction(projectId, ref), `move “${name}”`)}
+      />
+      {canEdit && (
+        <>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger data-replay-safe>
-              <Boxes />
-              {isOwner ? "Move to Space" : "Space"}
+              <ArrowDownUp />
+              Sort items by
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              {canMove && (
-                <DropdownMenuRadioGroup
-                  value={spaceId ?? ""}
-                  onValueChange={(next: string) => next !== spaceId && moveToSpace(next)}
-                >
-                  {targets.map((s) => (
-                    <DropdownMenuRadioItem key={s.id} value={s.id} closeOnClick>
-                      {s.icon && !s.icon.startsWith("http") && <span>{s.icon}</span>}
-                      {s.name}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              )}
-              {canMove && canTakeOut && <DropdownMenuSeparator />}
-              {canTakeOut && (
-                <DropdownMenuItem
-                  variant="destructive"
-                  closeOnClick={tap.isArmed("space")}
-                  onClick={() => tap.confirm(() => moveToSpace(null), "space")}
-                  className={tap.isArmed("space") ? ARMED_MENU_ITEM : undefined}
-                >
-                  <LogOut />
-                  {tap.isArmed("space")
-                    ? "Confirm remove?"
-                    : `Remove from ${space?.name ?? "Space"}`}
+              {SORTS.filter(([by]) => aiEnabled || by !== "priority").map(([by, label, Icon]) => (
+                <DropdownMenuItem data-replay-safe key={by} onClick={() => sortItems(by, label.toLowerCase())}>
+                  <Icon />
+                  {label}
                 </DropdownMenuItem>
-              )}
+              ))}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
-        )}
-        {isOwner && (
-          <DropdownMenuItem data-replay-safe onClick={editPrefix}>
-            <Hash />
-            Edit ID prefix
+          <DropdownMenuItem data-replay-safe disabled={doneInList === 0} onClick={clearDone}>
+            <CheckCheck />
+            Tidy done items
           </DropdownMenuItem>
-        )}
-        {(isOwner || canLeave) && <DropdownMenuSeparator />}
-        {isOwner ? (
-          <DropdownMenuItem data-replay-safe
-            variant="destructive"
-            closeOnClick={tap.isArmed()}
-            onClick={() => tap.confirm(() => removeList({ id: projectId, name, kind: "delete" }))}
-            className={tap.isArmed() ? ARMED_MENU_ITEM : undefined}
-          >
-            <Trash2 />
-            {tap.isArmed() ? "Confirm delete?" : "Delete list"}
-          </DropdownMenuItem>
-        ) : canLeave && (
-          <DropdownMenuItem data-replay-safe
-            variant="destructive"
-            closeOnClick={tap.isArmed()}
-            onClick={() => tap.confirm(() => removeList({ id: projectId, name, kind: "leave" }))}
-            className={tap.isArmed() ? ARMED_MENU_ITEM : undefined}
-          >
-            <LogOut />
-            {tap.isArmed() ? "Confirm leave?" : "Leave list"}
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </>
+      )}
+      <DropdownMenuItem data-replay-safe onClick={() => onShowActivity(projectId)}>
+        <History />
+        Activity
+      </DropdownMenuItem>
+      <NotificationsSubmenu
+        scope={`list:${projectId}`}
+        parent={space ? { scope: `space:${space.id}`, name: space.name } : null}
+        onChoose={(level) => save(() => saveLevel(`list:${projectId}`, level, name))}
+      />
+      {canEdit && <DropdownMenuSeparator />}
+      {!canEdit ? null : status === "archived" ? (
+        <DropdownMenuItem data-replay-safe onClick={restore}>
+          <ArchiveRestore />
+          Restore list
+        </DropdownMenuItem>
+      ) : (
+        <DropdownMenuItem data-replay-safe onClick={archive}>
+          <Archive />
+          Archive list
+        </DropdownMenuItem>
+      )}
+      {isOwner && (
+        <DropdownMenuItem data-replay-safe onClick={() => onShare(projectId, name)}>
+          <UserPlus />
+          Share…
+        </DropdownMenuItem>
+      )}
+      {(canMove || canTakeOut) && (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger data-replay-safe>
+            <Boxes />
+            {isOwner ? "Move to Space" : "Space"}
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            {canMove && (
+              <DropdownMenuRadioGroup
+                value={spaceId ?? ""}
+                onValueChange={(next: string) => next !== spaceId && moveToSpace(next)}
+              >
+                {targets.map((s) => (
+                  <DropdownMenuRadioItem key={s.id} value={s.id} closeOnClick>
+                    {s.icon && !s.icon.startsWith("http") && <span>{s.icon}</span>}
+                    {s.name}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            )}
+            {canMove && canTakeOut && <DropdownMenuSeparator />}
+            {canTakeOut && (
+              <DropdownMenuItem
+                variant="destructive"
+                closeOnClick={tap.isArmed("space")}
+                onClick={() => tap.confirm(() => moveToSpace(null), "space")}
+                className={tap.isArmed("space") ? ARMED_MENU_ITEM : undefined}
+              >
+                <LogOut />
+                {tap.isArmed("space")
+                  ? "Confirm remove?"
+                  : `Remove from ${space?.name ?? "Space"}`}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      )}
+      {isOwner && (
+        <DropdownMenuItem data-replay-safe onClick={editPrefix}>
+          <Hash />
+          Edit ID prefix
+        </DropdownMenuItem>
+      )}
+      {(isOwner || canLeave) && <DropdownMenuSeparator />}
+      {isOwner ? (
+        <DropdownMenuItem data-replay-safe
+          variant="destructive"
+          closeOnClick={tap.isArmed()}
+          onClick={() => tap.confirm(() => removeList({ id: projectId, name, kind: "delete" }))}
+          className={tap.isArmed() ? ARMED_MENU_ITEM : undefined}
+        >
+          <Trash2 />
+          {tap.isArmed() ? "Confirm delete?" : "Delete list"}
+        </DropdownMenuItem>
+      ) : canLeave && (
+        <DropdownMenuItem data-replay-safe
+          variant="destructive"
+          closeOnClick={tap.isArmed()}
+          onClick={() => tap.confirm(() => removeList({ id: projectId, name, kind: "leave" }))}
+          className={tap.isArmed() ? ARMED_MENU_ITEM : undefined}
+        >
+          <LogOut />
+          {tap.isArmed() ? "Confirm leave?" : "Leave list"}
+        </DropdownMenuItem>
+      )}
+    </>
   );
 }
