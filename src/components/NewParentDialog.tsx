@@ -2,7 +2,7 @@
 
 import { IndentIncrease } from "lucide-react";
 import { useRef, useTransition } from "react";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import {
@@ -28,10 +28,10 @@ export function NewParentDialog({
   onOpenChange,
   onAdded,
 }: {
-  item: Item;
+  item: BoardItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAdded: (parent: Item) => void;
+  onAdded: (parent: BoardItem) => void;
 }) {
   const changes = useItemChanges();
   const [saving, start] = useTransition();

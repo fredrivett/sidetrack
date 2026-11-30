@@ -9,7 +9,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { removeDayTagAction, setAgendaReadAction, setDayNoteAction } from "@/app/actions";
 import type { Greeting } from "@/core/agendaGreeting";
 import type { WrapUp } from "@/core/dayWrapUps";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { dayTagsFor, joinDayNote, MAX_OWN_DAY_TAGS, splitDayNote, toggleDayTag } from "@/lib/dayTags";
 import { parseGreeting } from "@/lib/greeting";
 import { NOTE_MAX } from "@/lib/greetingPrefs";
@@ -122,10 +122,10 @@ export function AgendaGreeting({
 }: {
   firstName: string | null;
   /** Items the page has, so a chip can open its item. */
-  itemsById: Map<string, Item>;
+  itemsById: Map<string, BoardItem>;
   /** An item's ref, such as "SID-42", for ⌘. on a hovered chip. */
-  refOf: (item: Item) => string;
-  onOpenItem: (item: Item) => void;
+  refOf: (item: BoardItem) => string;
+  onOpenItem: (item: BoardItem) => void;
   onAction: (action: string) => void;
   onHoverItem: (id: string | null) => void;
   /** A thumbs up or down opens the feedback form; absent hides them. */

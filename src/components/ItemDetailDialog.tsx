@@ -40,7 +40,8 @@ import { getItemSourceAction, listAuditAction } from "@/app/actions";
 import type { AuditEntryWithActor } from "@/core/audit";
 import type { LabelEmoji } from "@/core/labels";
 import type { AssigneeView } from "@/core/members";
-import type { AgentSession, Item, ItemPrLink } from "@/core/schema";
+import type { AgentSession } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { toggleAssignee } from "@/lib/assignees";
 import { useItemSaves } from "./item-saves";
 import { formatItemRef } from "@/lib/itemRef";
@@ -111,7 +112,7 @@ import { Struck } from "./Struck";
 import { CancelItemDialog, CancelledChip } from "./CancelItem";
 import { NewParentDialog } from "./NewParentDialog";
 import { AgentAvatar, AvatarStack, assigneeName, assigneeNames } from "./UserAvatar";
-import { useAgentAssignment, useItemAgentSessions } from "./agent-sessions";
+import { useAgentAssignment, useItemAgents } from "./agent-sessions";
 
 /**
  * The agents working on the item, each with its status, latest note, thread
@@ -121,12 +122,12 @@ function AgentWork({
   item,
   assignees,
 }: {
-  item: Item;
+  item: BoardItem;
   assignees: AssigneeView[];
 }) {
-  const { sessions, agents } = useItemAgentSessions(item.id);
+  const agents = useItemAgents(item);
   let last: (AgentSession & { finishedAt: number }) | null = null;
-  for (const s of sessions) {
+  for (const s of item.agentSessions) {
     if (s.finishedAt !== null && (!last || s.finishedAt > last.finishedAt)) {
       last = { ...s, finishedAt: s.finishedAt };
     }
@@ -200,7 +201,7 @@ const ACTIVITY_PAGE = 50;
  * open it reloads whenever the item does, so a change made here shows up
  * straight away.
  */
-function ItemActivity({ item, viewerId, focus }: { item: Item; viewerId: string; focus: string | null }) {
+function ItemActivity({ item, viewerId, focus }: { item: BoardItem; viewerId: string; focus: string | null }) {
   const canReact = useListAccess(item.projectId) !== "view";
   // Opened from a push about one of its rows: open, at that row.
   const [expanded, setExpanded] = useState(focus !== null);
@@ -332,7 +333,7 @@ function StepMenu({
   onDue,
   onCancel,
 }: {
-  child: Item;
+  child: BoardItem;
   itemRef: string;
   parentTitle: string;
   assignees: AssigneeView[];
@@ -345,7 +346,7 @@ function StepMenu({
   onCancel: () => void;
 }) {
   const changes = useItemChanges();
-  const follows = useFollowing(child.id);
+  const follows = useFollowing(child);
   const following = follows?.following ?? false;
   const today = useToday();
   const { copied, copy } = useCopyItemRef(itemRef, { active: false });
@@ -467,13 +468,13 @@ function Checklist({
   focusId,
   readOnly = false,
 }: {
-  parent: Item;
+  parent: BoardItem;
   /** The list's ref prefix, for ⌘. on a hovered sub-item. */
   prefix: string;
-  items: Item[];
+  items: BoardItem[];
   assignees: AssigneeView[];
   viewerId: string;
-  onOpenItem: (item: Item) => void;
+  onOpenItem: (item: BoardItem) => void;
   /** Each sub-item's assignees as last set here (see useOptimisticAssignees). */
   assigneesById: Record<string, string[]>;
   onAssign: (id: string, assigneeIds: string[]) => void;
@@ -533,7 +534,7 @@ function Checklist({
   const saves = useItemSaves();
   // Held: a line dims while its new date saves, as its card's row does.
   const [dating, markDating] = useOptimistic<string[], string>([], (cur, id) => [...cur, id]);
-  function setDue(child: Item, due: Due | null) {
+  function setDue(child: BoardItem, due: Due | null) {
     startTransition(async () => {
       markDating(child.id);
       await runAction(
@@ -542,7 +543,7 @@ function Checklist({
       );
     });
   }
-  const [cancelling, setCancelling] = useState<Item | null>(null);
+  const [cancelling, setCancelling] = useState<BoardItem | null>(null);
   function add() {
     const typed = draft.trim();
     if (!typed) return;
@@ -568,7 +569,7 @@ function Checklist({
 
   // A sub-item's line: the row that drags to reorder it, or (`lifted`) the
   // copy that follows the pointer.
-  function step(child: Item, drag: RowDrag | undefined, lifted = false) {
+  function step(child: BoardItem, drag: RowDrag | undefined, lifted = false) {
     const done = child.completedAt !== null;
     const childAssigneeIds = assigneesById[child.id] ?? child.assigneeIds;
     const assigned = assignees.filter((a) => childAssigneeIds.includes(a.userId));
@@ -724,11 +725,11 @@ function ReadOnlyFields({
   labelEmoji,
   onOpenItem,
 }: {
-  item: Item;
-  parent: Item | null;
+  item: BoardItem;
+  parent: BoardItem | null;
   assigned: AssigneeView[];
   labelEmoji: (name: string) => string | null;
-  onOpenItem: (item: Item) => void;
+  onOpenItem: (item: BoardItem) => void;
 }) {
   const repeat = repeatOf(item);
   const done = item.completedAt !== null;
@@ -772,22 +773,21 @@ function ReadOnlyFields({
 }
 
 type ItemDetailProps = {
-  item: Item;
+  item: BoardItem;
   /** For a sub-item, the task it belongs to. */
-  parent: Item | null;
+  parent: BoardItem | null;
   /** For a sub-item whose task the viewer can't see (hiddenParentTitles): just its title. */
   parentTitle?: string;
   /** This item's sub-items, in order. */
-  checklist: Item[];
+  checklist: BoardItem[];
   /** Tasks this item can become a sub-item of: the list's other open
    * top-level tasks, in order. */
-  nestTargets: Item[];
+  nestTargets: BoardItem[];
   /** Switch to another item (a sub-item or the parent). */
-  onOpenItem: (item: Item) => void;
+  onOpenItem: (item: BoardItem) => void;
   prefix: string;
   assignees: AssigneeView[];
   viewerId: string;
-  prLinks: ItemPrLink[];
   open: boolean;
   /** The sub-item just gone back from, to focus its checklist line. */
   cameFrom?: string | null;
@@ -850,7 +850,6 @@ export function ItemDetailView({
   prefix,
   assignees,
   viewerId,
-  prLinks,
   open,
   cameFrom = null,
   focusActivity = null,
@@ -928,7 +927,7 @@ export function ItemDetailView({
   // While the dialog is open, ⌘./Ctrl+. copies the ref (Linear's shortcut).
   const { copied, copy } = useCopyItemRef(ref, { active: open });
   const { copied: linkCopied, copy: copyLink } = useCopyLink(itemPath(item.id));
-  const follows = useFollowing(item.id);
+  const follows = useFollowing(item);
   const following = follows?.following ?? false;
 
   // Linear's assignment shortcuts while the dialog owns the screen: A opens the
@@ -1322,10 +1321,10 @@ export function ItemDetailView({
         </Field>
       )}
 
-      {prLinks.length > 0 && (
+      {item.prLinks.length > 0 && (
         <Field label="Pull requests">
           <div className="flex flex-wrap gap-x-3 gap-y-1">
-            {prLinks.map((link) => (
+            {item.prLinks.map((link) => (
               <PrLink key={link.id} url={link.prUrl} state={link.prState} className="text-sm" />
             ))}
           </div>

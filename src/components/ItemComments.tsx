@@ -18,7 +18,8 @@ import {
 } from "@/app/actions";
 import type { CommentView } from "@/core/comments";
 import type { AssigneeView } from "@/core/members";
-import { COMMENT_MAX, type Item } from "@/core/schema";
+import { COMMENT_MAX } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { modifierSymbol } from "@/lib/keyboard";
 import { formatRelative } from "@/lib/time";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,7 @@ export function ItemComments({
   viewerId,
   people,
 }: {
-  item: Item;
+  item: BoardItem;
   viewerId: string;
   /** Everyone on the item's list; a comment can mention those of them who can see the item. */
   people: AssigneeView[];

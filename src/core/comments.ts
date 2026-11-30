@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { canSeeItem, hasItemAccess, requireListAccess } from "./access";
 import { users } from "./auth-schema";
@@ -134,14 +134,17 @@ export function listMentionable(db: Db, userId: string, itemId: string): string[
     .map((p) => p.userId);
 }
 
-/** How many comments each item the user can open has, for the board's rows; items without any are left out. */
-export function countCommentsByItem(db: Db, userId: string): Record<string, number> {
+/**
+ * How many comments each item the user can open has, for the board's rows,
+ * or each of `itemIds`; items without any are left out.
+ */
+export function countCommentsByItem(db: Db, userId: string, itemIds?: string[]): Record<string, number> {
   const rows = db
     .select({ itemId: comments.itemId, count: sql<number>`count(*)` })
     .from(comments)
     .innerJoin(items, eq(items.id, comments.itemId))
     .innerJoin(projects, eq(projects.id, items.projectId))
-    .where(hasItemAccess(userId))
+    .where(and(hasItemAccess(userId), itemIds && inArray(comments.itemId, itemIds)))
     .groupBy(comments.itemId)
     .all();
   return Object.fromEntries(rows.map((r) => [r.itemId, r.count]));

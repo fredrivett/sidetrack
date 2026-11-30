@@ -13,8 +13,8 @@ in `src/components/`.
   action so the kanban re-fetches, except item saves made in quick runs
   (ticking, dragging, nesting, editing, folding, deleting, adding a
   checklist line). Re-rendering a big board after each of those is slow, so
-  they return the rows they changed instead (`readItems` or `savedRows`,
-  reading every row core changed, such as a parent a tick completes), and
+  they return the rows they changed instead (`savedRows`, reading every row
+  core changed, such as a parent a tick completes, as BoardItems), and
   the board puts them in (`useSavedItems`). Saves that change more than
   rows, such as labels (which can make new ones) or a move, still refresh.
   Live updates follow the same split (`Change.rows` in `src/core/changes.ts`).

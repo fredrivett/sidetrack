@@ -25,7 +25,8 @@ import {
   setBoardFiltersAction,
   setTimeZoneAction,
 } from "@/app/actions";
-import type { Item, ItemPrLink, Label, ListAccess, NotificationLevel, OnlyWithin, Project } from "@/core/schema";
+import type { Label, ListAccess, NotificationLevel, OnlyWithin, Project } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import type { NotificationView } from "@/core/notifications";
 import type { PendingSpaceInviteView, SpaceView } from "@/core/spaces";
 import { type ItemFilters, matchesFilters } from "@/lib/filters";
@@ -126,12 +127,12 @@ const NO_DAY_SHARE_INVITES: DayShareInvite[] = [];
 /** How many more older finished items the Done view loads at a time. */
 const DONE_PAGE = 50;
 // One empty list each, so a list with nothing in it keeps the same props.
-const NO_ITEMS: Item[] = [];
+const NO_ITEMS: BoardItem[] = [];
 const NO_TITLES: Record<string, string> = {};
 const NO_INVITES: InvitationView[] = [];
 const NO_ASSIGNEES: AssigneeView[] = [];
 /** `copy` with `items`, or `copy` itself when they are its own (applySaved left them). */
-function keep<T extends { items: Item[] }>(copy: T, items: Item[]): T {
+function keep<T extends { items: BoardItem[] }>(copy: T, items: BoardItem[]): T {
   return items === copy.items ? copy : { ...copy, items };
 }
 
@@ -161,7 +162,6 @@ export function Kanban({
   completedSince,
   labelsByProject,
   assigneesByProject,
-  prLinksByItem,
   pendingInvites,
   spaces,
   trayOrder,
@@ -181,7 +181,6 @@ export function Kanban({
   initialOpen = null,
   initialItemExtra,
   notifications,
-  followedItemIds,
   notificationLevels,
   filters: savedFilters,
   aiEnabled,
@@ -227,12 +226,11 @@ export function Kanban({
    * their checklists. Older finished items load on demand (the Done view,
    * ⌘K), into the same items.
    */
-  itemsByProject: Record<string, Item[]>;
+  itemsByProject: Record<string, BoardItem[]>;
   completedSince: number;
   /** Each list's labels, for every item's labels' emoji. */
   labelsByProject: Record<string, Label[]>;
   assigneesByProject: Record<string, AssigneeView[]>;
-  prLinksByItem: Record<string, ItemPrLink[]>;
   pendingInvites: PendingInviteView[];
   /** Agents asking to join lists the viewer admins. */
   joinRequests?: JoinRequestView[];
@@ -254,10 +252,8 @@ export function Kanban({
   /** ?open=: a dialog to open once, from a link elsewhere. */
   initialOpen?: "invite" | "share-day" | null;
   /** ?item= when it isn't on the board (done before this week), with its sub-items. */
-  initialItemExtra: Item[];
+  initialItemExtra: BoardItem[];
   notifications: NotificationView[];
-  /** The items the viewer follows, sub-items of followed parents included. */
-  followedItemIds: string[];
   /** The notification levels the viewer has set, by scope. */
   notificationLevels: Record<string, NotificationLevel>;
   /** The viewer's own filters, as they last set them. */
@@ -316,7 +312,7 @@ export function Kanban({
   }, []);
 
   const [search, setSearch] = useState("");
-  const [found, setFound] = useState<{ query: string; items: Item[] } | null>(null);
+  const [found, setFound] = useState<{ query: string; items: BoardItem[] } | null>(null);
   useEffect(() => {
     const query = search.trim();
     if (query.length < 2) return;
@@ -348,7 +344,7 @@ export function Kanban({
     // Only the lists that gain items are copied, so the rest keep their
     // arrays and their columns skip re-rendering.
     const seen = new Set(Object.values(serverItemsByProject).flat().map((i) => i.id));
-    const merged: Record<string, Item[]> = { ...serverItemsByProject };
+    const merged: Record<string, BoardItem[]> = { ...serverItemsByProject };
     const copied = new Set<string>();
     for (const item of extra) {
       if (seen.has(item.id) || !merged[item.projectId]) continue;
@@ -364,7 +360,7 @@ export function Kanban({
 
   // Items a notification or ?item= opens can be anywhere the viewer can open:
   // an archived list, or Done from before this week, which is fetched.
-  const [fetchedItems, setFetchedItems] = useState<Item[]>(initialItemExtra);
+  const [fetchedItems, setFetchedItems] = useState<BoardItem[]>(initialItemExtra);
   // Rows item saves and live updates hand back, over the server's (see
   // useSavedItems). The Done view's older pages, ⌘K's matches and the
   // fetched items are copies no refresh replaces, so the rows go into them
@@ -412,11 +408,40 @@ export function Kanban({
     (rows: unknown) => startTransition(() => merge(rows)),
     [merge],
   );
-  const shownFollowed = useMemo(
-    () =>
-      saved.followed.length ? [...new Set([...followedItemIds, ...saved.followed])] : followedItemIds,
-    [followedItemIds, saved.followed],
-  );
+  // The fetched items read again whenever the server's items do (after any
+  // change), as the Done view's pages and ⌘K's matches are, so a comment, PR,
+  // agent or follow on one shows. Not on the first render, which sent them,
+  // nor those back on the board, which the page now sends.
+  const fetchedNow = useRef(fetchedItems);
+  const pageItems = useRef(serverItemsByProject);
+  /** The newest re-read's change number: one landing after it is older. */
+  const fetchedSeq = useRef(0);
+  useEffect(() => {
+    fetchedNow.current = fetchedItems;
+  }, [fetchedItems]);
+  useEffect(() => {
+    if (pageItems.current === serverItemsByProject) return;
+    pageItems.current = serverItemsByProject;
+    const onPage = new Set(Object.values(serverItemsByProject).flat().map((i) => i.id));
+    const fetched = new Set(fetchedNow.current.map((i) => i.id));
+    // Each with its checklist (/api/items reads groups), so just the tops.
+    const tops = fetchedNow.current.filter(
+      (i) => !onPage.has(i.id) && !(i.parentId && fetched.has(i.parentId)),
+    );
+    if (tops.length === 0) return;
+    // In the background, so a failure leaves them as they were. Into them
+    // alone: the board's own rows came with the page.
+    fetch(`/api/items?ids=${tops.map((i) => encodeURIComponent(i.id)).join(",")}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (rows: unknown) => {
+          if (!isSaved(rows) || rows.seq < fetchedSeq.current) return;
+          fetchedSeq.current = rows.seq;
+          setFetchedItems((had) => applySaved(had, rows));
+        },
+        () => {},
+      );
+  }, [serverItemsByProject]);
   const liveRows = useMemo(
     () => ({ asOf: saved.asOf, own: saved.own, merge }),
     [saved.asOf, saved.own, merge],
@@ -762,7 +787,7 @@ export function Kanban({
   // from its parent, or one of its new sub-items does. Those are bare titles,
   // so they go by their parent's date and labels and have nobody on them.
   const today = useToday();
-  const shownOnBoard = (item: Item, subItems: number) => {
+  const shownOnBoard = (item: BoardItem, subItems: number) => {
     const parent = boardItems.find((i) => i.id === item.parentId);
     const bare = { assigneeIds: [], labels: [], dueDate: null, dueFrom: null };
     return (
@@ -824,7 +849,7 @@ export function Kanban({
     (p) => p.id === paletteDetail.item?.projectId,
   );
   // What an item's details show, wherever they open over the board.
-  const detailProps = (item: Item) => ({
+  const detailProps = (item: BoardItem) => ({
     item,
     parent: detailItems.find((i) => i.id === item.parentId) ?? null,
     checklist: detailItems.filter((i) => i.parentId === item.id),
@@ -840,7 +865,6 @@ export function Kanban({
     prefix: projects.find((p) => p.id === item.projectId)?.refPrefix ?? "",
     assignees: assigneesByProject[item.projectId] ?? [],
     viewerId,
-    prLinks: prLinksByItem[item.id] ?? [],
     focusActivity: item.id === opened.itemId ? opened.activityId : null,
   });
 
@@ -910,7 +934,6 @@ export function Kanban({
         items={itemsByProject[p.id] ?? NO_ITEMS}
         parentTitles={parentTitles}
         assignees={assigneesByProject[p.id] ?? NO_ASSIGNEES}
-        prLinksByItem={prLinksByItem}
         prevId={group[idx - 1]?.id ?? null}
         nextId={group[idx + 1]?.id ?? null}
         firstId={group[0].id}
@@ -1073,7 +1096,7 @@ export function Kanban({
   return (
     <ItemRefsProvider prefixes={projects.map((p) => p.refPrefix)}>
     <OpenItemRefProvider open={openItemRef}>
-    <FollowsProvider followedItemIds={shownFollowed}>
+    <FollowsProvider>
     <SelectedItemContext value={selection}>
     <NotificationLevelsProvider levels={notificationLevels}>
     <PostsProvider posts={posts}>
@@ -1226,7 +1249,6 @@ export function Kanban({
             onAddForToday={canAddItem ? () => openNewItem(undefined, true) : undefined}
             itemsByProject={itemsByProject}
             assigneesByProject={assigneesByProject}
-            prLinksByItem={prLinksByItem}
             viewerId={viewerId}
           />
         ) : view === "check-ins" ? (
@@ -1238,7 +1260,6 @@ export function Kanban({
             projectsById={new Map(projects.map((p) => [p.id, p]))}
             itemsByProject={itemsByProject}
             assigneesByProject={assigneesByProject}
-            prLinksByItem={prLinksByItem}
             parentTitles={parentTitles}
             viewerId={viewerId}
             onShareDay={(person) => setSharingDay(person ?? "")}
@@ -1251,7 +1272,6 @@ export function Kanban({
               projects={active}
               itemsByProject={itemsByProject}
               assigneesByProject={assigneesByProject}
-              prLinksByItem={prLinksByItem}
               viewerId={viewerId}
               since={older?.since ?? completedSince}
               more={older?.more ?? true}

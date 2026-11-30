@@ -16,7 +16,7 @@ import {
 } from "@dnd-kit/core";
 import { createContext, type ReactNode, use, useCallback, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import type { RowProps } from "./ItemList";
 import {
   MoveItemContext,
@@ -38,8 +38,8 @@ export interface ListDrag {
  * its move is confirmed or cancelled.
  */
 export interface Incoming {
-  item: Item;
-  children: Item[];
+  item: BoardItem;
+  children: BoardItem[];
   from: string;
   to: string;
   position: string;

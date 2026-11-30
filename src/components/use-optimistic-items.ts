@@ -19,8 +19,7 @@ import {
   setItemParentAction,
   uncompleteItemAction,
 } from "@/app/actions";
-import type { Saved } from "@/core/items";
-import type { Item } from "@/core/schema";
+import type { BoardItem, BoardSaved } from "@/core/boardItems";
 import { runAction } from "./run-action";
 
 /**
@@ -30,41 +29,41 @@ import { runAction } from "./run-action";
  * same from the row, the dialog, a shortcut or the palette.
  */
 export interface ItemChanges {
-  setCompleted: (item: Item, done: boolean) => void;
-  deleteItem: (item: Item) => void;
-  setParent: (item: Item, parentId: string | null) => void;
+  setCompleted: (item: BoardItem, done: boolean) => void;
+  deleteItem: (item: BoardItem) => void;
+  setParent: (item: BoardItem, parentId: string | null) => void;
   /**
    * Held, not shown ahead: the server checks the replacement, so whatever
    * asks (the cancel dialog) waits on it, dimmed, and closes once it lands.
    */
-  cancel: (item: Item, opts: CancelOpts) => Promise<boolean>;
+  cancel: (item: BoardItem, opts: CancelOpts) => Promise<boolean>;
   /**
    * Held too: a new item in this one's place, holding it as its first
    * sub-item. The server gives the new item its ref, so whatever asks (the
    * new parent dialog) waits on it. The new parent, or null if it failed.
    */
-  addParent: (item: Item, title: string) => Promise<Item | null>;
+  addParent: (item: BoardItem, title: string) => Promise<BoardItem | null>;
 }
 
 /** `replacedBy`: the ref typed, such as "SDT-87". */
 export type CancelOpts = { reason?: string | null; replacedBy?: string | null };
 
 export type ItemChange =
-  | { kind: "complete"; item: Item; done: boolean; at: number }
-  | { kind: "delete"; item: Item }
-  | { kind: "parent"; item: Item; parentId: string | null };
+  | { kind: "complete"; item: BoardItem; done: boolean; at: number }
+  | { kind: "delete"; item: BoardItem }
+  | { kind: "parent"; item: BoardItem; parentId: string | null };
 
 /** Each saves, then hands what it returns to `merge` (useSavedItems). */
 const saves = (merge: (saved: unknown) => void) => ({
-  complete: (item: Item, done: boolean) =>
+  complete: (item: BoardItem, done: boolean) =>
     runAction(
       (done ? completeItemAction(item.id) : uncompleteItemAction(item.id)).then(merge),
       `${done ? "complete" : "reopen"} “${item.title}”`,
     ),
-  cancel: (item: Item, opts: CancelOpts) =>
+  cancel: (item: BoardItem, opts: CancelOpts) =>
     runAction(cancelItemAction(item.id, opts).then(merge), `cancel “${item.title}”`),
-  addParent: async (item: Item, title: string) => {
-    let parent: Item | null = null;
+  addParent: async (item: BoardItem, title: string) => {
+    let parent: BoardItem | null = null;
     await runAction(
       addParentItemAction(item.id, title).then((saved) => {
         merge(saved);
@@ -74,8 +73,8 @@ const saves = (merge: (saved: unknown) => void) => ({
     );
     return parent;
   },
-  delete: (item: Item) => runAction(deleteItemAction(item.id).then(merge), `delete “${item.title}”`),
-  parent: (item: Item, parentId: string | null) =>
+  delete: (item: BoardItem) => runAction(deleteItemAction(item.id).then(merge), `delete “${item.title}”`),
+  parent: (item: BoardItem, parentId: string | null) =>
     runAction(setItemParentAction(item.id, parentId).then(merge), `move “${item.title}”`),
 });
 
@@ -102,7 +101,7 @@ export const useItemChanges = () => useContext(ItemChangesContext);
 /** What reopening sets, as uncompleteItem does: open, and no longer cancelled. */
 const reopened = { completedAt: null, cancelled: false, cancelReason: null, replacedById: null };
 
-function complete(list: Item[], item: Item, done: boolean, at: number): Item[] {
+function complete(list: BoardItem[], item: BoardItem, done: boolean, at: number): BoardItem[] {
   const closesParent =
     done &&
     item.parentId !== null &&
@@ -130,7 +129,7 @@ function complete(list: Item[], item: Item, done: boolean, at: number): Item[] {
  * in it; the board groups them (nestItems), where only each level's own order
  * counts.
  */
-function reparent(list: Item[], item: Item, parentId: string | null): Item[] {
+function reparent(list: BoardItem[], item: BoardItem, parentId: string | null): BoardItem[] {
   const current = list.find((i) => i.id === item.id);
   if (!current || current.parentId === parentId) return list;
   const reopens = parentId !== null && current.completedAt === null;
@@ -149,7 +148,7 @@ function reparent(list: Item[], item: Item, parentId: string | null): Item[] {
 }
 
 /** One change applied to a flat list of items (one list's, or any mix). */
-export function applyItemChange(list: Item[], change: ItemChange): Item[] {
+export function applyItemChange(list: BoardItem[], change: ItemChange): BoardItem[] {
   return change.kind === "complete"
     ? // The item as it is now in `list`: an earlier change may have moved it.
       complete(list, list.find((i) => i.id === change.item.id) ?? change.item, change.done, change.at)
@@ -160,9 +159,9 @@ export function applyItemChange(list: Item[], change: ItemChange): Item[] {
 }
 
 function applyChange(
-  byProject: Record<string, Item[]>,
+  byProject: Record<string, BoardItem[]>,
   change: ItemChange,
-): Record<string, Item[]> {
+): Record<string, BoardItem[]> {
   const { projectId } = change.item;
   const list = byProject[projectId];
   if (!list) return byProject;
@@ -170,21 +169,21 @@ function applyChange(
 }
 
 /** Rows saves and live updates handed back, by id: null once gone. */
-type Rows = Map<string, { row: Item | null; asOf: number }>;
+type Rows = Map<string, { row: BoardItem | null; asOf: number }>;
 
 /** Whether an action's result is rows to put in, not a save that refreshed instead. */
-export function isSaved(value: unknown): value is Saved {
+export function isSaved(value: unknown): value is BoardSaved {
   return (
     typeof value === "object" &&
     value !== null &&
-    typeof (value as Saved).seq === "number" &&
-    Array.isArray((value as Saved).items) &&
-    Array.isArray((value as Saved).gone)
+    typeof (value as BoardSaved).seq === "number" &&
+    Array.isArray((value as BoardSaved).items) &&
+    Array.isArray((value as BoardSaved).gone)
   );
 }
 
 /** `list` with the saved rows in place of its own, and without the gone ones: for a copy of some items, like the Done view's older pages. */
-export function applySaved(list: Item[], saved: Saved): Item[] {
+export function applySaved(list: BoardItem[], saved: BoardSaved): BoardItem[] {
   const rows = new Map(saved.items.map((i) => [i.id, i]));
   const gone = new Set(saved.gone);
   // The same list when none of the rows are in it.
@@ -193,7 +192,7 @@ export function applySaved(list: Item[], saved: Saved): Item[] {
 }
 
 /** The server's order, `orderBy(position, id)`: code units, not the locale's. */
-function before(a: Item, b: Item) {
+function before(a: BoardItem, b: BoardItem) {
   return a.position < b.position || (a.position === b.position && a.id < b.id);
 }
 
@@ -206,10 +205,10 @@ function before(a: Item, b: Item) {
  * already joins only as the server would show it: with its checklist, while
  * any of that is open or done since `since` (listItems' completedSince).
  */
-function overlay(byProject: Record<string, Item[]>, seq: number, rows: Rows, since: number) {
+function overlay(byProject: Record<string, BoardItem[]>, seq: number, rows: Rows, since: number) {
   const newer = new Map([...rows].filter(([, r]) => r.asOf > seq));
   if (newer.size === 0) return byProject;
-  const old = (i: Item) => i.completedAt !== null && i.completedAt < since;
+  const old = (i: BoardItem) => i.completedAt !== null && i.completedAt < since;
   const out = { ...byProject };
   const placed = new Set<string>();
   for (const [projectId, list] of Object.entries(byProject)) {
@@ -242,9 +241,9 @@ function overlay(byProject: Record<string, Item[]>, seq: number, rows: Rows, sin
 }
 
 /** `next`, with each list that holds the same items as in `prev` kept as `prev`'s array; `prev` when all are. */
-function sameLists(prev: Record<string, Item[]>, next: Record<string, Item[]>) {
+function sameLists(prev: Record<string, BoardItem[]>, next: Record<string, BoardItem[]>) {
   let changed = Object.keys(prev).length !== Object.keys(next).length;
-  const out: Record<string, Item[]> = {};
+  const out: Record<string, BoardItem[]> = {};
   for (const [id, list] of Object.entries(next)) {
     const had = prev[id];
     const same = had !== undefined && had.length === list.length && had.every((i, n) => i === list[n]);
@@ -257,27 +256,26 @@ function sameLists(prev: Record<string, Item[]>, next: Record<string, Item[]>) {
 /**
  * `itemsByProject` with the rows that saves and live updates have handed
  * back since the server rendered it (as of change number `seq`), so a save
- * needn't reload the whole board: an item save returns its rows (`Saved`)
+ * needn't reload the whole board: an item save returns its rows (`BoardSaved`)
  * and `merge` puts them in. Each row is kept until the server renders one at
  * least as new, and a row only replaces one as old or older, so saves, live
- * updates and refreshes can land in any order. Likewise the items a save
- * says the viewer now follows (`followed`).
+ * updates and refreshes can land in any order. A row brings its own extras
+ * (BoardItem), such as whether the viewer now follows it.
  *
  * Call `merge` before the transition that showed the change ahead ends, as
  * the saves here do, so the change is never shown undone in between.
- * Anything that isn't `Saved`, like a save that still refreshes, is ignored.
+ * Anything that isn't `BoardSaved`, like a save that still refreshes, is ignored.
  *
  * `asOf` and `own` tell LiveUpdates which events the board has shown
  * already: those about rows it holds as new, and those of its own saves.
  */
 export function useSavedItems(
-  itemsByProject: Record<string, Item[]>,
+  itemsByProject: Record<string, BoardItem[]>,
   seq: number,
   /** The board's done items go back this far (listItems' completedSince). */
   completedSince: number,
 ) {
   const [rows, setRows] = useState<Rows>(() => new Map());
-  const [follows, setFollows] = useState<ReadonlyMap<string, number>>(() => new Map());
   const rendered = useRef(seq);
   const held = useRef(rows);
   /** Each save's changes, as (from, to]: those after `from`, up to `to`. */
@@ -288,26 +286,16 @@ export function useSavedItems(
   }, [seq, rows]);
   const merge = useCallback((saved: unknown) => {
     if (!isSaved(saved)) return;
-    // Drop what the server has rendered since.
-    const fresh = <T>(had: Iterable<[string, T]>, asOf: (t: T) => number) =>
-      new Map([...had].filter(([, t]) => asOf(t) > rendered.current));
     setRows((had) => {
-      const next: Rows = fresh(had, (r) => r.asOf);
-      const put = (id: string, row: Item | null) => {
+      // Drop what the server has rendered since.
+      const next: Rows = new Map([...had].filter(([, r]) => r.asOf > rendered.current));
+      const put = (id: string, row: BoardItem | null) => {
         if ((next.get(id)?.asOf ?? -Infinity) <= saved.seq) next.set(id, { row, asOf: saved.seq });
       };
       for (const row of saved.items) put(row.id, row);
       for (const id of saved.gone) put(id, null);
       return next;
     });
-    if (saved.followed?.length) {
-      const followed = saved.followed;
-      setFollows((had) => {
-        const next = fresh(had, (asOf) => asOf);
-        for (const id of followed) next.set(id, Math.max(next.get(id) ?? -Infinity, saved.seq));
-        return next;
-      });
-    }
     const { from } = saved;
     if (from !== undefined) {
       ownSaves.current = [...ownSaves.current.filter(([, to]) => to > rendered.current), [from, saved.seq]];
@@ -323,10 +311,6 @@ export function useSavedItems(
   );
   const items = useMemo(() => sameLists(kept, built), [kept, built]);
   if (items !== kept) setKept(items);
-  const followed = useMemo(
-    () => [...follows].flatMap(([id, asOf]) => (asOf > seq ? [id] : [])),
-    [follows, seq],
-  );
   /** The change number the board's copy of `id` is as of: the page's, or a newer row's. */
   const asOf = useCallback(
     (id: string) => Math.max(rendered.current, held.current.get(id)?.asOf ?? -Infinity),
@@ -337,7 +321,7 @@ export function useSavedItems(
     (first: number, last: number) => ownSaves.current.some(([from, to]) => first > from && last <= to),
     [],
   );
-  return { items, merge, followed, asOf, own };
+  return { items, merge, asOf, own };
 }
 
 /**
@@ -348,7 +332,7 @@ export function useSavedItems(
  * without them, so the change undoes itself and a toast says so.
  */
 export function useOptimisticItems(
-  itemsByProject: Record<string, Item[]>,
+  itemsByProject: Record<string, BoardItem[]>,
   merge: (saved: unknown) => void,
 ) {
   const [optimistic, apply] = useOptimistic(itemsByProject, applyChange);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useTransition } from "react";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { useItemSaves } from "./item-saves";
 import { runAction } from "./run-action";
 
@@ -10,7 +10,7 @@ import { runAction } from "./run-action";
  * the viewer's toggles shown at once rather than after the save and refresh.
  * Once a toggle lands, the saved rows (useSavedItems) take over again.
  */
-export function useCollapsedItems(items: Item[]) {
+export function useCollapsedItems(items: BoardItem[]) {
   const [collapsed, apply] = useOptimistic(
     new Set(items.filter((i) => i.collapsed).map((i) => i.id)) as ReadonlySet<string>,
     (s, [ids, value]: [string[], boolean]) => {

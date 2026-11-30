@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { readStored, useHydrated, writeStored } from "./use-stored-state";
 
 /** The item open in a dialog in this tab, kept so a reload can reopen it. */
@@ -85,14 +85,14 @@ export function useItemTrail(has: (id: string) => boolean, initial: string | nul
  * background. A `?item=` link wins over it.
  */
 export function useItemDetailDialog(
-  items: Item[],
+  items: BoardItem[],
   initialItemId: string | null = null,
   restore = false,
 ) {
   const find = (id: string | null) => (id ? (items.find((i) => i.id === id) ?? null) : null);
   // Only an item on the board: one hidden now (archived, say) mustn't pop
   // open later when a view shows it.
-  const [closingItem, setClosingItem] = useState<Item | null>(() => find(initialItemId));
+  const [closingItem, setClosingItem] = useState<BoardItem | null>(() => find(initialItemId));
   const trail = useItemTrail((id) => find(id) !== null, closingItem?.id ?? null);
   const openItem = find(trail.id);
   const previous = find(trail.previousId);
@@ -117,12 +117,12 @@ export function useItemDetailDialog(
   return {
     item: openItem ?? closingItem,
     open: openItem !== null,
-    openDetail(item: Item) {
+    openDetail(item: BoardItem) {
       setClosingItem(item);
       trail.reset(item.id);
       setShown(item.id);
     },
-    goTo(item: Item) {
+    goTo(item: BoardItem) {
       setClosingItem(item);
       trail.goTo(item.id);
       setShown(item.id);

@@ -1,17 +1,12 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { limitedListsById, listAccessById } from "@/core/access";
-import { AgentSessionsProvider } from "@/components/agent-sessions";
-import { CommentCountsProvider } from "@/components/comment-counts";
+import { StartableAgentsProvider } from "@/components/agent-sessions";
 import { Kanban } from "@/components/Kanban";
 import { RowMenus } from "@/components/RowMenu";
-import {
-  listAllAgentSessions,
-  listStartableAgents,
-  listStartableLists,
-} from "@/core/agentSessions";
+import { listStartableAgents, listStartableLists } from "@/core/agentSessions";
+import { toBoardItems } from "@/core/boardItems";
 import { changeSeq } from "@/core/changes";
-import { countCommentsByItem } from "@/core/comments";
 import { sharedDayNote } from "@/core/dayNotes";
 import { daysSharedWhole, dayOnWholeLists, myDayView, pendingDayShares } from "@/core/dayShares";
 import { listInvitations } from "@/core/invitations";
@@ -20,10 +15,9 @@ import { getDb } from "@/core/db";
 import { projectRefPrefixes } from "@/core/itemRef";
 import { getItemWithSubItems, hiddenParentTitles, listItemsByList, reopenDueRepeats } from "@/core/items";
 import { listNotificationLevels, listNotifications } from "@/core/notifications";
-import { listFollowedItemIds } from "@/core/follows";
 import { listJoinRequests } from "@/core/agents";
 import { listAssigneesByList, listPendingInvites } from "@/core/members";
-import { listAllPrLinks, suggestedRepositories } from "@/core/prLinks";
+import { suggestedRepositories } from "@/core/prLinks";
 import { listProjects } from "@/core/projects";
 import { listPendingSources } from "@/core/sources";
 import { listPendingSpaceInvites, listSpaces, listTrays } from "@/core/spaces";
@@ -34,7 +28,6 @@ import { getSeenPosts, getSignupDay, getBoardFilters, getNoDateCollapsed, getNoD
 import { getEnv } from "@/lib/env";
 import { cookieLocale, dayOf, LOCALE_COOKIE, startOfDayIn, startOfWeekIn, weekStartBound } from "@/lib/time";
 import { ServerTodayProvider } from "@/components/use-day-start";
-import type { ItemPrLink } from "@/core/schema";
 import { requireUserId } from "@/auth/session";
 import { listPath } from "@/lib/links";
 import { PostHogIdentify } from "@/components/PostHogIdentify";
@@ -158,18 +151,20 @@ export default async function Home({
   const serverToday = timeZone ? todayIn(timeZone) : null;
   const cookieStore = await cookies();
   const allIds = allProjects.map((p) => p.id);
+  // Each with its PR links, comment count, agents and follow (BoardItem),
+  // read for all of them at once.
+  const byList = [...listItemsByList(db, userId, allIds, { includeCompleted: true, completedSince })];
+  const boardItems = toBoardItems(db, userId, byList.flatMap(([, items]) => items));
+  // In the same order, so each list's are the next of them.
+  let at = 0;
   const itemsByProject = Object.fromEntries(
-    listItemsByList(db, userId, allIds, { includeCompleted: true, completedSince }),
+    byList.map(([id, items]) => [id, boardItems.slice(at, (at += items.length))]),
   );
   const labelsByProject = Object.fromEntries(
     listLabelsByList(db, userId, projects.map((p) => p.id)),
   );
   // Who each project's items can be assigned to: its owner + accepted members.
   const assigneesByProject = Object.fromEntries(listAssigneesByList(db, userId, allIds));
-  const prLinksByItem: Record<string, ItemPrLink[]> = {};
-  for (const link of listAllPrLinks(db, userId)) {
-    (prLinksByItem[link.itemId] ??= []).push(link);
-  }
 
   return (
     // The viewer's day (and when it and its week began) in their saved
@@ -181,82 +176,77 @@ export default async function Home({
       weekStart={timeZone ? startOfWeekIn(timeZone) : null}
       locale={cookieLocale(cookieStore.get(LOCALE_COOKIE)?.value)}
     >
-      {/* Agents' work sessions reach every row and detail dialog in every view. */}
-      <AgentSessionsProvider
-        sessions={listAllAgentSessions(db, userId)}
+      {/* The viewer's agents, which every row's and dialog's assignee picker offers. */}
+      <StartableAgentsProvider
         viewerId={userId}
         startable={listStartableAgents(db, userId)}
         startableIn={listStartableLists(db, userId)}
       >
-        <CommentCountsProvider counts={countCommentsByItem(db, userId)}>
-          {/* The board's one right-click menu, out here so the board's own
-              updates don't re-render it, and with it everything inside. */}
-          <RowMenus>
-          <Kanban
-            viewerId={userId}
-            viewer={viewer}
-            timeZone={timeZone}
-            overdueCollapsed={getOverdueCollapsed(db, userId)}
-            noDateCollapsed={getNoDateCollapsed(db, userId)}
-            noDateFoldedLists={getNoDateFoldedLists(db, userId)}
-            getStarted={getGetStarted(db, userId, { push: Boolean(getEnv().VAPID) })}
-            posts={postsToShow(
-              loadPosts(),
-              getSeenPosts(db, userId),
-              new Date().toISOString().slice(0, 10),
-              getSignupDay(db, userId),
-            )}
-            initialView={
-              view === "board" || view === "done" || view === "archived" || view === "check-ins" ? view : "brief"
-            }
-            projects={projects}
-            itemsByProject={itemsByProject}
-            completedSince={completedSince}
-            labelsByProject={labelsByProject}
-            assigneesByProject={assigneesByProject}
-            prLinksByItem={prLinksByItem}
-            pendingInvites={pendingInvites}
-            spaces={listSpaces(db, userId)}
-            trayOrder={listTrays(db, userId)}
-            pendingSpaceInvites={listPendingSpaceInvites(db, userId)}
-            pendingPhotos={listPendingSources(db, userId)}
-            joinRequests={listJoinRequests(db, userId)}
-            checkIns={[...checkIns.values()]}
-            myDay={myDay}
-            dayShareInvites={pendingDayShares(db, userId)}
-            // Invite people's; Check-ins lists those sharing a day.
-            joinInvites={listInvitations(db, userId).filter((i) => !i.within)}
-            parentTitles={hiddenParentTitles(db, userId)}
-            // Someone's day it shows only part of turns over: what's on it changes.
-            refreshAt={Math.min(...[...limited.values(), ...sharedWhole].map((l) => l.turnsAt ?? Infinity)) || null}
-            initialListId={typeof p === "string" ? p : null}
-            initialItemId={typeof item === "string" ? item : null}
-            initialActivityId={typeof item === "string" && typeof activity === "string" ? activity : null}
-            // A link elsewhere (Profile's Invites) can open one of the board's invite dialogs.
-            initialOpen={open === "invite" || open === "share-day" ? open : null}
-          // A push can link to an item not loaded with the board.
-          initialItemExtra={
-            typeof item === "string" &&
-            !Object.values(itemsByProject).some((list) => list.some((i) => i.id === item))
-              ? getItemWithSubItems(db, userId, item)
-              : []
+        {/* The board's one right-click menu, out here so the board's own
+            updates don't re-render it, and with it everything inside. */}
+        <RowMenus>
+        <Kanban
+          viewerId={userId}
+          viewer={viewer}
+          timeZone={timeZone}
+          overdueCollapsed={getOverdueCollapsed(db, userId)}
+          noDateCollapsed={getNoDateCollapsed(db, userId)}
+          noDateFoldedLists={getNoDateFoldedLists(db, userId)}
+          getStarted={getGetStarted(db, userId, { push: Boolean(getEnv().VAPID) })}
+          posts={postsToShow(
+            loadPosts(),
+            getSeenPosts(db, userId),
+            new Date().toISOString().slice(0, 10),
+            getSignupDay(db, userId),
+          )}
+          initialView={
+            view === "board" || view === "done" || view === "archived" || view === "check-ins" ? view : "brief"
           }
-            notifications={listNotifications(db, userId)}
-            followedItemIds={listFollowedItemIds(db, userId)}
-            notificationLevels={listNotificationLevels(db, userId)}
-            initialCollapsedTrays={parseCollapsedTrays(
-              cookieStore.get(COLLAPSED_TRAYS_COOKIE)?.value,
-            )}
-            filters={getBoardFilters(db, userId)}
-            aiEnabled={Boolean(getEnv().TYPESAFE_API_KEY)}
-            feedbackEnabled={Boolean(getEnv().FEEDBACK_LIST_ID)}
-            admin={getEnv().ADMIN_USER_IDS.includes(userId)}
-            seq={seq}
-          />
-          </RowMenus>
-        </CommentCountsProvider>
+          projects={projects}
+          itemsByProject={itemsByProject}
+          completedSince={completedSince}
+          labelsByProject={labelsByProject}
+          assigneesByProject={assigneesByProject}
+          pendingInvites={pendingInvites}
+          spaces={listSpaces(db, userId)}
+          trayOrder={listTrays(db, userId)}
+          pendingSpaceInvites={listPendingSpaceInvites(db, userId)}
+          pendingPhotos={listPendingSources(db, userId)}
+          joinRequests={listJoinRequests(db, userId)}
+          checkIns={[...checkIns.values()]}
+          myDay={myDay}
+          dayShareInvites={pendingDayShares(db, userId)}
+          // Invite people's; Check-ins lists those sharing a day.
+          joinInvites={listInvitations(db, userId).filter((i) => !i.within)}
+          parentTitles={hiddenParentTitles(db, userId)}
+          // Someone's day it shows only part of turns over: what's on it changes.
+          refreshAt={Math.min(...[...limited.values(), ...sharedWhole].map((l) => l.turnsAt ?? Infinity)) || null}
+          initialListId={typeof p === "string" ? p : null}
+          initialItemId={typeof item === "string" ? item : null}
+          initialActivityId={typeof item === "string" && typeof activity === "string" ? activity : null}
+          // A link elsewhere (Profile's Invites) can open one of the board's invite dialogs.
+          initialOpen={open === "invite" || open === "share-day" ? open : null}
+        // A push can link to an item not loaded with the board.
+        initialItemExtra={
+          typeof item === "string" &&
+          !Object.values(itemsByProject).some((list) => list.some((i) => i.id === item))
+            ? toBoardItems(db, userId, getItemWithSubItems(db, userId, item))
+            : []
+        }
+          notifications={listNotifications(db, userId)}
+          notificationLevels={listNotificationLevels(db, userId)}
+          initialCollapsedTrays={parseCollapsedTrays(
+            cookieStore.get(COLLAPSED_TRAYS_COOKIE)?.value,
+          )}
+          filters={getBoardFilters(db, userId)}
+          aiEnabled={Boolean(getEnv().TYPESAFE_API_KEY)}
+          feedbackEnabled={Boolean(getEnv().FEEDBACK_LIST_ID)}
+          admin={getEnv().ADMIN_USER_IDS.includes(userId)}
+          seq={seq}
+        />
+        </RowMenus>
         <PostHogIdentify userId={userId} username={viewer?.displayUsername ?? null} />
-      </AgentSessionsProvider>
+      </StartableAgentsProvider>
     </ServerTodayProvider>
   );
 }

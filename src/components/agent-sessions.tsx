@@ -10,7 +10,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { StartableAgent } from "@/core/agentSessions";
-import type { AgentSession, Item } from "@/core/schema";
+import type { AgentSession } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { useItemSaves } from "./item-saves";
 import { useSameContent } from "./use-same-content";
 import { runAction } from "./run-action";
@@ -20,10 +21,6 @@ import type { AgentAvatarView } from "./UserAvatar";
 const IDLE_AFTER_MS = 15 * 60_000;
 const TICK_MS = 60_000;
 
-// The board's agent work sessions, by item, read by each row and detail sheet
-// (useItemAgentSessions) instead of being passed down through every view.
-const SessionsContext = createContext<Record<string, AgentSession[]>>({});
-const NO_SESSIONS: AgentSession[] = [];
 // The viewer's agents Sidetrack can start, and the lists they may start them on.
 const StartableContext = createContext<{
   viewerId: string | null;
@@ -73,31 +70,24 @@ function useMinuteClock(active: boolean): number | null {
 const NO_AGENTS: StartableAgent[] = [];
 
 /**
- * Provides the sessions to the rows and dialogs. They stay current with the
+ * The viewer's agents, for every row's and dialog's assignee picker. An
+ * item's own sessions come with it (BoardItem), and stay current with the
  * rest of the board: agents' reports are audited, so each one reloads it
  * (LiveUpdates).
  */
-export function AgentSessionsProvider({
-  sessions: sentSessions,
+export function StartableAgentsProvider({
   viewerId,
   startable: sentStartable = NO_AGENTS,
   startableIn = [],
   children,
 }: {
-  sessions: AgentSession[];
   /** Whose agents the pickers offer and can stop. */
   viewerId: string;
   startable?: StartableAgent[];
   startableIn?: string[];
   children: ReactNode;
 }) {
-  const sessions = useSameContent(sentSessions);
   const startable = useSameContent(sentStartable);
-  const byItem = useMemo(() => {
-    const map: Record<string, AgentSession[]> = {};
-    for (const s of sessions) (map[s.itemId] ??= []).push(s);
-    return map;
-  }, [sessions]);
   // Joined so the set (and every picker) only changes when the lists do.
   const listsKey = startableIn.join(",");
   const startableValue = useMemo(
@@ -108,11 +98,7 @@ export function AgentSessionsProvider({
     }),
     [viewerId, startable, listsKey],
   );
-  return (
-    <SessionsContext value={byItem}>
-      <StartableContext value={startableValue}>{children}</StartableContext>
-    </SessionsContext>
-  );
+  return <StartableContext value={startableValue}>{children}</StartableContext>;
 }
 
 /** One of the viewer's agents as the assignee picker lists it. */
@@ -121,18 +107,18 @@ export type AgentOption = StartableAgent & { working: boolean };
 /**
  * The viewer's agents for an item's assignee picker, and how to start or stop
  * one. They're offered on open items in lists the viewer can start them on
- * (see AgentSessionsProvider); one that hasn't joined the list is refused
+ * (see StartableAgentsProvider); one that hasn't joined the list is refused
  * with a toast. One of theirs already working on the item is listed
  * whatever else is true, so it can always be stopped.
  * The change holds: `start` is the item's transition, which dims it until the
  * agent's webhook answers, and a failure says so in a toast.
  */
 export function useAgentAssignment(
-  item: Pick<Item, "id" | "projectId" | "completedAt">,
+  item: Pick<BoardItem, "id" | "projectId" | "completedAt" | "agentSessions">,
   start: TransitionStartFunction,
 ): { agentOptions: AgentOption[]; setAgent: (agentId: string, on: boolean) => void } {
   const startable = useContext(StartableContext);
-  const sessions = useContext(SessionsContext)[item.id] ?? NO_SESSIONS;
+  const sessions = item.agentSessions;
   const { startAgent, stopAgent } = useItemSaves();
   const canStart = startable.lists.has(item.projectId) && item.completedAt === null;
   const agentOptions = useMemo(() => {
@@ -164,17 +150,15 @@ export function useAgentAssignment(
 }
 
 /**
- * An item's agents: `agents` are those on it now (its open sessions, oldest
- * first) as avatars, and `sessions` the ones the board loaded for it (open,
- * plus the latest finished), for the detail dialog.
+ * An item's agents on it now (its open sessions, oldest first), as avatars
+ * that turn idle after a quiet spell. Its sessions (BoardItem) also hold the
+ * latest finished one, for the detail dialog.
  */
-export function useItemAgentSessions(itemId: string): {
-  sessions: AgentSession[];
-  agents: (AgentAvatarView & { session: AgentSession })[];
-} {
-  const sessions = useContext(SessionsContext)[itemId] ?? NO_SESSIONS;
+export function useItemAgents({ agentSessions: sessions }: Pick<BoardItem, "agentSessions">): (AgentAvatarView & {
+  session: AgentSession;
+})[] {
   const clock = useMinuteClock(sessions.some((s) => s.finishedAt === null));
-  const agents = useMemo(
+  return useMemo(
     () =>
       sessions
         .filter((s) => s.finishedAt === null)
@@ -189,5 +173,4 @@ export function useItemAgentSessions(itemId: string): {
         })),
     [sessions, clock],
   );
-  return { sessions, agents };
 }

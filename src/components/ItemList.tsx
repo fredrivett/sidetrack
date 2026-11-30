@@ -51,7 +51,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type { AssigneeView } from "@/core/members";
-import type { Item, ItemPrLink } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { type DropTarget, nestItems, projectDrop, type TreeRow } from "@/lib/itemTree";
 import { columnEl, MOUSE, TOUCH, useBoardDrag } from "./BoardDrag";
 import { useItemSaves } from "./item-saves";
@@ -181,14 +181,13 @@ export function useVirtualRows(
 }
 
 /** A top-level item with its sub-items, in list order. */
-export type ItemGroup = Item & { children: Item[] };
+export type ItemGroup = BoardItem & { children: BoardItem[] };
 
 export type RowProps = {
   prefix: string;
   assignees: AssigneeView[];
   viewerId: string;
-  prLinksByItem: Record<string, ItemPrLink[]>;
-  onOpenDetail: (item: Item) => void;
+  onOpenDetail: (item: BoardItem) => void;
 };
 
 // How far a sub-item sits in from its parent (ml-4 + pl-5), which is also how
@@ -206,8 +205,8 @@ export const TRUNK =
   "after:absolute after:top-0 after:-bottom-1.5 after:-left-5 after:border-l-2 after:border-neutral-200 dark:after:border-neutral-700";
 
 /** A stand-in for someone else's item the viewer sees only the title of (withHiddenParents). */
-type HiddenParent = Item & { hiddenParent: true };
-export const isHiddenParent = (item: Item): item is HiddenParent => "hiddenParent" in item;
+type HiddenParent = BoardItem & { hiddenParent: true };
+export const isHiddenParent = (item: BoardItem): item is HiddenParent => "hiddenParent" in item;
 
 /**
  * `items` with a stand-in for each item, not the viewer's to see, that holds
@@ -217,7 +216,7 @@ export const isHiddenParent = (item: Item): item is HiddenParent => "hiddenParen
  * showing only: it goes where the rows are grouped, never into what the
  * board saves, selects or opens.
  */
-export function withHiddenParents(items: Item[], titles: Record<string, string>): Item[] {
+export function withHiddenParents(items: BoardItem[], titles: Record<string, string>): BoardItem[] {
   const ids = new Set(items.map((i) => i.id));
   const added = new Set<string>();
   return items.flatMap((item) => {
@@ -247,6 +246,10 @@ export function withHiddenParents(items: Item[], titles: Record<string, string>)
       cancelReason: null,
       replacedById: null,
       collapsed: false,
+      prLinks: [],
+      commentCount: 0,
+      agentSessions: [],
+      followed: false,
       hiddenParent: true,
     };
     return [stub, item];
@@ -267,7 +270,7 @@ function HiddenParentRow({ title }: { title: string }) {
 
 function rowFor(
   row: RowProps,
-  item: Item,
+  item: BoardItem,
   extra: Partial<Parameters<typeof ItemRow>[0]> = {},
 ) {
   if (isHiddenParent(item)) return <HiddenParentRow title={item.title} />;
@@ -277,7 +280,6 @@ function rowFor(
       prefix={row.prefix}
       assignees={row.assignees}
       viewerId={row.viewerId}
-      prLinks={row.prLinksByItem[item.id] ?? []}
       onOpenDetail={() => row.onOpenDetail(item)}
       {...extra}
     />
@@ -307,7 +309,7 @@ const dropAnimation: DropAnimation = {
   }),
 };
 
-const progress = (children: Item[]) => ({
+const progress = (children: BoardItem[]) => ({
   done: children.filter((c) => c.completedAt !== null).length,
   total: children.length,
 });
@@ -391,15 +393,15 @@ export function SortableChecklist({
   lifted,
   indent = "",
 }: {
-  items: Item[];
+  items: BoardItem[];
   /** How far in the rows sit within their wrapper, so the lifted copy keeps its place. */
   indent?: string;
   /** For those who can't change the list. */
   disabled?: boolean;
   /** A sub-item's row, given the drag wiring for it (none when disabled). */
-  children: (item: Item, drag: RowDrag | undefined, index: number) => ReactNode;
+  children: (item: BoardItem, drag: RowDrag | undefined, index: number) => ReactNode;
   /** The copy of the row that follows the pointer. */
-  lifted: (item: Item) => ReactNode;
+  lifted: (item: BoardItem) => ReactNode;
 }) {
   const saves = useItemSaves();
   // The move, applied over the latest `items`: a tick, rename or new step
@@ -623,7 +625,7 @@ export function ItemGroupView({
 }
 
 /** A row of the list in the order shown, with the parent it shows under. */
-type Flat = { item: Item; parentId: string | null };
+type Flat = { item: BoardItem; parentId: string | null };
 
 const flatten = (groups: ItemGroup[]): Flat[] =>
   groups.flatMap(({ children, ...g }) => [
@@ -669,10 +671,10 @@ function applyDrop(
  * finished parent.
  */
 export function moveItem(
-  list: Item[],
+  list: BoardItem[],
   id: string,
   target: Pick<DropTarget, "parentId" | "position">,
-): Item[] {
+): BoardItem[] {
   const moved = list.find((i) => i.id === id);
   const reopens =
     target.parentId !== null &&
@@ -831,7 +833,7 @@ export function DraggableItemList({
       : full;
 
   // Indexed once per render: a drag re-renders on every pointer move.
-  const kids = new Map<string, Item[]>();
+  const kids = new Map<string, BoardItem[]>();
   for (const f of rows) {
     if (!f.parentId) continue;
     const siblings = kids.get(f.parentId);
@@ -1331,8 +1333,8 @@ export function DraggableItemList({
   }
 
   // The top-level task above each top-level row, for the row menu's "Sub-item of".
-  const above = new Map<string, Item>();
-  let prevTop: Item | undefined;
+  const above = new Map<string, BoardItem>();
+  let prevTop: BoardItem | undefined;
   for (const f of visible) {
     if (f.parentId) continue;
     if (prevTop) above.set(f.item.id, prevTop);

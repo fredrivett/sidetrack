@@ -6,7 +6,8 @@ import { listAuditAction, listRecentCommentsAction } from "@/app/actions";
 import type { AuditEntryWithActor } from "@/core/audit";
 import type { FeedComment } from "@/core/comments";
 import type { AssigneeView } from "@/core/members";
-import type { AuditSource, Item, Project } from "@/core/schema";
+import type { AuditSource, Project } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { formatItemRef } from "@/lib/itemRef";
 import { dayLabel, formatRelative } from "@/lib/time";
 import {
@@ -264,8 +265,8 @@ export function AuditDialog({
   /** Who can open each list's items, for the comments' mentions. */
   assigneesByProject?: Record<string, AssigneeView[]>;
   /** The items the board has, which a comment's item can be opened from. */
-  items?: Item[];
-  onOpenItem?: (item: Item) => void;
+  items?: BoardItem[];
+  onOpenItem?: (item: BoardItem) => void;
   onClose: () => void;
   /** The landing page's preview: these, newest first, instead of loading them. */
   preview?: { entries: AuditEntryWithActor[]; comments: FeedComment[] };

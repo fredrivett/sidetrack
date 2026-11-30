@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { AgentRequest } from "../lib/agentRequest";
 import { formatItemRef, workBranchName } from "../lib/itemRef";
@@ -65,8 +65,9 @@ function itemOrThrow(db: Db, userId: string, itemId: string): Item {
  * What the board shows, oldest first: the open sessions on items the user can
  * access, plus each item's most recently finished one. Older history stays in
  * the table (and the audit log) without being reloaded on every refresh.
+ * With `itemIds`, on those items only.
  */
-export function listAllAgentSessions(db: Db, userId: string): AgentSession[] {
+export function listAllAgentSessions(db: Db, userId: string, itemIds?: string[]): AgentSession[] {
   const latestFinished = sql`${agentSessions.id} = (
     select s2.id from agent_sessions s2
     where s2.item_id = ${agentSessions.itemId} and s2.finished_at is not null
@@ -78,7 +79,11 @@ export function listAllAgentSessions(db: Db, userId: string): AgentSession[] {
     .innerJoin(items, eq(items.id, agentSessions.itemId))
     .innerJoin(projects, eq(projects.id, items.projectId))
     .where(
-      and(hasItemAccess(userId), or(isNull(agentSessions.finishedAt), latestFinished)),
+      and(
+        hasItemAccess(userId),
+        itemIds && inArray(agentSessions.itemId, itemIds),
+        or(isNull(agentSessions.finishedAt), latestFinished),
+      ),
     )
     .orderBy(asc(agentSessions.startedAt))
     .all()

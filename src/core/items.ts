@@ -596,8 +596,6 @@ export interface Saved {
    * `seq` are the save's own (LiveUpdates skips their echo).
    */
   from?: number;
-  /** For a save: those of `items` the viewer follows, which assigning themselves or adding one can start. */
-  followed?: string[];
 }
 
 /**
@@ -863,7 +861,6 @@ export function completeItem(
   // last open sub-item completes the parent, each logged on its own so every
   // item's history says when it was done.
   const now = Date.now();
-  let endedSessions = false;
   db.transaction((tx) => {
     const parent = existing.parentId
       ? getItem(tx as unknown as Db, userId, existing.parentId)
@@ -882,12 +879,10 @@ export function completeItem(
     for (const it of done) {
       tx.update(items).set({ completedAt: now }).where(eq(items.id, it.id)).run();
       // Finished work needs no agent: end any open sessions with the item.
-      const ended = tx
-        .update(agentSessions)
+      tx.update(agentSessions)
         .set({ finishedAt: now })
         .where(and(eq(agentSessions.itemId, it.id), isNull(agentSessions.finishedAt)))
         .run();
-      if (ended.changes > 0) endedSessions = true;
       recordAudit(tx as unknown as Db, {
         actor: userId,
         source,
@@ -912,9 +907,6 @@ export function completeItem(
     // Done, they're no longer what smart dates hang off.
     recalibrate(tx as unknown as Db, done.map((it) => it.id));
   });
-  // The agents shown working on it stop, which its row doesn't show: open
-  // boards reload rather than read the row (Change.rows).
-  if (endedSessions) announceChange({ actor: userId, projectId: existing.projectId });
   return getItemOrThrow(db, userId, id);
 }
 
@@ -942,7 +934,6 @@ export function cancelItem(
   if (replacement?.id === id) throw new Error("an item can't replace itself");
 
   const now = Date.now();
-  let endedSessions = false;
   db.transaction((tx) => {
     const parent = existing.parentId
       ? getItem(tx as unknown as Db, userId, existing.parentId)
@@ -965,12 +956,10 @@ export function cancelItem(
         })
         .where(eq(items.id, it.id))
         .run();
-      const ended = tx
-        .update(agentSessions)
+      tx.update(agentSessions)
         .set({ finishedAt: now })
         .where(and(eq(agentSessions.itemId, it.id), isNull(agentSessions.finishedAt)))
         .run();
-      if (ended.changes > 0) endedSessions = true;
       recordAudit(tx as unknown as Db, {
         actor: userId,
         source,
@@ -1010,7 +999,6 @@ export function cancelItem(
       ...(parentDone ? [parent.id] : []),
     ]);
   });
-  if (endedSessions) announceChange({ actor: userId, projectId: existing.projectId });
   return getItemOrThrow(db, userId, id);
 }
 

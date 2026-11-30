@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { AssigneeView } from "@/core/members";
-import type { Item, ItemPrLink } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { dayLabel } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { ItemDetailDialog } from "./ItemDetailDialog";
@@ -23,7 +23,6 @@ export function DoneView({
   projects,
   itemsByProject,
   assigneesByProject,
-  prLinksByItem,
   viewerId,
   since,
   more,
@@ -35,9 +34,8 @@ export function DoneView({
 }: {
   /** The lists on the board; archived lists stay out. */
   projects: Pick<ProjectView, "id" | "name" | "refPrefix" | "icon" | "homepageUrl">[];
-  itemsByProject: Record<string, Item[]>;
+  itemsByProject: Record<string, BoardItem[]>;
   assigneesByProject: Record<string, AssigneeView[]>;
-  prLinksByItem: Record<string, ItemPrLink[]>;
   viewerId: string;
   /** Items finished at or after this are all loaded. */
   since: number;
@@ -49,7 +47,7 @@ export function DoneView({
   onLoadMore: () => void;
   onRetry: () => void;
   /** Opens a row's item instead of its dialog, in the landing page's preview. */
-  onOpenItem?: (item: Item) => void;
+  onOpenItem?: (item: BoardItem) => void;
 }) {
   // Day labels depend on the viewer's clock, so rows wait for the browser.
   const known = useToday() !== null;
@@ -61,11 +59,11 @@ export function DoneView({
 
   const done = all
     .filter(
-      (i): i is Item & { completedAt: number } =>
+      (i): i is BoardItem & { completedAt: number } =>
         i.completedAt !== null && i.completedAt >= since,
     )
     .sort((a, b) => b.completedAt - a.completedAt || b.id.localeCompare(a.id));
-  const days: Array<[string, Item[]]> = [];
+  const days: Array<[string, BoardItem[]]> = [];
   for (const item of done) {
     const label = dayLabel(item.completedAt);
     const last = days.at(-1);
@@ -111,7 +109,6 @@ export function DoneView({
                     prefix={project?.refPrefix ?? ""}
                     assignees={assigneesByProject[item.projectId] ?? []}
                     viewerId={viewerId}
-                    prLinks={prLinksByItem[item.id] ?? []}
                     context={parent?.title}
                     list={project}
                     onOpenDetail={() => (onOpenItem ?? detail.openDetail)(item)}
@@ -156,7 +153,6 @@ export function DoneView({
           prefix={detailProject.refPrefix}
           assignees={assigneesByProject[detail.item.projectId] ?? []}
           viewerId={viewerId}
-          prLinks={prLinksByItem[detail.item.id] ?? []}
           open={detail.open}
           onOpenChange={detail.onOpenChange}
         />

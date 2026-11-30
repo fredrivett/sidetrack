@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { addSubItemAction, setItemParentAction, updateItemAction } from "@/app/actions";
-import type { Item, Label } from "@/core/schema";
+import type { Label } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { isReplaySafe } from "@/lib/replayPrivacy";
 import { ItemDetailDialog } from "./ItemDetailDialog";
 import { LabelsContext } from "./Labels";
@@ -57,7 +58,7 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
-const item: Item = {
+const item: BoardItem = {
   id: "i1",
   projectId: "p1",
   title: "Write docs",
@@ -83,6 +84,10 @@ const item: Item = {
   number: 42,
   completedAt: null,
   createdAt: 0,
+  prLinks: [],
+  commentCount: 0,
+  agentSessions: [],
+  followed: false,
 };
 
 const viewer = {
@@ -98,11 +103,11 @@ const viewer = {
 
 function renderDialog(
   open = true,
-  checklist: Item[] = [],
-  nestTargets: Item[] = [],
-  patch: Partial<Item> = {},
+  checklist: BoardItem[] = [],
+  nestTargets: BoardItem[] = [],
+  patch: Partial<BoardItem> = {},
 ) {
-  const dialog = (checklist: Item[]) => (
+  const dialog = (checklist: BoardItem[]) => (
     <ItemDetailDialog
       item={{ ...item, ...patch }}
       parent={null}
@@ -112,14 +117,13 @@ function renderDialog(
       prefix="ENG"
       assignees={[viewer]}
       viewerId="u1"
-      prLinks={[]}
       open={open}
       onOpenChange={() => {}}
     />
   );
   const view = render(dialog(checklist));
   /** Re-renders with a new checklist, as a refresh from the server does. */
-  return { ...view, refresh: (next: Item[]) => view.rerender(dialog(next)) };
+  return { ...view, refresh: (next: BoardItem[]) => view.rerender(dialog(next)) };
 }
 
 describe("ItemDetailDialog assign shortcuts", () => {
@@ -164,7 +168,7 @@ describe("ItemDetailDialog assign shortcuts", () => {
 
   it("assigns the sub-item, not this item, on 'i' while its checklist picker is open", () => {
     vi.mocked(updateItemAction).mockClear();
-    const child: Item = { ...item, id: "c1", title: "Lorna", parentId: "i1", number: 43 };
+    const child: BoardItem = { ...item, id: "c1", title: "Lorna", parentId: "i1", number: 43 };
     renderDialog(true, [child]);
     const trigger = screen.getByLabelText("Assign Lorna");
     fireEvent.pointerDown(trigger);
@@ -186,7 +190,7 @@ describe("ItemDetailDialog assign shortcuts", () => {
 });
 
 describe("ItemDetailDialog nesting", () => {
-  const other: Item = { ...item, id: "i2", title: "Tidy up flat", number: 7 };
+  const other: BoardItem = { ...item, id: "i2", title: "Tidy up flat", number: 7 };
 
   it("makes a plain task a sub-item of the task picked", () => {
     renderDialog(true, [], [other]);
@@ -198,7 +202,7 @@ describe("ItemDetailDialog nesting", () => {
   });
 
   it("isn't offered for a task with sub-items, which can't become one", () => {
-    const child: Item = { ...item, id: "c1", title: "Lounge", parentId: "i1", number: 43 };
+    const child: BoardItem = { ...item, id: "c1", title: "Lounge", parentId: "i1", number: 43 };
     renderDialog(true, [child], [other]);
     expect(screen.queryByRole("button", { name: /make it a sub-item of/i })).toBeNull();
   });
@@ -239,7 +243,6 @@ describe("ItemDetailDialog nesting", () => {
           prefix="ENG"
           assignees={[viewer]}
           viewerId="u1"
-          prLinks={[]}
           open
           onOpenChange={() => {}}
         />
@@ -393,7 +396,6 @@ describe("ItemDetailDialog checklist", () => {
           prefix="ENG"
           assignees={[viewer]}
           viewerId="u1"
-          prLinks={[]}
           open
           onOpenChange={() => {}}
         />

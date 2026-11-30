@@ -2,7 +2,7 @@
 
 import { CalendarArrowUp, CalendarCheck } from "lucide-react";
 import { useState, useTransition } from "react";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { addDays } from "@/lib/time";
 import { Button } from "./ui/button";
 import {
@@ -32,11 +32,11 @@ export function MoveToTomorrowDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Today's open items, in Agenda order. */
-  items: Item[];
+  items: BoardItem[];
   /** The viewer's day, YYYY-MM-DD. */
   today: string;
   /** Where each one lives, such as its list or parent, shown under its title. */
-  contextOf: (item: Item) => string | undefined;
+  contextOf: (item: BoardItem) => string | undefined;
 }) {
   const saves = useItemSaves();
   // The ones the reader keeps for today; every other one moves.

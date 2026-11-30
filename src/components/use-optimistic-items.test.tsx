@@ -9,7 +9,7 @@ import {
   setItemParentAction,
   uncompleteItemAction,
 } from "@/app/actions";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { nestItems } from "@/lib/itemTree";
 import { type ItemChanges, useOptimisticItems, useSavedItems } from "./use-optimistic-items";
 
@@ -26,7 +26,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const base: Item = {
+const base: BoardItem = {
   id: "",
   projectId: "p1",
   title: "",
@@ -52,6 +52,10 @@ const base: Item = {
   number: 1,
   completedAt: null,
   createdAt: 0,
+  prLinks: [],
+  commentCount: 0,
+  agentSessions: [],
+  followed: false,
 };
 const parent = { ...base, id: "parent", title: "Parent" };
 const open = { ...base, id: "open", title: "Open child", parentId: "parent" };
@@ -61,7 +65,7 @@ const other = { ...base, id: "other", title: "Other" };
 const ignoreSaved = () => {};
 
 /** Lists each item with whether it shows as done; clicking one toggles it. */
-function Board({ items }: { items: Item[] }) {
+function Board({ items }: { items: BoardItem[] }) {
   const [byProject, { setCompleted }] = useOptimisticItems({ p1: items }, ignoreSaved);
   return (
     <>
@@ -187,10 +191,10 @@ describe("useOptimisticItems: ticks", () => {
  * The list as the board shows it: top-level items, each sub-item indented,
  * finished ones ticked.
  */
-function Tree({ items, onChanges }: { items: Item[]; onChanges: (c: ItemChanges) => void }) {
+function Tree({ items, onChanges }: { items: BoardItem[]; onChanges: (c: ItemChanges) => void }) {
   const [byProject, c] = useOptimisticItems({ p1: items }, ignoreSaved);
   useEffect(() => onChanges(c), [c, onChanges]);
-  const label = (i: Item) => `${i.title}${i.completedAt === null ? "" : " ✓"}`;
+  const label = (i: BoardItem) => `${i.title}${i.completedAt === null ? "" : " ✓"}`;
   return (
     <ol>
       {nestItems(byProject.p1).flatMap((g) => [
@@ -247,7 +251,7 @@ describe("useOptimisticItems: deletes and moves", () => {
     // Each level numbers its own positions, so a list sorted by position
     // across both can put the parent's last sub-item after other top-level items.
     // Sorted by position, then id: A a0, A1 a0, B a1, A2 a2, A3 a3, C a4.
-    const at = (item: Item, position: string) => ({ ...item, position });
+    const at = (item: BoardItem, position: string) => ({ ...item, position });
     const a3 = { ...base, id: "a3", title: "A3", parentId: "a", position: "a3" };
     const save = deferred();
     vi.mocked(setItemParentAction).mockReturnValue(save.promise);
@@ -268,7 +272,7 @@ describe("useOptimisticItems: deletes and moves", () => {
     vi.mocked(setItemParentAction).mockReturnValue(save.promise);
     const tick = deferred();
     vi.mocked(completeItemAction).mockReturnValue(tick.promise);
-    const done = (item: Item) => ({ ...item, completedAt: 1 });
+    const done = (item: BoardItem) => ({ ...item, completedAt: 1 });
     const d = { ...base, id: "d", title: "D" };
     render(<Tree items={[done(a), done(b), done(c), other, d]} onChanges={keep} />);
 
@@ -296,8 +300,8 @@ describe("useSavedItems", () => {
   const a = { ...base, id: "a", title: "A", position: "a1" };
   const b = { ...base, id: "b", title: "B", position: "a2" };
   const c = { ...base, id: "c", title: "C", position: "a3" };
-  const titles = (byProject: Record<string, Item[]>) => byProject.p1.map((i) => i.title);
-  const hook = (items: Item[], seq: number, since = 0) =>
+  const titles = (byProject: Record<string, BoardItem[]>) => byProject.p1.map((i) => i.title);
+  const hook = (items: BoardItem[], seq: number, since = 0) =>
     renderHook(({ items, seq }) => useSavedItems({ p1: items }, seq, since), {
       initialProps: { items, seq },
     });
@@ -353,14 +357,6 @@ describe("useSavedItems", () => {
     const { result } = hook([a, b, older], 10, 100);
     act(() => result.current.merge({ seq: 11, items: [{ ...older, completedAt: null }], gone: [] }));
     expect(titles(result.current.items)).toEqual(["Older", "A", "B"]);
-  });
-
-  it("says what the board's saves made it follow, until the server renders as new", () => {
-    const { result, rerender } = hook([a], 10);
-    act(() => result.current.merge({ seq: 12, items: [a], gone: [], from: 11, followed: ["a"] }));
-    expect(result.current.followed).toEqual(["a"]);
-    rerender({ items: [a], seq: 12 });
-    expect(result.current.followed).toEqual([]);
   });
 
   it("tells its own saves' changes from anyone else's", () => {

@@ -10,9 +10,9 @@ import {
   setItemParentAction,
   updateItemAction,
 } from "@/app/actions";
-import type { AgentSession, Item } from "@/core/schema";
+import type { AgentSession } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { isReplaySafe } from "@/lib/replayPrivacy";
-import { AgentSessionsProvider } from "./agent-sessions";
 import { ItemRow } from "./ItemRow";
 import { RowMenus } from "./RowMenu";
 
@@ -70,7 +70,7 @@ afterEach(() => {
   canHover = true;
 });
 
-const item: Item = {
+const item: BoardItem = {
   id: "i1",
   projectId: "p1",
   title: "Write docs",
@@ -96,6 +96,10 @@ const item: Item = {
   number: 42,
   completedAt: null,
   createdAt: 0,
+  prLinks: [],
+  commentCount: 0,
+  agentSessions: [],
+  followed: false,
 };
 
 const viewer = {
@@ -122,7 +126,7 @@ const alex = {
 
 function renderRow(
   assignees = [viewer],
-  rowItem: Item = item,
+  rowItem: BoardItem = item,
   onOpenDetail: () => void = () => {},
 ) {
   return render(
@@ -134,7 +138,6 @@ function renderRow(
             prefix="ENG"
             assignees={assignees}
             viewerId="u1"
-            prLinks={[]}
             onOpenDetail={onOpenDetail}
           />
         </SortableContext>
@@ -191,16 +194,13 @@ describe("ItemRow agents", () => {
       finishedAt: null,
     };
     render(
-      <AgentSessionsProvider sessions={[session]} viewerId={session.userId}>
-        <ItemRow
-          item={item}
-          prefix="ENG"
-          assignees={[viewer]}
-          viewerId="u1"
-          prLinks={[]}
-          onOpenDetail={() => {}}
-        />
-      </AgentSessionsProvider>,
+      <ItemRow
+        item={{ ...item, agentSessions: [session] }}
+        prefix="ENG"
+        assignees={[viewer]}
+        viewerId="u1"
+        onOpenDetail={() => {}}
+      />,
     );
     expect(screen.getByRole("button", { name: "Amp (agent, working) on it. Assign" })).toBeTruthy();
   });
@@ -216,7 +216,6 @@ describe("ItemRow checklist", () => {
           prefix="ENG"
           assignees={[viewer]}
           viewerId="u1"
-          prLinks={[]}
           onOpenDetail={onOpenDetail}
           {...props}
         />

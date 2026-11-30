@@ -4,7 +4,7 @@ import { ArrowRight, CircleX } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { getReplacementAction } from "@/app/actions";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import {
@@ -29,7 +29,7 @@ export function CancelItemDialog({
   open,
   onOpenChange,
 }: {
-  item: Item;
+  item: BoardItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -121,7 +121,7 @@ export function CancelItemDialog({
 }
 
 /** The chip a cancelled item wears: "Cancelled", or "→ SDT-87" when another item did its work. */
-export function CancelledChip({ item }: { item: Item }) {
+export function CancelledChip({ item }: { item: BoardItem }) {
   // Kept with the id it's for, so a stale answer never shows on another.
   const [found, setFound] = useState<{ for: string; ref: string; title: string } | null>(null);
   const replacedById = item.replacedById;
