@@ -2,6 +2,9 @@
 
 import {
   Bell,
+  BellOff,
+  CalendarDays,
+  CalendarX,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -44,7 +47,7 @@ import { formatItemRef } from "@/lib/itemRef";
 import { itemPath } from "@/lib/links";
 import { modifierSymbol } from "@/lib/keyboard";
 import { repeatOf } from "@/lib/repeat";
-import { dayLabel, formatRelative } from "@/lib/time";
+import { type Due, dayLabel, formatRelative } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChecklistLine } from "./ChecklistLine";
@@ -73,6 +76,7 @@ import {
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
+  openPickerOnContextMenu,
 } from "@/components/ui/context-menu";
 import { AssigneeOptions } from "./AssigneeOptions";
 import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
@@ -90,7 +94,8 @@ import { RepeatBadge } from "./RepeatBadge";
 import { SmartDuePanel } from "./SmartDuePanel";
 import { useListAccess } from "./list-access";
 import { SortableChecklist } from "./ItemList";
-import type { RowDrag } from "./ItemRow";
+import { QuickDueItems, type RowDrag } from "./ItemRow";
+import { useToday } from "./use-day-start";
 import { MoveToListPicker, useMoveItem } from "./MoveItem";
 import { AssigneeChip, CHIP, DueChip, EMPTY_CHIP, Field, RepeatChip } from "./DialogFields";
 import { CloseOnOpenItemRef } from "./item-refs";
@@ -308,9 +313,11 @@ function ThreadLink({ url, children }: { url: string; children: React.ReactNode 
 
 /**
  * A sub-item's right-click menu, the way its card's is on the board (it has
- * no ⋯): open it, copy its ID or link, and for those who can change the
- * list, assign it, take it out of its parent, or delete it, asking first.
- * Mounted only while open, so a Delete armed last time starts unarmed.
+ * no ⋯): open it, copy its ID or link, follow it, and for those who can
+ * change the list, assign it, date it, cancel it, take it out of its parent,
+ * or delete it, asking first. Mounted only while open, so a Delete armed
+ * last time starts unarmed; what outlives it (the date's save, the cancel
+ * dialog) is the checklist's.
  */
 function StepMenu({
   child,
@@ -322,6 +329,8 @@ function StepMenu({
   readOnly,
   onOpen,
   onAssign,
+  onDue,
+  onCancel,
 }: {
   child: Item;
   itemRef: string;
@@ -332,8 +341,13 @@ function StepMenu({
   readOnly: boolean;
   onOpen: () => void;
   onAssign: (assigneeIds: string[]) => void;
+  onDue: (due: Due | null) => void;
+  onCancel: () => void;
 }) {
   const changes = useItemChanges();
+  const follows = useFollowing(child.id);
+  const following = follows?.following ?? false;
+  const today = useToday();
   const { copied, copy } = useCopyItemRef(itemRef, { active: false });
   const { copied: linkCopied, copy: copyLink } = useCopyLink(itemPath(child.id));
   const tap = useTapToConfirm();
@@ -353,6 +367,12 @@ function StepMenu({
         {linkCopied ? <Check /> : <Link2 />}
         {linkCopied ? "Copied" : "Copy link"}
       </ContextMenuItem>
+      {follows && (
+        <ContextMenuItem onClick={() => follows.setFollowing(child, !following)}>
+          {following ? <BellOff /> : <Bell />}
+          {following ? "Unfollow" : "Follow"}
+        </ContextMenuItem>
+      )}
       {!readOnly && (
         <>
           <ContextMenuSeparator />
@@ -379,6 +399,36 @@ function StepMenu({
               />
             </ContextMenuSubContent>
           </ContextMenuSub>
+          {/* Its card's quick dates; any other day is in its own view. */}
+          {today && (
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>
+                <CalendarDays />
+                Due date
+              </ContextMenuSubTrigger>
+              <ContextMenuSubContent className="w-52">
+                {/* No Someday: a sub-item goes with its parent. */}
+                <QuickDueItems menu="context" item={child} today={today} onPick={onDue} onSomeday={() => {}} />
+                <ContextMenuItem onClick={onOpen}>Pick a date…</ContextMenuItem>
+                {child.dueDate && (
+                  <>
+                    <ContextMenuSeparator />
+                    <ContextMenuItem onClick={() => onDue(null)}>
+                      <CalendarX />
+                      Clear due date
+                    </ContextMenuItem>
+                  </>
+                )}
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+          )}
+          {child.completedAt === null && (
+            <ContextMenuItem onClick={onCancel}>
+              <CircleX />
+              Cancel item…
+            </ContextMenuItem>
+          )}
+          <ContextMenuSeparator />
           <ContextMenuItem onClick={() => changes.setParent(child, null)}>
             <IndentDecrease />
             <span className="truncate">Move out of “{parentTitle}”</span>
@@ -481,6 +531,18 @@ function Checklist({
     listLabels.map((l) => l.name),
   );
   const saves = useItemSaves();
+  // Held: a line dims while its new date saves, as its card's row does.
+  const [dating, markDating] = useOptimistic<string[], string>([], (cur, id) => [...cur, id]);
+  function setDue(child: Item, due: Due | null) {
+    startTransition(async () => {
+      markDating(child.id);
+      await runAction(
+        saves.updateItem(child.id, due ?? { dueDate: null }),
+        `change the due date of “${child.title}”`,
+      );
+    });
+  }
+  const [cancelling, setCancelling] = useState<Item | null>(null);
   function add() {
     const typed = draft.trim();
     if (!typed) return;
@@ -515,6 +577,7 @@ function Checklist({
       <ChecklistLine
         drag={drag}
         lifted={lifted}
+        busy={dating.includes(child.id)}
         itemRef={lifted ? undefined : formatItemRef(prefix, child.number)}
         title={child.title}
         done={done}
@@ -532,6 +595,8 @@ function Checklist({
               readOnly={readOnly}
               onOpen={() => onOpenItem(child)}
               onAssign={(ids) => onAssign(child.id, ids)}
+              onDue={(due) => setDue(child, due)}
+              onCancel={() => setCancelling(child)}
             />
           )
         }
@@ -641,6 +706,9 @@ function Checklist({
         // Not the task's title (see TitleField's label).
         label="Add a sub-item"
       />
+      )}
+      {cancelling && (
+        <CancelItemDialog item={cancelling} open onOpenChange={(o) => !o && setCancelling(null)} />
       )}
     </div>
   );
@@ -1060,7 +1128,8 @@ export function ItemDetailView({
           inputClassName="w-full text-sm"
           renderValue={(description) => <Markdown>{description}</Markdown>}
         />
-        <div className="flex flex-wrap items-center gap-1.5">
+        {/* Right-clicking a chip opens its picker, as clicking it does. */}
+        <div className="flex flex-wrap items-center gap-1.5" onContextMenu={openPickerOnContextMenu}>
           <DueChip
             key={`due:${item.id}`}
             open={dueOpen}

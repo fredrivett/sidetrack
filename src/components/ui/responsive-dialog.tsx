@@ -137,8 +137,10 @@ function ResponsiveDialogContent({
       showCloseButton={false}
       initialFocus={focus}
       onKeyDown={leaveDragKeys}
+      // Clipped to its rounded corners, which a pinned header's background
+      // would otherwise square off.
       className={cn(
-        "flex max-h-[85vh] flex-col gap-0 p-0 sm:max-w-lg",
+        "flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg",
         className
       )}
     >
