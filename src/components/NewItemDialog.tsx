@@ -25,7 +25,7 @@ import { cutTitle, placeParts, ruleParts, type TitlePart } from "@/lib/titlePart
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChecklistLine } from "@/components/ChecklistLine";
-import { ContextMenuItem } from "@/components/ui/context-menu";
+import { ContextMenuItem, openPickerOnContextMenu } from "@/components/ui/context-menu";
 import { MentionTextarea } from "@/components/MentionTextarea";
 import { clearDrafts, readDraft, useDraft } from "@/components/use-draft";
 import { useStoredState } from "@/components/use-stored-state";
@@ -815,7 +815,8 @@ export function NewItemDialog({
               rows={1}
               className="field-sizing-content max-h-48 w-full resize-none bg-transparent text-sm text-neutral-600 outline-none placeholder:text-muted-foreground disabled:opacity-50 dark:text-neutral-300"
             />
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {/* Right-clicking a chip opens its picker, as clicking it does. */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-1" onContextMenu={openPickerOnContextMenu}>
               {/* First, and marked until chosen: nothing can be added without it. */}
               <CreatableCombobox
                 options={projects.map((p) => ({ value: p.id, label: p.name }))}

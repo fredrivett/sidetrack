@@ -57,6 +57,48 @@ function onSelectedText(x: number, y: number) {
   return false
 }
 
+/**
+ * For a row of chips that each open a picker, such as an item's due date,
+ * repeat and assignees: a right-click on one opens its picker, as a click
+ * does, rather than the browser's menu. Each chip is a child of the element
+ * this is on. Off without hover, as every right-click menu is, and it leaves
+ * alone what has a menu of its own or wants the browser's (fields, links).
+ */
+function openPickerOnContextMenu(event: React.MouseEvent<HTMLElement>) {
+  if (event.defaultPrevented || !hover().matches) return
+  const target = event.target as HTMLElement
+  // A right-click in a picker already open (portaled) bubbles here too.
+  if (!event.currentTarget.contains(target) || wantsBrowserMenu(target, false)) return
+  // Its picker, or for a chip with other parts too, such as a label's name
+  // and ×, the chip's picker (a label's emoji).
+  const chip = Array.from(event.currentTarget.children).find((c) => c.contains(target))
+  const trigger =
+    target.closest<HTMLElement>("[aria-haspopup]") ??
+    chip?.querySelector<HTMLElement>("[aria-haspopup]")
+  if (!trigger || !event.currentTarget.contains(trigger)) return
+  event.preventDefault()
+  // As a left click would: menus open as it presses, popovers as it clicks,
+  // and a menu ignores a click after any press but its own.
+  const click = () => {
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+      const init = { bubbles: true, cancelable: true, button: 0, clientX: event.clientX, clientY: event.clientY }
+      trigger.dispatchEvent(
+        type.startsWith("pointer")
+          ? new PointerEvent(type, { ...init, pointerType: "mouse", isPrimary: true })
+          : new MouseEvent(type, init)
+      )
+    }
+  }
+  // Where the menu comes as the button goes down (macOS, Linux), wait for it
+  // to come up: a menu opened first would take that release as a click
+  // outside it and close. Only that release: any other just drops the wait.
+  if (event.buttons & 2) {
+    window.addEventListener("mouseup", (e) => e.button === 2 && click(), { once: true })
+  } else {
+    click()
+  }
+}
+
 function ContextMenuPortal({ ...props }: ContextMenuPrimitive.Portal.Props) {
   return (
     <ContextMenuPrimitive.Portal data-slot="context-menu-portal" {...props} />
@@ -357,4 +399,5 @@ export {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
   ContextMenuRadioGroup,
+  openPickerOnContextMenu,
 }

@@ -804,11 +804,12 @@ function leaveArrowsToBoard(
 }
 
 /**
- * The quick dates in the row's D menu and right-click Due date, with each
+ * The quick dates in the row's D menu and right-click Due date (and a
+ * checklist line's, in the item dialog), with each
  * span's days. Its own component so a row only works them out when one of
  * those menus opens, not on every render of every row.
  */
-function QuickDueItems({
+export function QuickDueItems({
   menu,
   item,
   today,

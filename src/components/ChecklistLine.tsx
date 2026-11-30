@@ -21,6 +21,7 @@ export function ChecklistLine({
   autoFocus,
   drag,
   lifted = false,
+  busy = false,
   itemRef,
   menu,
 }: {
@@ -37,6 +38,8 @@ export function ChecklistLine({
   drag?: RowDrag;
   /** The copy following the pointer while it's dragged. */
   lifted?: boolean;
+  /** Holding a save: dimmed, with its menu off, until it lands. */
+  busy?: boolean;
   itemRef?: string;
   /** Its right-click menu's items, mounted only while it's open; off while
    * `disabled`. */
@@ -49,9 +52,12 @@ export function ChecklistLine({
       ref={drag?.setActivatorNodeRef}
       aria-label={drag ? `Reorder ${title}` : undefined}
       data-item-ref={itemRef}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || undefined}
       className={cn(
         "flex items-center gap-2 rounded-md px-1 py-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-400",
         drag && "touch-manipulation",
+        busy && "opacity-60",
         // While dragged, the line stays behind as the slot it would drop into.
         drag?.isDragging
           ? "bg-neutral-100 *:invisible dark:bg-neutral-800/50"
@@ -78,7 +84,7 @@ export function ChecklistLine({
   );
   if (!menu) return line;
   return (
-    <ContextMenu disabled={disabled}>
+    <ContextMenu disabled={disabled || busy}>
       <ContextMenuTrigger render={line} />
       <ContextMenuContent className="w-52">{menu}</ContextMenuContent>
     </ContextMenu>
