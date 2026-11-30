@@ -7,6 +7,7 @@ import { requireAdmin } from "@/auth/session";
 import { aiSpend } from "@/core/aiUsage";
 import { getDb } from "@/core/db";
 import { isLooking } from "@/core/presence";
+import { type SentEmail, listSentEmails, sentEmailCounts } from "@/core/sentEmails";
 import { cohorts, dailyUsage } from "@/core/usage";
 import { getTimeZone } from "@/core/users";
 import { getEnv } from "@/lib/env";
@@ -63,6 +64,20 @@ function percent(part: number, whole: number): string {
   const p = Math.round((100 * part) / whole);
   return p === 0 && part > 0 ? "<1%" : `${p}%`;
 }
+
+/** Emails shown at once, newest first; one person's shows all of theirs. */
+const EMAILS_SHOWN = 100;
+
+/** Each email, as the admin page names it (lib/email.ts EmailKind). */
+const EMAIL_KINDS: Record<SentEmail["kind"], string> = {
+  welcome: "Welcome",
+  "come-back": "Come back",
+  mention: "Mention",
+  invite: "Invite",
+  "join-invite": "Invite to join",
+  "password-reset": "Password reset",
+  "signup-notice": "Signup notice",
+};
 
 /** Days of AI spend shown: the stat, each person's and the features'. */
 const AI_DAYS = 30;
@@ -170,9 +185,13 @@ function Swatch({ style }: { style: React.CSSProperties }) {
   return <span className="inline-block" style={{ width: SQUARE, height: SQUARE, ...style }} />;
 }
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ emails?: string | string[] }> }) {
   const adminId = await requireAdmin();
   const { db } = getDb();
+  // ?emails=<address> shows everything sent to one person.
+  const emailsTo = [(await searchParams).emails].flat()[0] || undefined;
+  const sent = listSentEmails(db, { to: emailsTo, limit: emailsTo ? 1000 : EMAILS_SHOWN });
+  const emailCounts = sentEmailCounts(db);
   const timeZone = getTimeZone(db, adminId) ?? "UTC";
   const usage = dailyUsage(db, { days: DAYS, timeZone });
   // PostHog knows people by their user id (PostHogIdentify), so this opens
@@ -198,6 +217,9 @@ export default async function AdminPage() {
   const newPeople = users.filter((u) => now - u.createdAt < 30 * DAY_MS).length;
   const total = users.reduce((sum, u) => sum + u.total, 0);
   const agentTotal = users.reduce((sum, u) => sum + u.agentTotal, 0);
+  // Each address's person, for their avatar in Emails; an address with no
+  // account (an invitee, the signup notice's) gets an initial.
+  const byEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
   const grid = { gridTemplateColumns: `repeat(${DAYS}, ${CELL}px)` };
   // Grey (all in the app) to violet (all through agents), like agents' avatars.
   const fill = (agentShare: number) => `color-mix(in oklab, var(--agent) ${Math.round(100 * agentShare)}%, var(--foreground))`;
@@ -402,6 +424,18 @@ export default async function AdminPage() {
                                   </a>
                                 </>
                               )}
+                              {emailCounts.get(user.email) ? (
+                                <>
+                                  {" · "}
+                                  <Link
+                                    href={`/admin?emails=${encodeURIComponent(user.email)}#emails`}
+                                    aria-label={`Emails sent to ${user.name}`}
+                                    className="underline-offset-2 hover:text-foreground hover:underline"
+                                  >
+                                    {emailCounts.get(user.email)} email{emailCounts.get(user.email) === 1 ? "" : "s"}
+                                  </Link>
+                                </>
+                              ) : null}
                             </div>
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                               <span className="whitespace-nowrap">
@@ -591,6 +625,79 @@ export default async function AdminPage() {
               </tbody>
             </table>
           </div>
+        </section>
+        <section id="emails" className="scroll-mt-6 overflow-hidden border border-border bg-background">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-border px-4 py-3">
+            <h2 className="text-sm font-semibold">{emailsTo ? `Emails to ${emailsTo}` : "Emails"}</h2>
+            <p className="text-xs text-muted-foreground">
+              {emailsTo ? (
+                <Link href="/admin#emails" className="underline-offset-2 hover:text-foreground hover:underline">
+                  Show everyone&apos;s
+                </Link>
+              ) : (
+                `What Sidetrack sent, newest first${sent.length === EMAILS_SHOWN ? `: the last ${EMAILS_SHOWN}` : ""}. Secret links are taken out.`
+              )}
+            </p>
+          </div>
+          {sent.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-muted-foreground">{emailsTo ? `No emails to ${emailsTo}.` : "No emails sent yet."}</p>
+          ) : (
+            <ul className="divide-y divide-border text-sm">
+              {sent.map((email) => (
+                <li key={email.id}>
+                  <details className="group">
+                    <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2 hover:bg-muted [&::-webkit-details-marker]:hidden">
+                      <span className="w-28 shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {new Date(email.createdAt).toLocaleString("en-GB", {
+                          timeZone,
+                          day: "numeric",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                      <span className="w-28 shrink-0 text-xs text-muted-foreground">{EMAIL_KINDS[email.kind]}</span>
+                      <span className="flex w-56 shrink-0 items-center gap-2 self-center">
+                        {(() => {
+                          const person = byEmail.get(email.to);
+                          return (
+                            <UserAvatar
+                              user={{
+                                userId: person?.id ?? email.to,
+                                displayUsername: person?.username ?? null,
+                                name: person?.name ?? null,
+                                email: email.to,
+                                image: person?.image ?? null,
+                              }}
+                              size={20}
+                            />
+                          );
+                        })()}
+                        <span className="min-w-0 truncate">{email.to}</span>
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{email.subject}</span>
+                      {email.status !== "sent" && (
+                        <span
+                          className={
+                            email.status === "failed"
+                              ? "text-xs font-medium text-red-600 dark:text-red-400"
+                              : "text-xs text-muted-foreground"
+                          }
+                          title={email.status === "logged" ? "No email transport set up, so it went to the server log" : undefined}
+                        >
+                          {email.status === "failed" ? "Failed" : "Logged only"}
+                        </span>
+                      )}
+                    </summary>
+                    <div className="space-y-2 border-t border-border bg-muted/40 px-4 py-3">
+                      {email.error && <p className="text-xs text-red-600 dark:text-red-400">{email.error}</p>}
+                      <pre className="font-sans text-sm whitespace-pre-wrap">{email.text}</pre>
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </main>
     </div>
