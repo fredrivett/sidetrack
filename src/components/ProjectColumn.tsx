@@ -4,7 +4,7 @@ import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, MessageSquare
 import { memo, type ReactNode, useState } from "react";
 import { updateProjectAction } from "@/app/actions";
 import type { AssigneeView } from "@/core/members";
-import type { Item, ItemPrLink } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { whoseWords } from "@/lib/roles";
 import { sameContent } from "@/lib/same-content";
 import type { SpaceView } from "@/core/spaces";
@@ -42,7 +42,6 @@ export const ProjectColumn = memo(function ProjectColumn({
   items,
   parentTitles,
   assignees,
-  prLinksByItem,
   prevId,
   nextId,
   firstId,
@@ -59,11 +58,10 @@ export const ProjectColumn = memo(function ProjectColumn({
 }: {
   project: ProjectView;
   viewerId: string;
-  items: Item[];
+  items: BoardItem[];
   /** Titles of items, not the viewer's to see, holding sub-items they do (hiddenParentTitles). */
   parentTitles: Record<string, string>;
   assignees: AssigneeView[];
-  prLinksByItem: Record<string, ItemPrLink[]>;
   prevId: string | null;
   nextId: string | null;
   firstId: string;
@@ -344,7 +342,6 @@ export const ProjectColumn = memo(function ProjectColumn({
                 prefix={project.refPrefix}
                 assignees={assignees}
                 viewerId={viewerId}
-                prLinksByItem={prLinksByItem}
                 onOpenDetail={detail.openDetail}
               />
             ))}
@@ -361,7 +358,6 @@ export const ProjectColumn = memo(function ProjectColumn({
             prefix={project.refPrefix}
             assignees={assignees}
             viewerId={viewerId}
-            prLinksByItem={prLinksByItem}
             onOpenDetail={detail.openDetail}
             onAddItem={project.access === "edit" ? () => onAddItem(project.id) : undefined}
           />
@@ -376,7 +372,6 @@ export const ProjectColumn = memo(function ProjectColumn({
             prefix={project.refPrefix}
             assignees={assignees}
             viewerId={viewerId}
-            prLinksByItem={prLinksByItem}
             onOpenDetail={detail.openDetail}
           />
         )}
@@ -398,7 +393,6 @@ export const ProjectColumn = memo(function ProjectColumn({
           prefix={project.refPrefix}
           assignees={assignees}
           viewerId={viewerId}
-          prLinks={prLinksByItem[detail.item.id] ?? []}
           open={detail.open}
           onOpenChange={detail.onOpenChange}
         />

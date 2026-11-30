@@ -15,7 +15,7 @@ import { addItemAction, createProjectAction } from "@/app/actions";
 import type { AiReadResult } from "@/app/api/ai/reads";
 import type { LabelEmoji } from "@/core/labels";
 import type { AssigneeView } from "@/core/members";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { toggleAssignee } from "@/lib/assignees";
 import { cn } from "@/lib/utils";
 import { formatItemRef } from "@/lib/itemRef";
@@ -197,9 +197,9 @@ export function NewItemDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Opens an added item, from its toast. */
-  onOpenItem: (item: Item) => void;
+  onOpenItem: (item: BoardItem) => void;
   /** An item on the board, by id: the one Jev says it repeats, to show. */
-  findItem: (id: string) => Item | undefined;
+  findItem: (id: string) => BoardItem | undefined;
   /** An item's details, as a view of this dialog. */
   renderItem: RenderItem;
   projects: ProjectView[];
@@ -212,7 +212,7 @@ export function NewItemDialog({
    * Whether an added item, with this many new sub-items, shows on the board
    * under the viewer's filters, for its toast.
    */
-  shownOnBoard: (item: Item, subItems: number) => boolean;
+  shownOnBoard: (item: BoardItem, subItems: number) => boolean;
 }) {
   // What's picked is part of the draft too, kept until it's added or the
   // dialog's cancelled. A field left unset uses the dialog's own default.

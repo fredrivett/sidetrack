@@ -141,9 +141,9 @@ export function recordAudit(db: Db, input: EventInput): void {
 
 /**
  * Whether the item's own row shows all of what the event changed, for anyone
- * it didn't notify (see Change.rows). Not so for a new item, which its
- * creator follows, or labels, which can make new ones, or assignees, who
- * follow what they're on, or a move, which renumbers it.
+ * it didn't notify (see Change.rows). Not so for a new item or a change of
+ * assignees, which can put it on someone's day (Check-ins, worked out on the
+ * server), or labels, which can make new ones, or a move, which renumbers it.
  */
 function rowsShowAll(event: ChangeEvent): boolean {
   switch (event.type) {

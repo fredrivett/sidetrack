@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { GreetingTrace } from "@/core/agendaGreeting";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import type { GreetingLength } from "@/lib/greetingPrefs";
 import {
   ResponsiveDialog,
@@ -51,13 +51,13 @@ const dayName = (day: string) =>
 
 /** How an item opened from the list shows: the page's item details, as a view. */
 export type RenderItem = (
-  item: Item,
+  item: BoardItem,
   view: {
     back: React.ReactNode;
     open: boolean;
     /** The sub-item just gone back from, to focus. */
     cameFrom: string | null;
-    onOpenItem: (item: Item) => void;
+    onOpenItem: (item: BoardItem) => void;
     onClose: () => void;
   },
 ) => React.ReactNode;
@@ -86,9 +86,9 @@ export function GreetingDialog({
   list: "explain" | "others";
   trace: GreetingTrace | undefined;
   others: Array<{ id: string; title: string }>;
-  itemsById: Map<string, Item>;
+  itemsById: Map<string, BoardItem>;
   /** An item's ref, for ⌘. on a hovered row. */
-  refOf: (item: Item) => string;
+  refOf: (item: BoardItem) => string;
   renderItem: RenderItem;
 }) {
   // The item shown, or none for the list.
@@ -242,8 +242,8 @@ function Explanation({
   onOpen,
 }: {
   trace: GreetingTrace;
-  itemsById: Map<string, Item>;
-  refOf: (item: Item) => string;
+  itemsById: Map<string, BoardItem>;
+  refOf: (item: BoardItem) => string;
   cameFrom: string | null;
   onOpen: (id: string) => void;
 }) {

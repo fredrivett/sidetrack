@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import type { SpaceView } from "@/core/spaces";
 import { NO_FILTERS } from "@/lib/filters";
 import * as itemRef from "@/lib/itemRef";
@@ -100,8 +100,7 @@ const list = (
 const board = (
   projects: ProjectView[],
   spaces: SpaceView[],
-  itemsByProject: Record<string, Item[]> = { a: [], b: [] },
-  followedItemIds: string[] = [],
+  itemsByProject: Record<string, BoardItem[]> = { a: [], b: [] },
   parentTitles: Record<string, string> = {},
   filters = NO_FILTERS,
 ) => (
@@ -121,7 +120,6 @@ const board = (
     completedSince={0}
     labelsByProject={{}}
     assigneesByProject={{}}
-    prLinksByItem={{}}
     pendingInvites={[]}
     spaces={spaces}
     trayOrder={["personal", ...spaces.map((s) => s.id)]}
@@ -131,7 +129,6 @@ const board = (
     initialListId={null}
     initialItemId={null}
     notifications={[]}
-    followedItemIds={followedItemIds}
     // New each render, as the page sends it.
     checkIns={[]}
     notificationLevels={{}}
@@ -241,7 +238,7 @@ describe("Kanban, the view switch", () => {
 });
 
 describe("Kanban, re-rendering rows", () => {
-  const item = (n: number, more: Partial<Item> = {}): Item => ({
+  const item = (n: number, more: Partial<BoardItem> = {}): BoardItem => ({
     id: `i${n}`,
     projectId: "b",
     title: `Task ${n}`,
@@ -267,14 +264,18 @@ describe("Kanban, re-rendering rows", () => {
     number: n,
     completedAt: null,
     createdAt: 0,
+    prLinks: [],
+    commentCount: 0,
+    agentSessions: [],
+    followed: false,
     ...more,
   });
   const work = [list("b", "Work", "active", null)];
   const rowRenders = vi.mocked(shortcuts.useRowSelection);
 
   it("leaves the rows alone when the board changes around them", () => {
-    const items = [1, 2, 3].map((n) => item(n));
-    const { rerender } = render(board(work, [], { b: items }, ["i1"]));
+    const items = [1, 2, 3].map((n) => item(n, { followed: n === 1 }));
+    const { rerender } = render(board(work, [], { b: items }));
     expect(screen.getAllByText(/^Task \d$/)).toHaveLength(3);
 
     // Opening the Filter menu re-renders the board, not its rows, nor the
@@ -299,16 +300,16 @@ describe("Kanban, re-rendering rows", () => {
     // A refresh sends everything again as new objects: only the item that
     // changed re-renders.
     rowRenders.mockClear();
-    const refreshed = items.map((i) => ({ ...i, labels: [...i.labels] }));
+    const refreshed = items.map((i) => ({ ...i, labels: [...i.labels], prLinks: [...i.prLinks], agentSessions: [...i.agentSessions] }));
     refreshed[2] = { ...refreshed[2], title: "Task 9" };
-    rerender(board(work, [], { b: refreshed }, ["i1"]));
+    rerender(board(work, [], { b: refreshed }));
     expect(screen.getByText("Task 9")).toBeTruthy();
     expect(rowRenders).toHaveBeenCalledTimes(1);
   });
 
   it("shows someone else's item by its title alone, over the sub-items the viewer sees", () => {
     const items = [item(1, { parentId: "hidden" }), item(2, { parentId: "hidden" })];
-    render(board(work, [], { b: items }, [], { hidden: "Fred's chores" }));
+    render(board(work, [], { b: items }, { hidden: "Fred's chores" }));
     const parent = screen.getByText("Fred's chores");
     expect(screen.getByText("Task 1")).toBeTruthy();
     expect(screen.getByText("Task 2")).toBeTruthy();
@@ -324,13 +325,13 @@ describe("Kanban, re-rendering rows", () => {
       item(2, { parentId: "hidden", assigneeIds: ["u1"] }),
     ];
     const titles = { hidden: "Fred's chores" };
-    render(board(work, [], { b: items }, [], titles, { ...NO_FILTERS, unlabelled: true }));
+    render(board(work, [], { b: items }, titles, { ...NO_FILTERS, unlabelled: true }));
     expect(screen.getByText("Task 2")).toBeTruthy();
     expect(screen.queryByText("Task 1")).toBeNull();
     // Nothing of the viewer's is unassigned: the stand-in doesn't show alone.
     // (The board reads its filters once, so a fresh one.)
     cleanup();
-    render(board(work, [], { b: items }, [], titles, { ...NO_FILTERS, unassigned: true }));
+    render(board(work, [], { b: items }, titles, { ...NO_FILTERS, unassigned: true }));
     expect(screen.queryByText("Fred's chores")).toBeNull();
   });
 
@@ -418,14 +419,14 @@ describe("Kanban, re-rendering rows", () => {
     it("re-renders only the list an item is added to, though the refresh sends everything again", () => {
       // As the page sends them: each list with its item count.
       const sent = (seqA: number) => lists.map((l) => ({ ...l, itemSeq: l.id === "a" ? seqA : 2 }));
-      const work2 = [item(2), item(3)];
-      const { rerender } = render(board(sent(1), [], { a: [home], b: work2 }, ["i2"]));
+      const work2 = [item(2, { followed: true }), item(3)];
+      const { rerender } = render(board(sent(1), [], { a: [home], b: work2 }));
       vi.mocked(useCollapsedItems).mockClear();
       rowRenders.mockClear();
       // Every list and item a new object, Home's count moved on, and the
       // new item followed by whoever added it.
-      const added = item(4, { projectId: "a", title: "Feed cat", position: "a2" });
-      rerender(board(sent(2), [], { a: [{ ...home }, added], b: work2.map((i) => ({ ...i })) }, ["i2", "i4"]));
+      const added = item(4, { projectId: "a", title: "Feed cat", position: "a2", followed: true });
+      rerender(board(sent(2), [], { a: [{ ...home }, added], b: work2.map((i) => ({ ...i })) }));
       expect(screen.getByText("Feed cat")).toBeTruthy();
       expect(columnRenders("b")).toBe(0);
       // The new row, and no other.

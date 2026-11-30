@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ComponentProps, type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { formatItemRef } from "@/lib/itemRef";
 import {
   Command,
@@ -65,7 +65,7 @@ export function CommandPalette({
   onOpenChange: (open: boolean) => void;
   /** The lists on the board, in board order; archived lists stay out. */
   lists: ProjectView[];
-  itemsByProject: Record<string, Item[]>;
+  itemsByProject: Record<string, BoardItem[]>;
   /** Left out while there's no list to add an item to. */
   onNewItem?: () => void;
   onNewList: () => void;
@@ -73,7 +73,7 @@ export function CommandPalette({
   onShowActivity: () => void;
   onShowShortcuts: () => void;
   onOpenList: (projectId: string) => void;
-  onOpenItem: (item: Item) => void;
+  onOpenItem: (item: BoardItem) => void;
   /**
    * The search as typed, after a pause, so the board can fetch finished items
    * it hasn't loaded that match it (into `itemsByProject`).
@@ -278,8 +278,8 @@ function ItemResults({
 }: {
   search: string;
   lists: ProjectView[];
-  itemsByProject: Record<string, Item[]>;
-  onOpenItem: (item: Item) => void;
+  itemsByProject: Record<string, BoardItem[]>;
+  onOpenItem: (item: BoardItem) => void;
 }) {
   const items = lists.flatMap((list) =>
     (itemsByProject[list.id] ?? []).map((item) => {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { withHiddenParents } from "./ItemList";
 
-const item = (id: string, more: Partial<Item> = {}): Item => ({
+const item = (id: string, more: Partial<BoardItem> = {}): BoardItem => ({
   id,
   projectId: "p1",
   title: id,
@@ -28,6 +28,10 @@ const item = (id: string, more: Partial<Item> = {}): Item => ({
   number: 1,
   completedAt: 1,
   createdAt: 0,
+  prLinks: [],
+  commentCount: 0,
+  agentSessions: [],
+  followed: false,
   ...more,
 });
 

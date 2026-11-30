@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { toast } from "sonner";
 import { moveItemAction, previewMoveItemAction } from "@/app/actions";
 import type { MovePlan } from "@/core/move";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { MoveItemDialog } from "./MoveItem";
 
 // Server actions pull in server-only modules; the sheet only needs stubs.
@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-const item = { id: "i1", projectId: "p1", title: "Fix login" } as Item;
+const item = { id: "i1", projectId: "p1", title: "Fix login" } as BoardItem;
 const plan = (over: Partial<MovePlan> = {}): MovePlan => ({
   from: { id: "p1", name: "Engineering" },
   to: { id: "p2", name: "Ops" },

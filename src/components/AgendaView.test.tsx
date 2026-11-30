@@ -12,7 +12,7 @@ import { aiRead } from "./ai-read";
 import type { Greeting } from "@/core/agendaGreeting";
 import type { AssigneeView } from "@/core/members";
 import type { FeedbackAbout } from "./FeedbackDialog";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { AgendaView } from "./AgendaView";
 import type { ProjectView } from "./Kanban";
 
@@ -70,7 +70,7 @@ const list = (id: string, name: string) =>
   ({ id, name, refPrefix: id.toUpperCase(), icon: null, homepageUrl: null }) as unknown as ProjectView;
 const home = list("p1", "Home");
 let n = 0;
-const item = (title: string, dueDate: string | null, more: Partial<Item> = {}): Item => ({
+const item = (title: string, dueDate: string | null, more: Partial<BoardItem> = {}): BoardItem => ({
   id: `i${++n}`,
   projectId: "p1",
   title,
@@ -96,26 +96,29 @@ const item = (title: string, dueDate: string | null, more: Partial<Item> = {}): 
   number: n,
   completedAt: null,
   createdAt: 0,
+  prLinks: [],
+  commentCount: 0,
+  agentSessions: [],
+  followed: false,
   ...more,
 });
 const doneOn = (day: number) => ({ completedAt: new Date(2026, 10, day, 9).getTime() });
 
 function renderAgenda(
-  items: Item[],
+  items: BoardItem[],
   projects = [home],
   overdueCollapsed = false,
   greet = false,
   onFeedback?: (about: FeedbackAbout) => void,
   assigneesByProject: Record<string, AssigneeView[]> = {},
 ) {
-  const itemsByProject: Record<string, Item[]> = {};
+  const itemsByProject: Record<string, BoardItem[]> = {};
   for (const i of items) (itemsByProject[i.projectId] ??= []).push(i);
   return render(
     <AgendaView
       projects={projects}
       itemsByProject={itemsByProject}
       assigneesByProject={assigneesByProject}
-      prLinksByItem={{}}
       viewerId="me"
       overdueCollapsed={overdueCollapsed}
       noDateCollapsed={false}
@@ -559,12 +562,11 @@ describe("AgendaView", () => {
     vi.mocked(aiRead)
       .mockResolvedValueOnce(first)
       .mockReturnValueOnce(new Promise((r) => (answer = r)));
-    const board = (items: Item[]) => (
+    const board = (items: BoardItem[]) => (
       <AgendaView
         projects={[home]}
         itemsByProject={{ p1: items }}
         assigneesByProject={{}}
-        prLinksByItem={{}}
         viewerId="me"
         overdueCollapsed={false}
         noDateCollapsed={false}
@@ -621,12 +623,11 @@ describe("AgendaView", () => {
       written: true,
       others: [],
     } satisfies Greeting);
-    const board = (items: Item[]) => (
+    const board = (items: BoardItem[]) => (
       <AgendaView
         projects={[home]}
         itemsByProject={{ p1: items }}
         assigneesByProject={{}}
-        prLinksByItem={{}}
         viewerId="me"
         overdueCollapsed={false}
         noDateCollapsed={false}
@@ -703,7 +704,6 @@ describe("AgendaView", () => {
         projects={[home]}
         itemsByProject={{}}
         assigneesByProject={{}}
-        prLinksByItem={{}}
         viewerId="me"
         overdueCollapsed={false}
         noDateCollapsed={false}
@@ -824,7 +824,6 @@ describe("AgendaView", () => {
         projects={[home]}
         itemsByProject={{}}
         assigneesByProject={{}}
-        prLinksByItem={{}}
         viewerId="me"
         overdueCollapsed={false}
         noDateCollapsed={false}

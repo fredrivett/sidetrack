@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { addItemAction } from "@/app/actions";
-import type { Item, Label } from "@/core/schema";
+import type { Label } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import type { ProjectView } from "./Kanban";
 import type { AssigneeView } from "@/core/members";
 import { aiRead } from "./ai-read";
@@ -190,7 +191,7 @@ describe("NewItemDialog", () => {
   it("holds the checklist while the item saves, so no line is lost to the add", async () => {
     let finish!: () => void;
     vi.mocked(addItemAction).mockReturnValueOnce(
-      new Promise((resolve) => (finish = () => resolve({ id: "new", projectId: "p1", title: "Pack" } as Item))),
+      new Promise((resolve) => (finish = () => resolve({ id: "new", projectId: "p1", title: "Pack" } as BoardItem))),
     );
     render(dialog());
     fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Pack" } });
@@ -400,7 +401,7 @@ describe("NewItemDialog", () => {
       assigneeId: null,
       titleParts: [],
     });
-    const bathroom = { id: "i22", title: "Clean Bathroom" } as Item;
+    const bathroom = { id: "i22", title: "Clean Bathroom" } as BoardItem;
     render(
       <NewItemDialog
         open

@@ -11,7 +11,7 @@ import {
   setSmartRuleAction,
 } from "@/app/actions";
 import type { SmartCandidate, SmartDueView } from "@/core/smartDue";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DueBadge } from "./DueBadge";
@@ -37,7 +37,7 @@ export function SmartDuePanel({
   disabled,
   onPlain,
 }: {
-  item: Item;
+  item: BoardItem;
   disabled: boolean;
   /** After it's made a plain date again, back to the Date tab. */
   onPlain: () => void;

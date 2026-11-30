@@ -65,22 +65,39 @@ export function followersOf(db: Db, itemId: string): string[] {
 
 /**
  * The items `userId` follows, among those they can open: their own follows,
- * and sub-items of those they haven't unfollowed.
+ * and sub-items of those they haven't unfollowed. With `itemIds`, among those only.
  */
-export function listFollowedItemIds(db: Db, userId: string): string[] {
+export function listFollowedItemIds(db: Db, userId: string, itemIds?: string[]): string[] {
   const own = db
     .select({ itemId: itemFollows.itemId, following: itemFollows.following })
     .from(itemFollows)
     .innerJoin(items, eq(items.id, itemFollows.itemId))
     .innerJoin(projects, eq(projects.id, items.projectId))
-    .where(and(eq(itemFollows.userId, userId), hasItemAccess(userId)))
+    .where(
+      and(
+        eq(itemFollows.userId, userId),
+        hasItemAccess(userId),
+        // Just theirs and their parents', when that's all that's asked.
+        itemIds &&
+          or(
+            inArray(itemFollows.itemId, itemIds),
+            inArray(
+              itemFollows.itemId,
+              db.select({ id: items.parentId }).from(items).where(inArray(items.id, itemIds)),
+            ),
+          ),
+      ),
+    )
     .all();
   const choice = new Map(own.map((r) => [r.itemId, r.following]));
   const followed = own.filter((r) => r.following).map((r) => r.itemId);
   const subItems = followed.length
-    ? db.select({ id: items.id }).from(items).where(inArray(items.parentId, followed)).all()
+    ? db
+        .select({ id: items.id })
+        .from(items)
+        .where(and(inArray(items.parentId, followed), itemIds && inArray(items.id, itemIds)))
+        .all()
     : [];
-  return [
-    ...new Set([...followed, ...subItems.flatMap((c) => (choice.get(c.id) === false ? [] : [c.id]))]),
-  ];
+  const all = new Set([...followed, ...subItems.flatMap((c) => (choice.get(c.id) === false ? [] : [c.id]))]);
+  return itemIds ? itemIds.filter((id) => all.has(id)) : [...all];
 }

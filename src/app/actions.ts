@@ -26,7 +26,6 @@ import {
 } from "@/core/agents";
 import {
   endAgentSession as endAgentSessionCore,
-  listOpenAgentSessions as listOpenAgentSessionsCore,
   requestWork as requestWorkCore,
   stopRequest as stopRequestCore,
 } from "@/core/agentSessions";
@@ -106,7 +105,6 @@ import {
   type ItemSort,
   listDoneBefore as listDoneBeforeCore,
   readItems as readItemsCore,
-  type Saved,
   type SubItemLine,
   reorderItem as reorderItemCore,
   setItemOrder as setItemOrderCore,
@@ -116,6 +114,7 @@ import {
   uncompleteItem as uncompleteItemCore,
   updateItem as updateItemCore,
 } from "@/core/items";
+import { type BoardSaved, toBoardItems, toBoardSaved } from "@/core/boardItems";
 import {
   type MissingLabelChoice,
   moveItem as moveItemCore,
@@ -141,7 +140,7 @@ import {
   markNotificationsRead as markNotificationsReadCore,
   setNotificationLevel as setNotificationLevelCore,
 } from "@/core/notifications";
-import { followersOf as followersOfCore, setFollowing as setFollowingCore } from "@/core/follows";
+import { setFollowing as setFollowingCore } from "@/core/follows";
 import {
   type PushSubscriptionInput,
   forgetPushSubscriptions as forgetPushSubscriptionsCore,
@@ -235,14 +234,12 @@ function refresh() {
 /**
  * The rows of `ids` for the board to put in, instead of reloading it all
  * (useSavedItems), for a save made after change number `from` (read just
- * before it, so the changes after it are the save's own). Says which of them
- * the viewer follows: assigning themselves or adding an item makes them
- * follow it, which no row shows.
+ * before it, so the changes after it are the save's own). As BoardItems, so
+ * they show what the save changed beside the item, such as an agent it
+ * stopped or a follow it started.
  */
-function savedRows(db: Db, userId: string, from: number, ids: string[]): Saved {
-  const saved = readItemsCore(db, userId, ids);
-  const followed = saved.items.flatMap((i) => (followersOfCore(db, i.id).includes(userId) ? [i.id] : []));
-  return { ...saved, from, followed };
+function savedRows(db: Db, userId: string, from: number, ids: string[]): BoardSaved {
+  return { ...toBoardSaved(db, userId, readItemsCore(db, userId, ids)), from };
 }
 
 export async function createProjectAction(input: {
@@ -758,7 +755,7 @@ export async function addItemAction(input: {
   );
   const it = addItemCore(db, userId, { ...input, labelEmoji }, SOURCE);
   refresh();
-  return it;
+  return toBoardItems(db, userId, [it])[0];
 }
 
 export async function updateItemAction(
@@ -861,13 +858,8 @@ export async function removeSmartMatchAction(id: string, anchorId: string) {
 export async function completeItemAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  // Completing ends the agents' sessions on it, which no row shows.
-  const working = groupIdsCore(db, userId, id).some(
-    (i) => listOpenAgentSessionsCore(db, userId, i).length > 0,
-  );
   const from = changeSeq();
   completeItemCore(db, userId, id, SOURCE);
-  if (working) refresh();
   return savedRows(db, userId, from, groupIdsCore(db, userId, id));
 }
 
@@ -893,13 +885,8 @@ export async function cancelItemAction(
     }
     replacedById = found.item.id;
   }
-  // Cancelling ends the agents' sessions on it too, which no row shows.
-  const working = groupIdsCore(db, userId, id).some(
-    (i) => listOpenAgentSessionsCore(db, userId, i).length > 0,
-  );
   const from = changeSeq();
   cancelItemCore(db, userId, id, { reason: opts.reason, replacedById }, SOURCE);
-  if (working) refresh();
   return savedRows(db, userId, from, groupIdsCore(db, userId, id));
 }
 
@@ -919,14 +906,15 @@ export async function listDoneBeforeAction(opts: {
   const userId = await requireUserId();
   const { db } = getDb();
   const { before, limit, query } = opts;
-  return listDoneBeforeCore(db, userId, { before, limit, query });
+  const page = listDoneBeforeCore(db, userId, { before, limit, query });
+  return { ...page, items: toBoardItems(db, userId, page.items) };
 }
 
 /** An item the viewer can open, with its sub-items, to show one not on their board. */
 export async function getItemWithSubItemsAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  return getItemWithSubItemsCore(db, userId, String(id));
+  return toBoardItems(db, userId, getItemWithSubItemsCore(db, userId, String(id)));
 }
 
 export async function reorderItemAction(id: string, ref: string) {
@@ -985,7 +973,8 @@ export async function addParentItemAction(id: string, title: string) {
   const { db } = getDb();
   const from = changeSeq();
   const parent = addParentItemCore(db, userId, id, title, SOURCE);
-  return { ...savedRows(db, userId, from, groupIdsCore(db, userId, id)), parent };
+  const saved = savedRows(db, userId, from, groupIdsCore(db, userId, id));
+  return { ...saved, parent: saved.items.find((i) => i.id === parent.id) ?? null };
 }
 
 export async function previewMoveItemAction(id: string, projectId: string) {

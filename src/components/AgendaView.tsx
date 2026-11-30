@@ -14,7 +14,7 @@ import {
 import { flushSync } from "react-dom";
 import type { Greeting } from "@/core/agendaGreeting";
 import type { AssigneeView } from "@/core/members";
-import type { Item, ItemPrLink } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { formatItemRef } from "@/lib/itemRef";
 import { nestItems } from "@/lib/itemTree";
 import { agendaSection, agendaSections, type AgendaSection, weekday } from "@/lib/time";
@@ -42,7 +42,7 @@ import { SelectedItemContext } from "./useItemShortcuts";
 /** What the Brief reads of a list. */
 type AgendaList = Pick<ProjectView, "id" | "name" | "icon" | "homepageUrl" | "refPrefix">;
 
-const openCount = (rows: Item[]) => rows.filter((i) => i.completedAt === null).length;
+const openCount = (rows: BoardItem[]) => rows.filter((i) => i.completedAt === null).length;
 
 /** How many of a list's undated items No date shows until asked for the rest. */
 const NO_DATE_SHOWN = 10;
@@ -169,7 +169,6 @@ export function AgendaView({
   projects,
   itemsByProject,
   assigneesByProject,
-  prLinksByItem,
   viewerId,
   overdueCollapsed: savedCollapsed,
   noDateCollapsed: savedNoDateCollapsed,
@@ -183,9 +182,8 @@ export function AgendaView({
 }: {
   /** Active lists in board order; archived lists stay out. */
   projects: AgendaList[];
-  itemsByProject: Record<string, Item[]>;
+  itemsByProject: Record<string, BoardItem[]>;
   assigneesByProject: Record<string, AssigneeView[]>;
-  prLinksByItem: Record<string, ItemPrLink[]>;
   viewerId: string;
   /** Whether the viewer keeps Overdue folded away, as saved on their account. */
   overdueCollapsed: boolean;
@@ -213,7 +211,7 @@ export function AgendaView({
    * The landing page's preview: this greeting instead of asking for one, and
    * `onOpenItem` instead of an item's dialog, which loads from the server.
    */
-  preview?: { greeting: Greeting; onOpenItem: (item: Item) => void };
+  preview?: { greeting: Greeting; onOpenItem: (item: BoardItem) => void };
 }) {
   const today = useToday();
   const saves = useAgendaSaves();
@@ -267,7 +265,7 @@ export function AgendaView({
   const chevron = (collapsed: boolean, size: string) => <FoldChevron collapsed={collapsed} className={size} />;
   // The row of the item a greeting chip is hovered or focused on.
   const [lit, setLit] = useState<string | null>(null);
-  const lightable = (item: Item & { children: Item[] }, row: React.ReactNode): Entry => ({
+  const lightable = (item: BoardItem & { children: BoardItem[] }, row: React.ReactNode): Entry => ({
     id: item.id,
     rows: [item.id, ...item.children.map((c) => c.id)],
     node: (
@@ -309,7 +307,7 @@ export function AgendaView({
   const alone = (projectId: string) =>
     (assigneesByProject[projectId] ?? []).every((a) => a.userId === viewerId || !a.canEdit);
   // A sub-item sorts by its parent's day when it has none of its own.
-  const dueOf = (i: Item) => i.dueDate ?? (i.parentId ? byId.get(i.parentId)?.dueDate : null) ?? "";
+  const dueOf = (i: BoardItem) => i.dueDate ?? (i.parentId ? byId.get(i.parentId)?.dueDate : null) ?? "";
   const onAgenda = all
     .filter(
       (i) =>
@@ -327,7 +325,7 @@ export function AgendaView({
 
   const detailProject = detail.item ? projectOf.get(detail.item.projectId) : undefined;
   // What the item's details show, wherever they open.
-  const detailProps = (item: Item) => ({
+  const detailProps = (item: BoardItem) => ({
     item,
     parent: (item.parentId && byId.get(item.parentId)) || null,
     checklist: all.filter((i) => i.parentId === item.id),
@@ -343,18 +341,16 @@ export function AgendaView({
     prefix: projectOf.get(item.projectId)?.refPrefix ?? "",
     assignees: assigneesByProject[item.projectId] ?? [],
     viewerId,
-    prLinks: prLinksByItem[item.id] ?? [],
   });
 
   const rowProps = (project: AgendaList | undefined) => ({
     prefix: project?.refPrefix ?? "",
     assignees: project ? (assigneesByProject[project.id] ?? []) : [],
     viewerId,
-    prLinksByItem,
     onOpenDetail: openDetail,
   });
 
-  const renderRows = (label: AgendaSection, rows: Item[]) =>
+  const renderRows = (label: AgendaSection, rows: BoardItem[]) =>
     label === "No date"
       ? projects.map((project) => {
           // A sub-item whose parent the filter hides stays, at the top
@@ -406,7 +402,6 @@ export function AgendaView({
                           prefix={row.prefix}
                           assignees={row.assignees}
                           viewerId={viewerId}
-                          prLinks={prLinksByItem[group.id] ?? []}
                           context={byId.get(group.parentId)?.title}
                           onOpenDetail={() => openDetail(group)}
                         />
@@ -466,7 +461,6 @@ export function AgendaView({
                     prefix={project?.refPrefix ?? ""}
                     assignees={assigneesByProject[item.projectId] ?? []}
                     viewerId={viewerId}
-                    prLinks={prLinksByItem[item.id] ?? []}
                     context={parent?.title}
                     list={project}
                     onOpenDetail={() => openDetail(item)}

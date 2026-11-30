@@ -15,7 +15,8 @@ import {
 import type { DayShare, DayShareInvite } from "@/core/dayShares";
 import type { InvitationView } from "@/core/invitations";
 import type { AssigneeView } from "@/core/members";
-import type { Item, ItemPrLink, OnlyWithin } from "@/core/schema";
+import type { OnlyWithin } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import type { SeenWrapUp } from "@/core/dayWrapUps";
 import { nestItems } from "@/lib/itemTree";
 import { addDays, agendaSection, agendaSections, type AgendaSection, weekday } from "@/lib/time";
@@ -107,7 +108,7 @@ const dayName = (day: string) =>
  * shows, to hold the steps that are in it, but counts only when it's in
  * the day itself.
  */
-function dayItems(items: Item[], d: { within: OnlyWithin; day: string; today: string; startsAt: number }) {
+function dayItems(items: BoardItem[], d: { within: OnlyWithin; day: string; today: string; startsAt: number }) {
   const last = d.within === "week" ? addDays(d.day, 6) : d.today;
   const byId = new Map(items.map((i) => [i.id, i]));
   const inDay = items.filter((i) => {
@@ -141,7 +142,6 @@ export function CheckInsView({
   itemsByProject,
   projectsById,
   assigneesByProject,
-  prLinksByItem,
   parentTitles,
   viewerId,
   onShareDay,
@@ -152,11 +152,10 @@ export function CheckInsView({
   /** Shared days waiting for the viewer to accept. */
   dayShareInvites?: DayShareInvite[];
   viewer: { name: string; username: string | null; image: string | null };
-  itemsByProject: Record<string, Item[]>;
+  itemsByProject: Record<string, BoardItem[]>;
   /** The viewer's lists, to show their own items with. */
   projectsById: Map<string, Pick<ProjectView, "name" | "icon" | "homepageUrl" | "refPrefix">>;
   assigneesByProject: Record<string, AssigneeView[]>;
-  prLinksByItem: Record<string, ItemPrLink[]>;
   /** Titles of items they can't see that hold sub-items they can. */
   parentTitles: Record<string, string>;
   viewerId: string;
@@ -167,7 +166,7 @@ export function CheckInsView({
    * which loads from the server, and `onNeedsAccount` instead of saving a
    * share. Reactions show on the page and save nothing.
    */
-  preview?: { onOpenItem: (item: Item) => void; onNeedsAccount: () => void };
+  preview?: { onOpenItem: (item: BoardItem) => void; onNeedsAccount: () => void };
 }) {
   const every = Object.values(itemsByProject).flat();
   const byIds = (ids: string[]) => {
@@ -226,7 +225,6 @@ export function CheckInsView({
             prefix={list?.refPrefix ?? ""}
             assignees={assigneesByProject[group.projectId] ?? []}
             viewerId={viewerId}
-            prLinksByItem={prLinksByItem}
             onOpenDetail={openDetail}
             shown={shown}
           />
@@ -345,7 +343,6 @@ export function CheckInsView({
           prefix={detailProject.refPrefix}
           assignees={assigneesByProject[detail.item.projectId] ?? []}
           viewerId={viewerId}
-          prLinks={prLinksByItem[detail.item.id] ?? []}
           open={detail.open}
           onOpenChange={detail.onOpenChange}
         />
@@ -386,7 +383,7 @@ function DayCard({
   /** The reactions on the note and wrap-up, and whether the viewer can add one. */
   react: { viewerId: string; canReact: boolean; offline: boolean } & DayReactions;
   /** The items in the day, which its progress counts (dayItems). */
-  items: Item[];
+  items: BoardItem[];
   today: string;
   /** Each item group, by the section it's in: null once it's closed, done or cancelled. */
   groups: { section: AgendaSection | null; due: string; cancelled: boolean; node: ReactNode }[];

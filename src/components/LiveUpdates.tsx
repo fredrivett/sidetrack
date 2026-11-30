@@ -78,7 +78,7 @@ export function LiveUpdates({
             for (const id of event.items) if (rows.asOf(id) < event.seq) ids.add(id);
           } else if (!rows?.own(event.first, event.seq) || event.items.some((id) => rows.asOf(id) < event.seq)) {
             // More than rows changed, which only this tab's own saves have
-            // already shown (with their rows, and what they made it follow).
+            // already shown (with their rows).
             wanted = Math.max(wanted, event.seq);
           }
         }

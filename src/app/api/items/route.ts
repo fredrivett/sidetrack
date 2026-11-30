@@ -1,5 +1,6 @@
 import { getCurrentSession } from "@/auth/session";
 import { getDb } from "@/core/db";
+import { toBoardSaved } from "@/core/boardItems";
 import { readGroups } from "@/core/items";
 
 /** More than a live update names: a drag's or a fold's batch is a list's worth at most. */
@@ -17,7 +18,8 @@ export async function GET(request: Request) {
   if (!session) return new Response(null, { status: 401 });
   const ids = (new URL(request.url).searchParams.get("ids") ?? "").split(",").filter(Boolean);
   if (ids.length === 0 || ids.length > MAX_IDS) return new Response(null, { status: 400 });
-  return Response.json(readGroups(getDb().db, session.user.id, ids), {
+  const { db } = getDb();
+  return Response.json(toBoardSaved(db, session.user.id, readGroups(db, session.user.id, ids)), {
     headers: { "Cache-Control": "no-store" },
   });
 }

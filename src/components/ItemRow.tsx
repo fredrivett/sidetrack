@@ -34,7 +34,7 @@ import {
   useTransition,
 } from "react";
 import type { AssigneeView } from "@/core/members";
-import type { Item, ItemPrLink } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { modifierSymbol } from "@/lib/keyboard";
 import { type Due, quickDues, sameDue, spanDates } from "@/lib/time";
 import {
@@ -65,7 +65,6 @@ import { itemPath } from "@/lib/links";
 import { sameContent } from "@/lib/same-content";
 import { repeatOf } from "@/lib/repeat";
 import { AssigneeOptions } from "./AssigneeOptions";
-import { useCommentCount } from "./comment-counts";
 import { LabelBadge, useListLabels } from "./Labels";
 import { MoveToListContextMenu } from "./MoveItem";
 import { useRowMenu } from "./RowMenu";
@@ -88,7 +87,7 @@ import { useCopyItemRef } from "./useCopyItemRef";
 import { useCopyLink } from "./useCopyLink";
 import { useFollowing } from "./follows";
 import { agentLabel, AvatarStack, assigneeNames } from "./UserAvatar";
-import { useAgentAssignment, useItemAgentSessions } from "./agent-sessions";
+import { useAgentAssignment, useItemAgents } from "./agent-sessions";
 import { useItemSaves } from "./item-saves";
 import { useListAccess } from "./list-access";
 import { runAction } from "./run-action";
@@ -111,11 +110,10 @@ export type RowChecklist = {
 };
 
 type ItemRowProps = {
-  item: Item;
+  item: BoardItem;
   prefix: string;
   assignees: AssigneeView[];
   viewerId: string;
-  prLinks: ItemPrLink[];
   /** Present when the row can be dragged. */
   drag?: RowDrag;
   checklist?: RowChecklist;
@@ -132,7 +130,7 @@ type ItemRowProps = {
    * Opens another item, such as a parent just added for this one. Where it's
    * given (a list), a top-level task without sub-items offers "New parent…".
    */
-  onOpenItem?: (item: Item) => void;
+  onOpenItem?: (item: BoardItem) => void;
 };
 
 /**
@@ -148,7 +146,7 @@ export function ItemRow(props: ItemRowProps) {
   });
   const [handlers] = useState(() => ({
     onOpenDetail: () => latest.current.onOpenDetail(),
-    onOpenItem: (item: Item) => latest.current.onOpenItem?.(item),
+    onOpenItem: (item: BoardItem) => latest.current.onOpenItem?.(item),
     onToggleChecklist: () => latest.current.checklist?.onToggle(),
   }));
   const { checklist } = props;
@@ -167,7 +165,6 @@ function ItemRowView({
   prefix,
   assignees,
   viewerId,
-  prLinks,
   drag,
   checklist,
   nestUnder,
@@ -233,7 +230,7 @@ function ItemRowView({
   const canAddParent = onOpenItem !== undefined && item.parentId === null && !checklist;
   const repeat = repeatOf(item);
   const listLabels = useListLabels(item.projectId);
-  const commentCount = useCommentCount(item.id);
+  const { commentCount, prLinks } = item;
   const ref = formatItemRef(prefix, item.number);
   // Shown in the list's member order, so joint items line up across rows.
   const { assigneesById, setAssignees } = useOptimisticAssignees([item]);
@@ -244,13 +241,13 @@ function ItemRowView({
     [assignees, viewerId],
   );
   // Agents working on it lead the stack, ahead of the people assigned.
-  const { agents } = useItemAgentSessions(item.id);
+  const agents = useItemAgents(item);
   const { agentOptions, setAgent } = useAgentAssignment(item, start);
 
   // ⌘./Ctrl+. copies the ref while the card is hovered (Linear's shortcut),
   // deferring to an open detail dialog so we don't copy the wrong ref. The
   // card shows no ref to update, so the shortcut confirms with a toast.
-  const follows = useFollowing(item.id);
+  const follows = useFollowing(item);
   const following = follows?.following ?? false;
   const { copied, copy } = useCopyItemRef(ref, {
     active: owns,
@@ -817,7 +814,7 @@ export function QuickDueItems({
   onSomeday,
 }: {
   menu: "dropdown" | "context";
-  item: Item;
+  item: BoardItem;
   today: string;
   onPick: (due: Due) => void;
   onSomeday: () => void;

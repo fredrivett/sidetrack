@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useOptimistic, useTransition } from "react";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { useItemSaves } from "./item-saves";
 import { runAction } from "./run-action";
 
@@ -17,7 +17,7 @@ import { runAction } from "./run-action";
  * people's phones) is kept rather than overwritten. Unassigned is the one
  * absolute change: it clears everyone.
  */
-export function useOptimisticAssignees(items: Item[]) {
+export function useOptimisticAssignees(items: BoardItem[]) {
   const [byId, apply] = useOptimistic(
     Object.fromEntries(items.map((i) => [i.id, i.assigneeIds])),
     (state: Record<string, string[]>, [id, ids]: [string, string[]]) => ({

@@ -9,12 +9,13 @@ import type { AuditEntryWithActor } from "@/core/audit";
 import type { FeedComment } from "@/core/comments";
 import type { Part } from "@/core/describe";
 import type { AssigneeView } from "@/core/members";
-import type { AgentSession, AuditAction, Item, Label } from "@/core/schema";
+import type { AgentSession, AuditAction, Label } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { type AgendaSaves, AgendaSavesContext } from "@/components/agenda-saves";
 import { helloNow } from "@/components/AgendaGreeting";
 import { RowMenus } from "@/components/RowMenu";
 import { AgendaView } from "@/components/AgendaView";
-import { AgentSessionsProvider } from "@/components/agent-sessions";
+import { StartableAgentsProvider } from "@/components/agent-sessions";
 import { AuditDialog } from "@/components/AuditDialog";
 import { BoardHeader, BoardRail, ColumnCard, MenuViewTitle } from "@/components/BoardLayout";
 import { type CheckIn, CheckInsView, type MyDay } from "@/components/CheckInsView";
@@ -109,14 +110,14 @@ const HOME: PreviewList[] = [
  * the server render and the browser's agree.
  */
 function demo(today: string, now: number) {
-  const items: Item[] = [];
+  const items: BoardItem[] = [];
   const add = (
     projectId: string,
     number: number,
     title: string,
-    extra: Partial<Item> = {},
+    extra: Partial<BoardItem> = {},
   ) => {
-    const it: Item = {
+    const it: BoardItem = {
       id: `${projectId}-${number}`,
       projectId,
       title,
@@ -142,6 +143,10 @@ function demo(today: string, now: number) {
       replacedById: null,
       completedAt: null,
       createdAt: now,
+      prLinks: [],
+      commentCount: 0,
+      agentSessions: [],
+      followed: false,
       ...extra,
     };
     items.push(it);
@@ -241,7 +246,7 @@ function demo(today: string, now: number) {
     agentSession("fix-11", "Claude", now - 4 * 60_000),
     agentSession("fix-12", "Claude", now - 4 * 60_000),
   ];
-  return { items, sessions };
+  return { items: items.map((i) => ({ ...i, agentSessions: sessions.filter((s) => s.itemId === i.id) })) };
 }
 
 /** A run of an Activity row; an item's carries its id, to strike it once done. */
@@ -260,7 +265,7 @@ type LogEntry = {
 };
 
 const said = (text: string): LogPart => ({ text });
-const named = (item: Pick<Item, "id" | "title">): LogPart => ({
+const named = (item: Pick<BoardItem, "id" | "title">): LogPart => ({
   text: item.title,
   em: "item",
   quote: true,
@@ -273,8 +278,8 @@ const due = (dueDate: string): LogPart => ({ text: dueDate, due: { dueDate, dueF
  * What happened on the lists before the visitor arrived, newest first, as
  * Activity would show it, and the comments on their items.
  */
-function demoLog(items: Item[], today: string, now: number) {
-  const it = (id: string) => items.find((i) => i.id === id) as Item;
+function demoLog(items: BoardItem[], today: string, now: number) {
+  const it = (id: string) => items.find((i) => i.id === id) as BoardItem;
   const ago = (minutes: number) => now - minutes * 60_000;
   const entry = (
     minutes: number,
@@ -386,17 +391,17 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
  * items. Written again as the visitor ticks, reassigns or redates, so it
  * never names something already done.
  */
-function previewGreeting(items: Item[], sessions: AgentSession[], today: string): Greeting {
+function previewGreeting(items: BoardItem[], today: string): Greeting {
   const mine = items.filter(
     (i) => i.parentId === null && i.completedAt === null && i.assigneeIds.includes(VIEWER),
   );
   const titles: Record<string, string> = {};
-  const item = (i: Item) => {
+  const item = (i: BoardItem) => {
     titles[i.id] = i.title;
     return `{{item:${i.id}}}`;
   };
   // The first two, by name: "A", or "A and B".
-  const two = (list: Item[]) => list.slice(0, 2).map(item).join(" and ");
+  const two = (list: BoardItem[]) => list.slice(0, 2).map(item).join(" and ");
   const sentences: string[] = [];
   const dueToday = mine.filter((i) => i.dueDate === today && !i.dueFrom);
   if (dueToday.length === 1) sentences.push(`${two(dueToday)} is the one for today.`);
@@ -416,7 +421,7 @@ function previewGreeting(items: Item[], sessions: AgentSession[], today: string)
     );
   }
   const agents = mine.flatMap((i) => {
-    const s = sessions.find((s) => s.itemId === i.id && s.finishedAt === null);
+    const s = i.agentSessions.find((s) => s.finishedAt === null);
     return s ? [`${s.agentName} is on ${item(i)}`] : [];
   });
   if (agents.length > 0) sentences.push(`${agents.slice(0, 2).join(", and ")}.`);
@@ -446,7 +451,7 @@ const JO_REACTIONS = { note: [], wrapUp: [samReacted("❤️")] };
  * so ticking one there or on the board shows on both. Shown only once the
  * visitor opens Check-ins, so its clock is the browser's.
  */
-function demoDays(items: Item[], today: string, now: number): { myDay: MyDay; checkIns: CheckIn[] } {
+function demoDays(items: BoardItem[], today: string, now: number): { myDay: MyDay; checkIns: CheckIn[] } {
   // Someone's items, with their whole checklists, as the server sends them.
   const itemsOf = (userId: string, lists: string[]) => {
     const theirs = new Set(
@@ -554,7 +559,6 @@ export function PreviewBoard({
     return { ...board, ...demoLog(board.items, today, now) };
   });
   const [items, setItems] = useState(initial.items);
-  const [sessions, setSessions] = useState(initial.sessions);
   const [log, setLog] = useState(initial.log);
   const [collapsedTrays, setCollapsedTrays] = useState<ReadonlySet<string>>(new Set());
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -579,12 +583,16 @@ export function PreviewBoard({
   // Finished work needs no agent, as on the server: completing an item ends
   // the sessions on it, and on the sub-items and parent it completes with it.
   // Adjusted while rendering, so a finished row never shows an agent at work.
-  const doneAt = new Map(items.map((i) => [i.id, i.completedAt]));
-  const finished = sessions.map((s) => ({
-    ...s,
-    finishedAt: s.finishedAt ?? doneAt.get(s.itemId) ?? null,
-  }));
-  if (finished.some((s, i) => s.finishedAt !== sessions[i].finishedAt)) setSessions(finished);
+  const working = (i: BoardItem) => i.completedAt !== null && i.agentSessions.some((s) => s.finishedAt === null);
+  if (items.some(working)) {
+    setItems(
+      items.map((i) =>
+        working(i)
+          ? { ...i, agentSessions: i.agentSessions.map((s) => ({ ...s, finishedAt: s.finishedAt ?? i.completedAt })) }
+          : i,
+      ),
+    );
+  }
 
   // The board's saves, applied here instead of on the server, and logged as
   // the visitor's own changes, for Activity. Made afresh each render, so the
@@ -600,7 +608,7 @@ export function PreviewBoard({
       ...had,
     ]);
   const itemOf = (id: string) => items.find((i) => i.id === id);
-  const nest = (item: Item, parentId: string | null) => {
+  const nest = (item: BoardItem, parentId: string | null) => {
     const parent = itemOf(parentId ?? item.parentId ?? "");
     if (!parent || parentId === item.parentId) return;
     record(
@@ -648,7 +656,7 @@ export function PreviewBoard({
     addParent: async (item, title) => {
       const number = Math.max(0, ...items.filter((i) => i.projectId === item.projectId).map((i) => i.number)) + 1;
       // A new task in the item's place, with its list, labels and people, as on the server.
-      const parent: Item = {
+      const parent: BoardItem = {
         ...item,
         // Unique each time: moved out, the item can be given another.
         id: `visitor-parent-${Date.now()}`,
@@ -672,6 +680,10 @@ export function PreviewBoard({
         cancelReason: null,
         replacedById: null,
         collapsed: false,
+        prLinks: [],
+        commentCount: 0,
+        agentSessions: [],
+        followed: false,
       };
       // The list's order is its array's, so the parent goes just before it.
       setItems((list) =>
@@ -697,7 +709,7 @@ export function PreviewBoard({
           ...moveItem(own, id, { parentId: parent ?? null, position }),
         ];
       });
-    const update = (i: Item, patch: Parameters<ItemSaves["updateItem"]>[1]) => {
+    const update = (i: BoardItem, patch: Parameters<ItemSaves["updateItem"]>[1]) => {
       const next = { ...i };
       if ("dueDate" in patch) {
         next.dueDate = patch.dueDate ?? null;
@@ -765,18 +777,27 @@ export function PreviewBoard({
       addSubItem: async () => {},
       startAgent: async (itemId, agentId) => {
         const name = nameOf(agentId);
-        setSessions((list) => [...list, agentSession(itemId, name, Date.now())]);
+        setItems((list) =>
+          list.map((i) =>
+            i.id === itemId ? { ...i, agentSessions: [...i.agentSessions, agentSession(itemId, name, Date.now())] } : i,
+          ),
+        );
         const item = itemOf(itemId);
         if (item) {
           record("start", item.projectId, [said("asked "), who(name), said(" to work on "), named(item)]);
         }
       },
       stopAgent: async (itemId, agentId) => {
-        setSessions((list) =>
-          list.map((s) =>
-            s.itemId === itemId && s.userId === agentId && s.finishedAt === null
-              ? { ...s, finishedAt: Date.now() }
-              : s,
+        setItems((list) =>
+          list.map((i) =>
+            i.id === itemId
+              ? {
+                  ...i,
+                  agentSessions: i.agentSessions.map((s) =>
+                    s.userId === agentId && s.finishedAt === null ? { ...s, finishedAt: Date.now() } : s,
+                  ),
+                }
+              : i,
           ),
         );
         const item = itemOf(itemId);
@@ -848,8 +869,7 @@ export function PreviewBoard({
       <ItemSavesContext value={saves}>
         <LabelsContext value={LABELS}>
         <BoardDrag groups={null}>
-        <AgentSessionsProvider
-          sessions={sessions}
+        <StartableAgentsProvider
           viewerId={VIEWER}
           startable={AGENTS}
           startableIn={ALL_LISTS}
@@ -935,7 +955,6 @@ export function PreviewBoard({
                   projects={LISTS}
                   itemsByProject={itemsByProject}
                   assigneesByProject={assigneesByProject}
-                  prLinksByItem={{}}
                   viewerId={VIEWER}
                   overdueCollapsed={folds.overdue}
                   noDateCollapsed={folds.noDate}
@@ -943,7 +962,7 @@ export function PreviewBoard({
                   greet
                   firstName="Fred"
                   preview={{
-                    greeting: previewGreeting(items, finished, today),
+                    greeting: previewGreeting(items, today),
                     onOpenItem: askToSignUp,
                   }}
                 />
@@ -955,7 +974,6 @@ export function PreviewBoard({
                 projectsById={new Map(LISTS.map((l) => [l.id, l]))}
                 itemsByProject={itemsByProject}
                 assigneesByProject={assigneesByProject}
-                prLinksByItem={{}}
                 parentTitles={{}}
                 viewerId={VIEWER}
                 onShareDay={askToSignUp}
@@ -968,7 +986,6 @@ export function PreviewBoard({
                   projects={LISTS}
                   itemsByProject={itemsByProject}
                   assigneesByProject={assigneesByProject}
-                  prLinksByItem={{}}
                   viewerId={VIEWER}
                   // Everything finished is here: there's no more to load.
                   since={0}
@@ -1017,7 +1034,7 @@ export function PreviewBoard({
             preview={{ entries: log.map(logged), comments: initial.comments }}
           />
         </RowMenus>
-        </AgentSessionsProvider>
+        </StartableAgentsProvider>
         </BoardDrag>
         </LabelsContext>
       </ItemSavesContext>
@@ -1033,7 +1050,7 @@ function PreviewColumn({
   onOpenItem,
 }: {
   list: PreviewList;
-  items: Item[];
+  items: BoardItem[];
   filters: ItemFilters;
   onOpenItem: () => void;
 }) {
@@ -1077,7 +1094,6 @@ function PreviewColumn({
           prefix={list.prefix}
           assignees={list.assignees}
           viewerId={VIEWER}
-          prLinksByItem={{}}
           onOpenDetail={onOpenItem}
         />
       </div>

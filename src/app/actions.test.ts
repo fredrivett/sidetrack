@@ -6,7 +6,7 @@ import { createProject } from "@/core/projects";
 import { createTestDb, createTestUser } from "@/core/test-helpers";
 import { revalidatePath } from "next/cache";
 import { changeSeq } from "@/core/changes";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import {
   addSubItemAction,
   completeItemAction,
@@ -92,7 +92,7 @@ describe("item saves", () => {
     );
     return { fred, projectId, parent, lines };
   }
-  const row = (saved: { items: Item[] }, id: string) => saved.items.find((i) => i.id === id);
+  const row = (saved: { items: BoardItem[] }, id: string) => saved.items.find((i) => i.id === id);
 
   it("ticking the last open line returns its parent, done, without reloading", async () => {
     const { parent, lines } = checklist();
@@ -140,7 +140,7 @@ describe("item saves", () => {
     const line = saved.items.find((i) => i.title === "Passport");
     expect(row(saved, parent.id)?.completedAt).toBeNull();
     expect(line?.completedAt).toBeNull();
-    expect(saved.followed).toContain(line?.id);
+    expect(line?.followed).toBe(true);
   });
 
   it("still reloads for a label change, which can make new labels", async () => {

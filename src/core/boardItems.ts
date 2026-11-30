@@ -1,0 +1,56 @@
+import { listAllAgentSessions } from "./agentSessions";
+import { countCommentsByItem } from "./comments";
+import type { Db } from "./db";
+import { listFollowedItemIds } from "./follows";
+import type { Saved } from "./items";
+import { listAllPrLinks } from "./prLinks";
+import type { AgentSession, Item, ItemPrLink } from "./schema";
+
+/**
+ * An item as the board shows it: with its PR links, how many comments it
+ * has, its agents (open sessions, plus the latest finished) and whether the
+ * viewer follows it. Each comes with its item wherever the board gets one,
+ * the page, a read or a save's rows, so the board never holds an item
+ * without them, nor them for items it doesn't hold.
+ */
+export type BoardItem = Item & {
+  prLinks: ItemPrLink[];
+  commentCount: number;
+  agentSessions: AgentSession[];
+  followed: boolean;
+};
+
+/** `Saved` with the board's items: what a save or a live update hands it. */
+export type BoardSaved = Omit<Saved, "items"> & { items: BoardItem[] };
+
+const READ_AT_ONCE = 5000;
+
+/**
+ * Gives each of `items` its extras, reading them for all of them at once
+ * (four reads, however many items), in the order given.
+ */
+export function toBoardItems(db: Db, userId: string, items: Item[]): BoardItem[] {
+  // SQLite binds at most 32,766 values a query, and the follows read binds
+  // each id twice: a board bigger than that reads in parts.
+  if (items.length > READ_AT_ONCE) {
+    const rest = toBoardItems(db, userId, items.slice(READ_AT_ONCE));
+    return [...toBoardItems(db, userId, items.slice(0, READ_AT_ONCE)), ...rest];
+  }
+  const ids = items.map((i) => i.id);
+  const prLinks = Map.groupBy(listAllPrLinks(db, userId, ids), (l) => l.itemId);
+  const sessions = Map.groupBy(listAllAgentSessions(db, userId, ids), (s) => s.itemId);
+  const comments = countCommentsByItem(db, userId, ids);
+  const followed = new Set(listFollowedItemIds(db, userId, ids));
+  return items.map((item) => ({
+    ...item,
+    prLinks: prLinks.get(item.id) ?? [],
+    commentCount: comments[item.id] ?? 0,
+    agentSessions: sessions.get(item.id) ?? [],
+    followed: followed.has(item.id),
+  }));
+}
+
+/** A save's or a live update's rows, as the board's items. */
+export function toBoardSaved(db: Db, userId: string, saved: Saved): BoardSaved {
+  return { ...saved, items: toBoardItems(db, userId, saved.items) };
+}

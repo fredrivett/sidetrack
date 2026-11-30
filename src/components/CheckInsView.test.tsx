@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { CheckInsView, type MyDay } from "./CheckInsView";
 import type { ProjectView } from "./Kanban";
 
@@ -23,7 +23,7 @@ afterEach(cleanup);
 
 const home = { id: "p1", name: "Home", refPrefix: "HOM", icon: null, homepageUrl: null } as unknown as ProjectView;
 let n = 0;
-const item = (title: string, more: Partial<Item> = {}): Item => ({
+const item = (title: string, more: Partial<BoardItem> = {}): BoardItem => ({
   id: `i${++n}`,
   projectId: "p1",
   title,
@@ -49,6 +49,10 @@ const item = (title: string, more: Partial<Item> = {}): Item => ({
   number: n,
   completedAt: null,
   createdAt: 0,
+  prLinks: [],
+  commentCount: 0,
+  agentSessions: [],
+  followed: false,
   ...more,
 });
 const doneOn = (day: number) => ({ completedAt: new Date(2026, 10, day, 9).getTime() });
@@ -94,7 +98,6 @@ describe("CheckInsView", () => {
         itemsByProject={{ p1: items }}
         projectsById={new Map([["p1", home]])}
         assigneesByProject={{}}
-        prLinksByItem={{}}
         parentTitles={{}}
         viewerId="me"
         onShareDay={() => {}}

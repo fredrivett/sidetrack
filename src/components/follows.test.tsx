@@ -4,7 +4,7 @@ import { memo } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { setFollowingAction } from "@/app/actions";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { FollowsProvider, useFollowing } from "./follows";
 
 vi.mock("@/app/actions", () => ({ setFollowingAction: vi.fn() }));
@@ -19,21 +19,27 @@ afterEach(() => {
 
 const rendered = vi.fn<(id: string) => void>();
 const renders = (id: string) => rendered.mock.calls.filter(([r]) => r === id).length;
-// Memoized, as the board's rows are: they re-render for what they read.
-const Row = memo(function Row({ id }: { id: string }) {
-  rendered(id);
-  const follows = useFollowing(id);
-  const following = follows?.following ?? false;
-  return (
-    <button onClick={() => follows?.setFollowing({ id, title: id } as Item, !following)}>
-      {id}: {following ? "following" : "not following"}
-    </button>
-  );
-});
+type Followed = Pick<BoardItem, "id" | "followed">;
+// Memoized on content, as the board's rows are: they re-render for what they read.
+const Row = memo(
+  function Row({ item }: { item: Followed }) {
+    rendered(item.id);
+    const follows = useFollowing(item);
+    const following = follows?.following ?? false;
+    return (
+      <button onClick={() => follows?.setFollowing({ ...item, title: item.id } as BoardItem, !following)}>
+        {item.id}: {following ? "following" : "not following"}
+      </button>
+    );
+  },
+  (prev, next) => prev.item.id === next.item.id && prev.item.followed === next.item.followed,
+);
+// The items as the server sends them, each saying whether it's followed.
 const board = (followed: string[]) => (
-  <FollowsProvider followedItemIds={followed}>
-    <Row id="a" />
-    <Row id="b" />
+  <FollowsProvider>
+    {["a", "b"].map((id) => (
+      <Row key={id} item={{ id, followed: followed.includes(id) }} />
+    ))}
   </FollowsProvider>
 );
 

@@ -54,13 +54,14 @@ export function canonicalizePrUrl(raw: string): string {
   return `https://github.com/${owner.toLowerCase()}/${repo.toLowerCase()}/pull/${number}`;
 }
 
-export function listAllPrLinks(db: Db, userId: string): ItemPrLink[] {
+/** The PR links on items the user can see, oldest first; with `itemIds`, on those only. */
+export function listAllPrLinks(db: Db, userId: string, itemIds?: string[]): ItemPrLink[] {
   return db
     .select({ itemPrLinks })
     .from(itemPrLinks)
     .innerJoin(items, eq(items.id, itemPrLinks.itemId))
     .innerJoin(projects, eq(projects.id, items.projectId))
-    .where(hasItemAccess(userId))
+    .where(and(hasItemAccess(userId), itemIds && inArray(itemPrLinks.itemId, itemIds)))
     .orderBy(asc(itemPrLinks.createdAt))
     .all()
     .map((row) => row.itemPrLinks);

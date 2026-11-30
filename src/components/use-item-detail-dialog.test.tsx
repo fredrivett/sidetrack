@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { useItemDetailDialog } from "./use-item-detail-dialog";
 
 afterEach(() => {
@@ -12,7 +12,7 @@ afterEach(() => {
 const items = [
   { id: "a", title: "Water plants" },
   { id: "b", title: "Refill salt" },
-] as Item[];
+] as BoardItem[];
 
 /** A list's dialog and the board's, as on the page. */
 const page = (initialItemId: string | null = null) =>
@@ -53,7 +53,7 @@ describe("useItemDetailDialog", () => {
 
   it("reopens nothing when the item has gone", () => {
     const first = page();
-    act(() => first.result.current.list.openDetail({ id: "gone" } as Item));
+    act(() => first.result.current.list.openDetail({ id: "gone" } as BoardItem));
     first.unmount();
     expect(page().result.current.board.open).toBe(false);
   });

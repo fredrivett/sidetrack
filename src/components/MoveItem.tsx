@@ -18,7 +18,7 @@ import {
 import { toast } from "sonner";
 import { moveItemAction, previewMoveItemAction } from "@/app/actions";
 import type { MissingLabels, MovePlan } from "@/core/move";
-import type { Item } from "@/core/schema";
+import type { BoardItem } from "@/core/boardItems";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenuGroup,
@@ -60,11 +60,11 @@ export interface MoveTargets {
    * `position` is where among its top-level items (see moveItem); the top
    * when omitted.
    */
-  open: (item: Item, projectId: string, position?: string) => void;
+  open: (item: BoardItem, projectId: string, position?: string) => void;
 }
 
 /** A move to confirm: `item` to list `projectId`, at `position` (MoveTargets.open). */
-export type MoveRequest = { item: Item; projectId: string; position?: string };
+export type MoveRequest = { item: BoardItem; projectId: string; position?: string };
 
 /** Provided by the board; absent (no moving) where there's only one list. */
 export const MoveItemContext = createContext<MoveTargets | null>(null);
@@ -92,7 +92,7 @@ function ListOption({
 }
 
 /** "Move to list" in an item row's right-click menu. */
-export function MoveToListContextMenu({ item }: { item: Item }) {
+export function MoveToListContextMenu({ item }: { item: BoardItem }) {
   const move = useMoveItem();
   // Not for an item in an archived list, which isn't among them; as the
   // details' List field.
@@ -136,7 +136,7 @@ export function MoveToListPicker({
   onPick,
   className,
 }: {
-  item: Item;
+  item: BoardItem;
   disabled: boolean;
   onPick: (projectId: string) => void;
   /** The trigger's look: a chip in the dialog's chip bar. */
@@ -244,7 +244,7 @@ function MoveSheet({
   start,
   onClose,
 }: {
-  item: Item;
+  item: BoardItem;
   projectId: string;
   position?: string;
   pending: boolean;
