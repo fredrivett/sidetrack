@@ -1,6 +1,8 @@
 import nodemailer, { type Mail } from "nodemailer";
 
+import { getDb } from "../core/db";
 import type { ListRole, OnlyWithin, SpaceRole } from "../core/schema";
+import { recordSentEmail } from "../core/sentEmails";
 import { getEnv } from "./env";
 import { roleWords, whoseWords } from "./roles";
 
@@ -44,17 +46,50 @@ export interface EmailDeps {
   // SMTP transport, injected so the core stays pure/testable. The default
   // wiring (`sendPasswordResetEmail`) supplies a memoized nodemailer transport.
   sendSmtp: (smtpUrl: string, message: OutboundEmail) => Promise<void>;
+  /** Keeps a record of each email, for the admin page (core/sentEmails.ts). */
+  record?: (email: EmailRecord) => void;
 }
+
+/** Which email it is, as the admin page names it. */
+export type EmailKind =
+  | "password-reset"
+  | "invite"
+  | "join-invite"
+  | "mention"
+  | "welcome"
+  | "come-back"
+  | "signup-notice";
+
+/** What's kept of an email once it's sent, or failed to send. */
+export interface EmailRecord {
+  kind: EmailKind;
+  to: string;
+  subject: string;
+  /** The text sent, with its secret link taken out. */
+  text: string;
+  status: "sent" | "failed" | "logged";
+  error: string | null;
+}
+
+/** Where a secret link was, in the record of the email. */
+export const LINK_REMOVED = "[link removed]";
 
 // A ready-to-send message plus the two per-message strings the transport needs:
 // `logLine` (the no-transport console fallback, carrying the actionable URL so a
 // self-hosted operator can copy it) and `errorLabel` (the noun in a Resend
 // rejection, e.g. "password reset email").
 interface DeliverableEmail {
+  kind: EmailKind;
   to: string;
   subject: string;
   text: string;
   replyTo?: string;
+  /**
+   * A link only the recipient may have (a reset's, an invite to join's),
+   * kept out of the record; null when the email has none. Required, so each
+   * new email decides.
+   */
+  secret: string | null;
   logLine: string;
   errorLabel: string;
 }
@@ -63,12 +98,31 @@ interface DeliverableEmail {
  * Shared transport: SMTP if configured, else Resend, else log the fallback.
  * The message-specific copy is built by the per-email builders below, so the
  * SMTP and Resend paths can never drift. Throws on a failed Resend/SMTP call —
- * callers decide how loudly to surface that.
+ * callers decide how loudly to surface that. Records each email either way.
  */
-async function deliverEmail(
+async function deliverEmail(message: DeliverableEmail, deps: EmailDeps): Promise<void> {
+  const { kind, to, subject, text, secret } = message;
+  const hide = (s: string) => (secret ? s.replaceAll(secret, LINK_REMOVED) : s);
+  const record = (status: EmailRecord["status"], error: string | null = null) => {
+    try {
+      deps.record?.({ kind, to, subject, text: hide(text), status, error: error && hide(error) });
+    } catch (err) {
+      // The email's fate doesn't depend on its record.
+      console.error("[email] couldn't record the email:", err);
+    }
+  };
+  try {
+    record(await transport(message, deps));
+  } catch (err) {
+    record("failed", err instanceof Error ? err.message : String(err));
+    throw err;
+  }
+}
+
+async function transport(
   message: DeliverableEmail,
   { env, fetchFn, log, sendSmtp }: EmailDeps,
-): Promise<void> {
+): Promise<"sent" | "logged"> {
   const { to, subject, text, replyTo } = message;
 
   if (env.SMTP_URL) {
@@ -79,12 +133,12 @@ async function deliverEmail(
       text,
       ...(replyTo && { replyTo }),
     });
-    return;
+    return "sent";
   }
 
   if (!env.RESEND_API_KEY) {
     log(message.logLine);
-    return;
+    return "logged";
   }
 
   const res = await fetchFn(RESEND_ENDPOINT, {
@@ -108,6 +162,7 @@ async function deliverEmail(
       `Resend rejected the ${message.errorLabel} (${res.status}): ${body.slice(0, 200)}`,
     );
   }
+  return "sent";
 }
 
 // Single source of truth for the reset email's copy.
@@ -138,6 +193,8 @@ export async function deliverPasswordResetEmail(
       to,
       subject,
       text,
+      kind: "password-reset",
+      secret: url,
       logLine: `[email] no SMTP_URL or RESEND_API_KEY set — password reset link for ${to}: ${url}`,
       errorLabel: "password reset email",
     },
@@ -235,6 +292,8 @@ export async function deliverInviteEmail(
       to,
       subject,
       text,
+      kind: "invite",
+      secret: null,
       logLine: `[email] no SMTP_URL or RESEND_API_KEY set — ${kind ?? "list"} invite for ${to}: ${url}`,
       errorLabel: "invite email",
     },
@@ -288,6 +347,8 @@ export async function deliverJoinInviteEmail({ to, ...invite }: JoinInviteEmail,
       to,
       subject,
       text,
+      kind: "join-invite",
+      secret: invite.url,
       logLine: `[email] no SMTP_URL or RESEND_API_KEY set — invite to join for ${to}: ${invite.url}`,
       errorLabel: "invite email",
     },
@@ -337,6 +398,8 @@ export async function deliverMentionEmail(
       to: message.to,
       subject,
       text,
+      kind: "mention",
+      secret: null,
       logLine: `[email] no SMTP_URL or RESEND_API_KEY set — ${message.to} was mentioned on ${message.itemRef}`,
       errorLabel: "mention email",
     },
@@ -434,6 +497,8 @@ export async function deliverWelcomeEmail({ to, ...welcome }: WelcomeEmail, deps
       subject,
       text,
       ...(welcome.replyTo && { replyTo: welcome.replyTo }),
+      kind: "welcome",
+      secret: null,
       logLine: `[email] no SMTP_URL or RESEND_API_KEY set — welcome for ${to}`,
       errorLabel: "welcome email",
     },
@@ -485,6 +550,8 @@ export async function deliverComeBackEmail(
         `${baseUrl}/brief` +
         "\n\nFred\n\n(This is the only one of these you'll get.)",
       ...(replyTo && { replyTo }),
+      kind: "come-back",
+      secret: null,
       logLine: `[email] no SMTP_URL or RESEND_API_KEY set — come-back nudge for ${to}`,
       errorLabel: "come-back email",
     },
@@ -546,6 +613,8 @@ export async function deliverSignupNotificationEmail(
         (invitedBy ? `\nInvited by: ${adminHandle(invitedBy, baseUrl)}` : ""),
       // Replying to the notice writes to the new user, e.g. to welcome them.
       replyTo: email,
+      kind: "signup-notice",
+      secret: null,
       logLine: `[email] no SMTP_URL or RESEND_API_KEY set — new signup: ${email}`,
       errorLabel: "signup notification email",
     },
@@ -623,6 +692,7 @@ function liveDeps(): EmailDeps {
     fetchFn: fetch,
     log: console.log,
     sendSmtp: sendViaSmtp,
+    record: (email) => recordSentEmail(getDb().db, email),
   };
 }
 

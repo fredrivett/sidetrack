@@ -1051,6 +1051,28 @@ export const aiUsage = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.day, t.feature, t.model] }), index("ai_usage_day_idx").on(t.day)],
 );
 
+// Every email the server sent or tried to send (lib/email.ts), for the
+// admin page. Kept for good. `text` is what was sent, with any secret link
+// (a password reset's, an invite to join's) taken out first.
+export const sentEmails = sqliteTable(
+  "sent_emails",
+  {
+    id: text("id").primaryKey(),
+    // Which email: "welcome", "come-back", "mention", "invite", …
+    kind: text("kind", {
+      enum: ["password-reset", "invite", "join-invite", "mention", "welcome", "come-back", "signup-notice"],
+    }).notNull(),
+    to: text("to").notNull(),
+    subject: text("subject").notNull(),
+    text: text("text").notNull(),
+    // "sent", "failed", or "logged" when no transport is set up.
+    status: text("status", { enum: ["sent", "failed", "logged"] }).notNull(),
+    error: text("error"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("sent_emails_created_at").on(t.createdAt), index("sent_emails_to").on(t.to)],
+);
+
 // Prices the daily check found had changed (aiUsage.ts), on top of the ones
 // in code (lib/aiPrices.ts): each applies from its UTC day on. USD per
 // million tokens.

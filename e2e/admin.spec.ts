@@ -27,3 +27,26 @@ test("only an admin sees everyone's usage", async ({ page, user, browser, baseUR
   await expect(row.getByRole("img", { name: "3 changes on 1 of the last 90 days" })).toBeVisible();
   await context.close();
 });
+
+test("an admin reads the emails someone was sent, without their secret links", async ({ page, user, browser, baseURL }) => {
+  // A real send: the user asks for a password reset.
+  const asked = await page.request.post("/api/auth/request-password-reset", {
+    data: { email: user.email, redirectTo: "/reset-password" },
+    // As the Forgot password form sends it: Better Auth checks the origin.
+    headers: { Origin: baseURL ?? "" },
+  });
+  expect(asked.status()).toBe(200);
+
+  const admin = await createAdmin();
+  const context = await browser.newContext();
+  await admin.signIn(context, baseURL ?? "");
+  const adminPage = await context.newPage();
+  await adminPage.goto("/admin");
+  const row = adminPage.getByRole("row").filter({ hasText: `@${user.username}` });
+  await row.getByRole("link", { name: "Emails sent to E2E User" }).click();
+  await expect(adminPage.getByRole("heading", { name: `Emails to ${user.email}` })).toBeVisible();
+  await adminPage.getByText("Reset your Sidetrack password").click();
+  await expect(adminPage.getByText("Reset it here: [link removed]")).toBeVisible();
+  await expect(adminPage.getByText("/reset-password/")).toHaveCount(0);
+  await context.close();
+});

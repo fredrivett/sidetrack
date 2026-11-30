@@ -281,6 +281,7 @@ const TABLE_AUDIT: Record<string, "audited" | `exempt: ${string}`> = {
   day_notes: "exempt: one person's note about their day, for their greeting, seen by nobody else",
   meta: "exempt: app bookkeeping (sign-up lock, last backup time, last AI price check)",
   ai_usage: "exempt: telemetry, the tokens AI calls used, for the admin page",
+  sent_emails: "exempt: a record of email the server sent, for the admin page",
   ai_prices: "exempt: published AI prices the server copies in, not anyone's action",
   sessions: "exempt: Better Auth sign-in state",
   push_subscriptions: "exempt: where to deliver push on one device, like a session",

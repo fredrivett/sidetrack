@@ -8,7 +8,9 @@ import {
   deliverWelcomeEmail,
   isFredsInstance,
   deliverSignupNotificationEmail,
+  LINK_REMOVED,
   redactSmtpUrl,
+  type EmailRecord,
   type OutboundEmail,
 } from "./email";
 
@@ -364,6 +366,92 @@ describe("deliverSignupNotificationEmail", () => {
     const body = JSON.parse(String(calls[0].init.body));
     expect(body.to).toEqual(["fred@example.com"]);
     expect(body.reply_to).toBe("ada@example.com");
+  });
+});
+
+describe("the record of each email", () => {
+  const recorder = () => {
+    const records: EmailRecord[] = [];
+    return { records, record: (r: EmailRecord) => void records.push(r) };
+  };
+  const smtpDeps = (record: (r: EmailRecord) => void, smtp = smtpStub()) => ({
+    env: { ...noEnv, SMTP_URL: "smtp://localhost:1025" },
+    fetchFn: fetchStub({}).fn,
+    log: () => {},
+    sendSmtp: smtp.fn,
+    record,
+  });
+
+  it("keeps the text, with a reset's link taken out", async () => {
+    const { records, record } = recorder();
+    const smtp = smtpStub();
+    const url = "https://s.example.com/reset-password/tok_secret123";
+    await deliverPasswordResetEmail({ to: "fred@example.com", url }, smtpDeps(record, smtp));
+    // They get the link; only the record goes without.
+    expect(smtp.calls[0].message.text).toContain(`Reset it here: ${url}`);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ kind: "password-reset", to: "fred@example.com", status: "sent", error: null });
+    expect(records[0].subject).toBe("Reset your Sidetrack password");
+    expect(records[0].text).toContain(`Reset it here: ${LINK_REMOVED}`);
+    expect(records[0].text).not.toContain("tok_secret123");
+  });
+
+  it("takes out an invite to join's link, and keeps the rest of the text", async () => {
+    const { records, record } = recorder();
+    const url = "https://s.example.com/join/inv_secret456";
+    await deliverJoinInviteEmail(
+      { to: "bob@example.com", inviterName: "Fred", url, places: ["Home"], within: null, days: 7 },
+      smtpDeps(record),
+    );
+    expect(records[0].kind).toBe("join-invite");
+    expect(records[0].text).not.toContain("inv_secret456");
+    expect(records[0].text).toContain("Fred invited you to Sidetrack, to share Home.");
+  });
+
+  it("keeps a welcome whole", async () => {
+    const { records, record } = recorder();
+    await deliverWelcomeEmail({ to: "ada@example.com", name: "Ada", baseUrl: "https://s.example.com" }, smtpDeps(record));
+    expect(records[0].kind).toBe("welcome");
+    expect(records[0].text).toContain("https://s.example.com/brief");
+  });
+
+  it("says when it was only logged, for want of a transport", async () => {
+    const { records, record } = recorder();
+    await deliverWelcomeEmail(
+      { to: "ada@example.com", name: "Ada", baseUrl: "https://s.example.com" },
+      { env: noEnv, fetchFn: fetchStub({}).fn, log: () => {}, sendSmtp: smtpStub().fn, record },
+    );
+    expect(records[0].status).toBe("logged");
+  });
+
+  it("records a failed send with its error, and still throws", async () => {
+    const { records, record } = recorder();
+    await expect(
+      deliverWelcomeEmail(
+        { to: "ada@example.com", name: "Ada", baseUrl: "https://s.example.com" },
+        {
+          env: { ...noEnv, RESEND_API_KEY: "re_test", EMAIL_FROM: "Sidetrack <hi@s.example.com>" },
+          fetchFn: fetchStub({ ok: false, status: 422, text: async () => "bad from" }).fn,
+          log: () => {},
+          sendSmtp: smtpStub().fn,
+          record,
+        },
+      ),
+    ).rejects.toThrow("Resend rejected the welcome email (422)");
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ status: "failed", error: expect.stringContaining("bad from") });
+  });
+
+  it("sends the email even when it can't be recorded", async () => {
+    const smtp = smtpStub();
+    const broken = () => {
+      throw new Error("disk full");
+    };
+    await deliverWelcomeEmail(
+      { to: "ada@example.com", name: "Ada", baseUrl: "https://s.example.com" },
+      smtpDeps(broken, smtp),
+    );
+    expect(smtp.calls).toHaveLength(1);
   });
 });
 
