@@ -44,6 +44,9 @@ export function GithubWebhookPanel({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Which action the transition is running, so only its button shows it:
+  // "add", "remove" (the webhook), or the id of the secret being removed.
+  const [busy, setBusy] = useState<string | null>(null);
   const tap = useTapToConfirm();
   const [name, setName] = useState("");
   // Shown once, right after adding it, like a new API key.
@@ -52,8 +55,9 @@ export function GithubWebhookPanel({
   );
   const [error, setError] = useState<string | null>(null);
 
-  function run(action: () => Promise<void>) {
+  function run(op: string, action: () => Promise<void>) {
     setError(null);
+    setBusy(op);
     startTransition(async () => {
       try {
         await action();
@@ -68,20 +72,20 @@ export function GithubWebhookPanel({
   function add(formData: FormData) {
     const raw = String(formData.get("name") ?? "").trim();
     if (!raw) return;
-    run(async () => {
+    run("add", async () => {
       const { id, secret } = await addGithubWebhookSecretAction(raw);
       setCreated({ id, name: raw, secret });
       setName("");
     });
   }
   const removeSecret = (id: string) =>
-    run(async () => {
+    run(id, async () => {
       await removeGithubWebhookSecretAction(id);
       // Stop showing a secret that no longer works.
       setCreated((c) => (c?.id === id ? null : c));
     });
   const remove = () =>
-    run(async () => {
+    run("remove", async () => {
       await removeGithubWebhookAction();
       setCreated(null);
     });
@@ -98,7 +102,7 @@ export function GithubWebhookPanel({
         autoComplete="off"
       />
       <Button type="submit" disabled={pending || !name.trim()}>
-        <PendingLabel pending={pending} icon={webhook ? Plus : Webhook} pendingLabel={webhook ? "Adding secret" : "Setting up webhook"}>
+        <PendingLabel pending={pending && busy === "add"} icon={webhook ? Plus : Webhook} pendingLabel={webhook ? "Adding secret" : "Setting up webhook"}>
           {webhook ? "Add secret" : "Set up webhook"}
         </PendingLabel>
       </Button>
@@ -202,7 +206,9 @@ export function GithubWebhookPanel({
                   onClick={() => tap.confirm(() => removeSecret(s.id), s.id)}
                   className={tap.isArmed(s.id) ? ARMED_BUTTON : undefined}
                 >
-                  {tap.isArmed(s.id) ? "Confirm?" : "Remove"}
+                  <PendingLabel pending={pending && busy === s.id} pendingLabel="Removing">
+                    {tap.isArmed(s.id) ? "Confirm?" : "Remove"}
+                  </PendingLabel>
                 </Button>
               </li>
             ))}
@@ -219,7 +225,9 @@ export function GithubWebhookPanel({
           onClick={() => tap.confirm(remove, "remove")}
           className={tap.isArmed("remove") ? ARMED_BUTTON : undefined}
         >
-          {tap.isArmed("remove") ? "Confirm remove?" : "Remove webhook"}
+          <PendingLabel pending={pending && busy === "remove"} pendingLabel="Removing webhook">
+            {tap.isArmed("remove") ? "Confirm remove?" : "Remove webhook"}
+          </PendingLabel>
         </Button>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </section>

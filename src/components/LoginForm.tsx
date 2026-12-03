@@ -4,6 +4,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogIn, UserPlus } from "lucide-react";
+import posthog from "posthog-js";
 import { AuthShell, AuthTitle } from "@/components/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -139,7 +140,8 @@ export function LoginForm({
       // Stays pending until the next page replaces this one.
       router.push(sanitizeNext(next));
       router.refresh();
-    } catch {
+    } catch (error) {
+      posthog.captureException(error);
       setError(mode === "sign-up" ? "Couldn't create your account. Please try again." : "Couldn't sign in. Please try again.");
       setPending(false);
     }

@@ -28,6 +28,9 @@ function ms(d: Date | number | null): number | null {
 export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Which action the transition is running, so only its button shows it:
+  // "create", or the id of the key being revoked.
+  const [busy, setBusy] = useState<string | null>(null);
   const tap = useTapToConfirm();
   const [name, setName] = useState("");
   const [justCreated, setJustCreated] = useState<{
@@ -44,6 +47,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
       return;
     }
     setError(null);
+    setBusy("create");
     startTransition(async () => {
       try {
         const { plaintext } = await createApiKeyAction(raw);
@@ -61,6 +65,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
   // A second tap revokes: any client using the key stops working.
   function onRevoke(id: string) {
     setRevokeError(null);
+    setBusy(id);
     startTransition(async () => {
       try {
         await revokeApiKeyAction(id);
@@ -91,7 +96,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
             autoComplete="off"
           />
           <Button type="submit" disabled={pending || !name.trim()}>
-            <PendingLabel pending={pending} icon={Plus} pendingLabel="Creating">
+            <PendingLabel pending={pending && busy === "create"} icon={Plus} pendingLabel="Creating">
               Create
             </PendingLabel>
           </Button>
@@ -157,7 +162,9 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
                   disabled={pending}
                   className={tap.isArmed(k.id) ? ARMED_BUTTON : undefined}
                 >
-                  {tap.isArmed(k.id) ? "Confirm?" : "Revoke"}
+                  <PendingLabel pending={pending && busy === k.id} pendingLabel="Revoking">
+                    {tap.isArmed(k.id) ? "Confirm?" : "Revoke"}
+                  </PendingLabel>
                 </Button>
               </ContextMenuTrigger>
               <ContextMenuContent className="w-44">
