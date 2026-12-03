@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { addItemAction } from "@/app/actions";
+import { addItemAction, discardScreenshotAction, uploadScreenshotAction } from "@/app/actions";
 import type { Label } from "@/core/schema";
 import type { BoardItem } from "@/core/boardItems";
 import type { ProjectView } from "./Kanban";
@@ -13,7 +13,11 @@ import { LabelsContext } from "./Labels";
 vi.mock("@/app/actions", () => ({
   addItemAction: vi.fn(async (input: { title: string }) => ({ id: "new", projectId: "p1", title: input.title })),
   createProjectAction: vi.fn(),
+  uploadScreenshotAction: vi.fn(async () => "shot1"),
+  discardScreenshotAction: vi.fn(async () => {}),
 }));
+// jsdom can't draw: the image goes up as it is.
+vi.mock("./screenshot-image", () => ({ shrinkScreenshot: vi.fn(async (file: Blob) => file) }));
 // Jev's suggestions never arrive here.
 vi.mock("./ai-read", () => ({ aiRead: vi.fn(() => new Promise(() => {})) }));
 
@@ -233,6 +237,47 @@ describe("NewItemDialog", () => {
     await act(async () => finish());
     expect(onOpenChange).toHaveBeenCalledTimes(1);
     expect(screen.getByPlaceholderText<HTMLInputElement>("Add a task…").value).toBe("Socks");
+  });
+
+  it("keeps a pasted screenshot with the item, and takes it away when removed", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:preview");
+    URL.revokeObjectURL = vi.fn();
+    const props = {
+      open: true,
+      onOpenChange: () => {},
+      openItem: () => {},
+      projects: [home],
+      assigneesByProject: { p1: [] },
+      viewerId: "me",
+      initialProjectId: "p1",
+      screenshots: true,
+    };
+    const paste = async () => {
+      const file = new File([new Uint8Array([1])], "shot.png", { type: "image/png" });
+      await act(async () => {
+        fireEvent.paste(screen.getByPlaceholderText("Add a task…"), { clipboardData: { files: [file] } });
+      });
+    };
+    const { unmount } = render(<NewItemDialog {...props} />);
+    await paste();
+    expect(vi.mocked(uploadScreenshotAction)).toHaveBeenCalledOnce();
+    expect(screen.getByRole<HTMLImageElement>("img", { name: "Screenshot" }).getAttribute("src")).toBe(
+      "/api/sources/shot1/photo",
+    );
+    // Taken off, it's gone from the draft and from the server.
+    fireEvent.click(screen.getByRole("button", { name: "Remove screenshot" }));
+    expect(screen.queryByRole("img", { name: "Screenshot" })).toBeNull();
+    expect(vi.mocked(discardScreenshotAction)).toHaveBeenCalledWith("shot1");
+
+    // Kept through a reload, as the rest of the draft, and added with the item.
+    await paste();
+    unmount();
+    render(<NewItemDialog {...props} />);
+    expect(screen.getByRole("img", { name: "Screenshot" })).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Fix this" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Add item" })));
+    expect(vi.mocked(addItemAction)).toHaveBeenLastCalledWith(expect.objectContaining({ screenshotId: "shot1" }));
+    expect(vi.mocked(discardScreenshotAction)).toHaveBeenCalledOnce();
   });
 
   it("keeps what's picked through a reload, until it's cancelled", () => {

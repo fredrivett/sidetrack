@@ -69,6 +69,7 @@ export function QuickAdd({
             assigneesByProject={assigneesByProject}
             viewerId={viewerId}
             initialProjectId={null}
+            screenshots
           />
         </ResponsiveDialogDesktopQuery>
       </LabelsContext>

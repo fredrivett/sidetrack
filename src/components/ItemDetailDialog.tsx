@@ -1403,7 +1403,8 @@ export function ItemDetailView({
 
 /**
  * The photo of a page an item was added from, whole, with its line
- * highlighted. Nothing for an item that wasn't added from one.
+ * highlighted, or the screenshot it was added with. Nothing for an item that
+ * wasn't added from one.
  */
 function ItemSource({ itemId }: { itemId: string }) {
   // Keyed by item, so moving to another item never shows this one's photo.
@@ -1425,9 +1426,13 @@ function ItemSource({ itemId }: { itemId: string }) {
   const source = loaded?.itemId === itemId ? loaded.source : null;
   if (!source) return null;
   return (
-    <Field label={`From a photo · ${dayLabel(source.createdAt)}`}>
+    <Field label={`${source.kind === "screenshot" ? "Screenshot" : "From a photo"} · ${dayLabel(source.createdAt)}`}>
       <a href={`/api/sources/${source.sourceId}/photo`} target="_blank" rel="noreferrer" className="block">
-        <SourcePhoto sourceId={source.sourceId} highlight={source.region} />
+        <SourcePhoto
+          sourceId={source.sourceId}
+          highlight={source.region}
+          alt={source.kind === "screenshot" ? "The screenshot it was added with" : undefined}
+        />
       </a>
     </Field>
   );

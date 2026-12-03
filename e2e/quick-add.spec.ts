@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { getDb } from "@/core/db";
 import { listItems } from "@/core/items";
+import { getItemSource } from "@/core/sources";
 import { expect, test } from "./fixtures";
 
 /** Types an item into Quick add's New item, on `list`, and adds it with Return. */
@@ -90,4 +91,38 @@ test("in the Mac app, opening the added item asks the app to open it by id", asy
   await expect.poll(() => page.evaluate(() => (window as unknown as { sent: unknown[] }).sent)).toEqual([
     { type: "openItem", id: item.id },
   ]);
+});
+
+test("a screenshot pasted into Quick add is kept with the item", async ({ page, user }) => {
+  const home = user.addList("Home");
+  await page.goto("/quick-add");
+  const dialog = page.getByRole("dialog", { name: "New item" });
+  const title = dialog.getByPlaceholder("Add a task…");
+  // A screenshot on the clipboard, as ⌘V pastes one.
+  await title.evaluate(async (input) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 400;
+    canvas.height = 300;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#c33";
+    context.fillRect(0, 0, 400, 300);
+    const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), "image/png"));
+    const data = new DataTransfer();
+    data.items.add(new File([blob], "screenshot.png", { type: "image/png" }));
+    input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(dialog.getByRole("button", { name: "Remove screenshot" })).toBeVisible();
+  await title.fill("Fix this");
+  await dialog.getByRole("combobox", { name: "List" }).click();
+  await page.getByRole("option", { name: "Home" }).click();
+  await title.press("Enter");
+  await expect(page).toHaveURL(/\/brief$/);
+
+  // Saved with it, and shown in its details.
+  const [item] = listItems(getDb().db, user.id, home.id);
+  expect(getItemSource(getDb().db, user.id, item.id)).toMatchObject({ kind: "screenshot" });
+  await page.goto(`/item/${item.id}`);
+  const shot = page.getByRole("img", { name: "The screenshot it was added with" });
+  await expect(shot).toBeVisible();
+  await expect.poll(() => shot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(400);
 });
