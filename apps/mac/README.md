@@ -49,9 +49,8 @@ Run `xcodegen generate` again after adding or removing files, or editing
 ## Trying a CI build
 
 Pull requests and pushes to `main` that change `apps/mac/` build on GitHub
-Actions (`Mac app` workflow). Download the run's `Sidetrack-mac` artifact, unzip it, then unzip
-the `Sidetrack.zip` inside (the inner zip keeps the app bundle intact) and
-move `Sidetrack.app` to Applications.
+Actions (`Mac app` workflow). Download the run's `Sidetrack.zip` artifact,
+open it, and move `Sidetrack.app` to Applications.
 
 It isn't notarized, so macOS blocks it the first time: open it, then allow
 it under System Settings → Privacy & Security → "Open Anyway". Or clear the

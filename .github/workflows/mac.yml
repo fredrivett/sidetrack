@@ -74,7 +74,8 @@ jobs:
             -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData
 
       # ditto keeps the bundle's symlinks and permissions, which the
-      # artifact upload's own zip doesn't, so the artifact is a zip in a zip.
+      # artifact upload's own zip doesn't, so its zip is uploaded as it is
+      # (archive: false): one zip, which Finder opens to Sidetrack.app.
       - name: Check signature and zip
         run: |
           app=build/DerivedData/Build/Products/Release/Sidetrack.app
@@ -86,7 +87,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Sidetrack-mac
           path: apps/mac/build/Sidetrack.zip
+          archive: false
           retention-days: 14
           if-no-files-found: error
