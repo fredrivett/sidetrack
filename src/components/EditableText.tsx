@@ -76,15 +76,19 @@ export function EditableText({
   // Counts edits, so a save that lands after the next edit has started
   // doesn't end that edit's draft.
   const edits = useRef(0);
-  // Where on screen the text was when it was clicked, so its box opens there.
-  const openedAt = useRef(0);
+  // Where on screen the text was when it was clicked, so its box opens there,
+  // and for multi-line text, where in it the click landed, if known.
+  const openedAt = useRef<{ top: number; caret: number | null }>({ top: 0, caret: null });
 
   // Draft only matters while editing; the non-editing branch renders `shown`
   // directly. Seed draft at the moment editing starts, not via an effect.
-  function startEditing(top: number) {
+  function startEditing(e: React.MouseEvent<HTMLButtonElement>) {
     edits.current += 1;
     draft.clear();
-    openedAt.current = top;
+    openedAt.current = {
+      top: e.currentTarget.getBoundingClientRect().top,
+      caret: multiline ? clickedOffset(e, shown) : null,
+    };
     setEditing("fresh");
   }
 
@@ -92,13 +96,17 @@ export function EditableText({
     const el = ref.current;
     if (!editing || !el) return;
     // A resumed edit carries on where it was, rather than being typed over.
-    // A fresh one stays where you clicked. A long text's box can be taller
-    // than the text it replaces, and the browser scrolls the dialog to keep
-    // what's below in place, or with focus() to the caret at the end.
+    // A fresh one stays where you clicked, with the caret there too when we
+    // know where that is in the text; otherwise it's all selected. A long
+    // text's box can be taller than the text it replaces, and the browser
+    // scrolls the dialog to keep what's below in place, or with focus() to
+    // the caret at the end.
     if (editing === "fresh") {
+      const { top, caret } = openedAt.current;
       el.focus({ preventScroll: true });
-      el.select?.();
-      const shift = el.getBoundingClientRect().top - openedAt.current;
+      if (caret === null) el.select?.();
+      else el.setSelectionRange(caret, caret);
+      const shift = el.getBoundingClientRect().top - top;
       for (let p = el.parentElement; p && shift; p = p.parentElement) {
         if (p.scrollHeight > p.clientHeight && /auto|scroll/.test(getComputedStyle(p).overflowY)) {
           p.scrollTop += shift;
@@ -162,7 +170,7 @@ export function EditableText({
         onClick={(e) => {
           // A link in the rendered text opens its page; it doesn't start an edit.
           if ((e.target as HTMLElement).closest("a")) return;
-          if (!(hold && saving)) startEditing(e.currentTarget.getBoundingClientRect().top);
+          if (!(hold && saving)) startEditing(e);
         }}
         aria-disabled={(hold && saving) || undefined}
         aria-busy={(hold && saving) || undefined}
@@ -216,4 +224,29 @@ export function EditableText({
       )}
     />
   );
+}
+
+/**
+ * Where in `source` a click on its rendered text landed. Rendered Markdown
+ * keeps most of its words as they're written, so the clicked text node is
+ * found in the source; null when it isn't there exactly once, such as a
+ * bullet, a mention chip or a word the text repeats.
+ */
+function clickedOffset(e: React.MouseEvent<HTMLElement>, source: string): number | null {
+  // A click from the keyboard has no point in the text: it reports (0, 0),
+  // which the browser snaps to the nearest text, maybe this one.
+  if (e.detail === 0) return null;
+  // Safari before 26.2 has only the older caretRangeFromPoint.
+  const at = document.caretPositionFromPoint?.(e.clientX, e.clientY);
+  const range = at ? null : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+  const node = at?.offsetNode ?? range?.startContainer;
+  const offset = at?.offset ?? range?.startOffset ?? 0;
+  if (node?.nodeType !== Node.TEXT_NODE || !e.currentTarget.contains(node)) return null;
+  const text = node.textContent ?? "";
+  const start = source.indexOf(text);
+  if (!text.trim() || start === -1 || start !== source.lastIndexOf(text)) return null;
+  // A node that starts with an escaped character, such as `\*`, matches
+  // just after the backslash, so its start would land inside the escape.
+  if (source[start - 1] === "\\") return null;
+  return start + offset;
 }
