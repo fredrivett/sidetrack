@@ -73,12 +73,28 @@ final class WebPage: NSObject {
         }
     }
 
-    /// Loads `url`, or the page's start.
+    /// Loads `url`, or the page's start, once the app has named itself to
+    /// the server (`DeviceCookie`). The cookie is set before every load, so
+    /// it's back even if someone clears the app's website data.
     func load(_ url: URL? = nil) {
-        current = url ?? home
+        let target = url ?? home
+        current = target
         setState(.loading)
-        webView.load(URLRequest(url: current))
+        Task {
+            if let cookie = HTTPCookie(properties: Self.deviceCookie.properties(for: server)) {
+                await webView.configuration.websiteDataStore.httpCookieStore.setCookie(cookie)
+            }
+            // A later load has taken over meanwhile.
+            guard current == target else { return }
+            webView.load(URLRequest(url: target))
+        }
     }
+
+    private static let deviceCookie = DeviceCookie(
+        installId: DeviceCookie.installId(in: .standard),
+        deviceName: Host.current().localizedName ?? "Mac",
+        appVersion: DeviceCookie.appVersion(info: Bundle.main.infoDictionary)
+    )
 
     /// Before showing it: a page that couldn't load tries again.
     func willShow() {
