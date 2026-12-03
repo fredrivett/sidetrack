@@ -292,7 +292,9 @@ export function CommentCard({
             required
             maxLength={COMMENT_MAX}
             className="block w-full"
-            inputClassName="w-full bg-white text-sm dark:bg-neutral-900"
+            // Capped, so its @-mention list, which opens above the box, stays
+            // in view; a longer comment scrolls inside it.
+            inputClassName="max-h-[50dvh] w-full bg-white text-sm dark:bg-neutral-900"
             renderValue={(body) => <Markdown mentions={people}>{body}</Markdown>}
           />
         ) : (

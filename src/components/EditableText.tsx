@@ -76,22 +76,39 @@ export function EditableText({
   // Counts edits, so a save that lands after the next edit has started
   // doesn't end that edit's draft.
   const edits = useRef(0);
+  // Where on screen the text was when it was clicked, so its box opens there.
+  const openedAt = useRef(0);
 
   // Draft only matters while editing; the non-editing branch renders `shown`
   // directly. Seed draft at the moment editing starts, not via an effect.
-  function startEditing() {
+  function startEditing(top: number) {
     edits.current += 1;
     draft.clear();
+    openedAt.current = top;
     setEditing("fresh");
   }
 
   useEffect(() => {
     const el = ref.current;
     if (!editing || !el) return;
-    el.focus();
     // A resumed edit carries on where it was, rather than being typed over.
-    if (editing === "fresh") el.select?.();
-    else el.setSelectionRange(el.value.length, el.value.length);
+    // A fresh one stays where you clicked. A long text's box can be taller
+    // than the text it replaces, and the browser scrolls the dialog to keep
+    // what's below in place, or with focus() to the caret at the end.
+    if (editing === "fresh") {
+      el.focus({ preventScroll: true });
+      el.select?.();
+      const shift = el.getBoundingClientRect().top - openedAt.current;
+      for (let p = el.parentElement; p && shift; p = p.parentElement) {
+        if (p.scrollHeight > p.clientHeight && /auto|scroll/.test(getComputedStyle(p).overflowY)) {
+          p.scrollTop += shift;
+          break;
+        }
+      }
+    } else {
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
   }, [editing]);
 
   function commit() {
@@ -145,7 +162,7 @@ export function EditableText({
         onClick={(e) => {
           // A link in the rendered text opens its page; it doesn't start an edit.
           if ((e.target as HTMLElement).closest("a")) return;
-          if (!(hold && saving)) startEditing();
+          if (!(hold && saving)) startEditing(e.currentTarget.getBoundingClientRect().top);
         }}
         aria-disabled={(hold && saving) || undefined}
         aria-busy={(hold && saving) || undefined}
