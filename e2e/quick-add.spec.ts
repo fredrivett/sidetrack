@@ -1,0 +1,69 @@
+import type { Page } from "@playwright/test";
+import { getDb } from "@/core/db";
+import { listItems } from "@/core/items";
+import { expect, test } from "./fixtures";
+
+/** Types an item into Quick add's New item, on `list`, and adds it with Return. */
+async function addItem(page: Page, title: string, list: string) {
+  const dialog = page.getByRole("dialog", { name: "New item" });
+  await dialog.getByPlaceholder("Add a task…").fill(title);
+  await dialog.getByRole("combobox", { name: "List" }).click();
+  await page.getByRole("option", { name: list }).click();
+  await dialog.getByPlaceholder("Add a task…").press("Enter");
+}
+
+test("signs in to Quick add, adds an item, and goes on to the board", async ({ page, user }) => {
+  user.addList("Home");
+  await page.context().clearCookies();
+  await page.goto("/quick-add");
+  await expect(page).toHaveURL(/\/login\?next=%2Fquick-add$/);
+  await page.getByRole("textbox", { name: "Email" }).fill(user.email);
+  await page.getByRole("textbox", { name: "Password" }).fill(user.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  // Back at New item, open and ready to type in.
+  await expect(page).toHaveURL(/\/quick-add$/);
+  await expect(page.getByPlaceholder("Add a task…")).toBeFocused();
+  await addItem(page, "Water plants", "Home");
+  // Without the Mac app, it goes on to the Brief once added.
+  await expect(page).toHaveURL(/\/brief$/);
+  await page.goto("/board");
+  await expect(page.getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
+});
+
+test("in the Mac app, adding an item hides the panel and starts a fresh one", async ({ page, user }) => {
+  const home = user.addList("Home");
+  // The Mac app's message handler, which isn't ours to run here.
+  await page.addInitScript(() => {
+    const sent: unknown[] = [];
+    Object.assign(window, {
+      sent,
+      webkit: { messageHandlers: { sidetrack: { postMessage: (m: unknown) => sent.push(m) } } },
+    });
+  });
+  await page.goto("/quick-add");
+  await addItem(page, "Water plants", "Home");
+
+  await expect.poll(() => page.evaluate(() => (window as unknown as { sent: unknown[] }).sent)).toEqual([
+    { type: "closePanel" },
+  ]);
+  // Ready for the next time the panel opens, on the same page.
+  await expect(page).toHaveURL(/\/quick-add$/);
+  await expect(page.getByPlaceholder("Add a task…")).toHaveValue("");
+  expect(listItems(getDb().db, user.id, home.id).map((i) => i.title)).toEqual(["Water plants"]);
+});
+
+test("shown again after a deploy, Quick add moves onto it, keeping what's typed", async ({ page, user }) => {
+  user.addList("Home");
+  await page.goto("/quick-add");
+  await page.getByPlaceholder("Add a task…").fill("Book dentist");
+  await page.evaluate(() => Object.assign(window, { e2eMarker: true }));
+
+  // The server is now on a newer deploy, and the panel is shown again.
+  await page.route("/api/version", (route) => route.fulfill({ body: "a-newer-deploy" }));
+  const reloaded = page.waitForEvent("load");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await reloaded;
+  expect(await page.evaluate(() => "e2eMarker" in window)).toBe(false);
+  await expect(page.getByPlaceholder("Add a task…")).toHaveValue("Book dentist");
+});
