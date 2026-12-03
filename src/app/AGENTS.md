@@ -5,8 +5,10 @@ in `src/components/`.
 
 ## Server Actions (`actions.ts`)
 
-- File starts with `"use server"`. Every action passes `SOURCE = "web"`
-  (declared once at the top) to its core function.
+- File starts with `"use server"`. Every action passes `await origin(userId)`
+  (declared once at the top) to its core function: `"web"`, or the user's
+  Mac app when the request carries its cookie (`deviceOrigin`,
+  `src/core/devices.ts`). Never pass a fixed source.
 - Actions are thin wrappers around the matching `src/core` fn. Don't put
   business logic here — if you'd want to test it, it belongs in `src/core`.
 - Call `refresh()` (which wraps `revalidatePath("/")`) after every mutating

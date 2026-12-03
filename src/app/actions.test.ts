@@ -6,6 +6,8 @@ import { createProject } from "@/core/projects";
 import { createTestDb, createTestUser } from "@/core/test-helpers";
 import { revalidatePath } from "next/cache";
 import { changeSeq } from "@/core/changes";
+import { listAudit } from "@/core/audit";
+import { listDevices } from "@/core/devices";
 import type { BoardItem } from "@/core/boardItems";
 import {
   addSubItemAction,
@@ -20,9 +22,18 @@ import {
 } from "./actions";
 
 // The actions run against a real in-memory DB as `viewer`; only the
-// framework seams (session, cache, env) are stubbed.
-const ctx = vi.hoisted(() => ({ db: null as unknown, viewer: "", feedbackListId: "", admins: [] as string[] }));
+// framework seams (session, cookies, cache, env) are stubbed.
+const ctx = vi.hoisted(() => ({
+  db: null as unknown,
+  viewer: "",
+  feedbackListId: "",
+  admins: [] as string[],
+  cookies: {} as Record<string, string>,
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => (name in ctx.cookies ? { name, value: ctx.cookies[name] } : undefined) }),
+}));
 vi.mock("@/auth/session", () => ({
   requireUserId: async () => ctx.viewer,
   getCurrentSession: async () => ({ user: { id: ctx.viewer, name: "Fred" } }),
@@ -39,6 +50,23 @@ beforeEach(() => {
   vi.mocked(revalidatePath).mockClear();
   db = createTestDb().db;
   ctx.db = db;
+  ctx.cookies = {};
+});
+
+describe("where a change comes from", () => {
+  it("is the web, or the user's Mac app when the request carries its cookie", async () => {
+    const fred = createTestUser(db, { username: "fred" });
+    ctx.viewer = fred;
+    const home = createProject(db, fred, { name: "Home" }, "web");
+    const item = addItem(db, fred, { projectId: home.id, title: "Water plants" }, "web");
+    await completeItemAction(item.id);
+    ctx.cookies = { "sidetrack-app": "kind=mac&id=6F9619FF-8B86-D011-B42D-00C04FC964FF&name=Studio&version=1" };
+    await uncompleteItemAction(item.id);
+
+    const [mac, web] = listAudit(db, fred, { itemId: item.id });
+    expect(web).toMatchObject({ source: "web", deviceId: null });
+    expect(mac).toMatchObject({ source: "mac", deviceName: "Studio", deviceId: listDevices(db, fred)[0].id });
+  });
 });
 
 describe("moveItemAction", () => {

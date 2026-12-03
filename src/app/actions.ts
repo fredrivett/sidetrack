@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { appBaseUrl } from "./site";
@@ -29,7 +30,8 @@ import {
   requestWork as requestWorkCore,
   stopRequest as stopRequestCore,
 } from "@/core/agentSessions";
-import { listAudit as listAuditCore } from "@/core/audit";
+import { type AuditOrigin, listAudit as listAuditCore } from "@/core/audit";
+import { DEVICE_COOKIE, deviceOrigin, removeDevice as removeDeviceCore } from "@/core/devices";
 import {
   listReactions as listReactionsCore,
   reactionKey,
@@ -226,7 +228,15 @@ import { sendPush } from "@/lib/push";
 import type { Repeat } from "@/lib/repeat";
 import { dayOf } from "@/lib/time";
 
-const SOURCE: AuditSource = "web";
+/**
+ * Where the signed-in user's change in this request comes from, for its audit
+ * row: their Mac app when the request carries the app's cookie (registering
+ * the install the first time), the web otherwise. The one place that decides
+ * it, so every action passes `await origin(userId)`.
+ */
+async function origin(userId: string): Promise<AuditOrigin> {
+  return deviceOrigin(getDb().db, userId, (await cookies()).get(DEVICE_COOKIE)?.value);
+}
 
 function refresh() {
   revalidatePath("/");
@@ -264,7 +274,7 @@ export async function createProjectAction(input: {
     db,
     userId,
     { name, summary, homepageUrl, icon, iconChosen, spaceId },
-    SOURCE,
+    await origin(userId),
   );
   refresh();
   return p;
@@ -291,7 +301,7 @@ export async function updateProjectAction(
     userId,
     id,
     await withAutoListIcon(db, userId, id, patch),
-    SOURCE,
+    await origin(userId),
   );
   refresh();
   return p;
@@ -306,7 +316,7 @@ export async function clearDoneItemsAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   const previous = getProjectCore(db, userId, id)?.doneClearedAt ?? null;
-  updateProjectCore(db, userId, id, { doneClearedAt: Date.now() }, SOURCE);
+  updateProjectCore(db, userId, id, { doneClearedAt: Date.now() }, await origin(userId));
   refresh();
   return previous;
 }
@@ -315,14 +325,14 @@ export async function clearDoneItemsAction(id: string) {
 export async function setProjectSpaceAction(projectId: string, spaceId: string | null) {
   const userId = await requireUserId();
   const { db } = getDb();
-  setProjectSpaceCore(db, userId, projectId, spaceId, SOURCE);
+  setProjectSpaceCore(db, userId, projectId, spaceId, await origin(userId));
   refresh();
 }
 
 export async function reorderProjectAction(id: string, ref: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const p = reorderProjectCore(db, userId, id, ref, SOURCE);
+  const p = reorderProjectCore(db, userId, id, ref, await origin(userId));
   refresh();
   return p;
 }
@@ -330,7 +340,7 @@ export async function reorderProjectAction(id: string, ref: string) {
 export async function deleteProjectAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  deleteProjectCore(db, userId, id, SOURCE);
+  deleteProjectCore(db, userId, id, await origin(userId));
   refresh();
 }
 
@@ -366,7 +376,7 @@ export async function invitePeopleAction(people: string[], places: InvitePlace[]
   }
   let invited;
   try {
-    invited = invitePeopleCore(db, userId, { people, places }, SOURCE);
+    invited = invitePeopleCore(db, userId, { people, places }, await origin(userId));
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Couldn't send the invites." };
   }
@@ -386,7 +396,7 @@ export async function inviteAnyoneAction(people: string[], places: InvitePlace[]
   const { db } = getDb();
   let result;
   try {
-    result = inviteAnyoneCore(db, session.user.id, { people, places }, SOURCE);
+    result = inviteAnyoneCore(db, session.user.id, { people, places }, await origin(session.user.id));
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Couldn't send the invites." };
   }
@@ -424,7 +434,7 @@ export async function inviteByEmailAction(email: string, places: InvitePlace[]) 
   const { db } = getDb();
   let sent: SentInvitation;
   try {
-    sent = inviteByEmailCore(db, session.user.id, { email, places }, SOURCE);
+    sent = inviteByEmailCore(db, session.user.id, { email, places }, await origin(session.user.id));
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Couldn't send the invite." };
   }
@@ -439,7 +449,7 @@ export async function resendInvitationAction(id: string) {
   const { db } = getDb();
   let sent: SentInvitation;
   try {
-    sent = resendInvitationCore(db, session.user.id, id, SOURCE);
+    sent = resendInvitationCore(db, session.user.id, id, await origin(session.user.id));
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Couldn't send the invite again." };
   }
@@ -465,7 +475,7 @@ export async function cancelInvitationAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   try {
-    cancelInvitationCore(db, userId, id, SOURCE);
+    cancelInvitationCore(db, userId, id, await origin(userId));
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Couldn't cancel the invite." };
   }
@@ -482,7 +492,7 @@ export async function acceptInvitationAction(token: string) {
   const { db } = getDb();
   let accepted;
   try {
-    accepted = acceptInvitationCore(db, token, userId, SOURCE);
+    accepted = acceptInvitationCore(db, token, userId, await origin(userId));
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Couldn't accept the invite." };
   }
@@ -500,7 +510,7 @@ export async function setMemberRoleAction(
 ) {
   const userId = await requireUserId();
   const { db } = getDb();
-  setMemberRoleCore(db, userId, projectId, targetUserId, role, SOURCE, onlyMine, within);
+  setMemberRoleCore(db, userId, projectId, targetUserId, role, await origin(userId), onlyMine, within);
   refresh();
 }
 
@@ -511,7 +521,7 @@ export async function updateDayShareAction(
 ) {
   const userId = await requireUserId();
   const { db } = getDb();
-  updateDayShareCore(db, userId, personId, change, SOURCE);
+  updateDayShareCore(db, userId, personId, change, await origin(userId));
   refresh();
 }
 
@@ -519,7 +529,7 @@ export async function updateDayShareAction(
 export async function stopDayShareAction(personId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  stopDayShareCore(db, userId, personId, SOURCE);
+  stopDayShareCore(db, userId, personId, await origin(userId));
   refresh();
 }
 
@@ -540,7 +550,7 @@ export async function shareDayAction(person: string, share: { within: OnlyWithin
   const userId = await requireUserId();
   const { db } = getDb();
   try {
-    shareDayCore(db, userId, { person, ...share }, SOURCE);
+    shareDayCore(db, userId, { person, ...share }, await origin(userId));
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Couldn't share your day." };
   }
@@ -551,7 +561,7 @@ export async function shareDayAction(person: string, share: { within: OnlyWithin
 export async function acceptDayShareAction(personId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  acceptDayShareCore(db, userId, personId, SOURCE);
+  acceptDayShareCore(db, userId, personId, await origin(userId));
   refresh();
 }
 
@@ -559,7 +569,7 @@ export async function acceptDayShareAction(personId: string) {
 export async function declineDayShareAction(personId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  declineDayShareCore(db, userId, personId, SOURCE);
+  declineDayShareCore(db, userId, personId, await origin(userId));
   refresh();
 }
 
@@ -567,14 +577,14 @@ export async function declineDayShareAction(personId: string) {
 export async function leaveDayShareAction(personId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  leaveDayShareCore(db, userId, personId, SOURCE);
+  leaveDayShareCore(db, userId, personId, await origin(userId));
   refresh();
 }
 
 export async function removeMemberAction(projectId: string, targetUserId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  removeMemberCore(db, userId, projectId, targetUserId, SOURCE);
+  removeMemberCore(db, userId, projectId, targetUserId, await origin(userId));
   refresh();
 }
 
@@ -589,7 +599,7 @@ export async function createSpaceAction(input: {
     db,
     userId,
     { name: input.name, icon: input.icon, color: input.color },
-    SOURCE,
+    await origin(userId),
   );
   refresh();
   return space;
@@ -606,7 +616,7 @@ export async function updateSpaceAction(
     userId,
     spaceId,
     { name: patch.name, icon: patch.icon, color: patch.color },
-    SOURCE,
+    await origin(userId),
   );
   refresh();
 }
@@ -616,14 +626,14 @@ export async function updateSpaceAction(
 export async function reorderSpaceAction(trayId: string, ref: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  reorderSpaceCore(db, userId, trayId, ref, SOURCE);
+  reorderSpaceCore(db, userId, trayId, ref, await origin(userId));
   refresh();
 }
 
 export async function deleteSpaceAction(spaceId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  deleteSpaceCore(db, userId, spaceId, SOURCE);
+  deleteSpaceCore(db, userId, spaceId, await origin(userId));
   refresh();
 }
 
@@ -643,7 +653,7 @@ export async function listSuggestedSpaceMembersAction(spaceId: string) {
 export async function removeSpaceMemberAction(spaceId: string, targetUserId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  removeSpaceMemberCore(db, userId, spaceId, targetUserId, SOURCE);
+  removeSpaceMemberCore(db, userId, spaceId, targetUserId, await origin(userId));
   refresh();
 }
 
@@ -656,35 +666,35 @@ export async function setSpaceMemberRoleAction(
 ) {
   const userId = await requireUserId();
   const { db } = getDb();
-  setSpaceMemberRoleCore(db, userId, spaceId, targetUserId, role, SOURCE, onlyMine, within);
+  setSpaceMemberRoleCore(db, userId, spaceId, targetUserId, role, await origin(userId), onlyMine, within);
   refresh();
 }
 
 export async function acceptSpaceInviteAction(spaceId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  acceptSpaceInviteCore(db, userId, spaceId, SOURCE);
+  acceptSpaceInviteCore(db, userId, spaceId, await origin(userId));
   refresh();
 }
 
 export async function declineSpaceInviteAction(spaceId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  declineSpaceInviteCore(db, userId, spaceId, SOURCE);
+  declineSpaceInviteCore(db, userId, spaceId, await origin(userId));
   refresh();
 }
 
 export async function acceptInviteAction(projectId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  acceptInviteCore(db, userId, projectId, SOURCE);
+  acceptInviteCore(db, userId, projectId, await origin(userId));
   refresh();
 }
 
 export async function declineInviteAction(projectId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  declineInviteCore(db, userId, projectId, SOURCE);
+  declineInviteCore(db, userId, projectId, await origin(userId));
   refresh();
 }
 
@@ -692,7 +702,7 @@ export async function declineInviteAction(projectId: string) {
 export async function leaveProjectAction(projectId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  removeMemberCore(db, userId, projectId, userId, SOURCE);
+  removeMemberCore(db, userId, projectId, userId, await origin(userId));
   refresh();
 }
 
@@ -712,7 +722,7 @@ export async function sendFeedbackAction(input: {
   // Only an admin's React Scan sends these (Debug tools).
   if (input.kind === "render-report" && !ADMIN_USER_IDS.includes(userId)) throw new Error("render reports are for admins");
   const { db } = getDb();
-  const sent = submitFeedbackCore(db, userId, { ...input, listId }, SOURCE);
+  const sent = submitFeedbackCore(db, userId, { ...input, listId }, await origin(userId));
   refresh();
   return sent;
 }
@@ -727,7 +737,7 @@ export async function addFeedbackFollowUpAction(input: {
   const listId = getEnv().FEEDBACK_LIST_ID;
   if (!listId) throw new Error("feedback isn't set up here");
   const { db } = getDb();
-  addFeedbackFollowUpCore(db, userId, { ...input, listId }, SOURCE);
+  addFeedbackFollowUpCore(db, userId, { ...input, listId }, await origin(userId));
   refresh();
 }
 
@@ -758,7 +768,7 @@ export async function addItemAction(input: {
     allLabels,
     input.labelEmoji,
   );
-  const it = addItemCore(db, userId, { ...input, labelEmoji }, SOURCE);
+  const it = addItemCore(db, userId, { ...input, labelEmoji }, await origin(userId));
   refresh();
   return toBoardItems(db, userId, [it])[0];
 }
@@ -786,7 +796,7 @@ export async function updateItemAction(
     ? await withAutoLabelEmoji(db, userId, projectId, patch.labels, patch.labelEmoji)
     : patch.labelEmoji;
   const from = changeSeq();
-  updateItemCore(db, userId, id, { ...patch, labelEmoji }, SOURCE);
+  updateItemCore(db, userId, id, { ...patch, labelEmoji }, await origin(userId));
   // Labels can make new ones on the list, which the rows don't carry.
   if (patch.labels === undefined) return savedRows(db, userId, from, [id]);
   refresh();
@@ -812,7 +822,7 @@ export async function addSubItemAction(
     db,
     userId,
     { title, assigneeIds, labels, projectId: parent.projectId, parentId, labelEmoji },
-    SOURCE,
+    await origin(userId),
   );
   // Labels can make new ones on the list, which the rows don't carry.
   if (line.labels?.length) {
@@ -826,7 +836,7 @@ export async function addSubItemAction(
 export async function setSmartRuleAction(id: string, rule: { rule: string; lead: number } | null) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const it = setSmartRuleCore(db, userId, id, rule, SOURCE);
+  const it = setSmartRuleCore(db, userId, id, rule, await origin(userId));
   refresh();
   return it;
 }
@@ -846,7 +856,7 @@ export async function findSmartCandidatesAction(id: string, query: string) {
 export async function addSmartMatchAction(id: string, anchorId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const it = addSmartMatchCore(db, userId, id, anchorId, null, SOURCE);
+  const it = addSmartMatchCore(db, userId, id, anchorId, null, await origin(userId));
   refresh();
   return it;
 }
@@ -855,7 +865,7 @@ export async function addSmartMatchAction(id: string, anchorId: string) {
 export async function removeSmartMatchAction(id: string, anchorId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const it = removeSmartMatchCore(db, userId, id, anchorId, SOURCE);
+  const it = removeSmartMatchCore(db, userId, id, anchorId, await origin(userId));
   refresh();
   return it;
 }
@@ -864,7 +874,7 @@ export async function completeItemAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   const from = changeSeq();
-  completeItemCore(db, userId, id, SOURCE);
+  completeItemCore(db, userId, id, await origin(userId));
   return savedRows(db, userId, from, groupIdsCore(db, userId, id));
 }
 
@@ -891,7 +901,7 @@ export async function cancelItemAction(
     replacedById = found.item.id;
   }
   const from = changeSeq();
-  cancelItemCore(db, userId, id, { reason: opts.reason, replacedById }, SOURCE);
+  cancelItemCore(db, userId, id, { reason: opts.reason, replacedById }, await origin(userId));
   return savedRows(db, userId, from, groupIdsCore(db, userId, id));
 }
 
@@ -899,7 +909,7 @@ export async function uncompleteItemAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   const from = changeSeq();
-  uncompleteItemCore(db, userId, id, SOURCE);
+  uncompleteItemCore(db, userId, id, await origin(userId));
   return savedRows(db, userId, from, groupIdsCore(db, userId, id));
 }
 
@@ -926,7 +936,7 @@ export async function reorderItemAction(id: string, ref: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   const from = changeSeq();
-  reorderItemCore(db, userId, id, ref, SOURCE);
+  reorderItemCore(db, userId, id, ref, await origin(userId));
   // Only its own position changes.
   return savedRows(db, userId, from, [id]);
 }
@@ -946,7 +956,7 @@ export async function sortItemsAction(projectId: string, by: ItemSort) {
   const { db } = getDb();
   const priority = by === "priority" ? await itemPrioritiesCore(db, userId, projectId) : undefined;
   if (priority === null) return false;
-  const previous = sortItemsCore(db, userId, projectId, by, SOURCE, priority);
+  const previous = sortItemsCore(db, userId, projectId, by, await origin(userId), priority);
   refresh();
   return previous;
 }
@@ -954,7 +964,7 @@ export async function sortItemsAction(projectId: string, by: ItemSort) {
 export async function setItemOrderAction(projectId: string, ids: string[]) {
   const userId = await requireUserId();
   const { db } = getDb();
-  setItemOrderCore(db, userId, projectId, ids, SOURCE);
+  setItemOrderCore(db, userId, projectId, ids, await origin(userId));
   refresh();
 }
 
@@ -968,7 +978,7 @@ export async function setItemParentAction(
   // The checklist it leaves and the one it joins.
   const left = groupIdsCore(db, userId, id);
   const from = changeSeq();
-  setItemParentCore(db, userId, id, parentId, SOURCE, position);
+  setItemParentCore(db, userId, id, parentId, await origin(userId), position);
   return savedRows(db, userId, from, [...left, ...groupIdsCore(db, userId, id)]);
 }
 
@@ -977,7 +987,7 @@ export async function addParentItemAction(id: string, title: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   const from = changeSeq();
-  const parent = addParentItemCore(db, userId, id, title, SOURCE);
+  const parent = addParentItemCore(db, userId, id, title, await origin(userId));
   const saved = savedRows(db, userId, from, groupIdsCore(db, userId, id));
   return { ...saved, parent: saved.items.find((i) => i.id === parent.id) ?? null };
 }
@@ -1011,7 +1021,7 @@ export async function moveItemAction(
     userId,
     id,
     { projectId, token, missingLabels: labelChoice, position },
-    SOURCE,
+    await origin(userId),
   );
   refresh();
   return {
@@ -1026,7 +1036,7 @@ export async function deleteItemAction(id: string) {
   // Its sub-items go with it.
   const ids = groupIdsCore(db, userId, id);
   const from = changeSeq();
-  deleteItemCore(db, userId, id, SOURCE);
+  deleteItemCore(db, userId, id, await origin(userId));
   return savedRows(db, userId, from, ids);
 }
 
@@ -1034,7 +1044,7 @@ export async function deleteItemAction(id: string) {
 export async function addFromSourceAction(sourceId: string, reviews: LineReview[]) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const result = addFromSourceCore(db, userId, sourceId, reviews, SOURCE);
+  const result = addFromSourceCore(db, userId, sourceId, reviews, await origin(userId));
   refresh();
   return result;
 }
@@ -1108,7 +1118,7 @@ export async function listRecentCommentsAction(opts: {
 export async function addCommentAction(itemId: string, body: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const comment = addCommentCore(db, userId, itemId, body, SOURCE);
+  const comment = addCommentCore(db, userId, itemId, body, await origin(userId));
   const notice = mentionNoticeCore(db, userId, comment);
   // Emailed once the comment has answered: best-effort (notifyMentions never
   // throws), and a slow mail server mustn't hold up the page's saves.
@@ -1124,7 +1134,7 @@ export async function updateCommentAction(id: string, body: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   const before = getCommentCore(db, userId, id)?.body;
-  const comment = updateCommentCore(db, userId, id, body, SOURCE);
+  const comment = updateCommentCore(db, userId, id, body, await origin(userId));
   // Only the people the edit newly mentions hear about it.
   const notice = mentionNoticeCore(db, userId, comment, before);
   if (notice) {
@@ -1138,7 +1148,7 @@ export async function updateCommentAction(id: string, body: string) {
 export async function deleteCommentAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  deleteCommentCore(db, userId, id, SOURCE);
+  deleteCommentCore(db, userId, id, await origin(userId));
   refresh();
 }
 
@@ -1150,7 +1160,7 @@ export async function deleteCommentAction(id: string) {
 export async function toggleReactionAction(target: ReactionRef, emoji: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  toggleReactionCore(db, userId, target, emoji, SOURCE);
+  toggleReactionCore(db, userId, target, emoji, await origin(userId));
   return listReactionsCore(db, userId, [target])[reactionKey(target)] ?? [];
 }
 
@@ -1209,7 +1219,7 @@ export async function setGetStartedCollapsedAction(collapsed: boolean) {
 export async function recordInstallAction(platform: InstallPlatform) {
   const userId = await requireUserId();
   const { db } = getDb();
-  recordInstallCore(db, userId, platform, SOURCE);
+  recordInstallCore(db, userId, platform, await origin(userId));
   refresh();
 }
 
@@ -1256,7 +1266,7 @@ export async function closeDayAction(text: string) {
   const { db } = getDb();
   const timeZone = getTimeZoneCore(db, userId);
   if (!timeZone) throw new Error("time zone not known yet");
-  const kept = closeDayCore(db, userId, dayOf(Date.now(), timeZone), String(text), SOURCE);
+  const kept = closeDayCore(db, userId, dayOf(Date.now(), timeZone), String(text), await origin(userId));
   refresh();
   return kept;
 }
@@ -1291,7 +1301,7 @@ export async function uploadAvatarAction(formData: FormData) {
   // Refuse an oversized file before reading it; setUploadedAvatar checks too.
   if (file.size > AVATAR_MAX_BYTES) throw new Error("avatar file is too large");
   const { db } = getDb();
-  setUploadedAvatarCore(db, userId, new Uint8Array(await file.arrayBuffer()), SOURCE);
+  setUploadedAvatarCore(db, userId, new Uint8Array(await file.arrayBuffer()), await origin(userId));
   refresh();
 }
 
@@ -1306,7 +1316,7 @@ export async function setUsernameAction(
   const userId = await requireUserId();
   const { db } = getDb();
   try {
-    setUsernameCore(db, userId, username, SOURCE);
+    setUsernameCore(db, userId, username, await origin(userId));
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Couldn't update username." };
   }
@@ -1317,7 +1327,7 @@ export async function setUsernameAction(
 export async function setAvatarUrlAction(url: string | null) {
   const userId = await requireUserId();
   const { db } = getDb();
-  setAvatarUrlCore(db, userId, url, SOURCE);
+  setAvatarUrlCore(db, userId, url, await origin(userId));
   refresh();
 }
 
@@ -1327,7 +1337,7 @@ export async function addLabelAction(
 ) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const l = addLabelCore(db, userId, projectId, input, SOURCE);
+  const l = addLabelCore(db, userId, projectId, input, await origin(userId));
   refresh();
   return l;
 }
@@ -1343,7 +1353,7 @@ export async function updateLabelAction(
     userId,
     id,
     await withAutoLabelRename(db, userId, id, patch),
-    SOURCE,
+    await origin(userId),
   );
   refresh();
   return l;
@@ -1353,7 +1363,7 @@ export async function updateLabelAction(
 export async function deleteLabelAction(id: string, token: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  deleteLabelCore(db, userId, id, token, SOURCE);
+  deleteLabelCore(db, userId, id, token, await origin(userId));
   refresh();
 }
 
@@ -1383,7 +1393,7 @@ export async function listAuditAction(opts: {
 export async function createApiKeyAction(name: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const { record, plaintext } = createApiKeyCore(db, userId, name, SOURCE);
+  const { record, plaintext } = createApiKeyCore(db, userId, name, await origin(userId));
   revalidatePath("/settings/keys");
   // plaintext is returned to the caller exactly once, then never persisted.
   return { record, plaintext };
@@ -1392,7 +1402,7 @@ export async function createApiKeyAction(name: string) {
 export async function addGithubWebhookSecretAction(name: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const { id, secret } = addGithubWebhookSecretCore(db, userId, name, SOURCE);
+  const { id, secret } = addGithubWebhookSecretCore(db, userId, name, await origin(userId));
   revalidatePath("/settings/github");
   // The secret is shown once, to paste into GitHub.
   return { id, secret };
@@ -1401,7 +1411,7 @@ export async function addGithubWebhookSecretAction(name: string) {
 export async function removeGithubWebhookSecretAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  removeGithubWebhookSecretCore(db, userId, id, SOURCE);
+  removeGithubWebhookSecretCore(db, userId, id, await origin(userId));
   revalidatePath("/settings/github");
 }
 
@@ -1416,7 +1426,7 @@ export async function connectICloudAction(username: string, password: string): P
   if (!config) return { error: "Calendars aren't set up on this server." };
   const { db } = getDb();
   try {
-    await connectICloudCore(db, userId, { username, password }, SOURCE, config);
+    await connectICloudCore(db, userId, { username, password }, await origin(userId), config);
   } catch (error) {
     if (error instanceof CalendarConnectError) return { error: error.message };
     throw error;
@@ -1429,7 +1439,7 @@ export async function connectICloudAction(username: string, password: string): P
 export async function disconnectCalendarAccountAction(accountId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  disconnectCalendarAccountCore(db, userId, accountId, SOURCE);
+  disconnectCalendarAccountCore(db, userId, accountId, await origin(userId));
   revalidatePath("/settings/calendars");
   refresh();
 }
@@ -1438,7 +1448,7 @@ export async function setCalendarIncludedAction(calendarId: string, included: bo
   const userId = await requireUserId();
   const config = calendarConfig();
   const { db } = getDb();
-  if (!setCalendarIncludedCore(db, userId, calendarId, included, SOURCE)) return;
+  if (!setCalendarIncludedCore(db, userId, calendarId, included, await origin(userId))) return;
   // Including one fetches its events after this returns, rather than at the
   // next sync, so the page's other saves don't wait on iCloud.
   if (included && config) {
@@ -1462,29 +1472,38 @@ export async function syncCalendarAccountAction(accountId: string) {
 export async function removeGithubWebhookAction() {
   const userId = await requireUserId();
   const { db } = getDb();
-  removeGithubWebhookCore(db, userId, SOURCE);
+  removeGithubWebhookCore(db, userId, await origin(userId));
   revalidatePath("/settings/github");
 }
 
 export async function createEmailAddressAction() {
   const userId = await requireUserId();
   const { db } = getDb();
-  createEmailAddressCore(db, userId, SOURCE);
+  createEmailAddressCore(db, userId, await origin(userId));
   revalidatePath("/settings/email");
 }
 
 export async function removeEmailAddressAction() {
   const userId = await requireUserId();
   const { db } = getDb();
-  removeEmailAddressCore(db, userId, SOURCE);
+  removeEmailAddressCore(db, userId, await origin(userId));
   revalidatePath("/settings/email");
 }
 
 export async function revokeApiKeyAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const removed = revokeApiKeyCore(db, userId, id, SOURCE);
+  const removed = revokeApiKeyCore(db, userId, id, await origin(userId));
   revalidatePath("/settings/keys");
+  return { removed };
+}
+
+/** Forget one of the user's Mac app installs (Settings → Devices). */
+export async function removeDeviceAction(id: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  const removed = removeDeviceCore(db, userId, id, await origin(userId));
+  revalidatePath("/settings", "layout");
   return { removed };
 }
 
@@ -1495,7 +1514,7 @@ export async function revokeApiKeyAction(id: string) {
 export async function createAgentAction(input: { name: string; handle: string; url: string }) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const created = createAgentCore(db, userId, input, SOURCE);
+  const created = createAgentCore(db, userId, input, await origin(userId));
   revalidatePath("/settings/agents");
   return created;
 }
@@ -1503,7 +1522,7 @@ export async function createAgentAction(input: { name: string; handle: string; u
 export async function setAgentUrlAction(agentId: string, url: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  setAgentUrlCore(db, userId, agentId, url, SOURCE);
+  setAgentUrlCore(db, userId, agentId, url, await origin(userId));
   revalidatePath("/settings/agents");
 }
 
@@ -1511,7 +1530,7 @@ export async function setAgentUrlAction(agentId: string, url: string) {
 export async function rotateAgentKeyAction(agentId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const rotated = rotateAgentKeyCore(db, userId, agentId, SOURCE);
+  const rotated = rotateAgentKeyCore(db, userId, agentId, await origin(userId));
   revalidatePath("/settings/agents");
   return rotated;
 }
@@ -1520,7 +1539,7 @@ export async function rotateAgentKeyAction(agentId: string) {
 export async function rotateAgentSecretAction(agentId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const rotated = rotateAgentSecretCore(db, userId, agentId, SOURCE);
+  const rotated = rotateAgentSecretCore(db, userId, agentId, await origin(userId));
   revalidatePath("/settings/agents");
   return rotated;
 }
@@ -1528,7 +1547,7 @@ export async function rotateAgentSecretAction(agentId: string) {
 export async function deleteAgentAction(agentId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  deleteAgentCore(db, userId, agentId, SOURCE);
+  deleteAgentCore(db, userId, agentId, await origin(userId));
   revalidatePath("/settings/agents");
   refresh();
 }
@@ -1555,7 +1574,7 @@ export async function sendAgentTestAction(agentId: string): Promise<{ ok: boolea
 export async function joinListAction(agentId: string, projectId: string, role: ListRole) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const joined = joinListCore(db, userId, agentId, projectId, role, SOURCE);
+  const joined = joinListCore(db, userId, agentId, projectId, role, await origin(userId));
   revalidatePath("/settings/agents");
   refresh();
   return joined;
@@ -1565,7 +1584,7 @@ export async function joinListAction(agentId: string, projectId: string, role: L
 export async function acceptJoinRequestAction(projectId: string, agentId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  answerJoinRequestCore(db, userId, projectId, agentId, true, SOURCE);
+  answerJoinRequestCore(db, userId, projectId, agentId, true, await origin(userId));
   refresh();
 }
 
@@ -1573,7 +1592,7 @@ export async function acceptJoinRequestAction(projectId: string, agentId: string
 export async function declineJoinRequestAction(projectId: string, agentId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  answerJoinRequestCore(db, userId, projectId, agentId, false, SOURCE);
+  answerJoinRequestCore(db, userId, projectId, agentId, false, await origin(userId));
   refresh();
 }
 
@@ -1661,11 +1680,11 @@ export async function sendTestPushAction() {
 export async function startAgentAction(itemId: string, agentId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const { session, request } = requestWorkCore(db, userId, itemId, agentId, SOURCE);
+  const { session, request } = requestWorkCore(db, userId, itemId, agentId, await origin(userId));
   try {
     if (request) await deliverAgentRequestCore(db, request);
   } catch (e) {
-    endAgentSessionCore(db, userId, session.id, SOURCE, (e as Error).message);
+    endAgentSessionCore(db, userId, session.id, await origin(userId), (e as Error).message);
     refresh();
     throw e;
   }
@@ -1684,6 +1703,6 @@ export async function stopAgentAction(itemId: string, agentId: string) {
   const found = stopRequestCore(db, userId, itemId, agentId);
   if (!found) return;
   if (found.request) await deliverAgentRequestCore(db, found.request);
-  endAgentSessionCore(db, userId, found.session.id, SOURCE);
+  endAgentSessionCore(db, userId, found.session.id, await origin(userId));
   refresh();
 }
