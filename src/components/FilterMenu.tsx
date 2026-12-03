@@ -9,7 +9,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import type { DateRange } from "react-day-picker";
 import type { AssigneeView } from "@/core/members";
 import {
@@ -51,6 +51,8 @@ const toggled = <T,>(list: T[], value: T, on: boolean) =>
  * with one; any of them), when they're due (quick choices and a date range; any of them),
  * and where finished items show. Ticking keeps the menu open for the next.
  * `people` and `labels` are everyone and every label on the board's lists.
+ * With `phoneAnchor`, phones have no Filter button: the account menu opens
+ * the menu (`open`), beside that anchor.
  */
 export function FilterMenu({
   open,
@@ -60,6 +62,7 @@ export function FilterMenu({
   people,
   labels,
   viewerId,
+  phoneAnchor,
 }: {
   /** Set by the board, whose F shortcut opens the menu; the button shows the key. */
   open?: boolean;
@@ -70,6 +73,7 @@ export function FilterMenu({
   /** Each label name once, with the emoji of the first list that has it. */
   labels: Array<{ name: string; emoji: string | null }>;
   viewerId: string;
+  phoneAnchor?: RefObject<HTMLElement | null>;
 }) {
   const today = useToday();
   const button = useRef<HTMLButtonElement>(null);
@@ -83,6 +87,9 @@ export function FilterMenu({
   const byPerson = filters.assignees.length + (filters.unassigned ? 1 : 0);
   const byLabel = filters.labels.length + (filters.unlabelled ? 1 : 0);
   const byDue = filters.due.length + (filters.dueRange ? 1 : 0);
+  // The button where it shows, else the phone's anchor.
+  const anchor = () =>
+    (button.current?.offsetParent ? button.current : phoneAnchor?.current) ?? null;
 
   return (
     <>
@@ -101,6 +108,7 @@ export function FilterMenu({
               aria-keyshortcuts={onOpenChange && "F"}
               className={cn(
                 "relative",
+                phoneAnchor && "max-sm:hidden",
                 count > 0 ? "bg-muted text-foreground dark:bg-muted/50" : "text-muted-foreground",
               )}
             >
@@ -115,7 +123,9 @@ export function FilterMenu({
             </Button>
           }
         />
-        <DropdownMenuContent align="end" className="w-56">
+        {/* finalFocus too: on phones the trigger is hidden, so focus goes back
+            to the avatar the menu opened beside. */}
+        <DropdownMenuContent anchor={anchor} finalFocus={anchor} align="end" className="w-56">
           <DropdownMenuGroup>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger data-replay-safe>
@@ -249,9 +259,9 @@ export function FilterMenu({
         <PopoverContent
           // A calendar to pick days on: nothing to type.
           initialFocus={null}
-          anchor={button}
+          anchor={anchor}
           align="end"
-          finalFocus={button}
+          finalFocus={anchor}
           className="w-auto p-0"
         >
           {rangeOpen && (

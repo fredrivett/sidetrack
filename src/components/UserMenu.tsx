@@ -1,10 +1,10 @@
 "use client";
 
-import { Archive, Bug, ChartColumn, Check, CircleCheck, CircleUserRound, History, Loader2, LogOut, Megaphone, Moon, ScanEye, Send, Sun, SunMoon, UserPlus } from "lucide-react";
+import { Archive, Bug, ChartColumn, Check, CircleCheck, CircleUserRound, History, ListFilter, Loader2, LogOut, Megaphone, Moon, ScanEye, Send, Sun, SunMoon, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
-import { useTransition } from "react";
+import { type Ref, useTransition } from "react";
 import { useCopy } from "@/components/ui/use-copy";
 import {
   DropdownMenu,
@@ -44,9 +44,12 @@ const THEME_OPTIONS: Record<Theme, { label: string; Icon: typeof Sun }> = {
  * (to places, or a friend to Sidetrack),
  * Activity, Done and Archived lists, sign out and the build. On phones, where
  * the header has no room for their button, it leads with What's new while
- * there are posts the viewer hasn't read, and the avatar carries their dot.
+ * there are posts the viewer hasn't read, and the avatar carries their dot,
+ * then Filter, where the board's filters apply, whose count the avatar
+ * carries while any are on.
  */
 export function UserMenu({
+  ref,
   user,
   archivedCount,
   onShowDone,
@@ -56,7 +59,10 @@ export function UserMenu({
   onInvite,
   admin = false,
   feedbackEnabled = false,
+  filter,
 }: {
+  /** The avatar button, which the filter menu opens beside on phones. */
+  ref?: Ref<HTMLButtonElement>;
   user: AvatarUser | null;
   /** How many lists are archived, for the Archived lists item. */
   archivedCount: number;
@@ -77,6 +83,8 @@ export function UserMenu({
   admin?: boolean;
   /** Whether this deployment takes feedback (FEEDBACK_LIST_ID), which render reports are sent as. */
   feedbackEnabled?: boolean;
+  /** On phones, Filter: how many are on, and opening the filter menu. */
+  filter?: { count: number; onOpen: () => void };
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -107,10 +115,12 @@ export function UserMenu({
           // else their initial. 28px (36px on touch) matches the header's
           // size="sm" buttons.
           <button
+            ref={ref}
             type="button"
             // The dot is decoration: the menu's first row, What's new, says
             // how many there are.
-            aria-label="Account"
+            // ...except the filter count, which only the badge shows outside the menu.
+            aria-label={filter && filter.count > 0 ? `Account, ${filter.count} ${filter.count === 1 ? "filter" : "filters"} on` : "Account"}
             // BoardHeader spaces it by this.
             data-account
             className="relative shrink-0 rounded-full outline-none transition-opacity hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -125,6 +135,18 @@ export function UserMenu({
                 aria-hidden
                 className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-red-500 ring-2 ring-background sm:hidden"
               />
+            )}
+            {/* On phones, where Filter is in this menu, how many filters are
+                on, filled like the Filter button's count elsewhere, so a
+                board showing less than it has says so. Opposite the posts'
+                dot. Decoration too: the menu's Filter row says it. */}
+            {filter && filter.count > 0 && (
+              <span
+                aria-hidden
+                className="absolute -right-1 -bottom-1 min-w-4 rounded-full bg-neutral-900 px-1 text-center text-[10px] leading-4 font-medium tabular-nums text-white ring-2 ring-background sm:hidden dark:bg-neutral-100 dark:text-neutral-900"
+              >
+                {filter.count}
+              </span>
             )}
           </button>
         }
@@ -166,6 +188,20 @@ export function UserMenu({
                 <PostsMenuItems />
               </DropdownMenuSubContent>
             </DropdownMenuSub>
+            <DropdownMenuSeparator />
+          </div>
+        )}
+        {filter && (
+          <div className="sm:hidden">
+            <DropdownMenuItem onClick={filter.onOpen}>
+              <ListFilter />
+              Filter
+              {filter.count > 0 && (
+                <DropdownMenuShortcut className="tracking-normal">
+                  {filter.count} on
+                </DropdownMenuShortcut>
+              )}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
           </div>
         )}

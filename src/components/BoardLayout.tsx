@@ -142,8 +142,10 @@ export function ColumnCard({
       <header {...headerProps} className="flex items-start gap-2 shrink-0 pl-[5px] pr-[7px]">
         {header}
       </header>
-      {/* The scroll a long list renders its rows within (useVirtualRows). */}
-      <div data-column-scroll className="flex-1 min-h-0 -mx-3 overflow-y-auto px-3">
+      {/* The scroll a long list renders its rows within (useVirtualRows).
+          Its bottom padding lets the last row scroll clear of the board's
+          floating New item button. */}
+      <div data-column-scroll className="flex-1 min-h-0 -mx-3 overflow-y-auto px-3 pb-16">
         {children}
       </div>
     </article>
