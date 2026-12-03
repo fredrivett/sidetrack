@@ -123,7 +123,9 @@ export function FilterMenu({
             </Button>
           }
         />
-        <DropdownMenuContent anchor={anchor} align="end" className="w-56">
+        {/* finalFocus too: on phones the trigger is hidden, so focus goes back
+            to the avatar the menu opened beside. */}
+        <DropdownMenuContent anchor={anchor} finalFocus={anchor} align="end" className="w-56">
           <DropdownMenuGroup>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger data-replay-safe>
@@ -259,7 +261,7 @@ export function FilterMenu({
           initialFocus={null}
           anchor={anchor}
           align="end"
-          finalFocus={() => anchor() as HTMLElement | null}
+          finalFocus={anchor}
           className="w-auto p-0"
         >
           {rangeOpen && (
