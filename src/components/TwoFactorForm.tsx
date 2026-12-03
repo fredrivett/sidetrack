@@ -3,12 +3,12 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { AuthTitle } from "@/components/AuthShell";
 import { CodeInput } from "@/components/CodeInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { twoFactor } from "@/auth/client";
 import { sanitizeNext } from "@/lib/safe-next";
 
@@ -164,20 +164,9 @@ export function TwoFactorForm({ next }: { next: string }) {
           disabled={pending || (method === "totp" && totp.length !== 6)}
           className="w-full"
         >
-          {pending ? (
-            <>
-              <Loader2 className="animate-spin" />
-              <span>
-                Verifying
-                <LoadingEllipsis />
-              </span>
-            </>
-          ) : (
-            <>
-              <ShieldCheck data-icon="inline-start" />
-              Verify
-            </>
-          )}
+          <PendingLabel pending={pending} icon={ShieldCheck} pendingLabel="Verifying">
+            Verify
+          </PendingLabel>
         </Button>
       </form>
       <div className="flex items-center justify-between gap-2 border-t border-neutral-200 pt-4 text-sm text-muted-foreground dark:border-neutral-800">

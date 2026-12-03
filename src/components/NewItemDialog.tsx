@@ -29,6 +29,7 @@ import type { Repeat } from "@/lib/repeat";
 import { type Due, dueLabel, parseDue, sameDue } from "@/lib/time";
 import { cutTitle, placeParts, ruleParts, type TitlePart } from "@/lib/titleParts";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChecklistLine } from "@/components/ChecklistLine";
 import { ContextMenuItem, openPickerOnContextMenu } from "@/components/ui/context-menu";
@@ -1410,12 +1411,14 @@ export function NewItemDialog({
               onClick={() => add(true)}
               disabled={!canAdd}
             >
-              <ListPlus data-icon="inline-start" />
-              {pending && addingAnother ? "Adding…" : "Add & create more"}
+              <PendingLabel pending={pending && addingAnother} icon={ListPlus} pendingLabel="Adding">
+                Add &amp; create more
+              </PendingLabel>
             </Button>
             <Button type="submit" size="sm" disabled={!canAdd}>
-              <Plus data-icon="inline-start" />
-              {pending && !addingAnother ? "Adding…" : "Add item"}
+              <PendingLabel pending={pending && !addingAnother} icon={Plus} pendingLabel="Adding">
+                Add item
+              </PendingLabel>
             </Button>
           </div>
         </form>

@@ -5,6 +5,7 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createEmailAddressAction, removeEmailAddressAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { CopyButton } from "@/components/ui/copy-button";
 import { formatRelative } from "@/lib/time";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
@@ -16,11 +17,14 @@ export function EmailInPanel({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Which action the transition is running, so only its button shows it.
+  const [busy, setBusy] = useState<"create" | "replace" | "remove" | null>(null);
   const tap = useTapToConfirm();
   const [error, setError] = useState<string | null>(null);
 
-  function run(action: () => Promise<void>) {
+  function run(op: "create" | "replace" | "remove", action: () => Promise<void>) {
     setError(null);
+    setBusy(op);
     startTransition(async () => {
       try {
         await action();
@@ -40,9 +44,10 @@ export function EmailInPanel({
         <p className="text-sm text-muted-foreground">
           Get a private address to forward emails to.
         </p>
-        <Button disabled={pending} onClick={() => run(createEmailAddressAction)}>
-          <Mail data-icon="inline-start" />
-          {pending ? "Getting an address…" : "Get an address"}
+        <Button disabled={pending} onClick={() => run("create", createEmailAddressAction)}>
+          <PendingLabel pending={pending && busy === "create"} icon={Mail} pendingLabel="Getting an address">
+            Get an address
+          </PendingLabel>
         </Button>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </section>
@@ -71,19 +76,23 @@ export function EmailInPanel({
           variant="outline"
           size="sm"
           disabled={pending}
-          onClick={() => tap.confirm(() => run(createEmailAddressAction), "replace")}
+          onClick={() => tap.confirm(() => run("replace", createEmailAddressAction), "replace")}
           className={tap.isArmed("replace") ? ARMED_BUTTON : undefined}
         >
-          {tap.isArmed("replace") ? "Confirm replace?" : "Replace address"}
+          <PendingLabel pending={pending && busy === "replace"} pendingLabel="Replacing address">
+            {tap.isArmed("replace") ? "Confirm replace?" : "Replace address"}
+          </PendingLabel>
         </Button>
         <Button
           variant="destructive"
           size="sm"
           disabled={pending}
-          onClick={() => tap.confirm(() => run(removeEmailAddressAction), "remove")}
+          onClick={() => tap.confirm(() => run("remove", removeEmailAddressAction), "remove")}
           className={tap.isArmed("remove") ? ARMED_BUTTON : undefined}
         >
-          {tap.isArmed("remove") ? "Confirm turn off?" : "Turn off"}
+          <PendingLabel pending={pending && busy === "remove"} pendingLabel="Turning off">
+            {tap.isArmed("remove") ? "Confirm turn off?" : "Turn off"}
+          </PendingLabel>
         </Button>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

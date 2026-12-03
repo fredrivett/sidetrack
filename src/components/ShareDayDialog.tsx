@@ -8,6 +8,7 @@ import type { InvitePlace } from "@/core/invites";
 import type { OnlyWithin } from "@/core/schema";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
@@ -316,8 +317,9 @@ export function ShareDayDialog({
               </p>
             )}
             <Button type="submit" size="sm" aria-disabled={!ready || pending || undefined}>
-              {invitingNow ? <Mail data-icon="inline-start" /> : <HeartHandshake data-icon="inline-start" />}
-              {invitingNow ? (pending ? "Sending…" : "Email an invite") : pending ? "Sharing…" : `Share my ${span}`}
+              <PendingLabel pending={pending} icon={invitingNow ? Mail : HeartHandshake} pendingLabel={invitingNow ? "Sending" : "Sharing"}>
+                {invitingNow ? "Email an invite" : `Share my ${span}`}
+              </PendingLabel>
             </Button>
           </div>
         </form>

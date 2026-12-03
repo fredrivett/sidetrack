@@ -10,6 +10,7 @@ import {
   syncCalendarAccountAction,
 } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { CalendarAccountView } from "@/core/calendars";
@@ -75,7 +76,9 @@ function ConnectForm({ username: known, onDone }: { username?: string; onDone?: 
         autoComplete="off"
       />
       <Button type="submit" aria-disabled={pending} disabled={!username.trim() || !password.trim()}>
-        {pending ? "Signing in…" : known ? "Sign in again" : "Connect iCloud"}
+        <PendingLabel pending={pending} pendingLabel="Signing in">
+          {known ? "Sign in again" : "Connect iCloud"}
+        </PendingLabel>
       </Button>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </form>

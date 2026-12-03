@@ -23,6 +23,7 @@ import type { BoardItem } from "@/core/boardItems";
 import { modifierSymbol } from "@/lib/keyboard";
 import { formatRelative } from "@/lib/time";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import {
   DropdownMenu,
@@ -391,7 +392,9 @@ function Composer({
           disabled={empty && !saving}
           aria-disabled={saving || undefined}
         >
-          {saving ? "Commenting…" : "Comment"}
+          <PendingLabel pending={saving} pendingLabel="Commenting">
+            Comment
+          </PendingLabel>
           <Kbd variant="primary" className="-mr-1">
             {modifierSymbol()}↵
           </Kbd>

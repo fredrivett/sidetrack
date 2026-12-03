@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { Input } from "@/components/ui/input";
 import { setUsernameAction } from "@/app/actions";
 import { authClient } from "@/auth/client";
@@ -83,6 +84,7 @@ export function UsernamePanel({ initial }: { initial: string }) {
   else status = { kind: "checking" };
 
   function onSave() {
+    if (pending) return;
     setError(null);
     startTransition(async () => {
       // setUsername stores it lowercased for lookups and keeps the casing
@@ -108,7 +110,6 @@ export function UsernamePanel({ initial }: { initial: string }) {
   // Allow saving on a failed availability check too — setUsername re-validates
   // server-side and surfaces "taken"/"invalid" as an error if it really is.
   const canSave =
-    !pending &&
     !identical &&
     value !== "" &&
     (status.kind === "available" ||
@@ -171,9 +172,11 @@ export function UsernamePanel({ initial }: { initial: string }) {
           grey button that looks broken. */}
       {!identical && (
         <div className="flex gap-2">
-          <Button type="button" size="sm" onClick={onSave} disabled={!canSave}>
-            <Check data-icon="inline-start" />
-            {pending ? "Saving…" : "Save"}
+          {/* aria-disabled while saving, not disabled, so focus stays put. */}
+          <Button type="button" size="sm" onClick={onSave} disabled={!canSave && !pending} aria-disabled={pending || undefined}>
+            <PendingLabel pending={pending} icon={Check} pendingLabel="Saving">
+              Save
+            </PendingLabel>
           </Button>
           <Button
             type="button"

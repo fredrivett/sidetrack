@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { Boxes, Globe, Plus } from "lucide-react";
 import { createProjectAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -250,8 +251,9 @@ export function NewProjectDialog({
               Cancel
             </Button>
             <Button type="submit" size="sm" disabled={!trimmedName || pending}>
-              <Plus data-icon="inline-start" />
-              Create
+              <PendingLabel pending={pending} icon={Plus} pendingLabel="Creating">
+                Create
+              </PendingLabel>
             </Button>
           </div>
         </form>

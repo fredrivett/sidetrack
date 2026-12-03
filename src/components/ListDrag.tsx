@@ -8,6 +8,7 @@ import { listMembersAction, listSpaceMembersAction } from "@/app/actions";
 import type { SpaceColor, SpaceRole } from "@/core/schema";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
 import {
   ResponsiveDialog,
@@ -573,17 +574,9 @@ function MoveListSheet({
           aria-disabled={pending}
           onClick={() => !pending && onConfirm()}
         >
-          {leaving ? <LogOut data-icon="inline-start" /> : <Boxes data-icon="inline-start" />}
-          {pending ? (
-            <>
-              {leaving ? "Removing" : "Moving"}
-              <LoadingEllipsis />
-            </>
-          ) : leaving ? (
-            "Remove"
-          ) : (
-            "Move"
-          )}
+          <PendingLabel pending={pending} icon={leaving ? LogOut : Boxes} pendingLabel={leaving ? "Removing" : "Moving"}>
+            {leaving ? "Remove" : "Move"}
+          </PendingLabel>
         </Button>
       </div>
     </div>

@@ -28,6 +28,7 @@ import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Fold } from "./ui/fold";
 import { AgentAvatar, AvatarStack } from "./UserAvatar";
+import { PendingLabel } from "@/components/ui/pending-label";
 
 type ListOption = { id: string; name: string; icon: string | null; homepageUrl: string | null };
 /** An existing item a line matches, as it is now. */
@@ -132,7 +133,7 @@ export function SourceReview({
     ),
   );
   const [selected, setSelected] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"add" | "discard" | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   const set = (id: string, patch: Partial<Row>) =>
@@ -192,7 +193,7 @@ export function SourceReview({
   }
 
   async function add() {
-    setSaving(true);
+    setSaving("add");
     let result: Awaited<ReturnType<typeof addFromSourceAction>> | undefined;
     const ok = await runAction(
       addFromSourceAction(
@@ -215,8 +216,11 @@ export function SourceReview({
       ).then((r) => (result = r)),
       "add these to Sidetrack",
     );
-    setSaving(false);
-    if (!ok || !result) return;
+    // On success it stays pending until the board replaces this page.
+    if (!ok || !result) {
+      setSaving(null);
+      return;
+    }
     const parts = [
       result.added && `Added ${result.added}`,
       result.updated && `updated ${result.updated}`,
@@ -231,10 +235,10 @@ export function SourceReview({
       setConfirmingDiscard(true);
       return;
     }
-    setSaving(true);
+    setSaving("discard");
     const ok = await runAction(discardSourceAction(source.id), "discard this photo");
-    setSaving(false);
     if (ok) router.push("/");
+    else setSaving(null);
   }
 
   const rowProps = (line: Line) => ({
@@ -313,15 +317,17 @@ export function SourceReview({
                 variant={confirmingDiscard ? "destructive" : "ghost"}
                 onClick={discard}
                 onBlur={() => setConfirmingDiscard(false)}
-                disabled={saving}
+                disabled={!!saving}
                 className={confirmingDiscard ? "" : "text-neutral-500 hover:text-destructive"}
               >
-                <Trash2 />
-                {confirmingDiscard ? "Confirm discard?" : "Discard"}
+                <PendingLabel pending={saving === "discard"} icon={Trash2} pendingLabel="Discarding">
+                  {confirmingDiscard ? "Confirm discard?" : "Discard"}
+                </PendingLabel>
               </Button>
-              <Button onClick={add} disabled={saving || summary.length === 0}>
-                <Check />
-                {summary.length ? summary.join(", ").replace(/^./, (c) => c.toUpperCase()) : "Nothing to add"}
+              <Button onClick={add} disabled={!!saving || summary.length === 0}>
+                <PendingLabel pending={saving === "add"} icon={Check} pendingLabel="Adding">
+                  {summary.length ? summary.join(", ").replace(/^./, (c) => c.toUpperCase()) : "Nothing to add"}
+                </PendingLabel>
               </Button>
             </div>
           </div>

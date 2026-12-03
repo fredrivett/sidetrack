@@ -14,6 +14,7 @@ import type { InvitationView } from "@/core/invitations";
 import type { CollaboratorView, MemberView } from "@/core/members";
 import { LIST_ROLES, type ListRole } from "@/core/schema";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -76,6 +77,10 @@ export function ShareDialog({
   const everyone = everyoneIn(people, person);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // Which action the transition is running, so only its button shows it:
+  // "invite" (the form), "role", the @handle of a suggestion being invited,
+  // or the id of the person being removed.
+  const [busy, setBusy] = useState<string | null>(null);
   // Removing someone takes a second tap: it also takes them off their items.
   const tap = useTapToConfirm();
 
@@ -154,6 +159,7 @@ export function ShareDialog({
   function invite(handles: string[], fromForm: boolean) {
     if (handles.length === 0 || !projectId || pending) return;
     setError(null);
+    setBusy(fromForm ? "invite" : handles[0]);
     start(async () => {
       let refused: string | undefined;
       try {
@@ -183,6 +189,7 @@ export function ShareDialog({
   function changeRole(targetUserId: string, next: ListRole, onlyMine?: boolean) {
     if (!projectId) return;
     setError(null);
+    setBusy("role");
     start(async () => {
       try {
         await setMemberRoleAction(projectId, targetUserId, next, onlyMine);
@@ -198,6 +205,7 @@ export function ShareDialog({
 
   function remove(targetUserId: string) {
     if (!projectId) return;
+    setBusy(targetUserId);
     start(async () => {
       try {
         await removeMemberAction(projectId, targetUserId);
@@ -264,8 +272,9 @@ export function ShareDialog({
               onChange={setRole}
             />
             <Button type="submit" size="sm" aria-disabled={everyone.length === 0 || pending || undefined}>
-              <UserPlus data-icon="inline-start" />
-              Invite
+              <PendingLabel pending={pending && busy === "invite"} icon={UserPlus} pendingLabel="Inviting">
+                Invite
+              </PendingLabel>
             </Button>
           </div>
           {error && (
@@ -291,7 +300,7 @@ export function ShareDialog({
                   within: m.onlyWithin,
                 };
                 const removeWord = m.status === "pending" ? "Revoke" : "Remove";
-                const removeThem = () => tap.confirm(() => remove(m.userId), m.userId);
+                const removeThem = () => !pending && tap.confirm(() => remove(m.userId), m.userId);
                 return (
                 // Right-click offers the row's role and remove, as its controls do.
                 <ContextMenu
@@ -323,8 +332,9 @@ export function ShareDialog({
                     <button
                       type="button"
                       onClick={removeThem}
-                      disabled={pending}
-                      className={`rounded px-1.5 py-0.5 text-xs disabled:opacity-50 ${
+                      // aria-disabled while saving, not disabled, so focus stays put.
+                      aria-disabled={pending || undefined}
+                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs aria-disabled:opacity-50 [&_svg]:size-3 ${
                         tap.isArmed(m.userId)
                           ? "bg-destructive font-medium text-white"
                           : "text-neutral-500 hover:bg-neutral-200 hover:text-red-600 dark:hover:bg-neutral-700"
@@ -335,11 +345,16 @@ export function ShareDialog({
                           : `${m.status === "pending" ? "Revoke" : "Remove"} ${displayName(m)}`
                       }
                     >
-                      {tap.isArmed(m.userId)
-                        ? "Confirm?"
-                        : m.status === "pending"
-                          ? "Revoke"
-                          : "Remove"}
+                      <PendingLabel
+                        pending={pending && busy === m.userId}
+                        pendingLabel={m.status === "pending" ? "Revoking" : "Removing"}
+                      >
+                        {tap.isArmed(m.userId)
+                          ? "Confirm?"
+                          : m.status === "pending"
+                            ? "Revoke"
+                            : "Remove"}
+                      </PendingLabel>
                     </button>
                   </div>
                 </ContextMenuTrigger>
@@ -392,10 +407,13 @@ export function ShareDialog({
                       size="xs"
                       variant="outline"
                       onClick={() => invite([`@${s.username}`], false)}
-                      disabled={pending}
+                      aria-disabled={pending || undefined}
+                      className="aria-disabled:opacity-50"
                       aria-label={`Invite ${displayName(s)}`}
                     >
-                      Invite
+                      <PendingLabel pending={pending && busy === `@${s.username}`} pendingLabel="Inviting">
+                        Invite
+                      </PendingLabel>
                     </Button>
                   </li>
                 ))}

@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { Input } from "@/components/ui/input";
 import { UserAvatar, type AvatarUser } from "@/components/UserAvatar";
 import { setAvatarUrlAction, uploadAvatarAction } from "@/app/actions";
@@ -61,14 +62,17 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
   // to the field rather than falling to the page.
   const urlInput = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
+  // Which action the transition is running, so only its button shows it.
+  const [busy, setBusy] = useState<"upload" | "remove" | "save" | null>(null);
   const uploaded = isUploadedAvatar(user.userId, user.image);
   // The URL field holds a pasted URL; an uploaded image has none to show.
   const initial = uploaded ? "" : (user.image ?? "");
   const [value, setValue] = useState(initial);
   const [error, setError] = useState<string | null>(null);
 
-  function run(work: () => Promise<string | null>, message: string) {
+  function run(op: "upload" | "remove" | "save", work: () => Promise<string | null>, message: string) {
     setError(null);
+    setBusy(op);
     startTransition(async () => {
       const failure = await work();
       if (failure) {
@@ -81,7 +85,7 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
   }
 
   function saveUrl(image: string | null, message: string) {
-    run(async () => {
+    run(image ? "save" : "remove", async () => {
       try {
         await setAvatarUrlAction(image);
       } catch (e) {
@@ -96,7 +100,7 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
   }
 
   function upload(file: File) {
-    run(async () => {
+    run("upload", async () => {
       let blob: Blob;
       try {
         blob = await shrinkImage(file);
@@ -152,7 +156,9 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
           onClick={() => fileInput.current?.click()}
           disabled={pending}
         >
-          Upload image
+          <PendingLabel pending={pending && busy === "upload"} pendingLabel="Uploading">
+            Upload image
+          </PendingLabel>
         </Button>
         {user.image && (
           <Button
@@ -162,7 +168,9 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
             onClick={() => saveUrl(null, "Avatar removed")}
             disabled={pending}
           >
-            Remove
+            <PendingLabel pending={pending && busy === "remove"} pendingLabel="Removing">
+              Remove
+            </PendingLabel>
           </Button>
         )}
       </div>
@@ -194,8 +202,9 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
               }
               disabled={pending || !trimmed || preview === initial}
             >
-              <Check data-icon="inline-start" />
-              {pending ? "Saving…" : "Save"}
+              <PendingLabel pending={pending && busy === "save"} icon={Check} pendingLabel="Saving">
+                Save
+              </PendingLabel>
             </Button>
             <Button
               type="button"

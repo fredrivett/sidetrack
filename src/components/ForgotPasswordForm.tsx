@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Loader2, Send } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { requestPasswordReset } from "@/auth/client";
 
 export function ForgotPasswordForm({
@@ -19,7 +19,11 @@ export function ForgotPasswordForm({
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
-  async function onSubmit(formData: FormData) {
+  // onSubmit, not a form action: React holds an action's state updates until
+  // it finishes, so the button would never show it's pending.
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     setPending(true);
     setError(null);
     const email = String(formData.get("email") ?? "").trim();
@@ -51,7 +55,7 @@ export function ForgotPasswordForm({
   }
 
   return (
-    <form action={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} className="space-y-4">
       <Input
         name="email"
         type="email"
@@ -63,20 +67,9 @@ export function ForgotPasswordForm({
       />
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button type="submit" size="lg" disabled={pending} className="w-full">
-        {pending ? (
-          <>
-            <Loader2 className="animate-spin" />
-            <span>
-              Sending
-              <LoadingEllipsis />
-            </span>
-          </>
-        ) : (
-          <>
-            <Send data-icon="inline-start" />
-            Send reset link
-          </>
-        )}
+        <PendingLabel pending={pending} icon={Send} pendingLabel="Sending">
+          Send reset link
+        </PendingLabel>
       </Button>
     </form>
   );
