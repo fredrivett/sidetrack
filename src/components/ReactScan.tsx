@@ -11,8 +11,8 @@ import {
   REACT_SCAN_STORAGE_KEY,
   type SlowKey,
 } from "@/lib/reactScan";
+import { posthogLinks } from "@/lib/posthogLinks";
 import { RELEASE } from "@/lib/release";
-import { posthogLinks } from "./FeedbackDialog";
 import { runAction } from "./run-action";
 import { useStoredState } from "./use-stored-state";
 
@@ -40,10 +40,12 @@ export function useReactScan() {
 export function ReactScan() {
   const { on } = useReactScan();
   useEffect(() => {
-    if (!on || started) return;
+    // Turned on in another tab, this page's React loaded without the hook,
+    // so React Scan would see nothing: it starts here on the next load.
+    if (!on || started || !reactHooked()) return;
     started = true;
     watchKeysAndFrames();
-    void import("react-scan").then(({ scan, ReactScanInternals }) => {
+    const loaded = import("react-scan").then(({ scan, ReactScanInternals }) => {
       internals = ReactScanInternals;
       scan({
         // Production is where the lag is, and only an admin gets here.
@@ -68,9 +70,22 @@ export function ReactScan() {
         },
       });
     });
+    void runAction(loaded, "load React Scan").then((ok) => {
+      if (!ok) started = false;
+    });
   }, [on]);
   return null;
 }
+
+/** Whether React registered with a devtools hook as it loaded: ours or React DevTools'. */
+function reactHooked(): boolean {
+  const hook = (window as { __REACT_DEVTOOLS_GLOBAL_HOOK__?: { renderers?: Map<unknown, unknown> } })
+    .__REACT_DEVTOOLS_GLOBAL_HOOK__;
+  return (hook?.renderers?.size ?? 0) > 0;
+}
+
+/** The most slow keys and long frames kept: the latest, if a report waits long. */
+const KEEP = 500;
 
 let started = false;
 let counting = false;
@@ -152,15 +167,27 @@ function nameOf(type: unknown): string {
  * what says which component it is when production has shortened its name.
  */
 function hostOf(fiber: { child: unknown }): string {
-  let f = fiber.child as { type: unknown; stateNode: unknown; child: unknown } | null;
-  while (f && typeof f.type !== "string") f = f.child as typeof f;
-  const el = f?.stateNode;
+  const el = firstHost(fiber.child as Fiber)?.stateNode;
   if (!(el instanceof Element)) return "(no element)";
+  // Only role's and data-slot's values: the others, aria-label among them,
+  // can hold what people wrote.
   const attrs = [...el.attributes]
     .filter((a) => a.name === "role" || a.name.startsWith("data-") || a.name === "aria-label")
     .slice(0, 3)
-    .map((a) => (a.name.startsWith("data-") && a.name !== "data-slot" ? `[${a.name}]` : `[${a.name}=${a.value.slice(0, 30)}]`));
+    .map((a) => (a.name === "role" || a.name === "data-slot" ? `[${a.name}=${a.value.slice(0, 30)}]` : `[${a.name}]`));
   return `<${el.localName}${attrs.join("")}>`;
+}
+
+type Fiber = { type: unknown; stateNode: unknown; child: Fiber; sibling: Fiber } | null;
+
+/** The first element in these fibers' trees, past text and components. */
+function firstHost(fiber: Fiber): Fiber {
+  for (let f = fiber; f; f = f.sibling) {
+    if (typeof f.type === "string") return f;
+    const found = firstHost(f.child);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** The events one key press sends to a text field, keydown first. */
@@ -180,6 +207,7 @@ function watchKeysAndFrames() {
         .filter((e) => KEY_EVENTS.has(e.name) && e.startTime >= key.startTime && e.startTime < end)
         .reduce((sum, e) => sum + e.processingEnd - e.processingStart, 0);
       const waiting = key.processingStart - key.startTime;
+      if (slowKeys.length >= KEEP) slowKeys.shift();
       slowKeys.push({
         total: Math.round(key.duration),
         waiting: Math.round(waiting),
@@ -191,6 +219,7 @@ function watchKeysAndFrames() {
   try {
     new PerformanceObserver((list) => {
       for (const f of list.getEntries() as unknown as LoafEntry[]) {
+        if (longFrames.length >= KEEP) longFrames.shift();
         longFrames.push({
           ms: Math.round(f.duration),
           styleLayout: f.styleAndLayoutStart ? Math.round(f.startTime + f.duration - f.styleAndLayoutStart) : 0,

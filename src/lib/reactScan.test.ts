@@ -40,6 +40,11 @@ it("puts what re-rendered most first, leaves out what only mounted, and fits the
   expect(text).not.toContain("Mounted");
 });
 
+it("takes the median of an even count between the middle two", () => {
+  const two = { ...report([]), slowKeys: report([]).slowKeys.slice(0, 2) };
+  expect(formatRenderReport(two, 2000).split("\n")[0]).toBe("/board: 2 of 20 key presses slow, median 80 ms");
+});
+
 it("says when paused outlines stopped it counting, rather than listing nothing", () => {
   const text = formatRenderReport({ ...report([component("TitleField <input>", 9)]), paused: true }, 2000);
   expect(text).toContain("outlines were paused in its toolbar, so it counted no renders");

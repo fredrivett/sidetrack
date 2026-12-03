@@ -63,7 +63,9 @@ export interface RenderReport {
 
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
-  return sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+  const mid = sorted.length >> 1;
+  if (!sorted.length) return 0;
+  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 };
 
 /**
@@ -94,7 +96,7 @@ export function formatRenderReport(report: RenderReport, max: number): string {
       ? "React Scan's outlines were paused in its toolbar, so it counted no renders."
       : "Components that rendered again, most first (updates, mounts, what changed):",
   ];
-  let text = head.join("\n");
+  let text = head.join("\n").slice(0, max);
   if (report.paused) return text;
   const components = [...report.components]
     .filter((c) => c.updates > 0)
