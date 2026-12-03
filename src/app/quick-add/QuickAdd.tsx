@@ -1,17 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import type { ProjectView } from "@/components/Kanban";
 import { LabelsContext } from "@/components/Labels";
+import { useReloadWhenShownOutdated } from "@/components/LatestDeploy";
 import { closePanel, openItem } from "@/components/native-bridge";
 import { NewItemDialog } from "@/components/NewItemDialog";
 import { ResponsiveDialogDesktopQuery } from "@/components/ui/responsive-dialog";
 import type { Label } from "@/core/schema";
 import type { AssigneeView } from "@/core/members";
 import { itemPath } from "@/lib/links";
-import { RELEASE } from "@/lib/release";
 
 /**
  * The board's New item, open on a page of its own. In the Mac app's panel,
@@ -35,19 +35,10 @@ export function QuickAdd({
   const [opened, setOpened] = useState(0);
 
   // The panel stays loaded in the background, so it can be on an older
-  // deploy by the time it's shown, where saving fails. Moves over as it
-  // shows: what's typed is a draft, which the reload keeps.
-  useEffect(() => {
-    async function onVisible() {
-      if (document.visibilityState !== "visible") return;
-      const live = await fetch("/api/version", { cache: "no-store" })
-        .then((r) => (r.ok ? r.text() : null))
-        .catch(() => null);
-      if (live !== null && live !== RELEASE) location.reload();
-    }
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, []);
+  // deploy by the time it's shown, where saving fails: LatestDeploy, which
+  // checks as it's shown, moves it over. What's typed is a draft, which the
+  // reload keeps.
+  useReloadWhenShownOutdated();
 
   return (
     // Marks the page for its transparent background and the dialog's place
