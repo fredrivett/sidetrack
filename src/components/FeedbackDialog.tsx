@@ -296,9 +296,9 @@ function FollowUpForm({ sent, onDone }: { sent: Sent; onDone: () => void }) {
   return (
     <form onSubmit={add} className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
-        <ResponsiveDialogTitle>
-          <span data-replay-safe className="flex items-center gap-1.5">
-            <CircleCheck className="size-4 text-green-600 dark:text-green-500" aria-hidden />
+        <ResponsiveDialogTitle className="flex items-center gap-1.5">
+          <CircleCheck className="size-4 text-green-600 dark:text-green-500" aria-hidden />
+          <span data-replay-safe className="text-box-cap">
             Sent as {sent.ref}
           </span>
         </ResponsiveDialogTitle>

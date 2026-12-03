@@ -75,7 +75,7 @@ export function PostsProvider({ posts, children }: { posts: ChangelogPost[]; chi
           >
             <div className="overflow-y-auto px-4 pb-5 pt-3">
               <div className="flex items-start gap-2">
-                <ResponsiveDialogTitle className="min-w-0 pt-1 text-base font-semibold tracking-tight">
+                <ResponsiveDialogTitle className="min-w-0 mt-0.5 text-base font-semibold tracking-tight">
                   {open.title}
                 </ResponsiveDialogTitle>
                 <ResponsiveDialogCloseButton className="ml-auto shrink-0" />

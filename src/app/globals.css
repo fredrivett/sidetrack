@@ -281,6 +281,19 @@ body {
   }
 }
 
+/* Centres a line's capital letters in its box, rather than the line's
+   ascent and descent: browsers round Geist's descent up at 16px, which
+   leaves the letters sitting about 0.7px high, enough to look off beside a
+   centred button (dialog titles, ResponsiveDialogTitle). The box keeps its
+   height: trimmed to the caps, then padded back by the same amount either
+   side. Text only: a flex or grid box isn't trimmed, so it would just grow. */
+@utility text-box-cap {
+  @supports (text-box: trim-both cap alphabetic) {
+    text-box: trim-both cap alphabetic;
+    padding-block: calc((1lh - 1cap) / 2);
+  }
+}
+
 /* The installed app in Chrome or Edge on a computer, once its title bar is
    hidden (manifest.ts, display_override): the page runs up under the window
    controls, which the browser lays over the titlebar-area rectangle's sides
