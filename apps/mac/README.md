@@ -7,7 +7,8 @@ what a web page can't:
 - a window with the board (Open Sidetrack), with a Dock icon while it's
   open that badges your unread notifications; closed, the app goes back to
   the menu bar alone
-- a menu bar item: click for quick add in a popover, right-click (or
+- a menu bar item, Sidetrack's S: click for quick add in the same panel as
+  the hotkey's, just under the item, right-click (or
   Control-click) for Quick Add, Open Sidetrack, Settings… and Quit
 - a global hotkey (⌃⌥Space by default) that opens quick add in a floating
   panel over whatever you're doing, full-screen apps included, without
@@ -91,15 +92,19 @@ build without a usable `SIDETRACK_URL` stops at launch rather than guess.
 ## Layout
 
 - `Sidetrack/main.swift`, `AppDelegate.swift`: entry point, menu bar item,
-  hotkey, popover, main window and Dock icon, Settings window
+  hotkey, quick-add panel, main window and Dock icon, Settings window
 - `Sidetrack/WebPage.swift`: a web view on the server (quick add's, and the
   board's), its navigation rules, the browser's dialogs, and the "Can't
   reach Sidetrack" card
-- `Sidetrack/BoardWindow.swift`: the main window
+- `Sidetrack/BoardWindow.swift`: the main window, whose title bar is the
+  board's header, traffic lights and all
+- `Sidetrack/QuickAddPanel.swift`, `WindowLayout.swift`: the quick-add
+  panel, sized to its page's dialog, and where it and the traffic lights go
+- `Sidetrack/StatusIcon.swift`: the menu bar item's S, drawn from the logo
 - `Sidetrack/SettingsView.swift`: the Settings window's content
 - `Sidetrack/MainMenu.swift`: the app's menus (Edit, View → Reload,
   Window), whose key equivalents work in the panel too
-- `Sidetrack/QuickAddPanel.swift`: the hotkey's floating panel
 - `Sidetrack/Bridge.swift`: the page-to-app messages and the origin check
 - `Sidetrack/Server.swift`: which server, and its URLs
-- `SidetrackTests/`: unit tests for the bridge, origins and server URL
+- `SidetrackTests/`: unit tests for the bridge, origins, server URL, the
+  panel's and traffic lights' placement and the menu bar icon

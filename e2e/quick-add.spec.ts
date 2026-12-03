@@ -4,6 +4,13 @@ import { listItems } from "@/core/items";
 import { getItemSource } from "@/core/sources";
 import { expect, test } from "./fixtures";
 
+/** What the page sent the Mac app's stand-in, but the panel's sizes. */
+function sentBesidesResizes(page: Page) {
+  return page.evaluate(() =>
+    (window as unknown as { sent: { type: string }[] }).sent.filter((m) => m.type !== "resize"),
+  );
+}
+
 /** Types an item into Quick add's New item, on `list`, and adds it with Return. */
 async function addItem(page: Page, title: string, list: string) {
   const dialog = page.getByRole("dialog", { name: "New item" });
@@ -45,7 +52,7 @@ test("in the Mac app, adding an item hides the panel and starts a fresh one", as
   await page.goto("/quick-add");
   await addItem(page, "Water plants", "Home");
 
-  await expect.poll(() => page.evaluate(() => (window as unknown as { sent: unknown[] }).sent)).toEqual([
+  await expect.poll(() => sentBesidesResizes(page)).toEqual([
     { type: "closePanel" },
   ]);
   // Ready for the next time the panel opens, on the same page.
@@ -88,7 +95,7 @@ test("in the Mac app, opening the added item asks the app to open it by id", asy
   await page.getByRole("button", { name: "Added “Water plants”" }).click();
 
   const [item] = listItems(getDb().db, user.id, home.id);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { sent: unknown[] }).sent)).toEqual([
+  await expect.poll(() => sentBesidesResizes(page)).toEqual([
     { type: "openItem", id: item.id },
   ]);
 });
@@ -125,4 +132,51 @@ test("a screenshot pasted into Quick add is kept with the item", async ({ page, 
   const shot = page.getByRole("img", { name: "The screenshot it was added with" });
   await expect(shot).toBeVisible();
   await expect.poll(() => shot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(400);
+});
+
+test("in the Mac app, showing the panel puts the caret in the title, and the panel fits the dialog", async ({ page, user }) => {
+  user.addList("Home");
+  await page.addInitScript(() => {
+    const sent: unknown[] = [];
+    Object.assign(window, {
+      sent,
+      webkit: { messageHandlers: { sidetrack: { postMessage: (m: unknown) => sent.push(m) } } },
+    });
+    // What the app sets on the panel's page as <html> is made (WebPage.swift),
+    // which hasn't been yet when this runs.
+    new MutationObserver((_, observer) => {
+      if (!document.documentElement) return;
+      document.documentElement.dataset.macApp = "quick-add";
+      observer.disconnect();
+    }).observe(document, { childList: true });
+  });
+  await page.goto("/quick-add");
+  const dialog = page.getByRole("dialog", { name: "New item" });
+  const title = dialog.getByPlaceholder("Add a task…");
+  await expect(title).toBeFocused();
+
+  // Focus elsewhere, as WebKit leaves it when the hidden panel is shown.
+  await dialog.getByRole("button", { name: "Cancel" }).focus();
+  await expect(title).not.toBeFocused();
+  // What the app sends as it shows the panel (WebPage.didShow).
+  await page.evaluate(() => dispatchEvent(new Event("sidetrack:shown")));
+  await expect(title).toBeFocused();
+
+  // The panel's height: the dialog with its 1rem margin above and below.
+  const heights = () =>
+    page.evaluate(() =>
+      (window as unknown as { sent: { type: string; height?: number }[] }).sent
+        .filter((m) => m.type === "resize")
+        .map((m) => m.height!),
+    );
+  const fits = () => page.locator('[data-slot="dialog-content"]').evaluate((card: HTMLElement) => 16 + card.offsetHeight + 16);
+  await expect.poll(async () => (await heights()).at(-1)).toBe(await fits());
+  const before = (await heights()).at(-1)!;
+  // A longer description grows it, and clearing it shrinks it back.
+  const description = dialog.getByRole("textbox", { name: "Description" });
+  await description.fill("one\ntwo\nthree\nfour\nfive");
+  await expect.poll(async () => (await heights()).at(-1)!).toBeGreaterThan(before);
+  expect((await heights()).at(-1)).toBe(await fits());
+  await description.fill("");
+  await expect.poll(async () => (await heights()).at(-1)).toBe(before);
 });

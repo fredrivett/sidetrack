@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { ProjectView } from "@/components/Kanban";
 import { LabelsContext } from "@/components/Labels";
 import { useReloadWhenShownOutdated } from "@/components/LatestDeploy";
-import { closePanel, openItem } from "@/components/native-bridge";
+import { closePanel, inMacApp, openItem, resizePanel } from "@/components/native-bridge";
 import { NewItemDialog } from "@/components/NewItemDialog";
 import { ResponsiveDialogDesktopQuery } from "@/components/ui/responsive-dialog";
 import type { Label } from "@/core/schema";
@@ -39,6 +39,7 @@ export function QuickAdd({
   // checks as it's shown, moves it over. What's typed is a draft, which the
   // reload keeps.
   useReloadWhenShownOutdated();
+  useFitPanel();
 
   return (
     // Marks the page for its transparent background and the dialog's place
@@ -70,9 +71,57 @@ export function QuickAdd({
             viewerId={viewerId}
             initialProjectId={null}
             screenshots
+            focusWhenShown
           />
         </ResponsiveDialogDesktopQuery>
       </LabelsContext>
     </div>
   );
+}
+
+/**
+ * In the Mac app, sizes its panel to the dialog as it grows and shrinks
+ * (checklist lines, a screenshot), with the dialog's margin above and below,
+ * and room for a toast under it while one shows. The dialog is no taller
+ * than the screen (`--quick-add-max-height`, globals.css), where it scrolls,
+ * as the panel can't be either.
+ */
+function useFitPanel() {
+  useEffect(() => {
+    if (!inMacApp()) return;
+    const root = document.documentElement;
+    root.style.setProperty("--quick-add-max-height", `${screen.availHeight}px`);
+    let sent = 0;
+    function report() {
+      const card = document.querySelector<HTMLElement>('[data-slot="dialog-content"]');
+      if (!card) return;
+      // Layout sizes, not the opening animation's scaled-down ones.
+      const margin = parseFloat(getComputedStyle(card).top) || 0;
+      const toasts = [...document.querySelectorAll<HTMLElement>("[data-sonner-toast]")];
+      // Sonner stacks them at its 24px offset from the bottom, the front one
+      // showing.
+      const toast = toasts.length ? Math.max(...toasts.map((t) => t.offsetHeight)) + 24 : 0;
+      const height = Math.ceil(margin + card.offsetHeight + Math.max(margin, toast));
+      if (height !== sent) resizePanel((sent = height));
+    }
+    // The dialog and toasts come and go (a fresh dialog after each item), so
+    // whatever's there now is what's watched.
+    const sizes = new ResizeObserver(report);
+    let watched: Element[] = [];
+    function watch() {
+      const now = [...document.querySelectorAll('[data-slot="dialog-content"], [data-sonner-toast]')];
+      if (now.length === watched.length && now.every((el, i) => el === watched[i])) return;
+      sizes.disconnect();
+      for (const el of now) sizes.observe(el);
+      watched = now;
+      report();
+    }
+    const added = new MutationObserver(watch);
+    added.observe(document.body, { childList: true, subtree: true });
+    watch();
+    return () => {
+      added.disconnect();
+      sizes.disconnect();
+    };
+  }, []);
 }

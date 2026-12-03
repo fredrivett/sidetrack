@@ -7,14 +7,13 @@ extension KeyboardShortcuts.Name {
 }
 
 /// The menu bar item, the hotkey, and what they open: the quick-add panel
-/// and popover, and the main window.
+/// (under the item, or near the top of the screen) and the main window.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let server = Server.current
     private lazy var quickAdd = WebPage(server: server, source: .quickAdd, home: server.quickAddURL)
     /// The main window, while it's open.
     private var board: BoardWindow?
     private let panel = QuickAddPanel(size: QuickAddPanel.size)
-    private let popover = NSPopover()
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
     private var settingsWindow: NSWindow?
@@ -23,7 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = MainMenu.make()
 
         // Load the page now, in the panel, so the first hotkey is instant.
-        host(in: panel.contentView!)
+        quickAdd.view.frame = panel.contentView!.bounds
+        quickAdd.view.autoresizingMask = [.width, .height]
+        panel.contentView!.addSubview(quickAdd.view)
         quickAdd.load()
         quickAdd.onMessage = { [weak self] in self?.handle($0) }
         quickAdd.onOpenedInBrowser = { [weak self] in self?.hideQuickAdd() }
@@ -31,16 +32,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.hideQuickAdd()
             self?.showBoard(at: url)
         }
-        panel.onDismiss = { [weak self] in self?.panel.hide() }
-
-        let popoverContent = NSViewController()
-        popoverContent.view = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: 480))
-        popoverContent.preferredContentSize = popoverContent.view.frame.size
-        popover.contentViewController = popoverContent
-        popover.behavior = .transient
+        panel.onDismiss = { [weak self] in self?.hideQuickAdd() }
 
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "checklist", accessibilityDescription: "Sidetrack")
+            button.image = StatusIcon.image()
             button.target = self
             button.action = #selector(statusItemClicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -52,35 +47,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: Quick add
 
-    /// Moves the one quick-add view into `container`.
-    private func host(in container: NSView) {
-        quickAdd.view.removeFromSuperview()
-        quickAdd.view.frame = container.bounds
-        quickAdd.view.autoresizingMask = [.width, .height]
-        container.addSubview(quickAdd.view)
-    }
-
     @objc private func togglePanel() {
-        if panel.isVisible { return panel.hide() }
-        popover.performClose(nil)
-        quickAdd.willShow()
-        host(in: panel.contentView!)
-        panel.show(focusing: quickAdd.webView)
+        if panel.isVisible { return hideQuickAdd() }
+        showQuickAdd(under: nil)
     }
 
-    private func showPopover(from button: NSStatusBarButton) {
-        panel.hide()
+    /// The panel, under the status item's `button` or else from the hotkey.
+    /// The same non-activating panel either way, rather than an NSPopover,
+    /// which only takes typing once its app is active, and activating
+    /// brings the main window forward over whatever you were in.
+    private func showQuickAdd(under button: NSStatusBarButton?) {
         quickAdd.willShow()
-        host(in: popover.contentViewController!.view)
-        // A popover only takes typing when its app is active.
-        NSApp.activate(ignoringOtherApps: true)
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeFirstResponder(quickAdd.webView)
+        panel.show(under: button, focusing: quickAdd.webView)
+        button?.highlight(true)
+        // Once the page has heard it has focus (WebKit tells it after this
+        // turn of the run loop), so its title field takes it.
+        DispatchQueue.main.async { [weak self] in self?.quickAdd.didShow() }
     }
 
     private func hideQuickAdd() {
         panel.hide()
-        popover.performClose(nil)
+        statusItem.button?.highlight(false)
     }
 
     // MARK: The bridge
@@ -97,6 +84,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Not from a page still closing with its window.
             guard board != nil else { return }
             NSApp.dockTile.badgeLabel = BridgeMessage.badgeLabel(count)
+        case .resize(let height):
+            panel.fit(height: height)
+        case .startWindowDrag:
+            board?.drag()
+        case .titleBarDoubleClick:
+            board?.titleBarDoubleClicked()
         }
     }
 
@@ -160,15 +153,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             // The panel stays key through a click on the menu bar.
-            panel.hide()
+            hideQuickAdd()
             // Attached only while it's open, so a left click still reaches
             // this action.
             statusItem.menu = menu
             button.performClick(nil)
-        } else if popover.isShown {
-            popover.performClose(nil)
+        } else if panel.isVisible {
+            hideQuickAdd()
         } else {
-            showPopover(from: button)
+            showQuickAdd(under: button)
         }
     }
 

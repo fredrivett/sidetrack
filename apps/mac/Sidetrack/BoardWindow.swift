@@ -4,25 +4,34 @@ import WebKit
 /// The main window: the board, the whole of Sidetrack, from the server like
 /// the panel's page. Made when it opens and dropped when it closes, so a
 /// closed window costs nothing and opens on the latest deploy.
+///
+/// It has no title bar of its own: the page runs up to the top, and the
+/// board's header takes the title bar's place, with the traffic lights in
+/// it, centred on its row. The page leaves them room (`data-mac-app`,
+/// globals.css), and asks the app to drag the window or act on a
+/// double-click from the header's empty parts (`drag`,
+/// `titleBarDoubleClicked`), since WKWebView has no `-webkit-app-region`.
 final class BoardWindow: NSObject, NSWindowDelegate {
     let page: WebPage
     let window: NSWindow
     /// Called as the window closes.
     var onClose: () -> Void = {}
     private var titleObservation: NSKeyValueObservation?
+    private var frameObservers: [NSObjectProtocol] = []
 
     init(page: WebPage) {
         self.page = page
-        // The standard title bar: the board's own title bar styles are for
-        // Chrome's window-controls-overlay, which WKWebView doesn't have.
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         super.init()
+        // Still named, for the Window menu, Mission Control and VoiceOver.
         window.title = "Sidetrack"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
         window.minSize = NSSize(width: 480, height: 400)
@@ -39,13 +48,102 @@ final class BoardWindow: NSObject, NSWindowDelegate {
                 self.window.title = title.isEmpty ? "Sidetrack" : title
             }
         }
+        placeTrafficLights()
+        // The header's room for them, from where they are on this macOS.
+        if let zoom = window.standardWindowButton(.zoomButton) {
+            let inset = TitleBar.headerInset(zoomMaxX: zoom.frame.maxX)
+            page.addScriptAtStart("document.documentElement.style.setProperty(\"--mac-title-bar-inset\", \"\(Int(inset))px\")")
+        }
+        // AppKit lays the title bar out again whenever it likes (a resize,
+        // a new title, full screen), putting them back at the top.
+        for view in trafficLightViews {
+            view.postsFrameChangedNotifications = true
+            frameObservers.append(NotificationCenter.default.addObserver(
+                forName: NSView.frameDidChangeNotification, object: view, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.placeTrafficLights() }
+            })
+        }
+    }
+
+    deinit {
+        frameObservers.forEach(NotificationCenter.default.removeObserver)
+    }
+
+    /// The buttons and the title bar view they're in.
+    private var trafficLightViews: [NSView] {
+        let buttons: [NSView] = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
+        let row = buttons.first?.superview
+        return buttons + [row, row?.superview].compactMap { $0 }
+    }
+
+    /// Centres the traffic lights on the header's row: the title bar made
+    /// as tall as the row, so they're inside it and take clicks, and each
+    /// button centred in it. Idempotent, as its own changes call it again.
+    private func placeTrafficLights() {
+        guard !window.styleMask.contains(.fullScreen),
+              let close = window.standardWindowButton(.closeButton),
+              let titleBar = close.superview?.superview
+        else { return }
+        let height = TitleBar.height
+        let frame = NSRect(x: titleBar.frame.minX, y: window.frame.height - height, width: titleBar.frame.width, height: height)
+        if titleBar.frame != frame { titleBar.frame = frame }
+        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            guard let button = window.standardWindowButton(type), let row = button.superview else { continue }
+            // The buttons' own view fills the title bar's height.
+            if row.frame.height != height { row.frame = NSRect(x: row.frame.minX, y: 0, width: row.frame.width, height: height) }
+            let y = ((height - button.frame.height) / 2).rounded()
+            if button.frame.minY != y { button.setFrameOrigin(NSPoint(x: button.frame.minX, y: y)) }
+        }
     }
 
     /// Brings it forward, out of the Dock if it was minimised.
     func show() {
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
+        placeTrafficLights()
         page.willShow()
+    }
+
+    /// The header was pressed on its empty part: drags the window while the
+    /// button's held, as a title bar does.
+    func drag() {
+        // Only while it's still held: the message arrives a moment after
+        // the press, from the web view's process.
+        guard NSEvent.pressedMouseButtons & 1 == 1 else { return }
+        if let event = NSApp.currentEvent, [.leftMouseDown, .leftMouseDragged].contains(event.type), event.window == window {
+            window.performDrag(with: event)
+        } else if let event = NSEvent.mouseEvent(
+            with: .leftMouseDown,
+            location: window.mouseLocationOutsideOfEventStream,
+            modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber,
+            context: nil,
+            eventNumber: 0,
+            clickCount: 1,
+            pressure: 1
+        ) {
+            window.performDrag(with: event)
+        }
+    }
+
+    /// The header was double-clicked on its empty part: what double-clicking
+    /// a title bar does, as set in System Settings.
+    func titleBarDoubleClicked() {
+        switch TitleBar.doubleClickAction(UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick")) {
+        case .zoom: window.zoom(nil)
+        case .minimize: window.miniaturize(nil)
+        case .nothing: break
+        }
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        placeTrafficLights()
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        placeTrafficLights()
     }
 
     func windowWillClose(_ notification: Notification) {
