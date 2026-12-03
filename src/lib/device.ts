@@ -94,3 +94,21 @@ export async function showInstallPrompt() {
   setInstallPrompt(null);
   await event.prompt();
 }
+
+/** localStorage key saying the last check found no graphics card (NoGpu.tsx). */
+export const NO_GPU_STORAGE_KEY = "sidetrack:no-gpu";
+
+/**
+ * Whether the browser draws with a graphics card. Chrome with graphics
+ * acceleration turned off has no WebGL; one whose card is blocked draws
+ * WebGL in software (SwiftShader). Creates a WebGL context, which takes
+ * milliseconds: call it once, when the page is idle.
+ */
+export function drawsWithGpu() {
+  const gl = document.createElement("canvas").getContext("webgl");
+  if (!gl) return false;
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return !/SwiftShader|llvmpipe|softpipe|software/i.test(renderer);
+}
