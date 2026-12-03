@@ -36,7 +36,7 @@ final class BoardWindow: NSObject, NSWindowDelegate {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 let title = webView.title ?? ""
-                window.title = title.isEmpty ? "Sidetrack" : title
+                self.window.title = title.isEmpty ? "Sidetrack" : title
             }
         }
     }
