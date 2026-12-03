@@ -63,9 +63,14 @@ describe("where a change comes from", () => {
     ctx.cookies = { "sidetrack-app": "kind=mac&id=6F9619FF-8B86-D011-B42D-00C04FC964FF&name=Studio&version=1" };
     await uncompleteItemAction(item.id);
 
-    const [mac, web] = listAudit(db, fred, { itemId: item.id });
-    expect(web).toMatchObject({ source: "web", deviceId: null });
-    expect(mac).toMatchObject({ source: "mac", deviceName: "Studio", deviceId: listDevices(db, fred)[0].id });
+    // By action, not order: both can land in the same millisecond.
+    const rows = listAudit(db, fred, { itemId: item.id });
+    expect(rows.find((r) => r.action === "complete")).toMatchObject({ source: "web", deviceId: null });
+    expect(rows.find((r) => r.action === "uncomplete")).toMatchObject({
+      source: "mac",
+      deviceName: "Studio",
+      deviceId: listDevices(db, fred)[0].id,
+    });
   });
 });
 

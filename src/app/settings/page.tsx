@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { settingsGroups } from "@/components/settings-pages";
-import { listDevices } from "@/core/devices";
+import { hasDevice } from "@/core/devices";
 import { getDb } from "@/core/db";
 import { requireUserId } from "@/auth/session";
 
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 /** Every settings page, grouped, with a line on what each is for. */
 export default async function SettingsIndexPage() {
   const userId = await requireUserId();
-  const hasDevices = listDevices(getDb().db, userId).length > 0;
+  const hasDevices = hasDevice(getDb().db, userId);
   return (
     <>
       <SettingsHeader title="Settings" />

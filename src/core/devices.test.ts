@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { listAudit } from "./audit";
 import { describeEvent, originText, plainText } from "./describe";
-import { DEVICE_SEEN_EVERY_MS, deviceOrigin, listDevices, parseDeviceCookie, removeDevice, touchDevice } from "./devices";
+import { DEVICE_SEEN_EVERY_MS, deviceOrigin, hasDevice, listDevices, parseDeviceCookie, removeDevice, touchDevice } from "./devices";
 import { addItem } from "./items";
 import { createProject } from "./projects";
 import { createTestDb, createTestUser } from "./test-helpers";
@@ -76,12 +76,14 @@ describe("deviceOrigin", () => {
     expect(deviceOrigin(db, u, undefined)).toBe("web");
     expect(deviceOrigin(db, u, "kind=mac&id=x")).toBe("web");
     expect(listDevices(db, u)).toEqual([]);
+    expect(hasDevice(db, u)).toBe(false);
   });
 
   it("registers an unknown install as the user's Mac", () => {
     const { db } = createTestDb();
     const u = createTestUser(db);
     const origin = deviceOrigin(db, u, cookie());
+    expect(hasDevice(db, u)).toBe(true);
     const [device] = listDevices(db, u);
     expect(origin).toEqual({ source: "mac", device: { id: device.id, name: "Fred's MacBook Pro" } });
   });

@@ -191,10 +191,11 @@ export function dailyUsage(
       // Each person's last change, from the (actor, ts) index. Spelled out:
       // drizzle leaves out the table name, and "id" in here is audit_log's.
 
-      // Their last change made by them, on the web or through an agent: the
-      // GitHub integration's changes are made in their name while they're away.
+      // Their last change made by them, on the web, in the Mac app or through
+      // an agent: the GitHub integration's changes are made in their name
+      // while they're away.
       lastActiveAt: sql<number | null>`(select max("ts") from "audit_log"
-        where "actor" = "users"."id" and "source" in ('web', 'mcp'))`,
+        where "actor" = "users"."id" and "source" in ('web', 'mcp', 'mac'))`,
       // What they've set up, each a lookup by user on its table's index.
       // Spelled out for the same reason.
       agentKeys: sql<number>`(select count(*) from "api_keys" where "user_id" = "users"."id")`,

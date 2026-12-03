@@ -24,7 +24,8 @@ export type SettingsPage = {
 
 /**
  * Every settings page, grouped as the settings sidebar and index show them.
- * The account menu lists the same pages, in the same order.
+ * The account menu lists the same pages, in the same order, except
+ * Devices (SETTINGS_PAGES).
  */
 export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
   {

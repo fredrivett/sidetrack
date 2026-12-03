@@ -1,6 +1,6 @@
 import { SettingsBack, SettingsNav } from "@/components/SettingsNav";
 import { getCurrentSession } from "@/auth/session";
-import { listDevices } from "@/core/devices";
+import { hasDevice } from "@/core/devices";
 import { getDb } from "@/core/db";
 
 /**
@@ -9,7 +9,7 @@ import { getDb } from "@/core/db";
  */
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const session = await getCurrentSession();
-  const hasDevices = !!session && listDevices(getDb().db, session.user.id).length > 0;
+  const hasDevices = !!session && hasDevice(getDb().db, session.user.id);
   return (
     <main className="min-h-dvh px-4 py-6 sm:px-6">
       <div className="mx-auto max-w-4xl space-y-6">

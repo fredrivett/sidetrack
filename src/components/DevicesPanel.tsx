@@ -24,20 +24,22 @@ export function DevicesPanel({ initial }: { initial: DeviceRow[] }) {
   const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // A second tap removes it. The row holds, dimmed, until the server answers.
+  // A second tap removes it. The row holds, dimmed, until the refreshed list
+  // no longer has it, or the save fails. Without a device left, the page is
+  // gone too, so it goes back to Settings.
   function onRemove(id: string) {
     setError(null);
     setRemoving(id);
     startTransition(async () => {
       try {
         await removeDeviceAction(id);
-        router.refresh();
+        if (initial.length === 1) router.replace("/settings");
+        else router.refresh();
       } catch (e) {
         // A signed-out session rejects with Next's redirect to /login.
         unstable_rethrow(e);
-        setError(e instanceof Error ? e.message : "Couldn't remove the device.");
-      } finally {
         setRemoving(null);
+        setError(e instanceof Error ? e.message : "Couldn't remove the device.");
       }
     });
   }

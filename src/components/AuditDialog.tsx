@@ -52,7 +52,7 @@ const ACTION_LABEL: Record<string, string> = {
 // "comments" shows the comments themselves rather than the log's rows.
 type Filter = "all" | AuditSource | "comments";
 
-const FILTERS = ["all", "web", "mcp", "github", "system", "comments"] as const;
+const FILTERS = ["all", "web", "mac", "mcp", "github", "system", "comments"] as const;
 
 // The verbs src/core starts an audit detail with when it reads as a sentence
 // ("deleted "Milk"", "made @fred an admin of …"). A detail that starts any

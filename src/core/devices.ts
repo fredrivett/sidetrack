@@ -107,6 +107,11 @@ export function deviceOrigin(db: Db, userId: string, cookie: string | undefined 
   return { source: claim.kind, device: { id: device.id, name: device.name } };
 }
 
+/** Whether the user has any device, so Settings shows Devices. */
+export function hasDevice(db: Db, userId: string): boolean {
+  return !!db.select({ id: devices.id }).from(devices).where(eq(devices.userId, userId)).limit(1).get();
+}
+
 /** The user's devices, most recently seen first. */
 export function listDevices(db: Db, userId: string) {
   return db
