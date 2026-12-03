@@ -30,9 +30,9 @@ export type NativeMessage =
   /** The board's header was pressed on its empty part: the app drags its
    * window, as by a title bar. Only from the main window. */
   | { type: "startWindowDrag" }
-  /** The board's header was double-clicked on its empty part: the app zooms
-   * or minimises its window, as the user's macOS setting has a title bar do.
-   * Only from the main window. */
+  /** The board's header was double-clicked on its empty part: the app does
+   * what the user's macOS setting says double-clicking a title bar does
+   * (zoom, minimise or nothing). Only from the main window. */
   | { type: "titleBarDoubleClick" };
 
 type MessageHandler = { postMessage(message: NativeMessage): void };

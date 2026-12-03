@@ -25,8 +25,8 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
     /// empty part, which drags the window, as a title bar does.
     case startWindowDrag
     /// `{ type: "titleBarDoubleClick" }`: the board's header was
-    /// double-clicked on its empty part, which zooms or minimises the window,
-    /// as the user's setting has a title bar do.
+    /// double-clicked on its empty part, which does what the user's setting
+    /// says double-clicking a title bar does (zoom, minimise or nothing).
     case titleBarDoubleClick
 
     /// The tallest `resize` taken: taller than any screen.

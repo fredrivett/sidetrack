@@ -66,7 +66,7 @@ import type { ProjectView } from "./Kanban";
 import { ProjectIcon } from "./ProjectIcon";
 import { runAction } from "./run-action";
 import { useItemShortcuts } from "./useItemShortcuts";
-import { onShown } from "./native-bridge";
+import { inMacApp, onShown } from "./native-bridge";
 import { aiRead } from "./ai-read";
 import { shrinkScreenshot } from "./screenshot-image";
 import { isVagueTitle, type ScreenshotRead } from "@/lib/screenshotRead";
@@ -333,7 +333,7 @@ export function NewItemDialog({
   const [addingAnother, setAddingAnother] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!focusWhenShown) return;
+    if (!focusWhenShown || !inMacApp()) return;
     return onShown(() => titleRef.current?.focus());
   }, [focusWhenShown]);
   // A screenshot pasted or dropped in: uploaded at once, as a draft only they
