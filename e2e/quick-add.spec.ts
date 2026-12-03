@@ -29,8 +29,12 @@ test("signs in to Quick add, adds an item, and goes on to the board", async ({ p
   await page.getByRole("textbox", { name: "Password" }).fill(user.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  // Back at New item, open and ready to type in.
+  // Back at New item, open and ready to type in, on its own card.
   await expect(page).toHaveURL(/\/quick-add$/);
+  const card = page.getByRole("dialog", { name: "New item" });
+  // Opaque: a colour with any transparency is written with its alpha.
+  const fill = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(fill).not.toMatch(/\/|rgba\(|transparent/);
   await expect(page.getByPlaceholder("Add a task…")).toBeFocused();
   await addItem(page, "Water plants", "Home");
   // Without the Mac app, it goes on to the Brief once added.
@@ -162,14 +166,21 @@ test("in the Mac app, showing the panel puts the caret in the title, and the pan
   await page.evaluate(() => dispatchEvent(new Event("sidetrack:shown")));
   await expect(title).toBeFocused();
 
-  // The panel's height: the dialog with its 1rem margin above and below.
+  // The panel is the dialog's card: the dialog paints none of its own.
+  expect(await dialog.evaluate((card) => getComputedStyle(card).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  // Its outline buttons' fill shows the blur through it.
+  const cancelFill = await dialog
+    .getByRole("button", { name: "Cancel" })
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(cancelFill).toMatch(/\/ 0\.45\)$|, 0\.45\)$/);
+  // The panel's height: the dialog's.
   const heights = () =>
     page.evaluate(() =>
       (window as unknown as { sent: { type: string; height?: number }[] }).sent
         .filter((m) => m.type === "resize")
         .map((m) => m.height!),
     );
-  const fits = () => dialog.evaluate((card: HTMLElement) => 16 + card.offsetHeight + 16);
+  const fits = () => dialog.evaluate((card: HTMLElement) => card.offsetHeight);
   await expect.poll(async () => (await heights()).at(-1)).toBe(await fits());
   const before = (await heights()).at(-1)!;
   // A longer description grows it, and clearing it shrinks it back.

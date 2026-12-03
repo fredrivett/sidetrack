@@ -40,6 +40,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: it.sidetrack.mac
         INFOPLIST_FILE: Sidetrack/Info.plist
         CODE_SIGN_ENTITLEMENTS: Sidetrack/Sidetrack.entitlements
+        # Sidetrack/AppIcon.icon, from scripts/icons/build.sh: the layered
+        # icon on macOS 26, and Xcode's flat copy of it for macOS 15.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         # The server the app is a shell for (Info.plist's SidetrackURL).
         # Self-hosting: build with your own, e.g.

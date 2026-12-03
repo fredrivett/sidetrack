@@ -6,10 +6,10 @@ name: Mac app
 on:
   pull_request:
     branches: [main]
-    paths: ["apps/mac/**", ".github/workflows/mac.yml"]
+    paths: ["apps/mac/**", "scripts/icons/**", ".github/workflows/mac.yml"]
   push:
     branches: [main]
-    paths: ["apps/mac/**", ".github/workflows/mac.yml"]
+    paths: ["apps/mac/**", "scripts/icons/**", ".github/workflows/mac.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -89,5 +89,29 @@ jobs:
         with:
           path: apps/mac/build/Sidetrack.zip
           archive: false
+          retention-days: 14
+          if-no-files-found: error
+
+      # The icon as compiled: named in Info.plist, layered in Assets.car for
+      # macOS 26, and an .icns for 15, rendered to a PNG to look at. (Nothing
+      # renders the layered one here: qlmanage and NSWorkspace hang on the
+      # runner, with no one signed in.)
+      - name: Check icon
+        run: |
+          app=build/DerivedData/Build/Products/Release/Sidetrack.app
+          plutil -p "$app/Contents/Info.plist" | grep -E 'CFBundleIcon'
+          plutil -extract CFBundleIconName raw "$app/Contents/Info.plist" | grep -qx AppIcon
+          ls -l "$app/Contents/Resources"
+          xcrun --sdk macosx assetutil --info "$app/Contents/Resources/Assets.car" > "$RUNNER_TEMP/assets.json"
+          jq -c '.[] | select(.Name == "AppIcon") | {AssetType, Appearance, PixelWidth}' "$RUNNER_TEMP/assets.json"
+          # The layered icon macOS 26 draws, in light, dark and tinted.
+          test "$(jq '[.[] | select(.Name == "AppIcon" and .AssetType == "IconImageStack")] | length' "$RUNNER_TEMP/assets.json")" -ge 3
+          mkdir -p build/icon
+          sips -s format png "$app/Contents/Resources/AppIcon.icns" --out build/icon/icns.png
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-icon
+          path: apps/mac/build/icon
           retention-days: 14
           if-no-files-found: error

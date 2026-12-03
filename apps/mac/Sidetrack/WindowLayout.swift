@@ -11,10 +11,14 @@ nonisolated enum PanelFrame {
     }
 
     /// From the menu bar: centred under the status item's button (`button`,
-    /// its frame on screen), its top just below the menu bar.
+    /// its frame on screen), its top a little below the menu bar, as the
+    /// system's own menu bar panels sit.
     static func underStatusItem(size: CGSize, button: CGRect, visibleFrame: CGRect) -> CGRect {
-        fit(top: button.minY, midX: button.midX, size: size, visibleFrame: visibleFrame)
+        fit(top: button.minY - gapBelowMenuBar, midX: button.midX, size: size, visibleFrame: visibleFrame)
     }
+
+    /// Between the menu bar and the panel opened from it.
+    static let gapBelowMenuBar: CGFloat = 6
 
     /// `height` tall, keeping `current`'s top edge, so it grows and shrinks
     /// downwards as the dialog does, like reeve's `WindowFit.frame`.
@@ -37,11 +41,20 @@ nonisolated enum TitleBar {
     /// The board's header row (BoardLayout.tsx), above its 1px border, which
     /// the traffic lights centre on.
     static let height: CGFloat = 44
+    /// The close button's distance from the window's left edge, as in
+    /// macOS 26's windows with a toolbar.
+    static let leading: CGFloat = 20
+    /// How far to move the traffic lights right, all together, so the close
+    /// button (at `closeMinX`) is `leading` from the edge.
+    static func shift(closeMinX: CGFloat) -> CGFloat {
+        leading - closeMinX
+    }
+
     /// Room left of the header for the traffic lights: past the zoom button
-    /// (`zoomMaxX`, from the window's left edge) by a little less than the
-    /// header's own 16px padding, as Safari's tabs sit beside them.
+    /// (`zoomMaxX`, from the window's left edge, once moved) by about the
+    /// header's own 16px padding, before the logo.
     static func headerInset(zoomMaxX: CGFloat) -> CGFloat {
-        (zoomMaxX + 12).rounded()
+        (zoomMaxX + 18).rounded()
     }
 
     /// What double-clicking a title bar does, as set in System Settings >
