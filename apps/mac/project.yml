@@ -1,0 +1,71 @@
+# XcodeGen spec for the Mac app. `xcodegen generate` (in apps/mac) writes
+# Sidetrack.xcodeproj, which isn't committed: this file is the project.
+name: Sidetrack
+
+options:
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    # Ad-hoc ("-") until there's a Developer ID to sign with.
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: YES
+    DEAD_CODE_STRIPPING: YES
+
+packages:
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    # Pinned exactly; bump by hand to a release at least 7 days old
+    # (the repo's rule for dependencies, pnpm-workspace.yaml).
+    exactVersion: 3.1.0
+
+targets:
+  Sidetrack:
+    type: application
+    platform: macOS
+    sources: [Sidetrack]
+    dependencies:
+      - package: KeyboardShortcuts
+    settings:
+      base:
+        PRODUCT_NAME: Sidetrack
+        PRODUCT_BUNDLE_IDENTIFIER: it.sidetrack.mac
+        INFOPLIST_FILE: Sidetrack/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Sidetrack/Sidetrack.entitlements
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        # The server the app is a shell for (Info.plist's SidetrackURL).
+        # Self-hosting: build with your own, e.g.
+        #   xcodebuild … SIDETRACK_URL=https://tasks.example.com
+        SIDETRACK_URL: https://sidetrack.it
+
+  # Unit tests for the logic that can break quietly. They compile the pure
+  # files themselves rather than load the app, so running them doesn't
+  # launch a menu bar app that loads the server.
+  SidetrackTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - SidetrackTests
+      - Sidetrack/Bridge.swift
+      - Sidetrack/Server.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: it.sidetrack.mac.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Sidetrack:
+    build:
+      targets:
+        Sidetrack: all
+        SidetrackTests: [test]
+    test:
+      targets: [SidetrackTests]

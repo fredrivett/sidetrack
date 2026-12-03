@@ -1,0 +1,50 @@
+import XCTest
+
+final class ServerTests: XCTestCase {
+    func testUsesTheBuildsURL() {
+        let server = Server.resolve(infoValue: "https://tasks.example.com", override: nil)
+        XCTAssertEqual(server.url.absoluteString, "https://tasks.example.com")
+        XCTAssertFalse(server.isOverridden)
+    }
+
+    func testTheDefaultOverridesTheBuild() {
+        let server = Server.resolve(infoValue: "https://sidetrack.it", override: "http://localhost:3000")
+        XCTAssertEqual(server.url.absoluteString, "http://localhost:3000")
+        XCTAssertTrue(server.isOverridden)
+    }
+
+    func testIgnoresAnUnusableOverride() {
+        for override in ["", "localhost:3000", "ftp://example.com", "not a url", "https://"] {
+            let server = Server.resolve(infoValue: "https://sidetrack.it", override: override)
+            XCTAssertEqual(server.url.absoluteString, "https://sidetrack.it", override)
+            XCTAssertFalse(server.isOverridden, override)
+        }
+    }
+
+    func testFallsBackWhenTheBuildHasNoURL() {
+        // An unset SIDETRACK_URL expands to "" in Info.plist.
+        for value: Any? in [nil, "", "$(SIDETRACK_URL)", 42] {
+            XCTAssertEqual(Server.resolve(infoValue: value, override: nil).url, Server.fallback)
+        }
+    }
+
+    func testDropsTrailingSlashesAndTidiesTheURL() {
+        XCTAssertEqual(Server.resolve(infoValue: "https://sidetrack.it/", override: nil).url.absoluteString, "https://sidetrack.it")
+        XCTAssertEqual(Server.resolve(infoValue: nil, override: " http://localhost:3000// ").url.absoluteString, "http://localhost:3000")
+        XCTAssertEqual(Server.resolve(infoValue: "HTTPS://Example.COM/sidetrack/?a=1#b", override: nil).url.absoluteString, "https://example.com/sidetrack")
+    }
+
+    func testBuildsPageURLs() {
+        let server = Server.resolve(infoValue: "https://sidetrack.it/", override: nil)
+        XCTAssertEqual(server.quickAddURL.absoluteString, "https://sidetrack.it/quick-add")
+        XCTAssertEqual(server.itemURL(ref: "SDT-292").absoluteString, "https://sidetrack.it/item/SDT-292")
+        XCTAssertEqual(server.itemURL(ref: "alice/SID-42").absoluteString, "https://sidetrack.it/item/alice/SID-42")
+        let dev = Server.resolve(infoValue: nil, override: "http://localhost:3000/")
+        XCTAssertEqual(dev.quickAddURL.absoluteString, "http://localhost:3000/quick-add")
+    }
+
+    func testOriginFillsInDefaultPorts() {
+        XCTAssertEqual(Server.resolve(infoValue: "https://sidetrack.it", override: nil).origin, Origin(scheme: "https", host: "sidetrack.it", port: 443))
+        XCTAssertEqual(Server.resolve(infoValue: "http://localhost:3000", override: nil).origin, Origin(scheme: "http", host: "localhost", port: 3000))
+    }
+}
