@@ -29,8 +29,10 @@ jobs:
   build:
     name: test / build
     # Xcode 26: KeyboardShortcuts needs Swift 6.2, and Liquid Glass the
-    # macOS 26 SDK.
-    runs-on: macos-26
+    # macOS 26 SDK. Intel because the Apple silicon pool (macos-26) has
+    # been leaving jobs unstarted until they're cancelled
+    # (actions/runner-images#15291); the app is built universal either way.
+    runs-on: macos-26-intel
     timeout-minutes: 30
     defaults:
       run:
