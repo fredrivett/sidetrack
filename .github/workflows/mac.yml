@@ -53,11 +53,15 @@ jobs:
           xcodebuild -version
           xcodegen generate
 
+      # -quiet hides the test log, so the summary shows how many ran.
       - name: Test
         run: |
           xcodebuild test -quiet \
             -project Sidetrack.xcodeproj -scheme Sidetrack \
-            -destination 'platform=macOS' -derivedDataPath build/DerivedData
+            -destination 'platform=macOS' -derivedDataPath build/DerivedData \
+            -resultBundlePath build/Tests.xcresult
+          xcrun xcresulttool get test-results summary --path build/Tests.xcresult \
+            | jq '{result, totalTestCount, passedTests, failedTests, skippedTests}'
 
       - name: Build Release
         run: |
