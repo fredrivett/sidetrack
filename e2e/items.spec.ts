@@ -55,6 +55,60 @@ test("adds an item with a checklist ticked and set up before it's added", async 
   expect(by("Charger")?.dueDate).not.toBeNull();
 });
 
+test("asks before closing New item would throw away what's entered", async ({ page, user }) => {
+  user.addList("Home");
+  await page.goto("/board");
+  await page.getByRole("button", { name: "Add item to Home" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByPlaceholder("Add a task…").fill("Clear bedroom floor");
+  const step = dialog.getByRole("textbox", { name: "Add a sub-item" });
+  await step.fill("Laundry");
+  await step.press("Enter");
+  await dialog.getByRole("checkbox", { name: "Complete Laundry" }).check();
+
+  // A click outside asks, and Keep editing has it all still there.
+  await page.mouse.click(5, 5);
+  await expect(dialog.getByText("Discard this item?")).toBeVisible();
+  await dialog.getByRole("button", { name: "Keep editing" }).click();
+  await expect(dialog.getByRole("checkbox", { name: "Uncomplete Laundry" })).toBeVisible();
+  await expect(dialog.getByPlaceholder("Add a task…")).toHaveValue("Clear bedroom floor");
+
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Discard" }).click();
+  await expect(dialog).toBeHidden();
+  // Gone, and nothing was added.
+  await page.getByRole("button", { name: "Add item to Home" }).click();
+  await expect(dialog.getByPlaceholder("Add a task…")).toHaveValue("");
+  // With nothing entered, it closes without asking.
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row(page, "Clear bedroom floor")).toBeHidden();
+});
+
+test("closes New item without asking after Add & create more and a reload", async ({ page, user }) => {
+  const home = user.addList("Home");
+  addLabel(getDb().db, user.id, home.id, { name: "errands" }, "web");
+  await page.goto("/board");
+  await page.getByRole("button", { name: "Add item to Home" }).click();
+  const dialog = page.getByRole("dialog");
+  // A label picked is kept for the next item: not something entered.
+  await dialog.getByRole("button", { name: "Label" }).click();
+  await page.getByRole("combobox", { name: "Add a label" }).fill("errands");
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("button", { name: "Remove label errands" })).toBeVisible();
+  await dialog.getByPlaceholder("Add a task…").fill("Post parcel");
+  await dialog.getByRole("button", { name: "Add & create more" }).click();
+  // Added: the dialog clears for the next item, keeping the label.
+  await expect(dialog.getByPlaceholder("Add a task…")).toHaveValue("");
+  await expect(dialog.getByRole("button", { name: "Remove label errands" })).toBeVisible();
+  await page.reload();
+  await expect(dialog.getByRole("button", { name: "Remove label errands" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  // Added once, with the label.
+  await expect(row(page, "Post parcel errands")).toBeVisible();
+});
+
 test("completes an item, and it stays completed", async ({ page, user }) => {
   user.addList("Home", ["Water plants"]);
   await page.goto("/board");

@@ -84,6 +84,7 @@ test("keeps New item's draft through a reload, until it's cancelled", async ({ p
   await expect(due).toHaveText("Due Tomorrow");
 
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toBeHidden();
   await page.reload();
   await page.getByRole("button", { name: "Add item to Home" }).click();
@@ -118,6 +119,7 @@ test("after a deploy, keeps what's open and offers to reload", async ({ page, co
 
   // Leaving the tab with nothing open moves it onto the new deploy.
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toBeHidden();
   const reloaded = page.waitForEvent("load");
   await page.evaluate(() => {
