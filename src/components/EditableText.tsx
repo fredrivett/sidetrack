@@ -167,11 +167,13 @@ export function EditableText({
           if (e.key === "Escape") cancel();
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) commit();
         }}
-        rows={3}
         placeholder={placeholder}
         maxLength={maxLength}
+        // As tall as its text, like the text it replaces, so a long edit
+        // doesn't shrink to a few lines you scroll inside; at least three
+        // lines (with its padding and border), so a short one has room.
         className={cn(
-          "w-full resize-none rounded-md border border-neutral-300 bg-transparent px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:border-neutral-700",
+          "field-sizing-content min-h-[calc(3lh+0.5rem+2px)] w-full resize-none rounded-md border border-neutral-300 bg-transparent px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:border-neutral-700",
           inputClassName,
         )}
       />
