@@ -28,6 +28,21 @@ import { useHydrated } from "@/components/use-stored-state"
 // read that choice so callers write one body for both.
 const IsDesktopContext = React.createContext(true)
 
+// When the centred modal is used. A page can change it for the dialogs in
+// it: /quick-add, in the Mac app's narrow panel, wants the modal wherever
+// there's a mouse.
+const DesktopQueryContext = React.createContext("(min-width: 768px)")
+
+function ResponsiveDialogDesktopQuery({
+  query,
+  children,
+}: {
+  query: string
+  children: React.ReactNode
+}) {
+  return <DesktopQueryContext value={query}>{children}</DesktopQueryContext>
+}
+
 function ResponsiveDialog({
   open,
   onOpenChange,
@@ -37,7 +52,7 @@ function ResponsiveDialog({
   onOpenChange: (open: boolean) => void
   children: React.ReactNode
 }) {
-  const matchesDesktop = useMediaQuery("(min-width: 768px)", true)
+  const matchesDesktop = useMediaQuery(React.useContext(DesktopQueryContext), true)
   // Follow the width only while closed. Swapping Dialog for Drawer remounts
   // the body, so crossing 768px while open (a phone rotating to landscape)
   // would throw away half-typed input. Until the page hydrates the width is
@@ -409,6 +424,7 @@ function pinnedHeader(body: HTMLElement | null) {
 
 export {
   ResponsiveDialog,
+  ResponsiveDialogDesktopQuery,
   ResponsiveDialogContent,
   ResponsiveDialogTitle,
   ResponsiveDialogDescription,

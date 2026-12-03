@@ -181,12 +181,41 @@ const sameRepeat = (a: Repeat | null, b: Repeat) =>
   (a.day ?? null) === (b.day ?? null);
 const NO_PEOPLE: AssigneeView[] = [];
 
+/** On the board, the items it opens show there, the one it repeats in this dialog. */
+type OnBoard = {
+  /** Opens an added item, from its toast. */
+  onOpenItem: (item: BoardItem) => void;
+  /** An item on the board, by id: the one Jev says it repeats, to show. */
+  findItem: (id: string) => BoardItem | undefined;
+  /** An item's details, as a view of this dialog. */
+  renderItem: RenderItem;
+  /**
+   * Whether an added item, with this many new sub-items, shows on the board
+   * under the viewer's filters, for its toast.
+   */
+  shownOnBoard: (item: BoardItem, subItems: number) => boolean;
+  openItem?: never;
+};
+
+/**
+ * On its own, with no board behind it (/quick-add): the items it opens, the
+ * added one from its toast and the one Jev says it repeats, open elsewhere.
+ */
+type OnItsOwn = {
+  openItem: (item: { id: string; ref: string }) => void;
+  onOpenItem?: never;
+  findItem?: never;
+  renderItem?: never;
+  shownOnBoard?: never;
+};
+
 export function NewItemDialog({
   open,
   onOpenChange,
   onOpenItem,
   findItem,
   renderItem,
+  openItem,
   projects,
   assigneesByProject,
   viewerId,
@@ -196,24 +225,13 @@ export function NewItemDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Opens an added item, from its toast. */
-  onOpenItem: (item: BoardItem) => void;
-  /** An item on the board, by id: the one Jev says it repeats, to show. */
-  findItem: (id: string) => BoardItem | undefined;
-  /** An item's details, as a view of this dialog. */
-  renderItem: RenderItem;
   projects: ProjectView[];
   assigneesByProject: Record<string, AssigneeView[]>;
   viewerId: string;
   initialProjectId: string | null;
   /** Opens due today, as from the Brief's "+", and keeps today for each next item. */
   dueToday?: boolean;
-  /**
-   * Whether an added item, with this many new sub-items, shows on the board
-   * under the viewer's filters, for its toast.
-   */
-  shownOnBoard: (item: BoardItem, subItems: number) => boolean;
-}) {
+} & (OnBoard | OnItsOwn)) {
   // What's picked is part of the draft too, kept until it's added or the
   // dialog's cancelled. A field left unset uses the dialog's own default.
   const [picked, setPicked] = useStoredState("draft:new-item:picked", NOTHING_PICKED);
@@ -288,8 +306,8 @@ export function NewItemDialog({
   // An item opened from here, such as the one it looks like it repeats,
   // slides in with a way back to the form, as the Brief's lists do; none
   // for the form.
-  const trail = useItemTrail((id) => findItem(id) !== undefined);
-  const shownItem = trail.id ? findItem(trail.id) : undefined;
+  const trail = useItemTrail((id) => findItem?.(id) !== undefined);
+  const shownItem = trail.id ? findItem?.(trail.id) : undefined;
   const subRef = useRef<HTMLInputElement>(null);
   // Each new step lands above the step input and pushes it down, out of view
   // once the dialog hits its max height, so scroll it back while typing.
@@ -608,16 +626,19 @@ export function NewItemDialog({
           repeat: r,
           subItems: subs,
         }).then((item) => {
-          const shown = shownOnBoard(item, subs.length);
+          // With no board behind it, there are no filters to hide it.
+          const shown = shownOnBoard ? shownOnBoard(item, subs.length) : true;
+          const itemRef = formatItemRef(prefix ?? "", item.number);
           // Confirms each add in a run, even one that lands after the dialog
           // closed, and says when the viewer's filters keep it off the board.
           toast.success(
             <AddedToast
               title={t}
-              itemRef={formatItemRef(prefix ?? "", item.number)}
+              itemRef={itemRef}
               onOpen={() => {
                 toast.dismiss(item.id);
-                onOpenItem(item);
+                if (openItem) openItem({ id: item.id, ref: itemRef });
+                else onOpenItem?.(item);
               }}
             />,
             { id: item.id, description: shown ? undefined : "Hidden by your filters" },
@@ -684,11 +705,11 @@ export function NewItemDialog({
           view={shownItem ? `item:${shownItem.id}` : openLine ? `line:${openLine.id}` : "form"}
           direction={shownItem ? trail.direction : lineView.direction}
         >
-        {shownItem ? (
+        {shownItem && renderItem ? (
           renderItem(shownItem, {
             back: (
               <ResponsiveDialogBackButton
-                label={(trail.previousId && findItem(trail.previousId)?.title) || "New item"}
+                label={(trail.previousId && findItem?.(trail.previousId)?.title) || "New item"}
                 onClick={trail.back}
               />
             ),
@@ -766,7 +787,7 @@ export function NewItemDialog({
                     block of its own. */}
                 <button
                   type="button"
-                  onClick={() => trail.goTo(duplicate.id)}
+                  onClick={() => (openItem ? openItem(duplicate) : trail.goTo(duplicate.id))}
                   className="group flex min-w-0 flex-[1_1_12rem] items-start gap-2 text-left"
                 >
                   <span className="mt-[5px] size-1.5 shrink-0 rounded-full bg-amber-500" />
