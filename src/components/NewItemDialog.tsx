@@ -202,7 +202,7 @@ type OnBoard = {
  * added one from its toast and the one Jev says it repeats, open elsewhere.
  */
 type OnItsOwn = {
-  openItem: (item: { id: string; ref: string }) => void;
+  openItem: (id: string) => void;
   onOpenItem?: never;
   findItem?: never;
   renderItem?: never;
@@ -628,16 +628,15 @@ export function NewItemDialog({
         }).then((item) => {
           // With no board behind it, there are no filters to hide it.
           const shown = shownOnBoard ? shownOnBoard(item, subs.length) : true;
-          const itemRef = formatItemRef(prefix ?? "", item.number);
           // Confirms each add in a run, even one that lands after the dialog
           // closed, and says when the viewer's filters keep it off the board.
           toast.success(
             <AddedToast
               title={t}
-              itemRef={itemRef}
+              itemRef={formatItemRef(prefix ?? "", item.number)}
               onOpen={() => {
                 toast.dismiss(item.id);
-                if (openItem) openItem({ id: item.id, ref: itemRef });
+                if (openItem) openItem(item.id);
                 else onOpenItem?.(item);
               }}
             />,
@@ -791,7 +790,7 @@ export function NewItemDialog({
                     block of its own. */}
                 <button
                   type="button"
-                  onClick={() => (openItem ? openItem(duplicate) : trail.goTo(duplicate.id))}
+                  onClick={() => (openItem ? openItem(duplicate.id) : trail.goTo(duplicate.id))}
                   className="group flex min-w-0 flex-[1_1_12rem] items-start gap-2 text-left"
                 >
                   <span className="mt-[5px] size-1.5 shrink-0 rounded-full bg-amber-500" />

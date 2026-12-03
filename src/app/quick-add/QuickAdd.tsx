@@ -62,8 +62,8 @@ export function QuickAdd({
               setOpen(false);
               router.push("/");
             }}
-            openItem={({ id, ref }) => {
-              if (!openItem(ref, itemPath(id))) router.push(itemPath(id));
+            openItem={(id) => {
+              if (!openItem(id)) router.push(itemPath(id));
             }}
             projects={projects}
             assigneesByProject={assigneesByProject}

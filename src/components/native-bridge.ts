@@ -8,8 +8,12 @@
 export type NativeMessage =
   /** Hide the panel: the item was added, or New item was closed. */
   | { type: "closePanel" }
-  /** Open an item, the one just added or one Jev pointed at, at `url`. */
-  | { type: "openItem"; ref: string; url: string };
+  /**
+   * Open an item, the one just added or one Jev pointed at. The app opens
+   * `<server>/item/<id>` itself: the page never hands it a URL to open, and
+   * an id, unlike a ref, names one item for everyone.
+   */
+  | { type: "openItem"; id: string };
 
 type MessageHandler = { postMessage(message: NativeMessage): void };
 
@@ -32,7 +36,7 @@ export function closePanel(): boolean {
   return post({ type: "closePanel" });
 }
 
-/** Has the Mac app open the item at `path` (e.g. /item/<id>); false outside it. */
-export function openItem(ref: string, path: string): boolean {
-  return post({ type: "openItem", ref, url: new URL(path, location.origin).href });
+/** Has the Mac app open the item with this id; false outside it. */
+export function openItem(id: string): boolean {
+  return post({ type: "openItem", id });
 }
