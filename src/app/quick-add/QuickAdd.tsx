@@ -99,9 +99,9 @@ function useFitPanel() {
       const margin = parseFloat(getComputedStyle(card).top) || 0;
       const toasts = [...document.querySelectorAll<HTMLElement>("[data-sonner-toast]")];
       // Sonner stacks them at its 24px offset from the bottom, the front one
-      // showing.
-      const toast = toasts.length ? Math.max(...toasts.map((t) => t.offsetHeight)) + 24 : 0;
-      const height = Math.ceil(margin + card.offsetHeight + Math.max(margin, toast));
+      // showing; they keep the dialog's margin from it.
+      const toast = toasts.length ? margin + Math.max(...toasts.map((t) => t.offsetHeight)) + 24 : margin;
+      const height = Math.ceil(margin + card.offsetHeight + toast);
       if (height !== sent) resizePanel((sent = height));
     }
     // The dialog and toasts come and go (a fresh dialog after each item), so

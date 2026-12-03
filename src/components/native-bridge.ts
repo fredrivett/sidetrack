@@ -3,8 +3,8 @@
 // its window (each a WKWebView). The app listens on
 // `window.webkit.messageHandlers.sidetrack`; in an ordinary browser there's
 // no such handler and these return false, so the caller does what a page
-// would instead. The app speaks to the page only by the `sidetrack:shown`
-// event (onShown).
+// would instead. The app tells the page it's been shown with the
+// `sidetrack:shown` event (onShown).
 
 /** What the page can ask of the Mac app. Its Swift side mirrors this union. */
 export type NativeMessage =

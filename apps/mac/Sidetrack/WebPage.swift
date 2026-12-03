@@ -107,10 +107,18 @@ final class WebPage: NSObject {
 
     /// Once it's shown: tells the page, which puts the caret where it
     /// belongs (quick add's title). The page's own focus is from when it
-    /// loaded, out of sight, and WebKit doesn't keep it.
+    /// loaded, out of sight, and WebKit doesn't keep it. A page still
+    /// loading (a retry, or a fresh form) is told once it has.
     func didShow() {
+        guard status.state == .loaded else {
+            shownWhileLoading = true
+            return
+        }
         webView.evaluateJavaScript("dispatchEvent(new Event(\"\(Self.shownEvent)\"))", completionHandler: nil)
     }
+
+    /// Shown before it had loaded: `didShow` waits for it.
+    private var shownWhileLoading = false
 
     /// The event `didShow` sends: `onShown` in native-bridge.ts.
     static let shownEvent = "sidetrack:shown"
@@ -190,6 +198,12 @@ extension WebPage: WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if status.state == .loading { setState(.loaded) }
+        if shownWhileLoading, status.state == .loaded {
+            shownWhileLoading = false
+            // It was hidden when its window made it first responder.
+            webView.window?.makeFirstResponder(webView)
+            didShow()
+        }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

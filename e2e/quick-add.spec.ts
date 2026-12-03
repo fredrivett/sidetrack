@@ -169,7 +169,7 @@ test("in the Mac app, showing the panel puts the caret in the title, and the pan
         .filter((m) => m.type === "resize")
         .map((m) => m.height!),
     );
-  const fits = () => page.locator('[data-slot="dialog-content"]').evaluate((card: HTMLElement) => 16 + card.offsetHeight + 16);
+  const fits = () => dialog.evaluate((card: HTMLElement) => 16 + card.offsetHeight + 16);
   await expect.poll(async () => (await heights()).at(-1)).toBe(await fits());
   const before = (await heights()).at(-1)!;
   // A longer description grows it, and clearing it shrinks it back.
