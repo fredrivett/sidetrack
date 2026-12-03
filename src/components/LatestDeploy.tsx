@@ -23,14 +23,35 @@ import { RELEASE } from "@/lib/release";
 // catch, an unhandled rejection, or the route error boundary (app/error.tsx).
 
 let outdated = false;
+// Pages that move onto a newer deploy as soon as they're shown on one.
+let reloadWhenShown = 0;
+
+/**
+ * For a page kept loaded out of sight, such as /quick-add in the Mac app's
+ * panel: shown again on an older deploy, it reloads at once rather than
+ * offering to, as its form is always open. What's typed in it must be a
+ * draft, which outlives the reload.
+ */
+export function useReloadWhenShownOutdated() {
+  useEffect(() => {
+    reloadWhenShown += 1;
+    return () => {
+      reloadWhenShown -= 1;
+    };
+  }, []);
+}
 
 /**
  * Reloads the page's data from the server, as `router.refresh()` does, unless
  * the server is on a newer deploy or can't be reached (mid-deploy, offline):
- * Next would answer either with a full page load.
+ * Next would answer either with a full page load. With `reload`, a newer
+ * deploy reloads the page instead.
  */
-export async function refreshIfCurrent(router: { refresh(): void }) {
-  if (outdated) return;
+export async function refreshIfCurrent(router: { refresh(): void }, { reload = false } = {}) {
+  if (outdated) {
+    if (reload) location.reload();
+    return;
+  }
   let live: string;
   try {
     const response = await fetch("/api/version", { cache: "no-store" });
@@ -40,6 +61,7 @@ export async function refreshIfCurrent(router: { refresh(): void }) {
     return;
   }
   if (live === RELEASE) router.refresh();
+  else if (reload) location.reload();
   else if (!outdated) {
     outdated = true;
     document.addEventListener("visibilitychange", reloadIfIdle);
@@ -91,7 +113,9 @@ export function LatestDeploy() {
     };
     // Picks up changes made while the page was out of view.
     function onVisible() {
-      if (document.visibilityState === "visible") void refreshIfCurrent(router);
+      if (document.visibilityState === "visible") {
+        void refreshIfCurrent(router, { reload: reloadWhenShown > 0 });
+      }
     }
     // Already reloading, so not an error worth reporting.
     function onRejection(event: PromiseRejectionEvent) {
