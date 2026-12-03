@@ -78,7 +78,8 @@ export function ShareDialog({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   // Which action the transition is running, so only its button shows it:
-  // "invite", "role", or the id of the person being removed.
+  // "invite" (the form), "role", the @handle of a suggestion being invited,
+  // or the id of the person being removed.
   const [busy, setBusy] = useState<string | null>(null);
   // Removing someone takes a second tap: it also takes them off their items.
   const tap = useTapToConfirm();
@@ -158,7 +159,7 @@ export function ShareDialog({
   function invite(handles: string[], fromForm: boolean) {
     if (handles.length === 0 || !projectId || pending) return;
     setError(null);
-    setBusy("invite");
+    setBusy(fromForm ? "invite" : handles[0]);
     start(async () => {
       let refused: string | undefined;
       try {
@@ -299,7 +300,7 @@ export function ShareDialog({
                   within: m.onlyWithin,
                 };
                 const removeWord = m.status === "pending" ? "Revoke" : "Remove";
-                const removeThem = () => tap.confirm(() => remove(m.userId), m.userId);
+                const removeThem = () => !pending && tap.confirm(() => remove(m.userId), m.userId);
                 return (
                 // Right-click offers the row's role and remove, as its controls do.
                 <ContextMenu
@@ -331,8 +332,9 @@ export function ShareDialog({
                     <button
                       type="button"
                       onClick={removeThem}
-                      disabled={pending}
-                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs disabled:opacity-50 [&_svg]:size-3 ${
+                      // aria-disabled while saving, not disabled, so focus stays put.
+                      aria-disabled={pending || undefined}
+                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs aria-disabled:opacity-50 [&_svg]:size-3 ${
                         tap.isArmed(m.userId)
                           ? "bg-destructive font-medium text-white"
                           : "text-neutral-500 hover:bg-neutral-200 hover:text-red-600 dark:hover:bg-neutral-700"
@@ -405,10 +407,13 @@ export function ShareDialog({
                       size="xs"
                       variant="outline"
                       onClick={() => invite([`@${s.username}`], false)}
-                      disabled={pending}
+                      aria-disabled={pending || undefined}
+                      className="aria-disabled:opacity-50"
                       aria-label={`Invite ${displayName(s)}`}
                     >
-                      Invite
+                      <PendingLabel pending={pending && busy === `@${s.username}`} pendingLabel="Inviting">
+                        Invite
+                      </PendingLabel>
                     </Button>
                   </li>
                 ))}
