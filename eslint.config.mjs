@@ -45,6 +45,8 @@ const eslintConfig = defineConfig([
     "reports/**",
     // The email-in Worker is its own package, built by wrangler.
     "workers/**",
+    // The Mac app is Swift, built by Xcode (apps/mac/README.md).
+    "apps/mac/**",
   ]),
   // Agent anti-pattern rules. Agents reach for `any` and stub throws when the
   // type or implementation is hard; block them at the linter so they show up

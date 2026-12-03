@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Hardened runtime, no sandbox, no exceptions: the web content runs in
+  WebKit's own processes, so the app needs no JIT or network entitlements.
+  Not sandboxed while builds are ad-hoc signed: a sandbox container is tied
+  to the signature, which changes with every ad-hoc build. Developer ID
+  signing and notarization (a later item) need only the hardened runtime.
+-->
+<plist version="1.0">
+<dict/>
+</plist>

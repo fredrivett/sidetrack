@@ -1,0 +1,92 @@
+name: Mac app
+
+# Tests and builds the Mac app (apps/mac) on a macOS runner, and uploads an
+# ad-hoc signed Sidetrack.app to try. Only runs when the app or this file
+# changes; macOS runners are free on a public repo but slow to start.
+on:
+  pull_request:
+    branches: [main]
+    paths: ["apps/mac/**", ".github/workflows/mac.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/mac/**", ".github/workflows/mac.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Pinned and checksummed like the actions below; bump to a release at
+  # least 7 days old (the repo's dependency rule) with its zip's sha256.
+  XCODEGEN_VERSION: 2.48.0
+  XCODEGEN_SHA256: 620c9f0dc10849f94728ab5df52d225ebab8187439dd6fee1925e59e80dff892
+
+jobs:
+  build:
+    name: test / build
+    # Xcode 26: KeyboardShortcuts needs Swift 6.2, and Liquid Glass the
+    # macOS 26 SDK. Intel because the Apple silicon pool (macos-26) has
+    # been leaving jobs unstarted until they're cancelled
+    # (actions/runner-images#15291); the app is built universal either way.
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mac
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install XcodeGen
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Generate project
+        run: |
+          xcodebuild -version
+          xcodegen generate
+
+      # -quiet hides the test log, so the summary shows how many ran (and
+      # failed: it's printed before the step fails).
+      - name: Test
+        run: |
+          set -o pipefail
+          status=0
+          xcodebuild test -quiet \
+            -project Sidetrack.xcodeproj -scheme Sidetrack \
+            -destination 'platform=macOS' -derivedDataPath build/DerivedData \
+            -resultBundlePath build/Tests.xcresult || status=$?
+          xcrun xcresulttool get test-results summary --path build/Tests.xcresult \
+            | jq '{result, totalTestCount, passedTests, failedTests, skippedTests}'
+          exit "$status"
+
+      - name: Build Release
+        run: |
+          xcodebuild build -quiet \
+            -project Sidetrack.xcodeproj -scheme Sidetrack -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData
+
+      # ditto keeps the bundle's symlinks and permissions, which the
+      # artifact upload's own zip doesn't, so the artifact is a zip in a zip.
+      - name: Check signature and zip
+        run: |
+          app=build/DerivedData/Build/Products/Release/Sidetrack.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -E 'Identifier|Signature|flags'
+          plutil -p "$app/Contents/Info.plist" | grep -E 'CFBundleIdentifier|LSUIElement|SidetrackURL|LSMinimumSystemVersion'
+          lipo -archs "$app/Contents/MacOS/Sidetrack"
+          ditto -c -k --keepParent "$app" build/Sidetrack.zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Sidetrack-mac
+          path: apps/mac/build/Sidetrack.zip
+          retention-days: 14
+          if-no-files-found: error

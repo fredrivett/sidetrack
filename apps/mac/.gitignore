@@ -1,0 +1,5 @@
+# Generated from project.yml by `xcodegen generate`.
+/Sidetrack.xcodeproj/
+# xcodebuild -derivedDataPath build, and the zipped app.
+/build/
+xcuserdata/
