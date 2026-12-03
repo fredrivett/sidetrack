@@ -4,6 +4,7 @@ import {
   Boxes,
   CalendarDays,
   KeyRound,
+  Laptop,
   Mail,
   Sunrise,
   UserRound,
@@ -17,6 +18,8 @@ export type SettingsPage = {
   Icon: ComponentType<{ className?: string }>;
   /** One line on the Settings index, saying what's there. */
   about: string;
+  /** Shown only to someone with a device to list (Settings → Devices). */
+  onlyWithDevices?: true;
 };
 
 /**
@@ -38,6 +41,13 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
         label: "Notifications",
         Icon: Bell,
         about: "Push on this device, and what you hear about",
+      },
+      {
+        href: "/settings/devices",
+        label: "Devices",
+        Icon: Laptop,
+        about: "Where you use the Mac app",
+        onlyWithDevices: true,
       },
     ],
   },
@@ -100,4 +110,11 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
   },
 ];
 
-export const SETTINGS_PAGES = SETTINGS_GROUPS.flatMap((g) => g.pages);
+/** The settings groups someone sees: Devices only once they have one. */
+export function settingsGroups(hasDevices: boolean) {
+  return SETTINGS_GROUPS.map((g) => ({ ...g, pages: g.pages.filter((p) => hasDevices || !p.onlyWithDevices) }));
+}
+
+// The account menu leaves out Devices, which only Mac app users have: it
+// would need the board to load them, and Settings is one tap away.
+export const SETTINGS_PAGES = settingsGroups(false).flatMap((g) => g.pages);
