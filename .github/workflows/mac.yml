@@ -85,33 +85,28 @@ jobs:
           lipo -archs "$app/Contents/MacOS/Sidetrack"
           ditto -c -k --keepParent "$app" build/Sidetrack.zip
 
-      # The icon as compiled: named in Info.plist, in Assets.car for macOS 26
-      # and an .icns for 15. Rendered to PNGs to look at: as this runner's
-      # macOS draws it in Finder and the Dock, and the .icns older ones use.
-      - name: Check and render icon
+      # The icon as compiled: named in Info.plist, layered in Assets.car for
+      # macOS 26, and an .icns for 15, rendered to a PNG to look at.
+      - name: Check icon
         run: |
           app=build/DerivedData/Build/Products/Release/Sidetrack.app
           plutil -p "$app/Contents/Info.plist" | grep -E 'CFBundleIcon'
+          plutil -extract CFBundleIconName raw "$app/Contents/Info.plist" | grep -qx AppIcon
           ls -l "$app/Contents/Resources"
-          xcrun --sdk macosx assetutil --info "$app/Contents/Resources/Assets.car" \
-            | jq -c '.[] | select(.Name == "AppIcon") | {AssetType, RenditionName, Appearance, PixelWidth}'
+          xcrun --sdk macosx assetutil --info "$app/Contents/Resources/Assets.car" > "$RUNNER_TEMP/assets.json"
+          jq -c '.[] | select(.Name == "AppIcon") | {AssetType, Appearance, PixelWidth}' "$RUNNER_TEMP/assets.json"
+          # The layered icon macOS 26 draws, in light, dark and tinted.
+          test "$(jq '[.[] | select(.Name == "AppIcon" and .AssetType == "IconImageStack")] | length' "$RUNNER_TEMP/assets.json")" -ge 3
           mkdir -p build/icon
           sips -s format png "$app/Contents/Resources/AppIcon.icns" --out build/icon/icns.png
-          cat > "$RUNNER_TEMP/render.swift" <<'SWIFT'
-          import AppKit
-          let icon = NSWorkspace.shared.icon(forFile: CommandLine.arguments[1])
-          for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-              NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
-                  let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 512, pixelsHigh: 512, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-                  NSGraphicsContext.saveGraphicsState()
-                  NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-                  icon.draw(in: NSRect(x: 0, y: 0, width: 512, height: 512))
-                  NSGraphicsContext.restoreGraphicsState()
-                  try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[2] + "/\(name).png"))
-              }
-          }
-          SWIFT
-          swift "$RUNNER_TEMP/render.swift" "$PWD/$app" "$PWD/build/icon"
+
+      # How this runner's macOS draws it, Liquid Glass and all, as Finder's
+      # thumbnail. Only to look at, so it can't hold up the build.
+      - name: Render icon as macOS draws it
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          qlmanage -t -s 512 -o build/icon build/DerivedData/Build/Products/Release/Sidetrack.app
           ls -l build/icon
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

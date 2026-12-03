@@ -32,7 +32,9 @@ test("signs in to Quick add, adds an item, and goes on to the board", async ({ p
   // Back at New item, open and ready to type in, on its own card.
   await expect(page).toHaveURL(/\/quick-add$/);
   const card = page.getByRole("dialog", { name: "New item" });
-  expect(await card.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  // Opaque: a colour with any transparency is written with its alpha.
+  const fill = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(fill).not.toMatch(/\/|rgba\(|transparent/);
   await expect(page.getByPlaceholder("Add a task…")).toBeFocused();
   await addItem(page, "Water plants", "Home");
   // Without the Mac app, it goes on to the Brief once added.
@@ -166,6 +168,11 @@ test("in the Mac app, showing the panel puts the caret in the title, and the pan
 
   // The panel is the dialog's card: the dialog paints none of its own.
   expect(await dialog.evaluate((card) => getComputedStyle(card).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  // Its outline buttons' fill shows the blur through it.
+  const cancelFill = await dialog
+    .getByRole("button", { name: "Cancel" })
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(cancelFill).toMatch(/\/ 0\.45\)$|, 0\.45\)$/);
   // The panel's height: the dialog's.
   const heights = () =>
     page.evaluate(() =>
