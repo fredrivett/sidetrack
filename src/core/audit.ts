@@ -4,7 +4,7 @@ import { hasItemAccess, hasProjectAccess, hasWholeListAccess } from "./access";
 import { users } from "./auth-schema";
 import { announceChange } from "./changes";
 import type { Db } from "./db";
-import { describeEvent, hideAnchors, namesFor, type Part, plainText } from "./describe";
+import { describeEvent, hideAnchors, namesFor, originText, type Part, plainText } from "./describe";
 import { auditColumns, type ChangeEvent } from "./events";
 import { writeNotifications } from "./notifications";
 import { listReactions, reactionKey, type ReactionView } from "./reactions";
@@ -27,6 +27,8 @@ export interface AuditEntryWithActor extends AuditEntry {
   actorName: string | null;
   /** Actor's avatar image, when they've set one. */
   actorImage: string | null;
+  /** Where it came from, after the actor's name: " via Claude", " from the Mac app on …", or "". */
+  origin: string;
   /** For a person's change in an item's history, its reactions, which
    * reacting to it adds to. */
   reactions?: ReactionView[];
@@ -35,11 +37,13 @@ export interface AuditEntryWithActor extends AuditEntry {
 /**
  * Where a change came from: a bare source ("web", "mcp", …), or, for an agent
  * call, the source plus the API key the agent authenticated with, so the log
- * can say which agent made the change.
+ * can say which agent made the change; or, for a change made in the Mac app,
+ * the install it says it is (core/devices.ts).
  */
 export type AuditOrigin =
   | AuditSource
-  | { source: "mcp"; agent: { keyId: string; name: string } };
+  | { source: "mcp"; agent: { keyId: string; name: string } }
+  | { source: "mac"; device: { id: string; name: string } };
 
 /**
  * The actor of a `system` change, one nobody made (a repeating item
@@ -83,6 +87,7 @@ export function recordAudit(db: Db, input: EventInput): void {
   const origin =
     typeof input.source === "string" ? { source: input.source } : input.source;
   const agent = "agent" in origin ? origin.agent : null;
+  const device = "device" in origin ? origin.device : null;
   // A sub-item's history also belongs to its parent's (listAudit's item
   // view), so note the parent on the row: the log has no other way to know
   // it once the sub-item is deleted or moved.
@@ -105,6 +110,8 @@ export function recordAudit(db: Db, input: EventInput): void {
       source: origin.source,
       agentKeyId: agent?.keyId ?? null,
       agentName: agent?.name ?? null,
+      deviceId: device?.id ?? null,
+      deviceName: device?.name ?? null,
       action: columns.action,
       entityType: columns.entityType,
       entityId: columns.entityId,
@@ -271,6 +278,7 @@ export function listAudit(
     actorName:
       r.entry.actor === SYSTEM_ACTOR ? "Sidetrack" : (r.name ?? r.email ?? null),
     actorImage: r.image,
+    origin: originText(r.entry),
     };
   });
 }

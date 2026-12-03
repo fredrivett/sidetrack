@@ -4,19 +4,19 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { SETTINGS_GROUPS } from "./settings-pages";
+import { settingsGroups } from "./settings-pages";
 
 /**
  * The settings sidebar, on screens wide enough for one: every settings page,
  * grouped, with the open one marked. Phones get the Settings index instead,
  * which the back link above each page returns to.
  */
-export function SettingsNav() {
+export function SettingsNav({ hasDevices }: { hasDevices: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Settings" className="hidden md:block">
       <div className="sticky top-6 space-y-5">
-        {SETTINGS_GROUPS.map((group) => (
+        {settingsGroups(hasDevices).map((group) => (
           <div key={group.label} className="space-y-1">
             {/* A label, not a heading: the nav comes before the page's h1. */}
             <div id={`settings-nav-${group.label}`} className="px-2 text-xs font-medium text-muted-foreground">

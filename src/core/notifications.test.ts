@@ -225,6 +225,10 @@ describe("notifications", () => {
     // People are heard as before.
     uncompleteItem(db, alice, item.id, "web");
     expect(unread(db, fred)).toEqual(['Alice reopened "Ship it"']);
+    // Alice in the Mac app is Alice, not an agent: heard like the web.
+    markNotificationsRead(db, fred);
+    completeItem(db, alice, item.id, { source: "mac", device: { id: "dev-1", name: "Studio" } });
+    expect(unread(db, fred)).toEqual(['Alice completed "Ship it"']);
   });
 
   it("tells an item's followers what moved, and creators, assignees and commenters follow", () => {

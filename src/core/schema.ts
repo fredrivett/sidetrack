@@ -29,7 +29,9 @@ export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
 // `system` is a change nobody made, such as a repeating item reopening on its
 // next due date.
-export const AUDIT_SOURCES = ["web", "mcp", "github", "system"] as const;
+// `mac` is the person's own change made in the Mac app (devices), the web app
+// in its window: as "web", plus which install it came from.
+export const AUDIT_SOURCES = ["web", "mcp", "github", "system", "mac"] as const;
 export type AuditSource = (typeof AUDIT_SOURCES)[number];
 
 export const AUDIT_ACTIONS = [
@@ -56,6 +58,8 @@ export const AUDIT_ENTITIES = [
   "category",
   "label",
   "api_key",
+  // One of the user's app installs (devices); entityId is the device id, no project.
+  "device",
   "member",
   "space",
   "space_member",
@@ -1176,6 +1180,36 @@ export const meta = sqliteTable("meta", {
   value: text("value").notNull(),
 });
 
+// One install of a Sidetrack app of the user's, which says so in a cookie on
+// every request (core/devices.ts), so the audit log can say a change came
+// from it ("from the Mac app"). A claim the app makes about itself, not
+// proof: it only ever labels the user's own changes. `kind` says which app;
+// a browser could be one later, under a kind of its own, with no change of
+// meaning here. A push token (SDT-297) would be a column of its own.
+export const DEVICE_KINDS = ["mac"] as const;
+export type DeviceKind = (typeof DEVICE_KINDS)[number];
+
+export const devices = sqliteTable(
+  "devices",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<DeviceKind>().notNull(),
+    // The app's own id for itself, made on its first launch; unique per user,
+    // so another account's claim of the same id is a device of its own.
+    installId: text("install_id").notNull(),
+    // What the app says it's called, such as the Mac's name.
+    name: text("name").notNull(),
+    appVersion: text("app_version"),
+    createdAt: integer("created_at").notNull(),
+    // When it last made a change, at most hourly (DEVICE_SEEN_EVERY_MS).
+    lastSeenAt: integer("last_seen_at").notNull(),
+  },
+  (t) => [uniqueIndex("devices_user_install").on(t.userId, t.installId)],
+);
+
 // Append-only change log. Deliberately NO foreign key / cascade to projects
 // or users: when a project (or user) is deleted the audit rows must survive
 // so the deletion itself stays auditable. `actor` holds the user id of
@@ -1210,6 +1244,11 @@ export const auditLog = sqliteTable(
     // history must still say which agent made the change.
     agentKeyId: text("agent_key_id"),
     agentName: text("agent_name"),
+    // The app install a "mac" change came from (devices), and its name then
+    // ("Fred's MacBook Pro"). Null otherwise. A snapshot like agent_name, with
+    // no FK: removing the device must leave the history saying where from.
+    deviceId: text("device_id"),
+    deviceName: text("device_name"),
   },
   (t) => [
     index("audit_log_ts").on(t.ts),
@@ -1241,5 +1280,6 @@ export type NewAuditEntry = typeof auditLog.$inferInsert;
 export type ItemPrLink = typeof itemPrLinks.$inferSelect;
 export type NewItemPrLink = typeof itemPrLinks.$inferInsert;
 export type AgentSession = typeof agentSessions.$inferSelect;
+export type Device = typeof devices.$inferSelect;
 export type Comment = typeof comments.$inferSelect;
 export type GithubWebhook = typeof githubWebhooks.$inferSelect;

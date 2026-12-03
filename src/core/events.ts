@@ -4,6 +4,7 @@ import type { Repeat } from "../lib/repeat";
 import type {
   AuditAction,
   AuditEntity,
+  DeviceKind,
   ListRole,
   OnlyWithin,
   ProjectStatus,
@@ -463,6 +464,8 @@ export type AgentWork =
 /** Account-level changes: no list, so only their actor reads them. */
 export type AccountEvent =
   | { type: "api_key.created" | "api_key.revoked"; keyId: string; name: string; prefix: string }
+  /** One of the user's app installs forgotten (Settings → Devices). */
+  | { type: "device.removed"; deviceId: string; kind: DeviceKind; name: string }
   /** `replaced`: a new URL or secret for a key that already had one. */
   | { type: "api_key.webhook.set"; keyId: string; name: string; replaced: boolean }
   | { type: "api_key.webhook.removed"; keyId: string; name: string }
@@ -686,6 +689,8 @@ export function auditColumns(event: ChangeEvent): {
         projectId: event.projectId,
         parentId: event.item?.itemId ?? null,
       };
+    case "device.removed":
+      return account("delete", "device", event.deviceId);
     case "api_key.created":
       return account("create", "api_key", event.keyId);
     case "api_key.revoked":

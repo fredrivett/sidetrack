@@ -265,7 +265,7 @@ export function addComment(
   if (!item) throw new Error(`item not found: ${itemId}`);
   requireListAccess(db, userId, item.projectId, "comment");
   const body = cleanBody(rawBody);
-  const agent = typeof source === "object" ? source.agent : null;
+  const agent = typeof source === "object" && "agent" in source ? source.agent : null;
   const id = nanoid(12);
   db.transaction((tx) => {
     tx.insert(comments)

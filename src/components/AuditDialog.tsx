@@ -32,6 +32,7 @@ const SOURCE_BADGE: Record<AuditSource, string> = {
   mcp: "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200",
   github: "bg-neutral-200 text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100",
   system: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
+  mac: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -51,7 +52,7 @@ const ACTION_LABEL: Record<string, string> = {
 // "comments" shows the comments themselves rather than the log's rows.
 type Filter = "all" | AuditSource | "comments";
 
-const FILTERS = ["all", "web", "mcp", "github", "system", "comments"] as const;
+const FILTERS = ["all", "web", "mac", "mcp", "github", "system", "comments"] as const;
 
 // The verbs src/core starts an audit detail with when it reads as a sentence
 // ("deleted "Milk"", "made @fred an admin of …"). A detail that starts any
@@ -157,7 +158,7 @@ export function AuditEntryRow({
           )}
           <span className="min-w-0">
             {e.actorName ?? "Unknown"}
-            {e.agentName ? ` via ${e.agentName}` : ""}
+            {e.origin}
             {` · ${formatRelative(e.ts)}`}
             {listName ? ` · ${listName}` : ""}
           </span>

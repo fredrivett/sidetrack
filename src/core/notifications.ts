@@ -422,7 +422,9 @@ export function writeNotifications(
     const tier = tierOf(reason);
     if (level === "mine" && tier !== "direct") return [];
     // Not a person: heard as they chose for agents. What's for them always is.
-    const bot = change.source !== "web" && tier !== "direct" ? agentLevel(db, userId) : "all";
+    // The Mac app is the person, in another window.
+    const person = change.source === "web" || change.source === "mac";
+    const bot = !person && tier !== "direct" ? agentLevel(db, userId) : "all";
     if (bot === "mine") return [];
     return [
       {
