@@ -85,7 +85,7 @@ test("asks before closing New item would throw away what's entered", async ({ pa
   await expect(row(page, "Clear bedroom floor")).toBeHidden();
 });
 
-test("closes New item without asking after a run of adds, even after a reload", async ({ page, user }) => {
+test("closes New item without asking after Add & create more and a reload", async ({ page, user }) => {
   const home = user.addList("Home");
   addLabel(getDb().db, user.id, home.id, { name: "errands" }, "web");
   await page.goto("/board");
