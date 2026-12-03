@@ -1,8 +1,9 @@
 // The one place the web app talks to Sidetrack's Mac app, which shows
-// /quick-add in a floating panel (a WKWebView) opened by a global hotkey. The
-// app listens on `window.webkit.messageHandlers.sidetrack`; in an ordinary
-// browser there's no such handler and these return false, so the caller does
-// what a page would instead.
+// /quick-add in a floating panel opened by a global hotkey, and the board in
+// its window (each a WKWebView). The app listens on
+// `window.webkit.messageHandlers.sidetrack`; in an ordinary browser there's
+// no such handler and these return false, so the caller does what a page
+// would instead.
 
 /** What the page can ask of the Mac app. Its Swift side mirrors this union. */
 export type NativeMessage =
@@ -13,7 +14,10 @@ export type NativeMessage =
    * `<server>/item/<id>` itself: the page never hands it a URL to open, and
    * an id, unlike a ref, names one item for everyone.
    */
-  | { type: "openItem"; id: string };
+  | { type: "openItem"; id: string }
+  /** The Dock icon's badge: the board's unread notifications, none at 0. The
+   * app takes it only from its main window, not the panel. */
+  | { type: "setBadge"; count: number };
 
 type MessageHandler = { postMessage(message: NativeMessage): void };
 
@@ -23,11 +27,25 @@ declare global {
   }
 }
 
+function handler() {
+  return typeof window === "undefined" ? undefined : window.webkit?.messageHandlers?.sidetrack;
+}
+
+/**
+ * Whether the page is in the Mac app, by its message handler rather than the
+ * user agent, which is Safari's. For what a WKWebView can't do, such as Web
+ * Push and service workers. False on the server and before hydration, so
+ * read it in an effect.
+ */
+export function inMacApp(): boolean {
+  return handler() !== undefined;
+}
+
 /** Sends `message` to the Mac app; false outside it. */
 function post(message: NativeMessage): boolean {
-  const handler = typeof window === "undefined" ? undefined : window.webkit?.messageHandlers?.sidetrack;
-  if (!handler) return false;
-  handler.postMessage(message);
+  const sidetrack = handler();
+  if (!sidetrack) return false;
+  sidetrack.postMessage(message);
   return true;
 }
 
@@ -39,4 +57,9 @@ export function closePanel(): boolean {
 /** Has the Mac app open the item with this id; false outside it. */
 export function openItem(id: string): boolean {
   return post({ type: "openItem", id });
+}
+
+/** Shows `count` on the Mac app's Dock icon, none at 0; false outside it. */
+export function setBadge(count: number): boolean {
+  return post({ type: "setBadge", count });
 }
