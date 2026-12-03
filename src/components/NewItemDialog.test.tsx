@@ -63,10 +63,15 @@ const person = (userId: string, name: string): AssigneeView => ({
 const me = person("me", "Fred");
 const bob = person("bob", "Bob");
 
-const dialog = (dueToday?: boolean, open = true, people: AssigneeView[] = []) => (
+const dialog = (
+  dueToday?: boolean,
+  open = true,
+  people: AssigneeView[] = [],
+  onOpenChange: (open: boolean) => void = () => {},
+) => (
   <NewItemDialog
     open={open}
-    onOpenChange={() => {}}
+    onOpenChange={onOpenChange}
     onOpenItem={() => {}}
     findItem={() => undefined}
     renderItem={() => null}
@@ -111,6 +116,7 @@ describe("NewItemDialog", () => {
     expect(screen.getByPlaceholderText<HTMLTextAreaElement>("Add description…").value).toBe("Oat");
     expect(screen.getByPlaceholderText<HTMLInputElement>("Add a step…").value).toBe("Check fridge");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     cleanup();
     render(dialog());
     expect(screen.getByPlaceholderText<HTMLInputElement>("Add a task…").value).toBe("");
@@ -355,10 +361,53 @@ describe("NewItemDialog", () => {
     again.rerender(dialog(true));
     expect(dueChip().textContent).toBe("Due Tomorrow");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     cleanup();
     const fresh = render(dialog(true, false));
     fresh.rerender(dialog(true));
     expect(dueChip().textContent).toBe("Due Today");
+  });
+
+  it("asks before closing would lose what's entered, and closes at once when nothing is", () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(dialog(false, false, [], onOpenChange));
+    rerender(dialog(false, true, [], onOpenChange));
+    // Opened as it was: nothing to lose.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    onOpenChange.mockClear();
+
+    // A step ticked off before the item exists, and nothing else.
+    const step = screen.getByRole<HTMLInputElement>("textbox", { name: "Add a sub-item" });
+    fireEvent.change(step, { target: { value: "Hoover" } });
+    fireEvent.keyDown(step, { key: "Enter" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Complete Hoover" }));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByText("Discard this item?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByRole<HTMLButtonElement>("checkbox", { name: "Uncomplete Hoover" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole("checkbox", { name: "Uncomplete Hoover" })).toBeNull();
+  });
+
+  it("doesn't count a pick set back as it was", () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(dialog(true, false, [], onOpenChange));
+    rerender(dialog(true, true, [], onOpenChange));
+    const dueChip = () => screen.getByRole("button", { name: /^Due/ });
+    fireEvent.click(dueChip());
+    fireEvent.click(screen.getByRole("button", { name: "Tomorrow" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    fireEvent.click(dueChip());
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
   });
 
   it("opens with no date otherwise", () => {

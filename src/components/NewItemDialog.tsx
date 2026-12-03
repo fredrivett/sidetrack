@@ -313,6 +313,13 @@ export function NewItemDialog({
   // Whether anything was added in this session: Add & create more keeps the dialog
   // open so you can enter a run of items, so Cancel becomes Done.
   const [addedAny, setAddedAny] = useState(false);
+  // What's picked when nothing has been entered: none when it opens, then,
+  // after Add & create more, the list and labels it keeps for the next item.
+  // Kept with the draft, so a reload mid-run doesn't count them as entered.
+  const [unpicked, setUnpicked] = useStoredState("draft:new-item:unpicked", NOTHING_PICKED);
+  // Asking before closing would lose what's entered: open, or just answered
+  // with Keep editing, for the slide back to the view it was asked from.
+  const [discard, setDiscard] = useState<"asking" | { backTo: string } | null>(null);
   const [pending, start] = useTransition();
   // Which button the add in flight came from, for its "Adding…".
   const [addingAnother, setAddingAnother] = useState(false);
@@ -391,6 +398,7 @@ export function NewItemDialog({
       setAssignOpen(false);
       setDueOpen(false);
       setAddedAny(false);
+      setDiscard(null);
       setLineView({ id: null, direction: "forward" });
       trail.reset(null);
     }
@@ -534,6 +542,25 @@ export function NewItemDialog({
   const canAssignSelf = editors.some((a) => a.userId === viewerId);
   const anySuggested =
     listSuggested || dueSuggested || repeatSuggested || labelsSuggested || assigneesSuggested;
+  // Whether closing now would lose anything entered: text, a sub-item, a
+  // screenshot, or a field picked away from what it opened with. A pick set
+  // back as it was doesn't count, nor do choices about the title's parts or Jev's
+  // suggestions, which go with the title.
+  const asOpened = (p: Picked) => {
+    const d = p.due === undefined ? initialDue : p.due;
+    return JSON.stringify([
+      p.projectId || openedFrom,
+      p.parent?.item.id ?? null,
+      [...(p.labels ?? NO_IDS)].sort(),
+      [...(p.assigneeIds ?? (onlyMe ? [viewerId] : NO_IDS))].sort(),
+      d && [d.dueFrom ?? null, d.dueDate],
+      p.repeat ?? null,
+    ]);
+  };
+  const unsaved =
+    Boolean(title.trim() || description.trim() || subDraft.trim() || screenshot || preview) ||
+    subItems.length > 0 ||
+    asOpened(picked) !== asOpened(unpicked);
   // A list Jev suggested for what was typed before waits for the answer
   // about what's typed now: it decides where the item goes.
   const canAdd =
@@ -563,7 +590,7 @@ export function NewItemDialog({
   const openPicker = useCallback(() => setAssignOpen(true), []);
   const toggleMe = () => setAssigneeIds(toggleAssignee(assigneeIds, viewerId));
   useItemShortcuts({
-    active: open && !pending && !dueOpen && !shownItem && !openLine,
+    active: open && !pending && !dueOpen && !shownItem && !openLine && discard !== "asking",
     onOpenPicker: projectId ? openPicker : () => {},
     onAssignToMe: projectId && canAssignSelf ? toggleMe : undefined,
     onDue: () => setDueOpen(true),
@@ -738,6 +765,8 @@ export function NewItemDialog({
         titleDropped: undefined,
         duplicateIgnored: undefined,
       }));
+      // The list and labels kept for the next item aren't anything to lose.
+      setUnpicked({ ...NOTHING_PICKED, projectId: was.projectId, labels: was.labels });
       // Sub-items can't be edited while it saves, so they're all this item's.
       clearSubItems();
       setSubDraft("");
@@ -803,18 +832,73 @@ export function NewItemDialog({
     setPicked(NOTHING_PICKED);
     if (screenshots) removeShot();
     setPreview(null);
+    setUnpicked(NOTHING_PICKED);
     onOpenChange(false);
   }
 
+  /**
+   * Closes the dialog from its ✕, Cancel, Escape, a click outside or a swipe
+   * down, first asking when that would lose what's entered. Closing that way
+   * again while it asks keeps editing: only Discard throws it away. (The
+   * asking view stays as the dialog closes, rather than slide back.)
+   */
+  function dismiss() {
+    if (discard === "asking") setDiscard({ backTo: editingView });
+    // Adding and closing: what's entered is on its way, nothing to lose.
+    else if (unsaved && !(pending && !addingAnother)) setDiscard("asking");
+    else close();
+  }
+
+  const editingView = shownItem ? `item:${shownItem.id}` : openLine ? `line:${openLine.id}` : "form";
+  // Back from asking slides back; any other move clears that.
+  if (discard !== null && discard !== "asking" && discard.backTo !== editingView) setDiscard(null);
+  const backFromAsking = discard !== null && discard !== "asking";
+
   return (
-    <CloseOnOpenItemRef close={close}>
-    <ResponsiveDialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
+    // Opening an item's ref from here closes the dialog without asking, so
+    // what's entered is kept for when it's next opened.
+    <CloseOnOpenItemRef close={unsaved ? () => onOpenChange(false) : close}>
+    <ResponsiveDialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : dismiss())}>
       <ResponsiveDialogContent initialFocus={titleRef}>
         <ResponsiveDialogViews
-          view={shownItem ? `item:${shownItem.id}` : openLine ? `line:${openLine.id}` : "form"}
-          direction={shownItem ? trail.direction : lineView.direction}
+          view={discard === "asking" ? "discard" : editingView}
+          direction={
+            discard === "asking"
+              ? "forward"
+              : backFromAsking
+                ? "back"
+                : shownItem
+                  ? trail.direction
+                  : lineView.direction
+          }
         >
-        {shownItem && renderItem ? (
+        {discard === "asking" ? (
+          <>
+            <div className="flex flex-col gap-1 px-4 pt-3 pb-4">
+              <ResponsiveDialogTitle className="font-medium">Discard this item?</ResponsiveDialogTitle>
+              <ResponsiveDialogDescription className="text-sm text-muted-foreground">
+                {title.trim() ? `“${title.trim()}” hasn’t been added yet.` : "This item hasn’t been added yet."}{" "}
+                Discarding it loses everything you’ve entered
+                {subItems.length ? `, its checklist included` : ""}.
+              </ResponsiveDialogDescription>
+            </div>
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+              {/* Focused, so Enter or a second Escape keeps what's entered. */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                autoFocus
+                onClick={() => setDiscard({ backTo: editingView })}
+              >
+                Keep editing
+              </Button>
+              <Button type="button" variant="destructive" size="sm" onClick={close}>
+                Discard
+              </Button>
+            </div>
+          </>
+        ) : shownItem && renderItem ? (
           renderItem(shownItem, {
             back: (
               <ResponsiveDialogBackButton
@@ -1314,7 +1398,7 @@ export function NewItemDialog({
               type="button"
               variant="outline"
               size="sm"
-              onClick={close}
+              onClick={dismiss}
             >
               {addedAny ? "Done" : "Cancel"}
             </Button>
