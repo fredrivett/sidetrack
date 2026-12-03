@@ -1,10 +1,14 @@
 import AppKit
 
-/// The hotkey's floating panel, like Spotlight's: above other apps' windows
-/// and full-screen apps, on every Space, takes typing at once, and never
-/// activates the app, so the app you were in keeps the menu bar.
+/// The quick-add panel, from the hotkey like Spotlight's or under the menu
+/// bar item: above other apps' windows and full-screen apps, on every Space,
+/// takes typing at once, and never activates the app, so the app you were
+/// in keeps the menu bar and the main window stays where it is. It's as tall
+/// as its page's dialog says (`fit(height:)`).
 final class QuickAddPanel: NSPanel {
-    static let size = NSSize(width: 640, height: 560)
+    /// The dialog's width (36rem, globals.css) and its 1rem margin each side;
+    /// a height for until the page says.
+    static let size = NSSize(width: 608, height: 400)
 
     /// Esc, or a click anywhere else.
     var onDismiss: () -> Void = {}
@@ -47,16 +51,22 @@ final class QuickAddPanel: NSPanel {
         if isVisible { onDismiss() }
     }
 
-    /// Centred horizontally in the upper third of the screen with the mouse.
-    func show(focusing view: NSView) {
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        if let area = screen?.visibleFrame {
-            let centreY = area.maxY - area.height / 3
-            setFrameOrigin(NSPoint(
-                x: area.midX - frame.width / 2,
-                y: min(area.maxY - frame.height, max(area.minY, centreY - frame.height / 2))
-            ))
+    /// The height the page last asked for.
+    private var contentHeight = QuickAddPanel.size.height
+
+    /// Shows it under the status item's `button`, or else near the top of the
+    /// screen with the mouse.
+    func show(under button: NSStatusBarButton?, focusing view: NSView) {
+        let size = NSSize(width: frame.width, height: contentHeight)
+        if let button, let buttonWindow = button.window, let area = (buttonWindow.screen ?? NSScreen.main)?.visibleFrame {
+            let onScreen = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+            setFrame(PanelFrame.underStatusItem(size: size, button: onScreen, visibleFrame: area), display: false)
+        } else {
+            let mouse = NSEvent.mouseLocation
+            let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+            if let area = screen?.visibleFrame {
+                setFrame(PanelFrame.forHotkey(size: size, visibleFrame: area), display: false)
+            }
         }
         makeKeyAndOrderFront(nil)
         makeFirstResponder(view)
@@ -64,6 +74,15 @@ final class QuickAddPanel: NSPanel {
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.onDismiss() }
         }
+    }
+
+    /// `height` tall, keeping its top edge where it is and on screen: what
+    /// the page's dialog needs, which changes as it grows and shrinks.
+    func fit(height: Double) {
+        contentHeight = height
+        guard let area = (screen ?? NSScreen.main)?.visibleFrame else { return }
+        let fitted = PanelFrame.resized(current: frame, height: height, visibleFrame: area)
+        if fitted != frame { setFrame(fitted, display: true) }
     }
 
     func hide() {

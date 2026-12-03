@@ -3,7 +3,8 @@
 // its window (each a WKWebView). The app listens on
 // `window.webkit.messageHandlers.sidetrack`; in an ordinary browser there's
 // no such handler and these return false, so the caller does what a page
-// would instead.
+// would instead. The app tells the page it's been shown with the
+// `sidetrack:shown` event (onShown).
 
 /** What the page can ask of the Mac app. Its Swift side mirrors this union. */
 export type NativeMessage =
@@ -18,7 +19,21 @@ export type NativeMessage =
   /** The Dock icon's badge: the board's unread notifications, none at 0. A
    * whole number from 0 to 1,000,000; the app ignores anything else. It
    * takes it only from its main window, not the panel. */
-  | { type: "setBadge"; count: number };
+  | { type: "setBadge"; count: number }
+  /**
+   * Quick add's dialog, with its margin, is `height` CSS pixels tall: the app
+   * sizes its panel to it, keeping the panel's top where it is and on screen.
+   * More than 0 and at most 10,000; the app ignores anything else, and takes
+   * it only from the panel.
+   */
+  | { type: "resize"; height: number }
+  /** The board's header was pressed on its empty part: the app drags its
+   * window, as by a title bar. Only from the main window. */
+  | { type: "startWindowDrag" }
+  /** The board's header was double-clicked on its empty part: the app does
+   * what the user's macOS setting says double-clicking a title bar does
+   * (zoom, minimise or nothing). Only from the main window. */
+  | { type: "titleBarDoubleClick" };
 
 type MessageHandler = { postMessage(message: NativeMessage): void };
 
@@ -63,4 +78,31 @@ export function openItem(id: string): boolean {
 /** Shows `count` on the Mac app's Dock icon, none at 0; false outside it. */
 export function setBadge(count: number): boolean {
   return post({ type: "setBadge", count });
+}
+
+/** Has the Mac app size its quick-add panel to `height`; false outside it. */
+export function resizePanel(height: number): boolean {
+  return post({ type: "resize", height });
+}
+
+/** Has the Mac app drag its window by the title bar; false outside it. */
+export function startWindowDrag(): boolean {
+  return post({ type: "startWindowDrag" });
+}
+
+/** Has the Mac app act on a title bar double-click; false outside it. */
+export function titleBarDoubleClick(): boolean {
+  return post({ type: "titleBarDoubleClick" });
+}
+
+/** What the Mac app dispatches on `window` each time it shows the page's
+ * window (WebPage.didShow): a page loaded out of sight, such as quick add's,
+ * sets its focus then. */
+export const SHOWN_EVENT = "sidetrack:shown";
+
+/** Calls `listener` each time the Mac app shows the page; returns what stops
+ * it. Never called in a browser. */
+export function onShown(listener: () => void): () => void {
+  window.addEventListener(SHOWN_EVENT, listener);
+  return () => window.removeEventListener(SHOWN_EVENT, listener);
 }

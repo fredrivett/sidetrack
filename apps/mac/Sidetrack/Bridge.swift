@@ -16,8 +16,23 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
     /// `{ type: "setBadge", count: number }`: the Dock icon's badge, the
     /// board's unread notifications.
     case setBadge(count: Int)
+    /// `{ type: "resize", height: number }`: the quick-add page's dialog,
+    /// with its margin, is this tall, so the panel takes its height. Points,
+    /// more than 0 and at most `maxHeight`; the app also keeps it within the
+    /// screen (`PanelFrame`).
+    case resize(height: Double)
+    /// `{ type: "startWindowDrag" }`: the board's header was pressed on its
+    /// empty part, which drags the window, as a title bar does.
+    case startWindowDrag
+    /// `{ type: "titleBarDoubleClick" }`: the board's header was
+    /// double-clicked on its empty part, which does what the user's setting
+    /// says double-clicking a title bar does (zoom, minimise or nothing).
+    case titleBarDoubleClick
 
-    private enum CodingKeys: String, CodingKey { case type, id, count }
+    /// The tallest `resize` taken: taller than any screen.
+    static let maxHeight = 10_000.0
+
+    private enum CodingKeys: String, CodingKey { case type, id, count, height }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -37,6 +52,16 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
                 throw DecodingError.dataCorruptedError(forKey: .count, in: container, debugDescription: "Not a count")
             }
             self = .setBadge(count: Int(count))
+        case "resize":
+            let height = try container.decode(Double.self, forKey: .height)
+            guard height.isFinite, height > 0, height <= Self.maxHeight else {
+                throw DecodingError.dataCorruptedError(forKey: .height, in: container, debugDescription: "Not a height")
+            }
+            self = .resize(height: height)
+        case "startWindowDrag":
+            self = .startWindowDrag
+        case "titleBarDoubleClick":
+            self = .titleBarDoubleClick
         case let type:
             throw DecodingError.dataCorruptedError(forKey: .type, in: container, debugDescription: "Unknown type \(type)")
         }
@@ -53,15 +78,23 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
         case .setBadge(let count):
             try container.encode("setBadge", forKey: .type)
             try container.encode(count, forKey: .count)
+        case .resize(let height):
+            try container.encode("resize", forKey: .type)
+            try container.encode(height, forKey: .height)
+        case .startWindowDrag:
+            try container.encode("startWindowDrag", forKey: .type)
+        case .titleBarDoubleClick:
+            try container.encode("titleBarDoubleClick", forKey: .type)
         }
     }
 
-    /// What each web view may ask for: the panel's page closes the panel and
-    /// opens items, and only the main window's board sets the badge.
+    /// What each web view may ask for: the panel's page closes, sizes the
+    /// panel and opens items, and only the main window's board sets the
+    /// badge and moves its window.
     func isAllowed(from source: BridgeSource) -> Bool {
         switch self {
-        case .closePanel, .openItem: source == .quickAdd
-        case .setBadge: source == .board
+        case .closePanel, .openItem, .resize: source == .quickAdd
+        case .setBadge, .startWindowDrag, .titleBarDoubleClick: source == .board
         }
     }
 
@@ -96,10 +129,18 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
 
 /// Which of the app's web views a message came from.
 nonisolated enum BridgeSource: Equatable, Sendable {
-    /// The hotkey's panel and the menu bar popover: /quick-add.
+    /// The quick-add panel, from the hotkey or the menu bar: /quick-add.
     case quickAdd
     /// The main window: the board.
     case board
+
+    /// The page's `data-mac-app`, which its styles in the app key off.
+    var attribute: String {
+        switch self {
+        case .quickAdd: "quick-add"
+        case .board: "board"
+        }
+    }
 }
 
 /// Where a navigation in one of the app's web views should happen.

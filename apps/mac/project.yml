@@ -57,6 +57,8 @@ targets:
       - Sidetrack/Bridge.swift
       - Sidetrack/Device.swift
       - Sidetrack/Server.swift
+      - Sidetrack/StatusIcon.swift
+      - Sidetrack/WindowLayout.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: it.sidetrack.mac.tests

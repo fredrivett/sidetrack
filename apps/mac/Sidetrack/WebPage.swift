@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import WebKit
 
-/// One of the app's web views on the server's pages: the quick-add page the
-/// panel and popover share, or the board in the main window. What they have
+/// One of the app's web views on the server's pages: the quick-add page in
+/// the panel, or the board in the main window. What they have
 /// in common lives here: the bridge only hears the server's own main frame,
 /// other sites open in the browser, the browser's dialogs and file picker
 /// are native ones, and a native card covers the page while it loads or
@@ -65,6 +65,10 @@ final class WebPage: NSObject {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.configuration.userContentController.add(WeakMessageHandler(self), name: BridgeMessage.handlerName)
+        // Which of the app's windows the page is in, for its styles there
+        // (globals.css): set before any of it runs, so it never shows
+        // without them.
+        addScriptAtStart("document.documentElement.dataset.macApp = \"\(source.attribute)\"")
 
         for subview in [webView, statusView] {
             subview.frame = view.bounds
@@ -99,6 +103,32 @@ final class WebPage: NSObject {
     /// Before showing it: a page that couldn't load tries again.
     func willShow() {
         if status.state == .failed { load(current) }
+    }
+
+    /// Once it's shown: tells the page, which puts the caret where it
+    /// belongs (quick add's title). The page's own focus is from when it
+    /// loaded, out of sight, and WebKit doesn't keep it. A page still
+    /// loading (a retry, or a fresh form) is told once it has.
+    func didShow() {
+        guard status.state == .loaded else {
+            shownWhileLoading = true
+            return
+        }
+        webView.evaluateJavaScript("dispatchEvent(new Event(\"\(Self.shownEvent)\"))", completionHandler: nil)
+    }
+
+    /// Shown before it had loaded: `didShow` waits for it.
+    private var shownWhileLoading = false
+
+    /// The event `didShow` sends: `onShown` in native-bridge.ts.
+    static let shownEvent = "sidetrack:shown"
+
+    /// Runs `source` in the main frame of every page it loads, before the
+    /// page's own scripts.
+    func addScriptAtStart(_ source: String) {
+        webView.configuration.userContentController.addUserScript(
+            WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        )
     }
 
     private func setState(_ state: Status.State) {
@@ -168,6 +198,12 @@ extension WebPage: WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if status.state == .loading { setState(.loaded) }
+        if shownWhileLoading, status.state == .loaded {
+            shownWhileLoading = false
+            // It was hidden when its window made it first responder.
+            webView.window?.makeFirstResponder(webView)
+            didShow()
+        }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

@@ -67,6 +67,7 @@ import type { ProjectView } from "./Kanban";
 import { ProjectIcon } from "./ProjectIcon";
 import { runAction } from "./run-action";
 import { useItemShortcuts } from "./useItemShortcuts";
+import { inMacApp, onShown } from "./native-bridge";
 import { aiRead } from "./ai-read";
 import { shrinkScreenshot } from "./screenshot-image";
 import { isVagueTitle, type ScreenshotRead } from "@/lib/screenshotRead";
@@ -232,6 +233,7 @@ export function NewItemDialog({
   dueToday = false,
   shownOnBoard,
   screenshots = false,
+  focusWhenShown = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -246,6 +248,12 @@ export function NewItemDialog({
    * Jev's suggestions. Only Quick add, for now.
    */
   screenshots?: boolean;
+  /**
+   * Puts the caret back in the title each time the Mac app shows the page
+   * (`onShown`): Quick add's panel, loaded while hidden, where WebKit
+   * doesn't keep the focus it was given then.
+   */
+  focusWhenShown?: boolean;
 } & (OnBoard | OnItsOwn)) {
   // What's picked is part of the draft too, kept until it's added or the
   // dialog's cancelled. A field left unset uses the dialog's own default.
@@ -325,6 +333,10 @@ export function NewItemDialog({
   // Which button the add in flight came from, for its "Adding…".
   const [addingAnother, setAddingAnother] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!focusWhenShown || !inMacApp()) return;
+    return onShown(() => titleRef.current?.focus());
+  }, [focusWhenShown]);
   // A screenshot pasted or dropped in: uploaded at once, as a draft only they
   // can see, so what's kept with the draft through a reload is just its id.
   // `preview` stands in for it, dimmed, while it uploads. With `screenshots`

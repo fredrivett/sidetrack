@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { LatestDeploy } from "@/components/LatestDeploy";
+import { MacTitleBar } from "@/components/MacTitleBar";
 import { NoGpu } from "@/components/NoGpu";
 import { PhysicalKeyboard } from "@/components/PhysicalKeyboard";
 import { ServiceWorker } from "@/components/ServiceWorker";
@@ -96,7 +97,8 @@ export default function RootLayout({
       </head>
       <body className="min-h-dvh bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
         {/* The window's title bar on pages without the board's header,
-            when Chrome or Edge's installed app hides its own (globals.css):
+            when Chrome or Edge's installed app, or the Mac app, hides its
+            own (globals.css):
             the page's colour, so what scrolls up passes under it, as under
             a title bar, rather than behind the window controls; under
             dialogs (z-50). */}
@@ -111,6 +113,7 @@ export default function RootLayout({
         <LatestDeploy />
         <PhysicalKeyboard />
         <NoGpu />
+        <MacTitleBar />
         <SubmitShortcut />
         <CopyHoveredItemRef />
         {/* iOS 26+ blurs the top of a Home Screen web app over the page,
