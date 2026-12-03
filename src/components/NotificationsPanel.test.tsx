@@ -24,6 +24,7 @@ describe("NotificationsPanel", () => {
     render(<NotificationsPanel vapidPublicKey="key" devices={[]} />);
     expect(await screen.findByText(/Notifications on this Mac are coming in a later version/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Turn on/ })).toBeNull();
+    expect(screen.queryByText(/Turn on notifications for this device/)).toBeNull();
   });
 
   it("in a browser without push, says so as before", async () => {

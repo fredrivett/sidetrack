@@ -42,10 +42,11 @@ final class BridgeMessageTests: XCTestCase {
         XCTAssertEqual(BridgeMessage.decode(["type": "setBadge", "count": 0]), .setBadge(count: 0))
         // How WebKit may hand over a JavaScript number.
         XCTAssertEqual(BridgeMessage.decode(["type": "setBadge", "count": 12.0]), .setBadge(count: 12))
+        XCTAssertEqual(BridgeMessage.decode(["type": "setBadge", "count": 1_000_000]), .setBadge(count: 1_000_000))
     }
 
     func testRejectsBadgesThatArentCounts() {
-        for count: Any in [-1, 2.5, "3", true, NSNull(), 1e12, [3]] {
+        for count: Any in [-1, 2.5, "3", true, NSNull(), 1_000_001, 1e12, [3]] {
             XCTAssertNil(BridgeMessage.decode(["type": "setBadge", "count": count]), "\(count)")
         }
         XCTAssertNil(BridgeMessage.decode(["type": "setBadge"]))

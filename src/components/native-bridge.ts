@@ -15,8 +15,9 @@ export type NativeMessage =
    * an id, unlike a ref, names one item for everyone.
    */
   | { type: "openItem"; id: string }
-  /** The Dock icon's badge: the board's unread notifications, none at 0. The
-   * app takes it only from its main window, not the panel. */
+  /** The Dock icon's badge: the board's unread notifications, none at 0. A
+   * whole number from 0 to 1,000,000; the app ignores anything else. It
+   * takes it only from its main window, not the panel. */
   | { type: "setBadge"; count: number };
 
 type MessageHandler = { postMessage(message: NativeMessage): void };
