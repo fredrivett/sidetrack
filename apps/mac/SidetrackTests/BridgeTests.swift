@@ -37,8 +37,39 @@ final class BridgeMessageTests: XCTestCase {
         }
     }
 
+    func testDecodesSetBadge() {
+        XCTAssertEqual(BridgeMessage.decode(["type": "setBadge", "count": 3]), .setBadge(count: 3))
+        XCTAssertEqual(BridgeMessage.decode(["type": "setBadge", "count": 0]), .setBadge(count: 0))
+        // How WebKit may hand over a JavaScript number.
+        XCTAssertEqual(BridgeMessage.decode(["type": "setBadge", "count": 12.0]), .setBadge(count: 12))
+        XCTAssertEqual(BridgeMessage.decode(["type": "setBadge", "count": 1_000_000]), .setBadge(count: 1_000_000))
+    }
+
+    func testRejectsBadgesThatArentCounts() {
+        for count: Any in [-1, 2.5, "3", true, NSNull(), 1_000_001, 1e12, [3]] {
+            XCTAssertNil(BridgeMessage.decode(["type": "setBadge", "count": count]), "\(count)")
+        }
+        XCTAssertNil(BridgeMessage.decode(["type": "setBadge"]))
+    }
+
+    func testBadgeLabel() {
+        XCTAssertNil(BridgeMessage.badgeLabel(0))
+        XCTAssertEqual(BridgeMessage.badgeLabel(1), "1")
+        XCTAssertEqual(BridgeMessage.badgeLabel(120), "120")
+    }
+
+    func testEachWebViewSendsOnlyItsOwnMessages() {
+        // The panel's page adds items; only the board sets the badge.
+        XCTAssertTrue(BridgeMessage.closePanel.isAllowed(from: .quickAdd))
+        XCTAssertTrue(BridgeMessage.openItem(id: "9yvYQ2cjRAbb").isAllowed(from: .quickAdd))
+        XCTAssertFalse(BridgeMessage.setBadge(count: 1).isAllowed(from: .quickAdd))
+        XCTAssertTrue(BridgeMessage.setBadge(count: 1).isAllowed(from: .board))
+        XCTAssertFalse(BridgeMessage.closePanel.isAllowed(from: .board))
+        XCTAssertFalse(BridgeMessage.openItem(id: "9yvYQ2cjRAbb").isAllowed(from: .board))
+    }
+
     func testRoundTripsThroughJSON() throws {
-        for message in [BridgeMessage.closePanel, .openItem(id: "9yvYQ2cjRAbb")] {
+        for message in [BridgeMessage.closePanel, .openItem(id: "9yvYQ2cjRAbb"), .setBadge(count: 4)] {
             let data = try JSONEncoder().encode(message)
             XCTAssertEqual(try JSONDecoder().decode(BridgeMessage.self, from: data), message)
         }
@@ -88,10 +119,12 @@ final class NavigationTargetTests: XCTestCase {
         NavigationTarget.of(URL(string: url)!, server: server)
     }
 
-    func testKeepsTheServersPagesInThePanel() {
-        XCTAssertEqual(target("https://sidetrack.it/quick-add"), .panel)
-        XCTAssertEqual(target("https://sidetrack.it/login?redirect=%2Fquick-add"), .panel)
-        XCTAssertEqual(target("about:blank"), .panel)
+    func testKeepsTheServersPagesInTheApp() {
+        XCTAssertEqual(target("https://sidetrack.it/quick-add"), .app)
+        XCTAssertEqual(target("https://sidetrack.it/"), .app)
+        XCTAssertEqual(target("https://sidetrack.it/item/9yvYQ2cjRAbb"), .app)
+        XCTAssertEqual(target("https://sidetrack.it/login?redirect=%2Fquick-add"), .app)
+        XCTAssertEqual(target("about:blank"), .app)
     }
 
     func testSendsOtherSitesToTheBrowser() {

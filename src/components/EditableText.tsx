@@ -77,24 +77,17 @@ export function EditableText({
   // doesn't end that edit's draft.
   const edits = useRef(0);
   // Where on screen the text was when it was clicked, so its box opens there,
-  // and for multi-line text, where in it the click landed, if known, and how
-  // far down the text that was.
-  const openedAt = useRef<{ top: number; caret: number | null; down: number }>({
-    top: 0,
-    caret: null,
-    down: 0,
-  });
+  // and for multi-line text, where in it the click landed, if known.
+  const openedAt = useRef<{ top: number; caret: number | null }>({ top: 0, caret: null });
 
   // Draft only matters while editing; the non-editing branch renders `shown`
   // directly. Seed draft at the moment editing starts, not via an effect.
   function startEditing(e: React.MouseEvent<HTMLButtonElement>) {
     edits.current += 1;
     draft.clear();
-    const top = e.currentTarget.getBoundingClientRect().top;
     openedAt.current = {
-      top,
+      top: e.currentTarget.getBoundingClientRect().top,
       caret: multiline ? clickedOffset(e, shown) : null,
-      down: e.clientY - top,
     };
     setEditing("fresh");
   }
@@ -109,14 +102,26 @@ export function EditableText({
     // scrolls the dialog to keep what's below in place, or with focus() to
     // the caret at the end.
     if (editing === "fresh") {
-      const { top, caret, down } = openedAt.current;
+      const { top, caret } = openedAt.current;
       el.focus({ preventScroll: true });
       if (caret === null) el.select?.();
       else {
+        // A box capped shorter than its text (on a phone, or a long comment)
+        // scrolls the caret's line into its middle, as browsers don't follow
+        // a caret set this way. Holding just the text before the caret, with
+        // no minimum height, the box is as tall as the text down to that line;
+        // with a scrollbar if the full box has one, which can take up width
+        // and so change where lines wrap.
+        const text = el.value;
+        const scrolls = el.scrollHeight > el.clientHeight;
+        el.value = text.slice(0, caret);
+        el.style.minHeight = el.style.height = "0";
+        if (scrolls) el.style.overflowY = "scroll";
+        const below = el.scrollHeight;
+        el.style.minHeight = el.style.height = el.style.overflowY = "";
+        el.value = text;
         el.setSelectionRange(caret, caret);
-        // A box capped shorter than its text, as on a phone, scrolls the
-        // line that was clicked into its middle; Safari won't follow the caret.
-        el.scrollTop = down - el.clientHeight / 2;
+        el.scrollTop = below - el.clientHeight / 2;
       }
       const shift = el.getBoundingClientRect().top - top;
       for (let p = el.parentElement; p && shift; p = p.parentElement) {
