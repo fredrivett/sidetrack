@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ChartColumn, Check, CircleCheck, CircleUserRound, History, ListFilter, Loader2, LogOut, Megaphone, Moon, Sun, SunMoon, UserPlus } from "lucide-react";
+import { Archive, Bug, ChartColumn, Check, CircleCheck, CircleUserRound, History, ListFilter, Loader2, LogOut, Megaphone, Moon, ScanEye, Send, Sun, SunMoon, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
@@ -8,6 +8,7 @@ import { type Ref, useTransition } from "react";
 import { useCopy } from "@/components/ui/use-copy";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -25,6 +26,7 @@ import { SETTINGS_PAGES } from "@/components/settings-pages";
 import { assigneeName, UserAvatar, type AvatarUser } from "@/components/UserAvatar";
 import { signOut } from "@/auth/client";
 import { PostsMenuItems, useUnseenPosts } from "./PostCard";
+import { useReactScan } from "./ReactScan";
 import { forgetDrafts } from "./use-draft";
 import { RELEASE } from "@/lib/release";
 import { parseTheme, setTheme, THEMES, type Theme } from "@/lib/theme";
@@ -56,6 +58,7 @@ export function UserMenu({
   onTry,
   onInvite,
   admin = false,
+  feedbackEnabled = false,
   filter,
 }: {
   /** The avatar button, which the filter menu opens beside on phones. */
@@ -76,8 +79,10 @@ export function UserMenu({
   onTry?: () => void;
   /** Opens Invite people: to lists and Spaces, or by email just to join Sidetrack. */
   onInvite: () => void;
-  /** Whether they can open /admin (ADMIN_USER_IDS); shows its link. */
+  /** Whether they can open /admin (ADMIN_USER_IDS); shows its link and the Admin tools. */
   admin?: boolean;
+  /** Whether this deployment takes feedback (FEEDBACK_LIST_ID), which render reports are sent as. */
+  feedbackEnabled?: boolean;
   /** On phones, Filter: how many are on, and opening the filter menu. */
   filter?: { count: number; onOpen: () => void };
 }) {
@@ -278,6 +283,7 @@ export function UserMenu({
                   </Link>
                 }
               />
+              <DebugTools feedbackEnabled={feedbackEnabled} />
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
           </>
@@ -317,5 +323,33 @@ export function UserMenu({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * Admin tools for finding what's slow, in a menu of their own: React Scan's
+ * switch, and while it's on, sending what it found (ReactScan.tsx).
+ */
+function DebugTools({ feedbackEnabled }: { feedbackEnabled: boolean }) {
+  const scan = useReactScan();
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <Bug />
+        Debug tools
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="w-52">
+        <DropdownMenuCheckboxItem checked={scan.on} onCheckedChange={scan.toggle}>
+          <ScanEye />
+          React Scan
+        </DropdownMenuCheckboxItem>
+        {scan.on && feedbackEnabled && (
+          <DropdownMenuItem onClick={() => void scan.send()}>
+            <Send />
+            Send render report
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }

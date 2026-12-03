@@ -48,6 +48,20 @@ describe("submitFeedback", () => {
     expect(audit.map((a) => [a.actor, a.action])).toEqual([[jane, "create"]]);
   });
 
+  it("labels an admin's render report as one, so they can be found apart from feedback", () => {
+    const { db } = createTestDb();
+    const owner = createTestUser(db);
+    const list = createProject(db, owner, { name: "Sidetrack feedback" }, "web");
+    const { itemId } = submitFeedback(
+      db,
+      owner,
+      { listId: list.id, kind: "render-report", message: "/board: 18 of 20 key presses slow, median 168 ms" },
+      "web",
+    );
+    expect(getItem(db, owner, itemId)?.labels).toEqual(["Render report", "Feedback"]);
+    expect(listLabels(db, owner, list.id).find((l) => l.name === "Render report")?.emoji).toBe("🔍");
+  });
+
   it("files a thumbs up or down on the greeting, tagged with its area, with what it said", () => {
     const { db } = createTestDb();
     const owner = createTestUser(db);

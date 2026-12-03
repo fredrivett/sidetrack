@@ -7,6 +7,7 @@ import { CopyHoveredItemRef } from "@/components/CopyHoveredItemRef";
 import { Toaster } from "@/components/ui/sonner";
 import { getEnv } from "@/lib/env";
 import { PHYSICAL_KEYBOARD_STORAGE_KEY } from "@/lib/keyboard";
+import { REACT_SCAN_HOOK_SCRIPT } from "@/lib/reactScan";
 import { STARTUP_IMAGES } from "@/lib/startupImages";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { fontVariables } from "./fonts";
@@ -81,6 +82,8 @@ export default function RootLayout({
             __html: `try{if(localStorage.getItem(${JSON.stringify(PHYSICAL_KEYBOARD_STORAGE_KEY)}))document.documentElement.dataset.physicalKeyboard=""}catch(e){}`,
           }}
         />
+        {/* Before React loads, for an admin's React Scan (ReactScan.tsx). */}
+        <script dangerouslySetInnerHTML={{ __html: REACT_SCAN_HOOK_SCRIPT }} />
       </head>
       <body className="min-h-dvh bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
         {/* The window's title bar on pages without the board's header,

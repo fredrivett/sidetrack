@@ -13,6 +13,7 @@ import {
   deleteItemAction,
   invitePeopleAction,
   moveItemAction,
+  sendFeedbackAction,
   setItemParentAction,
   uncompleteItemAction,
   updateItemAction,
@@ -20,14 +21,16 @@ import {
 
 // The actions run against a real in-memory DB as `viewer`; only the
 // framework seams (session, cache, env) are stubbed.
-const ctx = vi.hoisted(() => ({ db: null as unknown, viewer: "" }));
+const ctx = vi.hoisted(() => ({ db: null as unknown, viewer: "", feedbackListId: "", admins: [] as string[] }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/auth/session", () => ({
   requireUserId: async () => ctx.viewer,
   getCurrentSession: async () => ({ user: { id: ctx.viewer, name: "Fred" } }),
 }));
 vi.mock("@/core/db", () => ({ getDb: () => ({ db: ctx.db }) }));
-vi.mock("@/lib/env", () => ({ getEnv: () => ({ TYPESAFE_API_KEY: "test" }) }));
+vi.mock("@/lib/env", () => ({
+  getEnv: () => ({ TYPESAFE_API_KEY: "test", FEEDBACK_LIST_ID: ctx.feedbackListId, ADMIN_USER_IDS: ctx.admins }),
+}));
 
 type Db = ReturnType<typeof createTestDb>["db"];
 let db: Db;
@@ -63,6 +66,24 @@ describe("moveItemAction", () => {
     const done = await moveItemAction(item.id, ops.id, stale.plan.token);
     expect(done.moved).toBe(true);
     expect(getItem(db, fred, item.id)).toMatchObject({ projectId: ops.id, labels: ["Bug"] });
+  });
+});
+
+describe("sendFeedbackAction", () => {
+  it("files a render report only from an admin; anyone can send other feedback", async () => {
+    const fred = createTestUser(db, { username: "fred" });
+    const jane = createTestUser(db, { username: "jane" });
+    ctx.feedbackListId = createProject(db, fred, { name: "Feedback" }, "web").id;
+    ctx.admins = [fred];
+    const report = { kind: "render-report" as const, message: "/board: 18 of 20 key presses slow" };
+
+    ctx.viewer = jane;
+    await expect(sendFeedbackAction(report)).rejects.toThrow("render reports are for admins");
+    await expect(sendFeedbackAction({ kind: "bug", message: "Lags" })).resolves.toMatchObject({ ref: expect.any(String) });
+
+    ctx.viewer = fred;
+    const { itemId } = await sendFeedbackAction(report);
+    expect(getItem(db, fred, itemId)?.labels).toContain("Render report");
   });
 });
 

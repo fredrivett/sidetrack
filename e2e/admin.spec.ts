@@ -8,6 +8,7 @@ test("only an admin sees everyone's usage", async ({ page, user, browser, baseUR
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Usage" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Debug tools" })).toHaveCount(0);
   await page.goto("/admin");
   await expect(page.getByText("Page not found")).toBeVisible();
 
@@ -48,5 +49,39 @@ test("an admin reads the emails someone was sent, without their secret links", a
   await adminPage.getByText("Reset your Sidetrack password").click();
   await expect(adminPage.getByText("Reset it here: [link removed]")).toBeVisible();
   await expect(adminPage.getByText("/reset-password/")).toHaveCount(0);
+  await context.close();
+});
+
+test("an admin turns on React Scan to see what re-renders, and off again", async ({ browser, baseURL }) => {
+  const admin = await createAdmin();
+  const context = await browser.newContext();
+  await admin.signIn(context, baseURL ?? "");
+  const page = await context.newPage();
+  await page.goto("/");
+  const menu = page.getByRole("button", { name: "Account", exact: true });
+  const scan = page.getByRole("menuitemcheckbox", { name: "React Scan" });
+  // Its toolbar, which counts frames per second.
+  const toolbar = page.getByText("FPS", { exact: true });
+
+  // It's in the account menu's Debug tools.
+  const open = async () => {
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Debug tools" }).click();
+  };
+
+  // On, it hooks into React as the page loads again.
+  await open();
+  await expect(scan).not.toBeChecked();
+  await scan.click();
+  await expect(toolbar).toBeVisible();
+  await open();
+  await expect(scan).toBeChecked();
+
+  // And it stays off once turned off.
+  await scan.click();
+  await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible();
+  await expect(toolbar).toHaveCount(0);
   await context.close();
 });

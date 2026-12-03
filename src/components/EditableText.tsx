@@ -77,17 +77,24 @@ export function EditableText({
   // doesn't end that edit's draft.
   const edits = useRef(0);
   // Where on screen the text was when it was clicked, so its box opens there,
-  // and for multi-line text, where in it the click landed, if known.
-  const openedAt = useRef<{ top: number; caret: number | null }>({ top: 0, caret: null });
+  // and for multi-line text, where in it the click landed, if known, and how
+  // far down the text that was.
+  const openedAt = useRef<{ top: number; caret: number | null; down: number }>({
+    top: 0,
+    caret: null,
+    down: 0,
+  });
 
   // Draft only matters while editing; the non-editing branch renders `shown`
   // directly. Seed draft at the moment editing starts, not via an effect.
   function startEditing(e: React.MouseEvent<HTMLButtonElement>) {
     edits.current += 1;
     draft.clear();
+    const top = e.currentTarget.getBoundingClientRect().top;
     openedAt.current = {
-      top: e.currentTarget.getBoundingClientRect().top,
+      top,
       caret: multiline ? clickedOffset(e, shown) : null,
+      down: e.clientY - top,
     };
     setEditing("fresh");
   }
@@ -102,10 +109,15 @@ export function EditableText({
     // scrolls the dialog to keep what's below in place, or with focus() to
     // the caret at the end.
     if (editing === "fresh") {
-      const { top, caret } = openedAt.current;
+      const { top, caret, down } = openedAt.current;
       el.focus({ preventScroll: true });
       if (caret === null) el.select?.();
-      else el.setSelectionRange(caret, caret);
+      else {
+        el.setSelectionRange(caret, caret);
+        // A box capped shorter than its text, as on a phone, scrolls the
+        // line that was clicked into its middle; Safari won't follow the caret.
+        el.scrollTop = down - el.clientHeight / 2;
+      }
       const shift = el.getBoundingClientRect().top - top;
       for (let p = el.parentElement; p && shift; p = p.parentElement) {
         if (p.scrollHeight > p.clientHeight && /auto|scroll/.test(getComputedStyle(p).overflowY)) {
@@ -196,9 +208,11 @@ export function EditableText({
         maxLength={maxLength}
         // As tall as its text, like the text it replaces, so a long edit
         // doesn't shrink to a few lines you scroll inside; at least three
-        // lines (with its padding and border), so a short one has room.
+        // lines (with its padding and border), so a short one has room. On a
+        // touch screen, at most a quarter of it: the drawer centres the whole
+        // box above the keyboard, so a taller one would hide the caret.
         className={cn(
-          "field-sizing-content min-h-[calc(3lh+0.5rem+2px)] w-full resize-none rounded-md border border-neutral-300 bg-transparent px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:border-neutral-700",
+          "field-sizing-content min-h-[calc(3lh+0.5rem+2px)] touch:max-h-[25dvh] w-full resize-none rounded-md border border-neutral-300 bg-transparent px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:border-neutral-700",
           inputClassName,
         )}
       />
