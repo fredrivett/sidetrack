@@ -351,6 +351,13 @@ body:has([data-quick-add]) {
     translate: -50% 0;
     max-width: min(calc(100% - 2rem), 36rem);
   }
+  /* The panel's centred dialog is narrower than md, where New item pins its
+     header (md:sticky), so it pins it here too, unless it's tall. */
+  & [data-slot="dialog-content"] [data-pinned-header] > :first-child:not([data-tall]) {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
 }
 
 /* A dialog body with a pinned header (pinnedHeader, responsive-dialog.tsx):
