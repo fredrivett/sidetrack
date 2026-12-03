@@ -1,9 +1,12 @@
 # Sidetrack for Mac
 
-A menu bar app that's a thin native shell around the Sidetrack web app. The
+Sidetrack on the Mac: a thin native shell around the Sidetrack web app. The
 UI comes from the server, so a web deploy updates it. The Swift only does
 what a web page can't:
 
+- a window with the board (Open Sidetrack), with a Dock icon while it's
+  open that badges your unread notifications; closed, the app goes back to
+  the menu bar alone
 - a menu bar item: click for quick add in a popover, right-click (or
   Control-click) for Quick Add, Open Sidetrack, Settings… and Quit
 - a global hotkey (⌃⌥Space by default) that opens quick add in a floating
@@ -11,9 +14,11 @@ what a web page can't:
   switching apps
 - launch at login, and a Settings window for both
 
-Quick add is the server's `/quick-add` page in a `WKWebView`. The page talks
-to the app only through `window.webkit.messageHandlers.sidetrack`
-(`Sidetrack/Bridge.swift`).
+Quick add is the server's `/quick-add` page, and the window its board, each
+in a `WKWebView`, signed in together. The pages talk to the app only through
+`window.webkit.messageHandlers.sidetrack` (`src/components/native-bridge.ts`,
+mirrored in `Sidetrack/Bridge.swift`). Notifications on the Mac (push) come
+later; the web view has no Web Push.
 
 Needs macOS 15 or later. It's ad-hoc signed for now, not notarized.
 
@@ -87,12 +92,14 @@ build without a usable `SIDETRACK_URL` stops at launch rather than guess.
 ## Layout
 
 - `Sidetrack/main.swift`, `AppDelegate.swift`: entry point, menu bar item,
-  hotkey, popover, Settings window
-- `Sidetrack/QuickAdd.swift`: the one quick-add web view, its navigation
-  rules and the "Can't reach Sidetrack" card
+  hotkey, popover, main window and Dock icon, Settings window
+- `Sidetrack/WebPage.swift`: a web view on the server (quick add's, and the
+  board's), its navigation rules, the browser's dialogs, and the "Can't
+  reach Sidetrack" card
+- `Sidetrack/BoardWindow.swift`: the main window
 - `Sidetrack/SettingsView.swift`: the Settings window's content
-- `Sidetrack/MainMenu.swift`: the hidden main menu that makes ⌘C, ⌘V and
-  ⌘A work
+- `Sidetrack/MainMenu.swift`: the app's menus (Edit, View → Reload,
+  Window), whose key equivalents work in the panel too
 - `Sidetrack/QuickAddPanel.swift`: the hotkey's floating panel
 - `Sidetrack/Bridge.swift`: the page-to-app messages and the origin check
 - `Sidetrack/Server.swift`: which server, and its URLs
