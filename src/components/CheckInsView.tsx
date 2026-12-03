@@ -235,7 +235,7 @@ export function CheckInsView({
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="mx-auto grid w-full max-w-5xl items-start gap-6 px-3 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-[900px]:grid-cols-2 min-[900px]:pt-12">
+      <div className="mx-auto grid w-full max-w-5xl items-start gap-6 px-3 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] min-[900px]:grid-cols-2 min-[900px]:pt-12">
         <div className="min-w-0 space-y-2">
           <h2 className="px-1 text-xs font-medium text-neutral-500">What you’re sharing</h2>
           <DayCard
