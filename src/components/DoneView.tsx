@@ -89,7 +89,7 @@ export function DoneView({
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-xl space-y-4 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto w-full max-w-xl space-y-4 p-3 pb-[calc(5rem+env(safe-area-inset-bottom))]">
         {known &&
           days.map(([label, rows]) => (
             <section key={label} className="space-y-1.5">

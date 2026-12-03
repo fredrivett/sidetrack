@@ -1472,7 +1472,9 @@ export function Kanban({
             under dialogs, sheets, menus and drag ghosts (z-50), so whatever
             opens over the board covers it. With a mouse, hovering spells it
             out (hover: is mouse-only); keyboard focus does too. Hidden,
-            like the other add-item buttons, without a list to add to. */}
+            like the other add-item buttons, without a list to add to. Views
+            leave 5rem under their content (4rem in a column) to scroll
+            clear of it. */}
         {canAddItem && (
         <Button
           aria-label="Add new item"
