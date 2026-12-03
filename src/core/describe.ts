@@ -7,7 +7,7 @@ import { hasItemAccess } from "./access";
 import { users } from "./auth-schema";
 import type { Db } from "./db";
 import { hasProjectAccess } from "./access";
-import type { AccessLost, AnchorAt, ChangeEvent, DueAt, ItemAt, ListChanges, PersonAt, SpaceAt } from "./events";
+import type { AccessLost, AnchorAt, ChangeEvent, DueAt, ItemAt, ListChanges, PersonAt, SourceAt, SpaceAt } from "./events";
 import { items, type OnlyWithin, projects, spaceMembers, spaces } from "./schema";
 
 // Turns change events (core/events.ts) into sentences. Activity, an item's
@@ -183,6 +183,8 @@ export function duePart(due: DueAt & { dueDate: string }): Part {
 }
 
 const t = (text: string): Part => ({ text });
+/** Where an item came from, after what was done to it. */
+const fromText = (from: SourceAt) => (from.kind === "screenshot" ? " with a screenshot" : " from a photo");
 
 /** Several people, comma-separated, each standing out. */
 function people(names: Names, list: PersonAt[]): Part[] {
@@ -298,7 +300,7 @@ export function describeEvent(event: ChangeEvent, names: Names): Part[] {
       if (event.labels.length) parts.push(t(`, labelled ${event.labels.join(", ")}`));
       if (event.assignees.length) parts.push(t(", assigned to "), ...people(names, event.assignees));
       if (event.repeat) parts.push(t(`, repeats ${repeatLabel(event.repeat).replace("Every", "every")}`));
-      if (event.from) parts.push(t(" from a photo"));
+      if (event.from) parts.push(t(fromText(event.from)));
       return parts;
     }
     case "item.updated": {
@@ -360,7 +362,7 @@ export function describeEvent(event: ChangeEvent, names: Names): Part[] {
         subject,
         t(": "),
         ...changes.flatMap((p, i) => (i ? [t(", "), ...p] : p)),
-        ...(event.from ? [t(" from a photo")] : []),
+        ...(event.from ? [t(fromText(event.from))] : []),
       ];
     }
     case "item.completed": {
@@ -369,7 +371,7 @@ export function describeEvent(event: ChangeEvent, names: Names): Part[] {
         : event.with.as === "last-sub-item"
           ? [t("completed "), item(event), t(" with its last sub-item, "), item(event.with)]
           : [t("completed "), item(event), t(" with "), item(event.with)];
-      if (event.from) parts.push(t(" from a photo"));
+      if (event.from) parts.push(t(fromText(event.from)));
       return parts;
     }
     case "item.cancelled": {

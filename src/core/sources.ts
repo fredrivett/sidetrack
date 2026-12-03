@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, notExists } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { sniffImageType } from "../lib/favicon";
 import { type Repeat, repeatOf } from "../lib/repeat";
@@ -11,7 +11,7 @@ import { addItem, assertRepeat, completeItem, getItem, updateItem } from "./item
 import type { LabelEmoji } from "./labels";
 import { listAssignees } from "./members";
 import { getProject } from "./projects";
-import { type SourceRegion, sourceLines, sources } from "./schema";
+import { type SourceKind, type SourceRegion, sourceLines, sources } from "./schema";
 
 // "Add these to Sidetrack": an agent reads a photo of a handwritten page and
 // proposes a line per item (proposeFromPhoto), then uploads the photo to the
@@ -229,7 +229,7 @@ export function getSource(db: Db, userId: string, id: string): SourceView | null
       contentType: sources.contentType,
     })
     .from(sources)
-    .where(and(eq(sources.id, id), eq(sources.userId, userId)))
+    .where(and(eq(sources.id, id), eq(sources.userId, userId), eq(sources.kind, "photo")))
     .get();
   if (!source) return null;
   const lines = db
@@ -242,14 +242,69 @@ export function getSource(db: Db, userId: string, id: string): SourceView | null
   return { ...rest, hasPhoto: contentType !== null, lines };
 }
 
-/** The photo's bytes and type, for its owner; null without one. */
+/**
+ * The photo's bytes and type, for its owner, or a screenshot's for anyone who
+ * can see the item it was added with; null without one.
+ */
 export function getSourcePhoto(db: Db, userId: string, id: string) {
   const row = db
-    .select({ contentType: sources.contentType, data: sources.data })
+    .select({ userId: sources.userId, kind: sources.kind, contentType: sources.contentType, data: sources.data })
     .from(sources)
-    .where(and(eq(sources.id, id), eq(sources.userId, userId)))
+    .where(eq(sources.id, id))
     .get();
-  return row?.data && row.contentType ? { contentType: row.contentType, data: row.data } : null;
+  if (!row?.data || !row.contentType) return null;
+  if (row.userId !== userId && !(row.kind === "screenshot" && screenshotItemVisible(db, userId, id))) {
+    return null;
+  }
+  return { contentType: row.contentType, data: row.data };
+}
+
+/** Whether `userId` can see the item a screenshot was added with. */
+function screenshotItemVisible(db: Db, userId: string, sourceId: string): boolean {
+  const line = db
+    .select({ itemId: sourceLines.itemId })
+    .from(sourceLines)
+    .where(and(eq(sourceLines.sourceId, sourceId), eq(sourceLines.status, "added")))
+    .get();
+  return Boolean(line?.itemId && getItem(db, userId, line.itemId));
+}
+
+/** The largest screenshot kept: the browser shrinks it to ~400 KB first. */
+export const SCREENSHOT_MAX_BYTES = 800 * 1024;
+/** How long a screenshot uploaded to New item, and never added, is kept. */
+export const SCREENSHOT_DRAFT_TTL_MS = 7 * 24 * 60 * 60_000;
+
+/**
+ * Keep a screenshot pasted into New item, while the item is written, and
+ * return its id; addItem's `screenshotId` gives it to the item. Until then
+ * only its owner sees it. Ones never added are cleared out after a week, as
+ * drafts are (claimDrafts).
+ */
+// audit-exempt: a draft only its owner sees, like a photo's proposal; adding
+// the item it's with is audited (addItem), and changes nothing on the board.
+export function addScreenshot(db: Db, userId: string, bytes: Uint8Array, now = Date.now()): string {
+  if (bytes.length === 0) throw new Error("the screenshot is empty");
+  if (bytes.length > SCREENSHOT_MAX_BYTES) throw new Error("screenshot too large: at most 800 KB");
+  const contentType = sniffImageType(bytes);
+  if (!contentType || !PHOTO_TYPES.includes(contentType)) {
+    throw new Error("not a JPEG, PNG or WebP image");
+  }
+  const id = nanoid(12);
+  db.insert(sources)
+    .values({ id, userId, kind: "screenshot", contentType, data: Buffer.from(bytes), createdAt: now })
+    .run();
+  db.delete(sources)
+    .where(
+      and(
+        eq(sources.userId, userId),
+        eq(sources.kind, "screenshot"),
+        isNull(sources.reviewedAt),
+        lt(sources.createdAt, now - SCREENSHOT_DRAFT_TTL_MS),
+        notExists(db.select().from(sourceLines).where(eq(sourceLines.sourceId, sources.id))),
+      ),
+    )
+    .run();
+  return id;
 }
 
 /** Photos waiting for `userId` to review, newest first, once uploaded. */
@@ -258,7 +313,12 @@ export function listPendingSources(db: Db, userId: string) {
     .select({ id: sources.id, createdAt: sources.createdAt, agentName: sources.agentName })
     .from(sources)
     .where(
-      and(eq(sources.userId, userId), isNull(sources.reviewedAt), isNotNull(sources.contentType)),
+      and(
+        eq(sources.userId, userId),
+        eq(sources.kind, "photo"),
+        isNull(sources.reviewedAt),
+        isNotNull(sources.contentType),
+      ),
     )
     .orderBy(desc(sources.createdAt))
     .all();
@@ -266,27 +326,31 @@ export function listPendingSources(db: Db, userId: string) {
 
 /**
  * Where an item came from: the photo and the part of it its line covers, for
- * its owner to see from the item. Null for an item that wasn't added from
+ * its owner to see from the item, or the screenshot it was added with, for
+ * anyone who can see the item. Null for an item that wasn't added from
  * one, or one added from someone else's photo.
  */
 export function getItemSource(
   db: Db,
   userId: string,
   itemId: string,
-): { sourceId: string; region: SourceRegion | null; createdAt: number } | null {
+): { sourceId: string; kind: SourceKind; region: SourceRegion | null; createdAt: number } | null {
   const row = db
-    .select({ sourceId: sources.id, region: sourceLines.region, createdAt: sources.createdAt })
+    .select({
+      sourceId: sources.id,
+      owner: sources.userId,
+      kind: sources.kind,
+      region: sourceLines.region,
+      createdAt: sources.createdAt,
+    })
     .from(sourceLines)
     .innerJoin(sources, eq(sources.id, sourceLines.sourceId))
-    .where(
-      and(
-        eq(sourceLines.itemId, itemId),
-        eq(sourceLines.status, "added"),
-        eq(sources.userId, userId),
-      ),
-    )
+    .where(and(eq(sourceLines.itemId, itemId), eq(sourceLines.status, "added")))
     .get();
-  return row ?? null;
+  if (!row) return null;
+  const { owner, ...found } = row;
+  const visible = owner === userId || (row.kind === "screenshot" && Boolean(getItem(db, userId, itemId)));
+  return visible ? found : null;
 }
 
 /**

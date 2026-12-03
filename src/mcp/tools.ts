@@ -299,6 +299,11 @@ function resolveItemArg(db: Db, userId: string, raw: string) {
 }
 
 /** Where an item came from, for get_item. */
+/** Only a photo of a page: a screenshot pasted into New item isn't one. */
+function fromPhotoOnly<T extends { kind: string }>(source: T | null): T | null {
+  return source?.kind === "photo" ? source : null;
+}
+
 function photoOf(source: { sourceId: string; createdAt: number } | null) {
   return source && { source_id: source.sourceId, created_at: new Date(source.createdAt).toISOString() };
 }
@@ -810,7 +815,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         children: withRefs(prefix, children, ctx.baseUrl),
         agents: listOpenAgentSessions(db, userId, item.id),
         comments: listComments(db, userId, item.id),
-        fromPhoto: photoOf(getItemSource(db, userId, item.id)),
+        fromPhoto: photoOf(fromPhotoOnly(getItemSource(db, userId, item.id))),
         ...(item.smartRule !== null && { smart: getSmartDue(db, userId, item.id) }),
         ...(() => {
           const by = item.replacedById ? getItem(db, userId, item.replacedById) : undefined;

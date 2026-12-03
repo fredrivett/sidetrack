@@ -20,7 +20,7 @@ import {
 import { dayOf, isDay, sameDue } from "../lib/time";
 import { ITEM_SORTS, type ItemSort } from "../lib/itemSorts";
 import { parseRef, resolvePosition } from "./fracidx";
-import { agentSessions, type Item, itemSmartMatches, items, projects } from "./schema";
+import { agentSessions, type Item, itemSmartMatches, items, projects, sourceLines, sources } from "./schema";
 import { recalibrate, smartDependents } from "./smartDue";
 
 // Items are accessed transitively through their project. Every read joins the
@@ -429,6 +429,8 @@ export function addItem(
     subItems?: (string | SubItemLine)[];
     /** The source it was added from, such as a photo of a page, for its history. */
     from?: SourceAt;
+    /** A screenshot of the adder's, uploaded with it (addScreenshot), kept with the item. */
+    screenshotId?: string | null;
   },
   source: AuditOrigin,
   /** Internal: a line added with its parent, by the parent's addItem. */
@@ -469,6 +471,20 @@ export function addItem(
   const title = assertTitle(input.title);
   const id = nanoid(12);
   const now = Date.now();
+  const screenshotId = input.screenshotId ?? null;
+  if (screenshotId) {
+    // Only one of theirs, and only once: it belongs to the item it's added with.
+    const shot = db
+      .select({ kind: sources.kind, reviewedAt: sources.reviewedAt, contentType: sources.contentType })
+      .from(sources)
+      .where(and(eq(sources.id, screenshotId), eq(sources.userId, userId)))
+      .get();
+    if (shot?.kind !== "screenshot" || shot.reviewedAt !== null || !shot.contentType) {
+      throw new Error(`screenshot not found: ${screenshotId}`);
+    }
+  }
+  const from: SourceAt | undefined =
+    input.from ?? (screenshotId ? { sourceId: screenshotId, kind: "screenshot" } : undefined);
 
   db.transaction((tx) => {
     ensureLabels(tx as unknown as Db, input.projectId, itemLabels, input.labelEmoji);
@@ -504,6 +520,14 @@ export function addItem(
         completedAt: input.completed ? now : null,
       })
       .run();
+    // The screenshot is the item's now, as a photo's line is once added
+    // (sources.ts): kept with it, and seen by whoever sees the item.
+    if (screenshotId) {
+      tx.update(sources).set({ reviewedAt: now }).where(eq(sources.id, screenshotId)).run();
+      tx.insert(sourceLines)
+        .values({ id: nanoid(12), sourceId: screenshotId, ord: 0, title, projectId: input.projectId, status: "added", itemId: id })
+        .run();
+    }
     recordAudit(tx as unknown as Db, {
       actor: userId,
       source,
@@ -518,7 +542,7 @@ export function addItem(
         assignees: assigneeIds.map((a) => personAt(tx as unknown as Db, a)),
         repeat,
         ...(withParent ? { withParent: true as const } : {}),
-        ...(input.from ? { from: input.from } : {}),
+        ...(from ? { from } : {}),
       },
     });
     // Created done: log the completion as its own row, as completeItem does,
@@ -533,7 +557,7 @@ export function addItem(
           title,
           projectId: input.projectId,
           added: true,
-          ...(input.from ? { from: input.from } : {}),
+          ...(from ? { from } : {}),
         },
       });
     }

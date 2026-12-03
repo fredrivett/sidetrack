@@ -2,13 +2,18 @@ import { describe, expect, it } from "vitest";
 import { listAudit } from "./audit";
 import { addItem, getItem, listItems } from "./items";
 import { createProject } from "./projects";
+import { acceptInvite, inviteMember } from "./members";
 import {
   addFromSource,
+  addScreenshot,
   getItemSource,
   getSource,
+  getSourcePhoto,
   listPendingSources,
   proposeFromPhoto,
   receiveSourcePhoto,
+  SCREENSHOT_DRAFT_TTL_MS,
+  SCREENSHOT_MAX_BYTES,
 } from "./sources";
 import { createTestDb, createTestUser } from "./test-helpers";
 
@@ -230,5 +235,58 @@ describe("adding a photo's lines", () => {
     expect(receiveSourcePhoto(db, uploadToken, JPEG)).toMatchObject({ ok: true });
     expect(receiveSourcePhoto(db, uploadToken, JPEG)).toMatchObject({ status: 404 });
     expect(getSource(db, fred, sourceId)?.hasPhoto).toBe(true);
+  });
+});
+
+describe("a screenshot pasted into New item", () => {
+  it("is kept with the item it's added with, once, and says so in its history", () => {
+    const { db, fred, home } = setup();
+    const shot = addScreenshot(db, fred, JPEG);
+    const item = addItem(db, fred, { projectId: home.id, title: "Fix this", screenshotId: shot }, "web");
+    expect(getItemSource(db, fred, item.id)).toMatchObject({ sourceId: shot, kind: "screenshot", region: null });
+    expect(listAudit(db, fred, { itemId: item.id })[0]).toMatchObject({
+      event: { type: "item.created", from: { sourceId: shot, kind: "screenshot" } },
+    });
+    // It's this item's now: not another's, and not a photo to review.
+    expect(() => addItem(db, fred, { projectId: home.id, title: "Again", screenshotId: shot }, "web")).toThrow(
+      /screenshot not found/,
+    );
+    expect(listPendingSources(db, fred)).toEqual([]);
+    expect(getSource(db, fred, shot)).toBeNull();
+  });
+
+  it("is seen by its owner, then by whoever can see its item, and nobody else", () => {
+    const { db, fred, home } = setup();
+    const alice = createTestUser(db, { username: "alice" });
+    const bob = createTestUser(db, { username: "bob" });
+    inviteMember(db, fred, home.id, "alice", "web");
+    acceptInvite(db, alice, home.id, "web");
+    const shot = addScreenshot(db, fred, JPEG);
+    // A draft: only Fred's, and nobody else can add an item with it.
+    expect(getSourcePhoto(db, fred, shot)).not.toBeNull();
+    expect(getSourcePhoto(db, alice, shot)).toBeNull();
+    expect(() => addItem(db, alice, { projectId: home.id, title: "Mine", screenshotId: shot }, "web")).toThrow(
+      /screenshot not found/,
+    );
+    const item = addItem(db, fred, { projectId: home.id, title: "Fix this", screenshotId: shot }, "web");
+    expect(getSourcePhoto(db, alice, shot)?.contentType).toBe("image/jpeg");
+    expect(getItemSource(db, alice, item.id)?.sourceId).toBe(shot);
+    expect(getSourcePhoto(db, bob, shot)).toBeNull();
+    expect(getItemSource(db, bob, item.id)).toBeNull();
+  });
+
+  it("takes only a small image, and clears out week-old ones never added", () => {
+    const { db, fred, home } = setup();
+    expect(() => addScreenshot(db, fred, new TextEncoder().encode("<html>"))).toThrow(/not a JPEG/);
+    const big = new Uint8Array(SCREENSHOT_MAX_BYTES + 1);
+    big.set(JPEG);
+    expect(() => addScreenshot(db, fred, big)).toThrow(/too large/);
+    const old = Date.now() - SCREENSHOT_DRAFT_TTL_MS - 1;
+    const unused = addScreenshot(db, fred, JPEG, old);
+    const used = addScreenshot(db, fred, JPEG, old);
+    addItem(db, fred, { projectId: home.id, title: "Fix this", screenshotId: used }, "web");
+    addScreenshot(db, fred, JPEG);
+    expect(getSourcePhoto(db, fred, unused)).toBeNull();
+    expect(getSourcePhoto(db, fred, used)).not.toBeNull();
   });
 });
