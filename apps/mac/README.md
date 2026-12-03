@@ -14,8 +14,8 @@ what a web page can't:
   switching apps
 - launch at login, and a Settings window for both
 
-Quick add is the server's `/quick-add` page, and the window its board, each
-in a `WKWebView`, signed in together. The pages talk to the app only through
+Quick add is the server's `/quick-add` page and the main window shows its
+board, each in a `WKWebView`, signed in together. The pages talk to the app only through
 `window.webkit.messageHandlers.sidetrack` (`src/components/native-bridge.ts`,
 mirrored in `Sidetrack/Bridge.swift`). Notifications on the Mac (push) come
 later; the web view has no Web Push.

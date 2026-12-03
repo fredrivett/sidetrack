@@ -23,4 +23,8 @@ test("in the Mac app, the board keeps the Dock badge at its unread count", async
   await page.getByRole("button", { name: /^Notifications/ }).click();
   await page.getByRole("button", { name: "Mark all seen" }).click();
   await expect.poll(lastSent).toEqual({ type: "setBadge", count: 0 });
+  // Saved, so a fresh board says 0 too.
+  await expect.poll(() => listNotifications(getDb().db, user.id).filter((n) => n.readAt === null).length).toBe(0);
+  await page.reload();
+  await expect.poll(lastSent).toEqual({ type: "setBadge", count: 0 });
 });

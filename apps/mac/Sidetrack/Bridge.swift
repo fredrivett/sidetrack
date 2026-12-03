@@ -1,6 +1,7 @@
 import Foundation
 
-/// What the quick-add page asks of the app, through
+/// What the app's pages, quick add in the panel and the board in the main
+/// window, ask of it through
 /// `window.webkit.messageHandlers.sidetrack.postMessage(message)`.
 /// Mirrors `NativeMessage` in src/components/native-bridge.ts, the source of
 /// truth. Keep it small: every message is something any script on the

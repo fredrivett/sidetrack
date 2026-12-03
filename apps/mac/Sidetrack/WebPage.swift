@@ -128,6 +128,8 @@ extension WebPage: WKNavigationDelegate, WKUIDelegate {
                 onOpenInApp(url)
                 return .cancel
             }
+            // So Retry, if it fails, tries this page again.
+            current = url
             return .allow
         case .browser:
             NSWorkspace.shared.open(url)

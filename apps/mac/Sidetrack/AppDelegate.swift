@@ -94,6 +94,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             finishQuickAdd()
             showBoard(at: server.itemURL(id: id))
         case .setBadge(let count):
+            // Not from a page still closing with its window.
+            guard board != nil else { return }
             NSApp.dockTile.badgeLabel = BridgeMessage.badgeLabel(count)
         }
     }

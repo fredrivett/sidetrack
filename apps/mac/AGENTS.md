@@ -1,7 +1,7 @@
 # Mac app
 
-A Swift app (README.md), a menu bar item and a board window, that wraps the
-hosted web app. Build and
+A Swift app (README.md) with a menu bar item and a board window that wraps
+the hosted web app. Build and
 test it with XcodeGen and Xcode 26 on a Mac; elsewhere, push and read the
 `Mac app` workflow (`.github/workflows/mac.yml`).
 
