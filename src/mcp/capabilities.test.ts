@@ -151,6 +151,8 @@ const ACTIONS: Record<string, string | Exempt> = {
   stopAgentAction: "unassign_agent",
   addFromSourceAction: "add_photo_lines",
   discardSourceAction: "discard_photo",
+  uploadScreenshotAction: { exempt: "view", note: "a screenshot on New item's draft, nobody else's until added; agents send images with add_from_photo" },
+  discardScreenshotAction: { exempt: "view", note: "takes a screenshot off New item's draft" },
   getItemSourceAction: "get_item",
   getReplacementAction: "get_item",
 };
