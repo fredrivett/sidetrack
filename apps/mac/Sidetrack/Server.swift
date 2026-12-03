@@ -61,10 +61,10 @@ nonisolated struct Server: Equatable, Sendable {
 
     var quickAddURL: URL { url.appending(path: "quick-add") }
 
-    /// `ref` comes from `BridgeMessage.openItem`, which only lets through
-    /// plain path segments.
-    func itemURL(ref: String) -> URL {
-        ref.split(separator: "/").reduce(url.appending(path: "item")) { $0.appending(path: String($1)) }
+    /// `id` comes from `BridgeMessage.openItem`, which only lets through
+    /// nanoids.
+    func itemURL(id: String) -> URL {
+        url.appending(path: "item").appending(path: id)
     }
 }
 

@@ -6,9 +6,8 @@ final class BridgeMessageTests: XCTestCase {
     }
 
     func testDecodesOpenItem() {
-        XCTAssertEqual(BridgeMessage.decode(["type": "openItem", "ref": "SDT-292"]), .openItem(ref: "SDT-292"))
-        XCTAssertEqual(BridgeMessage.decode(["type": "openItem", "ref": "alice/SID-42"]), .openItem(ref: "alice/SID-42"))
-        XCTAssertEqual(BridgeMessage.decode(["type": "openItem", "ref": "9yvYQ2cjRAbb"]), .openItem(ref: "9yvYQ2cjRAbb"))
+        XCTAssertEqual(BridgeMessage.decode(["type": "openItem", "id": "9yvYQ2cjRAbb"]), .openItem(id: "9yvYQ2cjRAbb"))
+        XCTAssertEqual(BridgeMessage.decode(["type": "openItem", "id": "a_B-9"]), .openItem(id: "a_B-9"))
     }
 
     func testIgnoresExtraFields() {
@@ -27,17 +26,19 @@ final class BridgeMessageTests: XCTestCase {
         XCTAssertNil(BridgeMessage.decode([String: Any]()))
         XCTAssertNil(BridgeMessage.decode(["type": 1]))
         XCTAssertNil(BridgeMessage.decode(["type": "openItem"]))
-        XCTAssertNil(BridgeMessage.decode(["type": "openItem", "ref": 42]))
+        XCTAssertNil(BridgeMessage.decode(["type": "openItem", "id": 42]))
+        // The old field name isn't an id.
+        XCTAssertNil(BridgeMessage.decode(["type": "openItem", "ref": "9yvYQ2cjRAbb"]))
     }
 
-    func testRejectsRefsThatLeaveTheItemPath() {
-        for ref in ["", "/", "../settings", "a/../b", "SDT-1/", "/SDT-1", "a/b/c", "SDT-1?x=1", "SDT-1#x", "a b", "%2e%2e", "é"] {
-            XCTAssertNil(BridgeMessage.decode(["type": "openItem", "ref": ref]), ref)
+    func testRejectsAnythingButANanoid() {
+        for id in ["", ".", "..", "/", "../settings", "a/b", "alice/SID-42", "a.b", "SDT-1?x=1", "SDT-1#x", "a b", "%2e%2e", "é", "a\n"] {
+            XCTAssertNil(BridgeMessage.decode(["type": "openItem", "id": id]), id)
         }
     }
 
     func testRoundTripsThroughJSON() throws {
-        for message in [BridgeMessage.closePanel, .openItem(ref: "SDT-1")] {
+        for message in [BridgeMessage.closePanel, .openItem(id: "9yvYQ2cjRAbb")] {
             let data = try JSONEncoder().encode(message)
             XCTAssertEqual(try JSONDecoder().decode(BridgeMessage.self, from: data), message)
         }

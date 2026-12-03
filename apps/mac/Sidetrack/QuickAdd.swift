@@ -88,8 +88,8 @@ extension QuickAdd: WKScriptMessageHandler {
         switch decoded {
         case .closePanel:
             finish()
-        case .openItem(let ref):
-            NSWorkspace.shared.open(server.itemURL(ref: ref))
+        case .openItem(let id):
+            NSWorkspace.shared.open(server.itemURL(id: id))
             finish()
         }
     }

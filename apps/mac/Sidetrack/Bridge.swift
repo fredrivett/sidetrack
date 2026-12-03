@@ -2,17 +2,18 @@ import Foundation
 
 /// What the quick-add page asks of the app, through
 /// `window.webkit.messageHandlers.sidetrack.postMessage(message)`.
-/// Keep this in step with the web side's sender, and keep it small: every
-/// message is something any script on the trusted origin can ask for.
+/// Mirrors `NativeMessage` in src/components/native-bridge.ts, the source of
+/// truth. Keep it small: every message is something any script on the
+/// trusted origin can ask for.
 nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
     static let handlerName = "sidetrack"
 
     /// `{ type: "closePanel" }`: the item was added, or the user cancelled.
     case closePanel
-    /// `{ type: "openItem", ref: string }`: open `<server>/item/<ref>`.
-    case openItem(ref: String)
+    /// `{ type: "openItem", id: string }`: open `<server>/item/<id>`.
+    case openItem(id: String)
 
-    private enum CodingKeys: String, CodingKey { case type, ref }
+    private enum CodingKeys: String, CodingKey { case type, id }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -20,11 +21,11 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
         case "closePanel":
             self = .closePanel
         case "openItem":
-            let ref = try container.decode(String.self, forKey: .ref)
-            guard Self.isItemRef(ref) else {
-                throw DecodingError.dataCorruptedError(forKey: .ref, in: container, debugDescription: "Not an item ref")
+            let id = try container.decode(String.self, forKey: .id)
+            guard Self.isItemID(id) else {
+                throw DecodingError.dataCorruptedError(forKey: .id, in: container, debugDescription: "Not an item id")
             }
-            self = .openItem(ref: ref)
+            self = .openItem(id: id)
         case let type:
             throw DecodingError.dataCorruptedError(forKey: .type, in: container, debugDescription: "Unknown type \(type)")
         }
@@ -35,9 +36,9 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
         switch self {
         case .closePanel:
             try container.encode("closePanel", forKey: .type)
-        case .openItem(let ref):
+        case .openItem(let id):
             try container.encode("openItem", forKey: .type)
-            try container.encode(ref, forKey: .ref)
+            try container.encode(id, forKey: .id)
         }
     }
 
@@ -51,15 +52,10 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
         return try? JSONDecoder().decode(BridgeMessage.self, from: data)
     }
 
-    /// An item id or ref as /item/ takes it: `SID-42`, an id, or
-    /// `alice/SID-42`. One or two plain path segments, so it can't reach
-    /// another path.
-    static func isItemRef(_ ref: String) -> Bool {
-        let segments = ref.split(separator: "/", omittingEmptySubsequences: false)
-        return (1...2).contains(segments.count) && segments.allSatisfy { segment in
-            !segment.isEmpty && segment != "." && segment != ".."
-                && segment.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "-_.".unicodeScalars.contains($0)) }
-        }
+    /// An item id, a nanoid: ASCII letters, digits, `_` and `-`. So it's
+    /// one plain path segment and can't reach another path.
+    static func isItemID(_ id: String) -> Bool {
+        !id.isEmpty && id.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "_" || $0 == "-") }
     }
 
     /// Only the server's own page may use the bridge: its main frame, on the

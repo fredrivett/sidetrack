@@ -47,8 +47,7 @@ final class ServerTests: XCTestCase {
     func testBuildsPageURLs() throws {
         let server = try XCTUnwrap(Server.resolve(infoValue: "https://sidetrack.it/", override: nil))
         XCTAssertEqual(server.quickAddURL.absoluteString, "https://sidetrack.it/quick-add")
-        XCTAssertEqual(server.itemURL(ref: "SDT-292").absoluteString, "https://sidetrack.it/item/SDT-292")
-        XCTAssertEqual(server.itemURL(ref: "alice/SID-42").absoluteString, "https://sidetrack.it/item/alice/SID-42")
+        XCTAssertEqual(server.itemURL(id: "9yvYQ2cjRAbb").absoluteString, "https://sidetrack.it/item/9yvYQ2cjRAbb")
         let dev = try XCTUnwrap(Server.resolve(infoValue: nil, override: "http://localhost:3000/"))
         XCTAssertEqual(dev.quickAddURL.absoluteString, "http://localhost:3000/quick-add")
     }
