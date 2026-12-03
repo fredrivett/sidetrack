@@ -67,3 +67,27 @@ test("shown again after a deploy, Quick add moves onto it, keeping what's typed"
   expect(await page.evaluate(() => "e2eMarker" in window)).toBe(false);
   await expect(page.getByPlaceholder("Add a task…")).toHaveValue("Book dentist");
 });
+
+test("in the Mac app, opening the added item asks the app to open it by id", async ({ page, user }) => {
+  const home = user.addList("Home");
+  await page.addInitScript(() => {
+    const sent: unknown[] = [];
+    Object.assign(window, {
+      sent,
+      webkit: { messageHandlers: { sidetrack: { postMessage: (m: unknown) => sent.push(m) } } },
+    });
+  });
+  await page.goto("/quick-add");
+  const dialog = page.getByRole("dialog", { name: "New item" });
+  await dialog.getByPlaceholder("Add a task…").fill("Water plants");
+  await dialog.getByRole("combobox", { name: "List" }).click();
+  await page.getByRole("option", { name: "Home" }).click();
+  // Stays open, so its toast does too.
+  await dialog.getByRole("button", { name: "Add & create more" }).click();
+  await page.getByRole("button", { name: "Added “Water plants”" }).click();
+
+  const [item] = listItems(getDb().db, user.id, home.id);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { sent: unknown[] }).sent)).toEqual([
+    { type: "openItem", id: item.id },
+  ]);
+});

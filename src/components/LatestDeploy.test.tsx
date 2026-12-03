@@ -63,6 +63,26 @@ describe("refreshIfCurrent", () => {
     expect(router.refresh).toHaveBeenCalledOnce();
   });
 
+  // A page kept loaded out of sight (/quick-add) asks to move over at once.
+  it("with reload, still only refreshes on the page's own deploy", async () => {
+    const { refreshIfCurrent } = await import("./LatestDeploy");
+    live = server("aaa");
+    const router = { refresh: vi.fn() };
+    await refreshIfCurrent(router, { reload: true });
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("with reload, reloads on a newer deploy instead of saying so", async () => {
+    const { refreshIfCurrent } = await import("./LatestDeploy");
+    live = server("bbb");
+    const router = { refresh: vi.fn() };
+    await refreshIfCurrent(router, { reload: true });
+    expect(reload).toHaveBeenCalledOnce();
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
   // These register a visibility listener that outlives the module, so
   // they're last, and only the first checks the reload.
   it("on a newer deploy, says so instead, and reloads once hidden with nothing in progress", async () => {
@@ -119,5 +139,18 @@ describe("refreshIfCurrent", () => {
     );
     await refreshIfCurrent({ refresh: vi.fn() });
     expect(toast).toHaveBeenCalledOnce();
+  });
+
+  it("with reload, reloads at once on a page already known to be outdated", async () => {
+    const { refreshIfCurrent } = await import("./LatestDeploy");
+    live = server("bbb");
+    const router = { refresh: vi.fn() };
+    await refreshIfCurrent(router);
+    expect(reload).not.toHaveBeenCalled();
+    vi.mocked(fetch).mockClear();
+    await refreshIfCurrent(router, { reload: true });
+    expect(reload).toHaveBeenCalledOnce();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 });
