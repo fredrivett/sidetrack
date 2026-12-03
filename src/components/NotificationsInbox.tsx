@@ -12,6 +12,7 @@ import type { NotificationView } from "@/core/notifications";
 import { formatRelative } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { DueBadge } from "./DueBadge";
+import { setBadge } from "./native-bridge";
 import { runAction } from "./run-action";
 import { ProjectIcon } from "./ProjectIcon";
 import { Reactions } from "./Reactions";
@@ -48,9 +49,11 @@ export function NotificationsInbox({
   const isNew = (n: NotificationView) => unread.includes(n);
 
   // The Home Screen icon's badge follows the count here, as pushes set it
-  // while the app is closed (public/sw.js).
+  // while the app is closed (public/sw.js), and so does the Mac app's Dock
+  // icon.
   const count = unread.length;
   useEffect(() => {
+    setBadge(count);
     if (!("setAppBadge" in navigator)) return;
     (count ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(() => {});
   }, [count]);

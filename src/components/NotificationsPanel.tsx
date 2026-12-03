@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { PushDevice } from "@/core/push";
 import { isInstalled, isIos } from "@/lib/device";
+import { inMacApp } from "./native-bridge";
 import { formatRelative } from "@/lib/time";
 
 // What this browser can do about push, worked out once it has loaded.
@@ -20,6 +21,8 @@ type Support =
   | { kind: "loading" }
   // iOS only offers push to the app added to the Home Screen.
   | { kind: "needs-install" }
+  // The Mac app's web view has no Web Push.
+  | { kind: "mac-app" }
   | { kind: "unsupported" }
   | { kind: "blocked" }
   | { kind: "ready"; endpoint: string | null };
@@ -77,6 +80,7 @@ async function currentSubscription(vapidPublicKey: string) {
 }
 
 async function readSupport(vapidPublicKey: string): Promise<Support> {
+  if (inMacApp()) return { kind: "mac-app" };
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
     return isIos() && !isInstalled() ? { kind: "needs-install" } : { kind: "unsupported" };
   }
@@ -180,10 +184,12 @@ export function NotificationsPanel({
     >
       <div className="space-y-1">
         <h2 className="text-sm font-medium">Push notifications</h2>
-        <p className="text-sm text-muted-foreground">
-          Turn on notifications for this device to hear about activity on your lists, as
-          you choose below.
-        </p>
+        {support.kind !== "mac-app" && (
+          <p className="text-sm text-muted-foreground">
+            Turn on notifications for this device to hear about activity on your lists, as
+            you choose below.
+          </p>
+        )}
       </div>
 
       {!vapidPublicKey ? (
@@ -194,6 +200,10 @@ export function NotificationsPanel({
         <p className="text-sm text-muted-foreground">
           On iPhone and iPad, notifications work in the Sidetrack app. In Safari, tap Share,
           then Add to Home Screen, and open Sidetrack from your Home Screen.
+        </p>
+      ) : support.kind === "mac-app" ? (
+        <p className="text-sm text-muted-foreground">
+          Notifications on this Mac are coming in a later version of the Sidetrack app.
         </p>
       ) : support.kind === "unsupported" ? (
         <p className="text-sm text-muted-foreground">
