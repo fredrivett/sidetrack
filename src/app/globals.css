@@ -336,6 +336,23 @@ body {
   }
 }
 
+/* /quick-add: New item on its own, in the Mac app's floating panel, which
+   shows the desktop wherever the page paints nothing. So no page background
+   and no dimmed backdrop, and the dialog sits near the top, as Spotlight
+   does, a little wider than on the board to fill the panel. */
+body:has([data-quick-add]) {
+  background: transparent;
+  & :is([data-slot="dialog-overlay"], [data-slot="drawer-overlay"]) {
+    background: transparent;
+    backdrop-filter: none;
+  }
+  & [data-slot="dialog-content"] {
+    top: clamp(1rem, 15vh - 3rem, 8rem);
+    translate: -50% 0;
+    max-width: min(calc(100% - 2rem), 36rem);
+  }
+}
+
 /* A dialog body with a pinned header (pinnedHeader, responsive-dialog.tsx):
    what's brought into view under the header, as by Shift+Tab, stops below
    it rather than behind it. --pinned-header is its height while pinned. */
