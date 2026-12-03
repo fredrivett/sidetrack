@@ -1371,6 +1371,28 @@ export function setItemOrder(
   applyItemOrder(db, userId, projectId, ordered, name, null, source);
 }
 
+/**
+ * Deletes the screenshots added with these items, which go with them: each
+ * was only ever its item's. Photos stay, as one serves many items. Called
+ * inside the caller's audited transaction (deleteItem, deleteProject).
+ */
+// audit-exempt: a helper run inside its caller's transaction, whose item.deleted
+// or project.deleted rows record the deletion.
+export function deleteItemScreenshots(db: Db, itemIds: string[]): void {
+  if (itemIds.length === 0) return;
+  db.delete(sources)
+    .where(
+      and(
+        eq(sources.kind, "screenshot"),
+        inArray(
+          sources.id,
+          db.select({ id: sourceLines.sourceId }).from(sourceLines).where(inArray(sourceLines.itemId, itemIds)),
+        ),
+      ),
+    )
+    .run();
+}
+
 export function deleteItem(
   db: Db,
   userId: string,
@@ -1387,18 +1409,7 @@ export function deleteItem(
     const gone = [...children, existing].map((it) => it.id);
     // Smart dates that hang off them, worked out again once they're gone.
     const dependents = smartDependents(tx as unknown as Db, gone);
-    // A screenshot added with one goes with it: it was only ever the item's.
-    tx.delete(sources)
-      .where(
-        and(
-          eq(sources.kind, "screenshot"),
-          inArray(
-            sources.id,
-            tx.select({ id: sourceLines.sourceId }).from(sourceLines).where(inArray(sourceLines.itemId, gone)),
-          ),
-        ),
-      )
-      .run();
+    deleteItemScreenshots(tx as unknown as Db, gone);
     for (const it of [...children, existing]) {
       tx.delete(items).where(eq(items.id, it.id)).run();
       recordAudit(tx as unknown as Db, {

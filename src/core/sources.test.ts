@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { listAudit } from "./audit";
 import { addItem, deleteItem, getItem, listItems } from "./items";
-import { createProject } from "./projects";
+import { createProject, deleteProject } from "./projects";
 import { acceptInvite, inviteMember } from "./members";
 import {
   addFromSource,
@@ -308,5 +308,10 @@ describe("a screenshot's lifetime", () => {
     const item = addItem(db, fred, { projectId: home.id, title: "Fix this", screenshotId: shot }, "web");
     deleteItem(db, fred, item.id, "web");
     expect(getSourcePhoto(db, fred, shot)).toBeNull();
+    // And with its list.
+    const other = addScreenshot(db, fred, JPEG);
+    addItem(db, fred, { projectId: home.id, title: "Again", screenshotId: other }, "web");
+    deleteProject(db, fred, home.id, "web");
+    expect(getSourcePhoto(db, fred, other)).toBeNull();
   });
 });

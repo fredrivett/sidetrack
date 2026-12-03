@@ -243,10 +243,6 @@ export const AI_READS = {
   ),
 
   /**
-   * The day-note tags that fit what's being typed about today, to suggest:
-   * presets, the viewer's own, or new ones. [] when AI is off.
-   */
-  /**
    * What a screenshot pasted into New item shows, for its suggestions: read
    * once per screenshot, apart from newItem, so the list and dates it
    * suggests never wait on an image. Only their own screenshot, still on the
@@ -258,6 +254,10 @@ export const AI_READS = {
     return image && ANTHROPIC_API_KEY ? askAboutScreenshot(image, ANTHROPIC_API_KEY, fetch) : null;
   }),
 
+  /**
+   * The day-note tags that fit what's being typed about today, to suggest:
+   * presets, the viewer's own, or new ones. [] when AI is off.
+   */
   dayTags: read(z.object({ text }), async ({ text: typed }, { db, userId, fetch }) => {
     const apiKey = getEnv().ANTHROPIC_API_KEY;
     if (!apiKey || !typed.trim()) return [];

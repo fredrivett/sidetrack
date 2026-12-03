@@ -14,7 +14,7 @@ import { WRITER_MODEL } from "./greetingWriter";
 const ENDPOINT = "https://api.anthropic.com/v1/messages";
 export const SCREENSHOT_TITLE_MAX = 80;
 export const SCREENSHOT_DESCRIPTION_MAX = 400;
-/** Words in a suggested title, and in a typed one still worth replacing. */
+/** Most words in a suggested title (a typed one is vague at VAGUE_TITLE_WORDS). */
 export const SCREENSHOT_TITLE_WORDS = 10;
 const VAGUE_TITLE_WORDS = 3;
 
