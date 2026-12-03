@@ -233,9 +233,12 @@ export function EditableText({
  * bullet, a mention chip or a word the text repeats.
  */
 function clickedOffset(e: React.MouseEvent<HTMLElement>, source: string): number | null {
+  // A click from the keyboard has no point in the text: it reports (0, 0),
+  // which the browser snaps to the nearest text, maybe this one.
+  if (e.detail === 0) return null;
+  // Optional for Safari before 26.2, which lacks it.
   const at = document.caretPositionFromPoint?.(e.clientX, e.clientY);
   const node = at?.offsetNode;
-  // A click from the keyboard has no point in the text.
   if (!at || node?.nodeType !== Node.TEXT_NODE || !e.currentTarget.contains(node)) return null;
   const text = node.textContent ?? "";
   const start = source.indexOf(text);
