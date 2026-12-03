@@ -13,9 +13,9 @@ final class ServerTests: XCTestCase {
         XCTAssertTrue(server.isOverridden)
     }
 
-    func testIgnoresAnUnusableOverride() {
+    func testIgnoresAnUnusableOverride() throws {
         for override in ["", "localhost:3000", "ftp://example.com", "not a url", "https://"] {
-            let server = Server.resolve(infoValue: "https://sidetrack.it", override: override)!
+            let server = try XCTUnwrap(Server.resolve(infoValue: "https://sidetrack.it", override: override))
             XCTAssertEqual(server.url.absoluteString, "https://sidetrack.it", override)
             XCTAssertFalse(server.isOverridden, override)
         }
@@ -28,13 +28,13 @@ final class ServerTests: XCTestCase {
         }
     }
 
-    func testAllowsHTTPOnlyOnThisMac() {
+    func testAllowsHTTPOnlyOnThisMac() throws {
         for url in ["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000", "http://LOCALHOST"] {
             XCTAssertNotNil(Server.resolve(infoValue: url, override: nil), url)
         }
         for url in ["http://sidetrack.it", "http://192.168.1.10:3000", "http://localhost.example.com", "http://mac.local"] {
             XCTAssertNil(Server.resolve(infoValue: url, override: nil), url)
-            XCTAssertFalse(Server.resolve(infoValue: "https://sidetrack.it", override: url)!.isOverridden, url)
+            XCTAssertFalse(try XCTUnwrap(Server.resolve(infoValue: "https://sidetrack.it", override: url)).isOverridden, url)
         }
     }
 
@@ -44,12 +44,12 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(Server.resolve(infoValue: "HTTPS://Example.COM/sidetrack/?a=1#b", override: nil)?.url.absoluteString, "https://example.com/sidetrack")
     }
 
-    func testBuildsPageURLs() {
-        let server = Server.resolve(infoValue: "https://sidetrack.it/", override: nil)!
+    func testBuildsPageURLs() throws {
+        let server = try XCTUnwrap(Server.resolve(infoValue: "https://sidetrack.it/", override: nil))
         XCTAssertEqual(server.quickAddURL.absoluteString, "https://sidetrack.it/quick-add")
         XCTAssertEqual(server.itemURL(ref: "SDT-292").absoluteString, "https://sidetrack.it/item/SDT-292")
         XCTAssertEqual(server.itemURL(ref: "alice/SID-42").absoluteString, "https://sidetrack.it/item/alice/SID-42")
-        let dev = Server.resolve(infoValue: nil, override: "http://localhost:3000/")!
+        let dev = try XCTUnwrap(Server.resolve(infoValue: nil, override: "http://localhost:3000/"))
         XCTAssertEqual(dev.quickAddURL.absoluteString, "http://localhost:3000/quick-add")
     }
 
