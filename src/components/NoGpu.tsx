@@ -16,8 +16,7 @@ import { drawsWithGpu, NO_GPU_STORAGE_KEY } from "@/lib/device";
 // open dialog back.
 export function NoGpu() {
   useEffect(() => {
-    const idle = window.requestIdleCallback ?? setTimeout;
-    const id = idle(() => {
+    function check() {
       const noGpu = !drawsWithGpu();
       if (noGpu) document.documentElement.dataset.noGpu = "";
       try {
@@ -26,8 +25,15 @@ export function NoGpu() {
       } catch {
         // Storage blocked: the mark still applies for this page load.
       }
-    });
-    return () => (window.cancelIdleCallback ?? clearTimeout)(id);
+    }
+    // Safari has no requestIdleCallback. A busy page still checks within a
+    // second, before someone is likely to be typing in a dialog.
+    if (!window.requestIdleCallback) {
+      const id = setTimeout(check);
+      return () => clearTimeout(id);
+    }
+    const id = requestIdleCallback(check, { timeout: 1000 });
+    return () => cancelIdleCallback(id);
   }, []);
   return null;
 }
