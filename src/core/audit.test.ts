@@ -285,6 +285,9 @@ const TABLE_AUDIT: Record<string, "audited" | `exempt: ${string}`> = {
   ai_prices: "exempt: published AI prices the server copies in, not anyone's action",
   sessions: "exempt: Better Auth sign-in state",
   push_subscriptions: "exempt: where to deliver push on one device, like a session",
+  // Removing one is audited; the app registering itself is marked exempt
+  // where it happens (touchDevice).
+  devices: "audited",
   item_follows: "exempt: who hears an item, per person and seen by nobody else",
   notification_settings: "exempt: how much someone hears, per person and seen by nobody else",
   notifications: "exempt: derived from the audit row written with it; read state is the reader's own",

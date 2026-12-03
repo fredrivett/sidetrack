@@ -137,7 +137,8 @@ export function submitFeedback(
     [
       `From ${reporter?.username ? `@${reporter.username}` : (reporter?.name ?? "a deleted user")}`,
       // Sent by an agent for them: say which, since it may have worded it.
-      typeof source === "object" && `via ${source.agent.name}`,
+      typeof source === "object" && "agent" in source && `via ${source.agent.name}`,
+      typeof source === "object" && "device" in source && "from the Mac app",
       page && `on \`${page}\``,
       release && `build [${release.slice(0, 7)}](${COMMIT_URL}${release})`,
     ],

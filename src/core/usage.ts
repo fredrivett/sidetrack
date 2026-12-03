@@ -107,8 +107,8 @@ export function dailyUsage(
     .from(users)
     .crossJoin(auditLog)
     // Only what they did themselves: the GitHub integration makes changes in
-    // their name while they're away.
-    .where(and(eq(auditLog.actor, users.id), gte(auditLog.ts, since), inArray(auditLog.source, ["web", "mcp"])))
+    // their name while they're away. The Mac app is them too.
+    .where(and(eq(auditLog.actor, users.id), gte(auditLog.ts, since), inArray(auditLog.source, ["web", "mcp", "mac"])))
     // By agent name too, so the agents come from the counted days only.
     .groupBy(auditLog.actor, slot, auditLog.agentName)
     .all();

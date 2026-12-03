@@ -183,6 +183,17 @@ export function duePart(due: DueAt & { dueDate: string }): Part {
 }
 
 const t = (text: string): Part => ({ text });
+
+/**
+ * Where a change came from, after who made it, for its history: an agent
+ * (" via Claude"), or the Mac app (" from the Mac app on Fred's MacBook Pro");
+ * nothing for the web app and the rest.
+ */
+export function originText(row: { source: string; agentName: string | null; deviceName: string | null }): string {
+  if (row.agentName) return ` via ${row.agentName}`;
+  if (row.source === "mac") return row.deviceName ? ` from the Mac app on ${row.deviceName}` : " from the Mac app";
+  return "";
+}
 /** Where an item came from, after what was done to it. */
 const fromText = (from: SourceAt) => (from.kind === "screenshot" ? " from a screenshot" : " from a photo");
 
@@ -645,6 +656,8 @@ export function describeEvent(event: ChangeEvent, names: Names): Part[] {
         item(event),
         ...(event.reason ? [t(`: ${event.reason}`)] : []),
       ];
+    case "device.removed":
+      return [t("removed "), key(event.name), t(" from your devices")];
     case "api_key.created":
     case "api_key.revoked":
       return [
