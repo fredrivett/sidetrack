@@ -714,7 +714,9 @@ export const sourceLines = sqliteTable(
   ],
 );
 
-export const SOURCE_KINDS = ["photo"] as const;
+// A photo of a page an agent read, or a screenshot someone pasted into New
+// item, kept with the item it was added with (one line, status "added").
+export const SOURCE_KINDS = ["photo", "screenshot"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 export const SOURCE_LINE_STATUSES = ["pending", "added", "skipped"] as const;
 export type SourceLineStatus = (typeof SOURCE_LINE_STATUSES)[number];

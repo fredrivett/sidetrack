@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Copy, IndentIncrease, List, ListPlus, Pencil, Plus, X } from "lucide-react";
+import { Check, Copy, ImagePlus, IndentIncrease, List, ListPlus, Pencil, Plus, X } from "lucide-react";
+import { unstable_rethrow } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -11,7 +12,12 @@ import {
   useTransition,
 } from "react";
 import { toast } from "sonner";
-import { addItemAction, createProjectAction } from "@/app/actions";
+import {
+  addItemAction,
+  createProjectAction,
+  discardScreenshotAction,
+  uploadScreenshotAction,
+} from "@/app/actions";
 import type { AiReadResult } from "@/app/api/ai/reads";
 import type { LabelEmoji } from "@/core/labels";
 import type { AssigneeView } from "@/core/members";
@@ -61,6 +67,8 @@ import { ProjectIcon } from "./ProjectIcon";
 import { runAction } from "./run-action";
 import { useItemShortcuts } from "./useItemShortcuts";
 import { aiRead } from "./ai-read";
+import { shrinkScreenshot } from "./screenshot-image";
+import { isVagueTitle, type ScreenshotRead } from "@/lib/screenshotRead";
 import { shortLabel } from "./RepeatBadge";
 import { PART_TONE, PartButton, type ShownPart, TitleField, useLineParts } from "./TitleField";
 import { LINE_DRAFTS, lineDescriptionKey, type NewLine, NewItemLine } from "./NewItemLine";
@@ -222,6 +230,7 @@ export function NewItemDialog({
   initialProjectId,
   dueToday = false,
   shownOnBoard,
+  screenshots = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -231,6 +240,11 @@ export function NewItemDialog({
   initialProjectId: string | null;
   /** Opens due today, as from the Brief's "+", and keeps today for each next item. */
   dueToday?: boolean;
+  /**
+   * A screenshot can be pasted or dropped in, kept with the item and read by
+   * Jev's suggestions. Only Quick add, for now.
+   */
+  screenshots?: boolean;
 } & (OnBoard | OnItsOwn)) {
   // What's picked is part of the draft too, kept until it's added or the
   // dialog's cancelled. A field left unset uses the dialog's own default.
@@ -303,6 +317,38 @@ export function NewItemDialog({
   // Which button the add in flight came from, for its "Adding…".
   const [addingAnother, setAddingAnother] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
+  // A screenshot pasted or dropped in: uploaded at once, as a draft only they
+  // can see, so what's kept with the draft through a reload is just its id.
+  // `preview` stands in for it, dimmed, while it uploads. With `screenshots`
+  // off, the draft's (from Quick add, in the same browser) is left alone.
+  const [storedShot, setScreenshot] = useStoredState<string | null>("draft:new-item:screenshot", null);
+  const screenshot = screenshots ? storedShot : null;
+  const [preview, setPreview] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [attaching, startAttach] = useTransition();
+  // The screenshot now, for an upload that finishes later; and the one the
+  // last add took, which is the item's, not the draft's to throw away.
+  const shotNow = useRef(screenshot);
+  useEffect(() => {
+    shotNow.current = screenshot;
+  });
+  const addedShot = useRef<string | null>(null);
+  // Bumped by each paste or drop, so only the latest one's upload is kept.
+  const attachGen = useRef(0);
+  // The one an add in flight carries: not the draft's to throw away either.
+  const addingShot = useRef<string | null>(null);
+  // What Claude read off the screenshot, once per screenshot.
+  const [read, setRead] = useState<{ id: string; value: ScreenshotRead | null } | null>(null);
+  useEffect(() => {
+    if (!open || !screenshot) return;
+    const stale = new AbortController();
+    // Advisory, like the other suggestions: one that fails is left out.
+    aiRead("screenshot", { screenshotId: screenshot }, stale.signal).then(
+      (value) => !stale.signal.aborted && setRead({ id: screenshot, value }),
+      () => {},
+    );
+    return () => stale.abort();
+  }, [open, screenshot]);
   // An item opened from here, such as the one it looks like it repeats,
   // slides in with a way back to the form, as the Brief's lists do; none
   // for the form.
@@ -490,7 +536,17 @@ export function NewItemDialog({
     listSuggested || dueSuggested || repeatSuggested || labelsSuggested || assigneesSuggested;
   // A list Jev suggested for what was typed before waits for the answer
   // about what's typed now: it decides where the item goes.
-  const canAdd = Boolean(title.trim()) && Boolean(projectId) && !pending && !(listSuggested && !fresh);
+  const canAdd =
+    Boolean(title.trim()) && Boolean(projectId) && !pending && !attaching && !(listSuggested && !fresh);
+  // What Jev read off the screenshot: offered, and only used when picked.
+  // Anything typed wins: a description is offered only while there's none.
+  const shotRead = screenshot && read?.id === screenshot ? read.value : null;
+  // A title only for one that says little, such as "fix this".
+  const shotTitle =
+    shotRead?.title && isVagueTitle(title) && shotRead.title.toLowerCase() !== title.trim().toLowerCase()
+      ? shotRead.title
+      : null;
+  const shotDescription = shotRead?.description && !description.trim() ? shotRead.description : null;
   // Keeping a part's words in the title, and stopping it setting its field.
   function keepPart(part: ShownPart) {
     const k = partKey(part);
@@ -609,6 +665,8 @@ export function NewItemDialog({
         labels: s.labels ?? [],
       }));
     const startedIn = session.current;
+    const shot = screenshot;
+    addingShot.current = shot;
     const prefix = projects.find((pr) => pr.id === projectId)?.refPrefix;
     setAddingAnother(another);
     start(async () => {
@@ -625,6 +683,7 @@ export function NewItemDialog({
           dueFrom: du?.dueFrom ?? null,
           repeat: r,
           subItems: subs,
+          screenshotId: shot,
         }).then((item) => {
           // With no board behind it, there are no filters to hide it.
           const shown = shownOnBoard ? shownOnBoard(item, subs.length) : true;
@@ -645,8 +704,12 @@ export function NewItemDialog({
         }),
         `add “${t}”`,
       );
+      if (addingShot.current === shot) addingShot.current = null;
       // A failed add keeps the form as it was, to try again.
-      if (!added || session.current !== startedIn) return;
+      if (!added) return;
+      // It's the item's now, even if the dialog was closed meanwhile.
+      if (shot) addedShot.current = shot;
+      if (session.current !== startedIn) return;
       if (!another) {
         close();
         return;
@@ -679,10 +742,51 @@ export function NewItemDialog({
       clearSubItems();
       setSubDraft("");
       line.reset();
+      if (shot) setScreenshot((cur) => (cur === shot ? null : cur));
       setAdded((n) => n + 1);
       setAddedAny(true);
       titleRef.current?.focus();
     });
+  }
+
+  /** Takes a screenshot off the server: it's nobody's once off the draft. */
+  function discardShot(id: string | null) {
+    if (!id || id === addedShot.current || id === addingShot.current) return;
+    // Housekeeping only: one left behind is cleared out within the week
+    // (addScreenshot), and the draft has already let go of it.
+    discardScreenshotAction(id).catch((error) => unstable_rethrow(error));
+  }
+
+  /** Shrinks and uploads a pasted or dropped image, in place of any before it. */
+  function attach(file: File) {
+    if (!screenshots || !file.type.startsWith("image/") || pending) return;
+    const url = URL.createObjectURL(file);
+    const startedIn = session.current;
+    const gen = ++attachGen.current;
+    setPreview(url);
+    startAttach(async () => {
+      let id = "";
+      await runAction(
+        shrinkScreenshot(file).then(async (small) => {
+          const form = new FormData();
+          form.append("screenshot", small);
+          id = await uploadScreenshotAction(form);
+        }),
+        "attach the screenshot",
+      );
+      URL.revokeObjectURL(url);
+      setPreview((cur) => (cur === url ? null : cur));
+      if (!id) return;
+      // Closed meanwhile, or another pasted since: it belongs to no draft.
+      if (session.current !== startedIn || gen !== attachGen.current) return discardShot(id);
+      discardShot(shotNow.current);
+      setScreenshot(id);
+    });
+  }
+
+  function removeShot() {
+    discardShot(screenshot);
+    setScreenshot(null);
   }
 
   /** Closes the dialog, dropping what's typed. */
@@ -697,6 +801,8 @@ export function NewItemDialog({
     setSubDraft("");
     line.reset();
     setPicked(NOTHING_PICKED);
+    if (screenshots) removeShot();
+    setPreview(null);
     onOpenChange(false);
   }
 
@@ -751,8 +857,40 @@ export function NewItemDialog({
             e.preventDefault();
             add(false);
           }}
-          className="flex min-h-0 flex-1 flex-col"
+          // An image pasted anywhere in it, or dropped on it, is its screenshot.
+          {...(screenshots && {
+            onPaste: (e: React.ClipboardEvent) => {
+              const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+              if (!file) return;
+              e.preventDefault();
+              attach(file);
+            },
+            onDragOver: (e: React.DragEvent) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              setDragging(true);
+            },
+            onDragLeave: (e: React.DragEvent) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+            },
+            onDrop: (e: React.DragEvent) => {
+              setDragging(false);
+              const file = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/"));
+              if (!file) return;
+              e.preventDefault();
+              attach(file);
+            },
+          })}
+          className="relative flex min-h-0 flex-1 flex-col"
         >
+          {dragging && (
+            <div className="pointer-events-none absolute inset-0 z-30 bg-popover p-2">
+              <div className="flex h-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-blue-500 bg-blue-50 text-sm font-medium text-blue-700 dark:border-blue-400/70 dark:bg-blue-950/60 dark:text-blue-200">
+                <ImagePlus className="size-4" />
+                Drop to add the screenshot
+              </div>
+            </div>
+          )}
           {/* One scrolling body, the item's fields included, so on a phone
               the drawer's keyboard handling can bring any field above the
               keyboard: a fixed header would take most of what's left of the
@@ -839,6 +977,60 @@ export function NewItemDialog({
               rows={1}
               className="field-sizing-content max-h-48 w-full resize-none bg-transparent text-sm text-neutral-600 outline-none placeholder:text-muted-foreground disabled:opacity-50 dark:text-neutral-300"
             />
+            {(preview || screenshot) && (
+              <div className="flex min-w-0 items-start gap-3 pt-1">
+                {/* Saving until it's uploaded (provisional), then removable. */}
+                <div className="relative shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a blob: preview, then a private image: nothing for next/image to optimise. */}
+                  <img
+                    src={preview ?? `/api/sources/${screenshot}/photo`}
+                    alt="Screenshot"
+                    aria-busy={Boolean(preview)}
+                    className={cn(
+                      "h-16 max-w-32 rounded-md object-cover ring-1 ring-neutral-200 dark:ring-neutral-700",
+                      preview && "opacity-50",
+                    )}
+                  />
+                  {preview ? (
+                    <span className="absolute inset-0 flex items-center justify-center text-[11px] font-medium text-neutral-700 dark:text-neutral-200">
+                      Saving…
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={removeShot}
+                      disabled={pending}
+                      aria-label="Remove screenshot"
+                      className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-neutral-900 text-white ring-2 ring-popover hover:bg-neutral-700 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300 touch:size-7"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  )}
+                </div>
+                {(shotTitle || shotDescription) && (
+                  <div className="min-w-0 flex-1 space-y-1.5 text-xs text-neutral-600 dark:text-neutral-300">
+                    {shotTitle && (
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate" title={shotTitle}>
+                          “{shotTitle}”
+                        </span>
+                        <PartButton disabled={pending} onClick={() => setTitle(shotTitle)}>
+                          Use as title
+                        </PartButton>
+                      </div>
+                    )}
+                    {shotDescription && (
+                      <div className="flex min-w-0 items-start gap-2">
+                        <p className="line-clamp-3 min-w-0 flex-1">{shotDescription}</p>
+                        <PartButton disabled={pending} onClick={() => setDescription(shotDescription)}>
+                          Use as description
+                        </PartButton>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             {/* Right-clicking a chip opens its picker, as clicking it does. */}
             <div className="flex flex-wrap items-center gap-1.5 pt-1" onContextMenu={openPickerOnContextMenu}>
               {/* First, and marked until chosen: nothing can be added without it. */}

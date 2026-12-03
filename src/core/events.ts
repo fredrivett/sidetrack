@@ -27,10 +27,10 @@ export interface ItemAt {
   title: string;
 }
 
-/** The captured thing an item was added from, such as a photo of a page. */
+/** The captured thing an item was added from: a photo of a page, or a screenshot. */
 export interface SourceAt {
   sourceId: string;
-  kind: "photo";
+  kind: "photo" | "screenshot";
 }
 
 /** A person as they were labelled when the change happened, for once they're gone. */

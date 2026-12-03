@@ -15,12 +15,14 @@ export function SourcePhoto({
   regions = [],
   onPick,
   className = "",
+  alt = "The photo these items were read from",
 }: {
   sourceId: string;
   highlight: SourceRegion | null;
   regions?: Array<{ id: string; region: SourceRegion }>;
   onPick?: (id: string) => void;
   className?: string;
+  alt?: string;
 }) {
   const box = (r: SourceRegion) => ({
     left: `${r.x * 100}%`,
@@ -36,7 +38,7 @@ export function SourcePhoto({
       {/* eslint-disable-next-line @next/next/no-img-element -- a private, per-user image */}
       <img
         src={`/api/sources/${sourceId}/photo`}
-        alt="The photo these items were read from"
+        alt={alt}
         className="block h-auto max-h-(--photo-max-h,none) w-auto max-w-full select-none"
         draggable={false}
       />

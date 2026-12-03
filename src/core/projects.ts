@@ -12,7 +12,7 @@ import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
 import type { ListChanges } from "./events";
 import { parseProjectRef, resolvePosition } from "./fracidx";
-import { listItems } from "./items";
+import { deleteItemScreenshots, listItems } from "./items";
 import { recalibrate, smartDependents } from "./smartDue";
 import {
   type Item,
@@ -614,10 +614,10 @@ export function deleteProject(
     // Read before the delete takes their access with it.
     const members = listMemberIds(tx as unknown as Db, id);
     // Smart dates elsewhere that hang off its items, worked out again without them.
-    const dependents = smartDependents(
-      tx as unknown as Db,
-      tx.select({ id: items.id }).from(items).where(eq(items.projectId, id)).all().map((r) => r.id),
-    );
+    const itemIds = tx.select({ id: items.id }).from(items).where(eq(items.projectId, id)).all().map((r) => r.id);
+    const dependents = smartDependents(tx as unknown as Db, itemIds);
+    // Its items' screenshots go with them, as deleteItem's do.
+    deleteItemScreenshots(tx as unknown as Db, itemIds);
     tx.delete(projects).where(eq(projects.id, id)).run();
     recalibrate(tx as unknown as Db, dependents);
     recordAudit(tx as unknown as Db, {

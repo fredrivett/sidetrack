@@ -151,6 +151,10 @@ const ACTIONS: Record<string, string | Exempt> = {
   stopAgentAction: "unassign_agent",
   addFromSourceAction: "add_photo_lines",
   discardSourceAction: "discard_photo",
+  // A draft of New item's, like its typed text: it means nothing outside the
+  // app until the item is added (add_item; agents' images go by add_from_photo).
+  uploadScreenshotAction: { exempt: "view", note: "keeps a screenshot on New item's draft" },
+  discardScreenshotAction: { exempt: "view", note: "takes a screenshot off New item's draft" },
   getItemSourceAction: "get_item",
   getReplacementAction: "get_item",
 };

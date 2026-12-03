@@ -11,6 +11,7 @@ import { listLabels } from "@/core/labels";
 import { type AssigneeView, listAssignees } from "@/core/members";
 import { projectRefPrefixes } from "@/core/itemRef";
 import { getProject, getProjectWithItems, listProjects, sampleOpenItemTitles } from "@/core/projects";
+import { getScreenshotDraft } from "@/core/sources";
 import { getTimeZone } from "@/core/users";
 import { suggestDayTags } from "@/lib/dayTags";
 import { suggestEmoji, suggestLabelEmoji } from "@/lib/emojiSuggest";
@@ -19,6 +20,7 @@ import { formatItemRef } from "@/lib/itemRef";
 import { askAboutDraft, type DraftAnswers } from "@/lib/itemSuggest";
 import { suggestNewDays } from "@/lib/newDays";
 import { dayOf, isDay } from "@/lib/time";
+import { askAboutScreenshot } from "@/lib/screenshotRead";
 import { askTitleParts } from "@/lib/titleParse";
 
 // The reads that ask an AI (Jev or Claude), served by /api/ai/[read] rather
@@ -239,6 +241,18 @@ export const AI_READS = {
       return suggestLabelEmoji({ name: name.trim(), listName: project?.name ?? "" }, apiKey, fetch);
     },
   ),
+
+  /**
+   * What a screenshot pasted into New item shows, for its suggestions: read
+   * once per screenshot, apart from newItem, so the list and dates it
+   * suggests never wait on an image. Only their own screenshot, still on the
+   * draft; null without Claude.
+   */
+  screenshot: read(z.object({ screenshotId: id }), async ({ screenshotId }, { db, userId, fetch }) => {
+    const { ANTHROPIC_API_KEY } = getEnv();
+    const image = ANTHROPIC_API_KEY ? getScreenshotDraft(db, userId, screenshotId) : null;
+    return image && ANTHROPIC_API_KEY ? askAboutScreenshot(image, ANTHROPIC_API_KEY, fetch) : null;
+  }),
 
   /**
    * The day-note tags that fit what's being typed about today, to suggest:

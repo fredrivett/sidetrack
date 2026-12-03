@@ -212,6 +212,7 @@ import { keepDayTags, removeDayTag as removeDayTagCore, setDayNote as setDayNote
 import { closeDay as closeDayCore } from "@/core/dayWrapUps";
 import {
   addFromSource as addFromSourceCore,
+  addScreenshot as addScreenshotCore,
   discardSource as discardSourceCore,
   getItemSource as getItemSourceCore,
   type LineReview,
@@ -743,6 +744,8 @@ export async function addItemAction(input: {
   assigneeIds?: string[];
   repeat?: Repeat | null;
   subItems?: SubItemLine[];
+  /** A screenshot uploaded with uploadScreenshotAction, kept with the item. */
+  screenshotId?: string | null;
 }) {
   const userId = await requireUserId();
   const { db } = getDb();
@@ -1034,6 +1037,26 @@ export async function addFromSourceAction(sourceId: string, reviews: LineReview[
   const result = addFromSourceCore(db, userId, sourceId, reviews, SOURCE);
   refresh();
   return result;
+}
+
+/**
+ * Keep a screenshot pasted into New item, sent as `screenshot` in a form, and
+ * return its id for the item to be added with. Nothing on the board changes,
+ * so no refresh.
+ */
+export async function uploadScreenshotAction(form: FormData) {
+  const userId = await requireUserId();
+  const file = form.get("screenshot");
+  if (!(file instanceof Blob)) throw new Error("no screenshot");
+  const { db } = getDb();
+  return addScreenshotCore(db, userId, new Uint8Array(await file.arrayBuffer()));
+}
+
+/** Drop a screenshot taken off New item, or left on it when it's cancelled. */
+export async function discardScreenshotAction(sourceId: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  discardSourceCore(db, userId, sourceId, "screenshot");
 }
 
 /** Drop a photo that hasn't been added. */
