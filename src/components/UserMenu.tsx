@@ -114,7 +114,8 @@ export function UserMenu({
             type="button"
             // The dot is decoration: the menu's first row, What's new, says
             // how many there are.
-            aria-label="Account"
+            // ...except the filter count, which only the badge shows outside the menu.
+            aria-label={filter && filter.count > 0 ? `Account, ${filter.count} ${filter.count === 1 ? "filter" : "filters"} on` : "Account"}
             // BoardHeader spaces it by this.
             data-account
             className="relative shrink-0 rounded-full outline-none transition-opacity hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50"

@@ -1471,12 +1471,14 @@ export function Kanban({
         {/* New item, floating over every view at every width. z-40 keeps it
             under dialogs, sheets, menus and drag ghosts (z-50), so whatever
             opens over the board covers it. With a mouse, hovering spells it
-            out (hover: is mouse-only); keyboard focus does too. */}
+            out (hover: is mouse-only); keyboard focus does too. Hidden,
+            like the other add-item buttons, without a list to add to. */}
+        {canAddItem && (
         <Button
           aria-label="Add new item"
           aria-keyshortcuts="C"
           onClick={() => openNewItem()}
-          className="group/new fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 h-12 min-w-12 gap-0 rounded-full px-3.5 shadow-lg touch:h-14 touch:min-w-14 touch:px-4 [&_svg]:size-5 touch:[&_svg]:size-6"
+          className="group/new fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 h-12 min-w-12 gap-0 rounded-full px-3.5 shadow-lg touch:h-14 touch:min-w-14 touch:px-4"
         >
           {/* A 0fr to 1fr column grows to the label's own width, so the
               easing runs its whole length both ways. The label fades in once
@@ -1489,8 +1491,9 @@ export function Kanban({
               </span>
             </span>
           </span>
-          <Plus />
+          <Plus className="size-5 touch:size-6" />
         </Button>
+        )}
       </BoardMain>
     </BoardDrag>
     </RemoveListContext>
