@@ -245,5 +245,8 @@ function clickedOffset(e: React.MouseEvent<HTMLElement>, source: string): number
   const text = node.textContent ?? "";
   const start = source.indexOf(text);
   if (!text.trim() || start === -1 || start !== source.lastIndexOf(text)) return null;
+  // A node that starts with an escaped character, such as `\*`, matches
+  // just after the backslash, so its start would land inside the escape.
+  if (source[start - 1] === "\\") return null;
   return start + offset;
 }
