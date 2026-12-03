@@ -100,7 +100,8 @@ function useFitPanel() {
       // Sonner stacks them at its 24px offset from the bottom, the front one
       // showing, 1rem clear of the dialog.
       const toast = toasts.length ? 16 + Math.max(...toasts.map((t) => t.offsetHeight)) + 24 : 0;
-      // Taken from the dialog's tallest, so a tall one leaves the toast room.
+      // Room for the toasts under the dialog: globals.css takes it off the
+      // dialog's max height, so a screen-tall one still leaves it.
       root.style.setProperty("--quick-add-toast-room", `${toast}px`);
       const height = Math.ceil(card.offsetHeight + toast);
       if (height !== sent) resizePanel((sent = height));

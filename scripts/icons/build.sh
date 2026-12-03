@@ -65,7 +65,8 @@ mac=apps/mac/Sidetrack/AppIcon.icon
 rm -rf "$mac"
 mkdir -p "$mac/Assets"
 read -r vx vy vw vh < <(sed -n 's/.*viewBox="\([0-9 ]*\)".*/\1/p' public/icons/mark.svg)
-cards=$(sed -n 's/.*<g fill="\(#[0-9A-Fa-f]*\)".*/\1/p' $src/icon.svg)
+cards=$(sed -n 's/.*<g fill="\(#[0-9A-Fa-f]\{6\}\)".*/\1/p' $src/icon.svg)
+[ -n "$cards" ] || { echo "icon.svg: no <g fill=\"#rrggbb\"> for the cards" >&2; exit 1; }
 sed "s|<svg viewBox=\"[0-9 ]*\"|<svg width=\"$((2 * vw))\" height=\"$((2 * vh))\" viewBox=\"$vx $vy $vw $vh\" fill=\"$cards\"|" \
   public/icons/mark.svg > "$mac/Assets/cards.svg"
 # The fill as Icon Composer writes it: sRGB components from 0 to 1.
