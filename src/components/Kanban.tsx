@@ -29,10 +29,10 @@ import type { Label, ListAccess, NotificationLevel, OnlyWithin, Project } from "
 import type { BoardItem } from "@/core/boardItems";
 import type { NotificationView } from "@/core/notifications";
 import type { PendingSpaceInviteView, SpaceView } from "@/core/spaces";
-import { type ItemFilters, matchesFilters } from "@/lib/filters";
+import { activeFilterCount, type ItemFilters, matchesFilters } from "@/lib/filters";
 import { isEditableTarget, matchesShortcut } from "@/lib/keyboard";
 import { LOCALE_COOKIE } from "@/lib/time";
-import { HeartHandshake, MessageSquarePlus, SquareKanban, Sunrise } from "lucide-react";
+import { HeartHandshake, MessageSquarePlus, Plus, SquareKanban, Sunrise } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -767,6 +767,8 @@ export function Kanban({
   // only it (PaletteHost), not the board or Brief under it.
   const [palette] = useState(() => valueStore(false));
   const [filterOpen, setFilterOpen] = useState(false);
+  // On phones Filter is in the account menu, and its menu opens from there.
+  const accountButton = useRef<HTMLButtonElement>(null);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -1143,6 +1145,7 @@ export function Kanban({
               people={people}
               labels={labelChoices}
               viewerId={viewerId}
+              phoneAnchor={accountButton}
             />
           )}
           {feedbackEnabled && (
@@ -1206,7 +1209,13 @@ export function Kanban({
             }}
           />
           <UserMenu
+            ref={accountButton}
             user={viewer}
+            filter={
+              filtersApply(view)
+                ? { count: activeFilterCount(shownFilters), onOpen: () => setFilterOpen(true) }
+                : undefined
+            }
             archivedCount={archived.length}
             onShowDone={() => switchView("done")}
             onShowArchived={() => switchView("archived")}
@@ -1459,6 +1468,29 @@ export function Kanban({
           onOpenChange={(open) => !open && setSharingDay(null)}
           groups={shareDayGroups}
         />
+        {/* New item, floating over every view at every width. z-40 keeps it
+            under dialogs, sheets, menus and drag ghosts (z-50), so whatever
+            opens over the board covers it. With a mouse, hovering spells it
+            out (hover: is mouse-only); keyboard focus does too. */}
+        <Button
+          aria-label="Add new item"
+          aria-keyshortcuts="C"
+          onClick={() => openNewItem()}
+          className="group/new fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 h-12 min-w-12 gap-0 rounded-full px-3.5 shadow-lg touch:h-14 touch:min-w-14 touch:px-4 [&_svg]:size-5 touch:[&_svg]:size-6"
+        >
+          {/* A 0fr to 1fr column grows to the label's own width, so the
+              easing runs its whole length both ways. The label fades in once
+              there's room for it, and out before the room starts to go, so it's
+              never seen cut off. */}
+          <span className="grid grid-cols-[0fr] transition-[grid-template-columns] delay-60 duration-250 ease-[cubic-bezier(0.2,0,0,1)] group-hover/new:grid-cols-[1fr] group-hover/new:delay-0 group-focus-visible/new:grid-cols-[1fr] group-focus-visible/new:delay-0 motion-reduce:transition-none">
+            <span className="overflow-hidden">
+              <span className="block pr-1.5 opacity-0 transition-opacity duration-60 group-hover/new:opacity-100 group-hover/new:delay-100 group-hover/new:duration-150 group-focus-visible/new:opacity-100 group-focus-visible/new:delay-100 group-focus-visible/new:duration-150 motion-reduce:transition-none">
+                Add new
+              </span>
+            </span>
+          </span>
+          <Plus />
+        </Button>
       </BoardMain>
     </BoardDrag>
     </RemoveListContext>
