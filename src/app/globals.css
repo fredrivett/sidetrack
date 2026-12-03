@@ -336,6 +336,18 @@ body {
   }
 }
 
+/* Without a graphics card (NoGpu.tsx), dialogs and sheets don't blur the
+   page behind them: drawn on the CPU, the blur is redrawn whenever anything
+   on screen changes. They dim it more instead, to stand out from it as
+   clearly. :where keeps this below /quick-add's transparent backdrop. */
+:root[data-no-gpu] :where([data-slot="dialog-overlay"], [data-slot="drawer-overlay"]) {
+  backdrop-filter: none;
+  background-color: rgb(0 0 0 / 30%);
+  @variant dark {
+    background-color: rgb(0 0 0 / 60%);
+  }
+}
+
 /* /quick-add: New item on its own, in the Mac app's floating panel, which
    shows the desktop wherever the page paints nothing. So no page background
    and no dimmed backdrop, and the dialog sits near the top, as Spotlight

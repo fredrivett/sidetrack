@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { LatestDeploy } from "@/components/LatestDeploy";
+import { NoGpu } from "@/components/NoGpu";
 import { PhysicalKeyboard } from "@/components/PhysicalKeyboard";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { SubmitShortcut } from "@/components/SubmitShortcut";
 import { CopyHoveredItemRef } from "@/components/CopyHoveredItemRef";
 import { Toaster } from "@/components/ui/sonner";
+import { NO_GPU_STORAGE_KEY } from "@/lib/device";
 import { getEnv } from "@/lib/env";
 import { PHYSICAL_KEYBOARD_STORAGE_KEY } from "@/lib/keyboard";
 import { REACT_SCAN_HOOK_SCRIPT } from "@/lib/reactScan";
@@ -82,6 +84,13 @@ export default function RootLayout({
             __html: `try{if(localStorage.getItem(${JSON.stringify(PHYSICAL_KEYBOARD_STORAGE_KEY)}))document.documentElement.dataset.physicalKeyboard=""}catch(e){}`,
           }}
         />
+        {/* Restores NoGpu's mark before first paint, so a dialog open as
+            the page loads dims from its first frame rather than blurring. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem(${JSON.stringify(NO_GPU_STORAGE_KEY)}))document.documentElement.dataset.noGpu=""}catch(e){}`,
+          }}
+        />
         {/* Before React loads, for an admin's React Scan (ReactScan.tsx). */}
         <script dangerouslySetInnerHTML={{ __html: REACT_SCAN_HOOK_SCRIPT }} />
       </head>
@@ -101,6 +110,7 @@ export default function RootLayout({
         <ServiceWorker />
         <LatestDeploy />
         <PhysicalKeyboard />
+        <NoGpu />
         <SubmitShortcut />
         <CopyHoveredItemRef />
         {/* iOS 26+ blurs the top of a Home Screen web app over the page,
