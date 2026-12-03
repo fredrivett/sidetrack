@@ -50,6 +50,7 @@ import { modifierSymbol } from "@/lib/keyboard";
 import { repeatOf } from "@/lib/repeat";
 import { type Due, dayLabel, formatRelative } from "@/lib/time";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChecklistLine } from "./ChecklistLine";
 import { Fold } from "@/components/ui/fold";
@@ -288,7 +289,9 @@ function ItemActivity({ item, viewerId, focus }: { item: BoardItem; viewerId: st
                 disabled={pending}
                 onClick={() => setLimit((l) => Math.min(l + ACTIVITY_PAGE, 500))}
               >
-                {pending ? "Loading…" : "Show more"}
+                <PendingLabel pending={pending} pendingLabel="Loading">
+                  Show more
+                </PendingLabel>
               </Button>
             )}
           </>

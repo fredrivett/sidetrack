@@ -1,13 +1,13 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, LogIn, UserPlus } from "lucide-react";
+import { LogIn, UserPlus } from "lucide-react";
 import { AuthShell, AuthTitle } from "@/components/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { authClient, signIn, signUp } from "@/auth/client";
 import { sanitizeNext } from "@/lib/safe-next";
 import { USERNAME_MAX, USERNAME_MIN, validateUsername } from "@/lib/username";
@@ -94,7 +94,12 @@ export function LoginForm({
     usernameStatus = { kind: avail.result };
   else usernameStatus = { kind: "checking" };
 
-  async function onSubmit(formData: FormData) {
+  // onSubmit, not a form action: React holds an action's state updates until
+  // it finishes, so the button would never show it's signing in, and resets
+  // the fields afterwards, wiping the email after a wrong password.
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     setPending(true);
     setError(null);
     const email = String(formData.get("email") ?? "").trim();
@@ -112,12 +117,14 @@ export function LoginForm({
         });
         if (res.error) {
           setError(res.error.message ?? "Sign up failed.");
+          setPending(false);
           return;
         }
       } else {
         const res = await signIn.email({ email, password });
         if (res.error) {
           setError(res.error.message ?? "Sign in failed.");
+          setPending(false);
           return;
         }
         // The password was right, but the account asks for a second step:
@@ -129,9 +136,11 @@ export function LoginForm({
       }
       // Re-sanitize at the navigation site: never trust the prop blindly,
       // so an open-redirect target can't slip through if the caller changes.
+      // Stays pending until the next page replaces this one.
       router.push(sanitizeNext(next));
       router.refresh();
-    } finally {
+    } catch {
+      setError(mode === "sign-up" ? "Couldn't create your account. Please try again." : "Couldn't sign in. Please try again.");
       setPending(false);
     }
   }
@@ -159,7 +168,7 @@ export function LoginForm({
             ? "Sign in to accept."
             : "Sign in to your board."}
       </AuthTitle>
-      <form action={onSubmit} className="space-y-4">
+      <form onSubmit={onSubmit} className="space-y-4">
         {mode === "sign-up" && (
           <Field id="name" label="Name">
             {/* The first field, so typing starts there. */}
@@ -259,24 +268,14 @@ export function LoginForm({
           disabled={pending || usernameBlocksSubmit}
           className="w-full"
         >
-          {pending ? (
-            <>
-              <Loader2 className="animate-spin" />
-              <span>
-                {mode === "sign-up" ? "Creating account" : "Signing in"}
-                <LoadingEllipsis />
-              </span>
-            </>
-          ) : mode === "sign-up" ? (
-            <>
-              <UserPlus data-icon="inline-start" />
+          {mode === "sign-up" ? (
+            <PendingLabel pending={pending} icon={UserPlus} pendingLabel="Creating account">
               Create account
-            </>
+            </PendingLabel>
           ) : (
-            <>
-              <LogIn data-icon="inline-start" />
+            <PendingLabel pending={pending} icon={LogIn} pendingLabel="Signing in">
               Sign in
-            </>
+            </PendingLabel>
           )}
         </Button>
       </form>

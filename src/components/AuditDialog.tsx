@@ -24,6 +24,7 @@ import { runAction } from "./run-action";
 import { CommentCard } from "./ItemComments";
 import { Struck } from "./Struck";
 import { AvatarStack } from "./UserAvatar";
+import { PendingLabel } from "@/components/ui/pending-label";
 
 const PAGE = 100;
 
@@ -475,9 +476,11 @@ export function AuditDialog({
               type="button"
               onClick={() => setLimit((l) => Math.min(l + PAGE, 500))}
               disabled={pending}
-              className="w-full p-3 text-center text-xs font-medium text-neutral-500 hover:text-neutral-800 disabled:opacity-50 dark:hover:text-neutral-200"
+              className="flex w-full items-center justify-center gap-1 p-3 text-xs font-medium text-neutral-500 hover:text-neutral-800 disabled:opacity-50 dark:hover:text-neutral-200 [&_svg]:size-3.5"
             >
-              {pending ? "Loading…" : "Show more"}
+              <PendingLabel pending={pending} pendingLabel="Loading">
+                Show more
+              </PendingLabel>
             </button>
           )}
         </div>

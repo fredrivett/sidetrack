@@ -14,6 +14,7 @@ import {
   setAgentUrlAction,
 } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
@@ -153,8 +154,9 @@ export function AgentsPanel({
             aria-disabled={pending || undefined}
             className="aria-disabled:opacity-50"
           >
-            <Plus data-icon="inline-start" />
-            {pending ? "Making…" : "Make agent"}
+            <PendingLabel pending={pending} icon={Plus} pendingLabel="Making agent">
+              Make agent
+            </PendingLabel>
           </Button>
         </form>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

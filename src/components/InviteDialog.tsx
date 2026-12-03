@@ -10,6 +10,7 @@ import type { InvitePlace } from "@/core/invites";
 import { LIST_ROLES, SPACE_ROLES, type ListRole, type SpaceRole } from "@/core/schema";
 import { roleName } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import {
   ResponsiveDialog,
   ResponsiveDialogCloseButton,
@@ -249,8 +250,9 @@ export function InviteDialog({
               </p>
             )}
             <Button type="submit" size="sm" aria-disabled={!ready || pending || undefined}>
-              <UserPlus data-icon="inline-start" />
-              {pending ? "Inviting…" : "Invite"}
+              <PendingLabel pending={pending} icon={UserPlus} pendingLabel="Inviting">
+                Invite
+              </PendingLabel>
             </Button>
           </div>
         </form>

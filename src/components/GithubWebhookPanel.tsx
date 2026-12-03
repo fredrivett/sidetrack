@@ -9,6 +9,7 @@ import {
   removeGithubWebhookSecretAction,
 } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import type { GithubWebhookView } from "@/core/github";
@@ -97,8 +98,9 @@ export function GithubWebhookPanel({
         autoComplete="off"
       />
       <Button type="submit" disabled={pending || !name.trim()}>
-        {webhook ? <Plus data-icon="inline-start" /> : <Webhook data-icon="inline-start" />}
-        {pending ? "…" : webhook ? "Add secret" : "Set up webhook"}
+        <PendingLabel pending={pending} icon={webhook ? Plus : Webhook} pendingLabel={webhook ? "Adding secret" : "Setting up webhook"}>
+          {webhook ? "Add secret" : "Set up webhook"}
+        </PendingLabel>
       </Button>
     </form>
   );

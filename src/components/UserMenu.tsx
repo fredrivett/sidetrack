@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Bug, ChartColumn, Check, CircleCheck, CircleUserRound, History, ListFilter, Loader2, LogOut, Megaphone, Moon, ScanEye, Send, Sun, SunMoon, UserPlus } from "lucide-react";
+import { Archive, Bug, ChartColumn, Check, CircleCheck, CircleUserRound, History, ListFilter, LogOut, Megaphone, Moon, ScanEye, Send, Sun, SunMoon, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
@@ -31,6 +31,7 @@ import { forgetDrafts } from "./use-draft";
 import { RELEASE } from "@/lib/release";
 import { parseTheme, setTheme, THEMES, type Theme } from "@/lib/theme";
 import { useTheme } from "@/components/use-theme";
+import { PendingLabel } from "@/components/ui/pending-label";
 
 const THEME_OPTIONS: Record<Theme, { label: string; Icon: typeof Sun }> = {
   system: { label: "System", Icon: SunMoon },
@@ -295,8 +296,9 @@ export function UserMenu({
           onClick={onTry ?? onSignOut}
           disabled={pending}
         >
-          {pending ? <Loader2 className="animate-spin" /> : <LogOut />}
-          {pending ? "Signing out…" : "Sign out"}
+          <PendingLabel pending={pending} icon={LogOut} pendingLabel="Signing out">
+            Sign out
+          </PendingLabel>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {/* Which build this is, for debugging. Empty RELEASE = local dev.

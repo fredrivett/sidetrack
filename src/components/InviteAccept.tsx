@@ -5,6 +5,7 @@ import { HeartHandshake } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import { acceptInvitationAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 
 /**
  * Accept an invite to join, signed in already: someone with an account who
@@ -36,8 +37,9 @@ export function InviteAccept({ token, label }: { token: string; label: string })
           })
         }
       >
-        <HeartHandshake data-icon="inline-start" />
-        {pending ? "Accepting…" : label}
+        <PendingLabel pending={pending} icon={HeartHandshake} pendingLabel="Accepting">
+          {label}
+        </PendingLabel>
       </Button>
       {error && (
         <p role="alert" className="text-center text-sm text-red-600 dark:text-red-400">

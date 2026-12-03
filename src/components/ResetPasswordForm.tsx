@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import Link from "next/link";
-import { KeyRound, Loader2 } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { resetPassword } from "@/auth/client";
 
 export function ResetPasswordForm({ token }: { token: string }) {
@@ -13,7 +13,11 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  async function onSubmit(formData: FormData) {
+  // onSubmit, not a form action: React holds an action's state updates until
+  // it finishes, so the button would never show it's pending.
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     setPending(true);
     setError(null);
     const newPassword = String(formData.get("password") ?? "");
@@ -50,7 +54,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   }
 
   return (
-    <form action={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} className="space-y-4">
       <Input
         name="password"
         type="password"
@@ -72,20 +76,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
       />
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button type="submit" size="lg" disabled={pending} className="w-full">
-        {pending ? (
-          <>
-            <Loader2 className="animate-spin" />
-            <span>
-              Updating password
-              <LoadingEllipsis />
-            </span>
-          </>
-        ) : (
-          <>
-            <KeyRound data-icon="inline-start" />
-            Update password
-          </>
-        )}
+        <PendingLabel pending={pending} icon={KeyRound} pendingLabel="Updating password">
+          Update password
+        </PendingLabel>
       </Button>
     </form>
   );

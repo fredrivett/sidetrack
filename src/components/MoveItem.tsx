@@ -20,6 +20,7 @@ import { moveItemAction, previewMoveItemAction } from "@/app/actions";
 import type { MissingLabels, MovePlan } from "@/core/move";
 import type { BoardItem } from "@/core/boardItems";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import {
   ContextMenuGroup,
   ContextMenuItem,
@@ -509,15 +510,9 @@ function MoveSheet({
           onClick={confirm}
           className={!plan || needsChoice ? "opacity-50" : ""}
         >
-          <FolderInput data-icon="inline-start" />
-          {pending ? (
-            <>
-              Moving
-              <LoadingEllipsis />
-            </>
-          ) : (
-            "Move"
-          )}
+          <PendingLabel pending={pending} icon={FolderInput} pendingLabel="Moving">
+            Move
+          </PendingLabel>
         </Button>
       </div>
     </div>

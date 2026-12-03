@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { CodeInput } from "@/components/CodeInput";
 import { QrCode } from "@/components/QrCode";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { twoFactor } from "@/auth/client";
@@ -235,7 +236,9 @@ export function TwoFactorPanel({
               variant={view.action === "disable" ? "destructive" : "default"}
               disabled={pending}
             >
-              {pending ? "Checking…" : PASSWORD_PROMPT[view.action].submit}
+              <PendingLabel pending={pending} pendingLabel="Checking">
+                {PASSWORD_PROMPT[view.action].submit}
+              </PendingLabel>
             </Button>
             <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => go({ kind: "idle" })}>
               Cancel
@@ -286,7 +289,9 @@ export function TwoFactorPanel({
           <ErrorLine error={error} />
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={pending || code.length !== 6}>
-              {pending ? "Verifying…" : "Verify and turn on"}
+              <PendingLabel pending={pending} pendingLabel="Verifying">
+                Verify and turn on
+              </PendingLabel>
             </Button>
             <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => go({ kind: "idle" })}>
               Cancel

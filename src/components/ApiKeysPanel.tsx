@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
@@ -90,8 +91,9 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
             autoComplete="off"
           />
           <Button type="submit" disabled={pending || !name.trim()}>
-            <Plus data-icon="inline-start" />
-            {pending ? "…" : "Create"}
+            <PendingLabel pending={pending} icon={Plus} pendingLabel="Creating">
+              Create
+            </PendingLabel>
           </Button>
         </form>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

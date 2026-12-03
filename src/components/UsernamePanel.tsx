@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { Input } from "@/components/ui/input";
 import { setUsernameAction } from "@/app/actions";
 import { authClient } from "@/auth/client";
@@ -172,8 +173,9 @@ export function UsernamePanel({ initial }: { initial: string }) {
       {!identical && (
         <div className="flex gap-2">
           <Button type="button" size="sm" onClick={onSave} disabled={!canSave}>
-            <Check data-icon="inline-start" />
-            {pending ? "Saving…" : "Save"}
+            <PendingLabel pending={pending} icon={Check} pendingLabel="Saving">
+              Save
+            </PendingLabel>
           </Button>
           <Button
             type="button"

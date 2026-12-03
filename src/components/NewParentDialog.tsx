@@ -14,6 +14,7 @@ import {
 } from "./ui/responsive-dialog";
 import { useDraft } from "./use-draft";
 import { useItemChanges } from "./use-optimistic-items";
+import { PendingLabel } from "@/components/ui/pending-label";
 
 /**
  * Give an item a new parent: a task in its place that holds it as its first
@@ -89,8 +90,9 @@ export function NewParentDialog({
               Cancel
             </Button>
             <Button type="submit" aria-disabled={saving || !title || undefined}>
-              <IndentIncrease />
-              {saving ? "Adding…" : "Add parent"}
+              <PendingLabel pending={saving} icon={IndentIncrease} pendingLabel="Adding parent">
+                Add parent
+              </PendingLabel>
             </Button>
           </div>
         </form>

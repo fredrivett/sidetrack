@@ -16,6 +16,7 @@ import {
 } from "./ui/responsive-dialog";
 import { useDraft } from "./use-draft";
 import { useItemChanges } from "./use-optimistic-items";
+import { PendingLabel } from "@/components/ui/pending-label";
 
 /**
  * Cancel an item: close it without it being done, with an optional reason
@@ -110,8 +111,9 @@ export function CancelItemDialog({
               Keep it open
             </Button>
             <Button type="submit" aria-disabled={saving || undefined}>
-              <CircleX />
-              {saving ? "Cancelling…" : "Cancel item"}
+              <PendingLabel pending={saving} icon={CircleX} pendingLabel="Cancelling">
+                Cancel item
+              </PendingLabel>
             </Button>
           </div>
         </form>

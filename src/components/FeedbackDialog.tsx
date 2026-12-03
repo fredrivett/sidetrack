@@ -6,6 +6,7 @@ import posthog from "posthog-js";
 import { toast } from "sonner";
 import { addFeedbackFollowUpAction, sendFeedbackAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import {
   ResponsiveDialog,
   ResponsiveDialogCloseButton,
@@ -240,8 +241,9 @@ export function FeedbackDialog({
               Cancel
             </Button>
             <Button type="submit" size="sm" disabled={!canSend} aria-disabled={pending}>
-              <Send data-icon="inline-start" />
-              {pending ? "Sending…" : "Send"}
+              <PendingLabel pending={pending} icon={Send} pendingLabel="Sending">
+                Send
+              </PendingLabel>
             </Button>
           </div>
         </form>
@@ -383,7 +385,9 @@ function FollowUpForm({ sent, onDone }: { sent: Sent; onDone: () => void }) {
           Done
         </Button>
         <Button type="submit" size="sm" disabled={!canAdd} aria-disabled={pending}>
-          {pending ? "Adding…" : `Add to ${sent.ref}`}
+          <PendingLabel pending={pending} pendingLabel="Adding">
+            Add to {sent.ref}
+          </PendingLabel>
         </Button>
       </div>
     </form>

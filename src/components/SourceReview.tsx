@@ -28,6 +28,7 @@ import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Fold } from "./ui/fold";
 import { AgentAvatar, AvatarStack } from "./UserAvatar";
+import { PendingLabel } from "@/components/ui/pending-label";
 
 type ListOption = { id: string; name: string; icon: string | null; homepageUrl: string | null };
 /** An existing item a line matches, as it is now. */
@@ -320,8 +321,9 @@ export function SourceReview({
                 {confirmingDiscard ? "Confirm discard?" : "Discard"}
               </Button>
               <Button onClick={add} disabled={saving || summary.length === 0}>
-                <Check />
-                {summary.length ? summary.join(", ").replace(/^./, (c) => c.toUpperCase()) : "Nothing to add"}
+                <PendingLabel pending={saving} icon={Check} pendingLabel="Adding">
+                  {summary.length ? summary.join(", ").replace(/^./, (c) => c.toUpperCase()) : "Nothing to add"}
+                </PendingLabel>
               </Button>
             </div>
           </div>

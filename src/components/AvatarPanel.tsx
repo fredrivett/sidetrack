@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { Input } from "@/components/ui/input";
 import { UserAvatar, type AvatarUser } from "@/components/UserAvatar";
 import { setAvatarUrlAction, uploadAvatarAction } from "@/app/actions";
@@ -194,8 +195,9 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
               }
               disabled={pending || !trimmed || preview === initial}
             >
-              <Check data-icon="inline-start" />
-              {pending ? "Saving…" : "Save"}
+              <PendingLabel pending={pending} icon={Check} pendingLabel="Saving">
+                Save
+              </PendingLabel>
             </Button>
             <Button
               type="button"

@@ -2,6 +2,7 @@
 
 import { Check, ChevronDown, NotebookPen, Plus, RefreshCw, Settings, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import Link from "next/link";
@@ -663,8 +664,9 @@ export function AgendaGreeting({
                   aria-disabled={savingNote || undefined}
                   className="aria-disabled:pointer-events-none aria-disabled:opacity-60"
                 >
-                  <Check aria-hidden />
-                  {savingNote ? "Saving…" : "Save"}
+                  <PendingLabel pending={savingNote} icon={Check} pendingLabel="Saving">
+                    Save
+                  </PendingLabel>
                 </Button>
               </div>
             )}

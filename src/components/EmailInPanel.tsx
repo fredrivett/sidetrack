@@ -5,6 +5,7 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createEmailAddressAction, removeEmailAddressAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { CopyButton } from "@/components/ui/copy-button";
 import { formatRelative } from "@/lib/time";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
@@ -41,8 +42,9 @@ export function EmailInPanel({
           Get a private address to forward emails to.
         </p>
         <Button disabled={pending} onClick={() => run(createEmailAddressAction)}>
-          <Mail data-icon="inline-start" />
-          {pending ? "Getting an address…" : "Get an address"}
+          <PendingLabel pending={pending} icon={Mail} pendingLabel="Getting an address">
+            Get an address
+          </PendingLabel>
         </Button>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </section>

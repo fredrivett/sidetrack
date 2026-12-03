@@ -14,6 +14,7 @@ import type { InvitationView } from "@/core/invitations";
 import type { CollaboratorView, MemberView } from "@/core/members";
 import { LIST_ROLES, type ListRole } from "@/core/schema";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -264,8 +265,9 @@ export function ShareDialog({
               onChange={setRole}
             />
             <Button type="submit" size="sm" aria-disabled={everyone.length === 0 || pending || undefined}>
-              <UserPlus data-icon="inline-start" />
-              Invite
+              <PendingLabel pending={pending} icon={UserPlus} pendingLabel="Inviting">
+                Invite
+              </PendingLabel>
             </Button>
           </div>
           {error && (

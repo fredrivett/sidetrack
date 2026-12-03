@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PendingLabel } from "@/components/ui/pending-label";
 import { Input } from "@/components/ui/input";
 import { changePassword } from "@/auth/client";
 
@@ -124,8 +125,9 @@ export function PasswordPanel({ email }: { email: string }) {
         </p>
       )}
       <Button type="submit" size="sm" disabled={pending}>
-        <KeyRound data-icon="inline-start" />
-        {pending ? "Changing…" : "Change password"}
+        <PendingLabel pending={pending} icon={KeyRound} pendingLabel="Changing password">
+          Change password
+        </PendingLabel>
       </Button>
     </form>
   );
