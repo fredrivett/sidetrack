@@ -706,8 +706,10 @@ export async function sendFeedbackAction(input: {
   about?: { area: FeedbackArea; rating: FeedbackRating; context: string } | null;
 }): Promise<{ itemId: string; ref: string }> {
   const userId = await requireUserId();
-  const listId = getEnv().FEEDBACK_LIST_ID;
+  const { FEEDBACK_LIST_ID: listId, ADMIN_USER_IDS } = getEnv();
   if (!listId) throw new Error("feedback isn't set up here");
+  // Only an admin's React Scan sends these (Debug tools).
+  if (input.kind === "render-report" && !ADMIN_USER_IDS.includes(userId)) throw new Error("render reports are for admins");
   const { db } = getDb();
   const sent = submitFeedbackCore(db, userId, { ...input, listId }, SOURCE);
   refresh();
