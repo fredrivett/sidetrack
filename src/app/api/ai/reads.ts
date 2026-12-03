@@ -11,6 +11,7 @@ import { listLabels } from "@/core/labels";
 import { type AssigneeView, listAssignees } from "@/core/members";
 import { projectRefPrefixes } from "@/core/itemRef";
 import { getProject, getProjectWithItems, listProjects, sampleOpenItemTitles } from "@/core/projects";
+import { getSourcePhoto } from "@/core/sources";
 import { getTimeZone } from "@/core/users";
 import { suggestDayTags } from "@/lib/dayTags";
 import { suggestEmoji, suggestLabelEmoji } from "@/lib/emojiSuggest";
@@ -19,6 +20,7 @@ import { formatItemRef } from "@/lib/itemRef";
 import { askAboutDraft, type DraftAnswers } from "@/lib/itemSuggest";
 import { suggestNewDays } from "@/lib/newDays";
 import { dayOf, isDay } from "@/lib/time";
+import { askAboutScreenshot, type ScreenshotRead } from "@/lib/screenshotRead";
 import { askTitleParts } from "@/lib/titleParse";
 
 // The reads that ask an AI (Jev or Claude), served by /api/ai/[read] rather
@@ -105,6 +107,8 @@ export const AI_READS = {
       title: text,
       description: text,
       today: z.string().refine(isDay).nullable().optional(),
+      /** A screenshot of theirs pasted into it (addScreenshot), for Claude to look at. */
+      screenshotId: id.nullable().optional(),
     }),
     async (input, ctx) => {
       const { db, userId } = ctx;
@@ -125,7 +129,16 @@ export const AI_READS = {
         label: null,
         assigneeId: null,
       };
-      if (!draft.title) return { ...nothing, titleParts: [] };
+      // What's on the screenshot, read alongside the rest, and with no title
+      // typed yet: it can suggest one. Without Claude, it's only kept.
+      const photo = ANTHROPIC_API_KEY && input.screenshotId ? getSourcePhoto(db, userId, input.screenshotId) : null;
+      // Only when there's something to say, so it's there only with a screenshot.
+      const seen = (shot: ScreenshotRead | null) => (shot ? { screenshot: shot } : {});
+      const screenshot: Promise<ScreenshotRead | null> =
+        photo && ANTHROPIC_API_KEY
+          ? askAboutScreenshot(photo, draft, ANTHROPIC_API_KEY, ctx.fetch)
+          : Promise.resolve(null);
+      if (!draft.title) return { ...nothing, titleParts: [], ...seen(await screenshot) };
       let projectId = input.projectId;
       // When it's due and how it repeats don't depend on the list, so
       // they're asked along with the list when there's one to find.
@@ -172,8 +185,8 @@ export const AI_READS = {
               ctx.fetch,
             )
           : Promise.resolve([]);
-      const [suggestion, parts] = await Promise.all([suggest(), titleParts]);
-      return { ...suggestion, titleParts: parts };
+      const [suggestion, parts, shot] = await Promise.all([suggest(), titleParts, screenshot]);
+      return { ...suggestion, titleParts: parts, ...seen(shot) };
 
       async function suggest() {
         if (!apiKey || !projectId) return { ...nothing, ...timing };
