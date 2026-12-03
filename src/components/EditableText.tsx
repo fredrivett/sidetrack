@@ -109,12 +109,16 @@ export function EditableText({
         // A box capped shorter than its text (on a phone, or a long comment)
         // scrolls the caret's line into its middle, as browsers don't follow
         // a caret set this way. Holding just the text before the caret, with
-        // no minimum height, the box is as tall as the text down to that line.
+        // no minimum height, the box is as tall as the text down to that line;
+        // with a scrollbar if the full box has one, which can take up width
+        // and so change where lines wrap.
         const text = el.value;
+        const scrolls = el.scrollHeight > el.clientHeight;
         el.value = text.slice(0, caret);
         el.style.minHeight = el.style.height = "0";
+        if (scrolls) el.style.overflowY = "scroll";
         const below = el.scrollHeight;
-        el.style.minHeight = el.style.height = "";
+        el.style.minHeight = el.style.height = el.style.overflowY = "";
         el.value = text;
         el.setSelectionRange(caret, caret);
         el.scrollTop = below - el.clientHeight / 2;
