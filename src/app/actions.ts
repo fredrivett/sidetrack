@@ -1056,7 +1056,7 @@ export async function uploadScreenshotAction(form: FormData) {
 export async function discardScreenshotAction(sourceId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  discardSourceCore(db, userId, sourceId);
+  discardSourceCore(db, userId, sourceId, "screenshot");
 }
 
 /** Drop a photo that hasn't been added. */

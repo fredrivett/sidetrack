@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { listAudit } from "./audit";
-import { addItem, getItem, listItems } from "./items";
+import { addItem, deleteItem, getItem, listItems } from "./items";
 import { createProject } from "./projects";
 import { acceptInvite, inviteMember } from "./members";
 import {
   addFromSource,
   addScreenshot,
+  discardSource,
+  getScreenshotDraft,
   getItemSource,
   getSource,
   getSourcePhoto,
@@ -281,12 +283,30 @@ describe("a screenshot pasted into New item", () => {
     const big = new Uint8Array(SCREENSHOT_MAX_BYTES + 1);
     big.set(JPEG);
     expect(() => addScreenshot(db, fred, big)).toThrow(/too large/);
-    const old = Date.now() - SCREENSHOT_DRAFT_TTL_MS - 1;
-    const unused = addScreenshot(db, fred, JPEG, old);
-    const used = addScreenshot(db, fred, JPEG, old);
+    const unused = addScreenshot(db, fred, JPEG);
+    const used = addScreenshot(db, fred, JPEG);
     addItem(db, fred, { projectId: home.id, title: "Fix this", screenshotId: used }, "web");
-    addScreenshot(db, fred, JPEG);
+    // A week on, the next upload clears out the one never added.
+    addScreenshot(db, fred, JPEG, Date.now() + SCREENSHOT_DRAFT_TTL_MS + 1);
     expect(getSourcePhoto(db, fred, unused)).toBeNull();
     expect(getSourcePhoto(db, fred, used)).not.toBeNull();
+  });
+});
+
+describe("a screenshot's lifetime", () => {
+  it("can't be added once stale, and goes with its item", () => {
+    const { db, fred, home } = setup();
+    const stale = addScreenshot(db, fred, JPEG, Date.now() - SCREENSHOT_DRAFT_TTL_MS - 1);
+    expect(getScreenshotDraft(db, fred, stale)).toBeNull();
+    expect(() => addItem(db, fred, { projectId: home.id, title: "Late", screenshotId: stale }, "web")).toThrow(
+      /screenshot not found/,
+    );
+    const shot = addScreenshot(db, fred, JPEG);
+    expect(getScreenshotDraft(db, fred, shot)).not.toBeNull();
+    // A photo isn't one, nor can discard_photo take a screenshot.
+    expect(discardSource(db, fred, shot)).toBe(false);
+    const item = addItem(db, fred, { projectId: home.id, title: "Fix this", screenshotId: shot }, "web");
+    deleteItem(db, fred, item.id, "web");
+    expect(getSourcePhoto(db, fred, shot)).toBeNull();
   });
 });

@@ -184,7 +184,7 @@ export function duePart(due: DueAt & { dueDate: string }): Part {
 
 const t = (text: string): Part => ({ text });
 /** Where an item came from, after what was done to it. */
-const fromText = (from: SourceAt) => (from.kind === "screenshot" ? " with a screenshot" : " from a photo");
+const fromText = (from: SourceAt) => (from.kind === "screenshot" ? " from a screenshot" : " from a photo");
 
 /** Several people, comma-separated, each standing out. */
 function people(names: Names, list: PersonAt[]): Part[] {

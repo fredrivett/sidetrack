@@ -68,6 +68,7 @@ import { runAction } from "./run-action";
 import { useItemShortcuts } from "./useItemShortcuts";
 import { aiRead } from "./ai-read";
 import { shrinkScreenshot } from "./screenshot-image";
+import { isVagueTitle, type ScreenshotRead } from "@/lib/screenshotRead";
 import { shortLabel } from "./RepeatBadge";
 import { PART_TONE, PartButton, type ShownPart, TitleField, useLineParts } from "./TitleField";
 import { LINE_DRAFTS, lineDescriptionKey, type NewLine, NewItemLine } from "./NewItemLine";
@@ -332,6 +333,20 @@ export function NewItemDialog({
     shotNow.current = screenshot;
   });
   const addedShot = useRef<string | null>(null);
+  // The one an add in flight carries: not the draft's to throw away either.
+  const addingShot = useRef<string | null>(null);
+  // What Claude read off the screenshot, once per screenshot.
+  const [read, setRead] = useState<{ id: string; value: ScreenshotRead | null } | null>(null);
+  useEffect(() => {
+    if (!open || !screenshot) return;
+    const stale = new AbortController();
+    // Advisory, like the other suggestions: one that fails is left out.
+    aiRead("screenshot", { screenshotId: screenshot }, stale.signal).then(
+      (value) => !stale.signal.aborted && setRead({ id: screenshot, value }),
+      () => {},
+    );
+    return () => stale.abort();
+  }, [open, screenshot]);
   // An item opened from here, such as the one it looks like it repeats,
   // slides in with a way back to the form, as the Brief's lists do; none
   // for the form.
@@ -385,7 +400,7 @@ export function NewItemDialog({
   const fixedProjectId = pickedProjectId || parent?.projectId || "";
   // `added` too: an add changes the list, so the same draft is asked again
   // (it may now be a duplicate of the item just added).
-  const scope = JSON.stringify([fixedProjectId, added, screenshot]);
+  const scope = JSON.stringify([fixedProjectId, added]);
   const context = JSON.stringify([draft, scope]);
   const suggestion =
     draft.title && suggested?.for === scope ? suggested.value : null;
@@ -523,8 +538,12 @@ export function NewItemDialog({
     Boolean(title.trim()) && Boolean(projectId) && !pending && !attaching && !(listSuggested && !fresh);
   // What Jev read off the screenshot: offered, and only used when picked.
   // Anything typed wins: a description is offered only while there's none.
-  const shotRead = screenshot && suggested?.for === scope ? (suggested.value.screenshot ?? null) : null;
-  const shotTitle = shotRead?.title && shotRead.title !== title.trim() ? shotRead.title : null;
+  const shotRead = screenshot && read?.id === screenshot ? read.value : null;
+  // A title only for one that says little, such as "fix this".
+  const shotTitle =
+    shotRead?.title && isVagueTitle(title) && shotRead.title.toLowerCase() !== title.trim().toLowerCase()
+      ? shotRead.title
+      : null;
   const shotDescription = shotRead?.description && !description.trim() ? shotRead.description : null;
   // Keeping a part's words in the title, and stopping it setting its field.
   function keepPart(part: ShownPart) {
@@ -562,14 +581,14 @@ export function NewItemDialog({
   }
 
   useEffect(() => {
-    if (!open || (!draft.title && !screenshot)) return;
+    if (!open || !draft.title) return;
     // Newer typing gives up on the answer for this draft, and stops Jev's work on it.
     const stale = new AbortController();
     const timer = setTimeout(() => {
       // A suggestion that fails is just left out.
       aiRead(
         "newItem",
-        { projectId: fixedProjectId || null, ...draft, today: today ?? null, screenshotId: screenshot },
+        { projectId: fixedProjectId || null, ...draft, today: today ?? null },
         stale.signal,
       ).then(
         (value) => {
@@ -645,6 +664,7 @@ export function NewItemDialog({
       }));
     const startedIn = session.current;
     const shot = screenshot;
+    addingShot.current = shot;
     const prefix = projects.find((pr) => pr.id === projectId)?.refPrefix;
     setAddingAnother(another);
     start(async () => {
@@ -682,6 +702,7 @@ export function NewItemDialog({
         }),
         `add “${t}”`,
       );
+      if (addingShot.current === shot) addingShot.current = null;
       // A failed add keeps the form as it was, to try again.
       if (!added) return;
       // It's the item's now, even if the dialog was closed meanwhile.
@@ -728,7 +749,7 @@ export function NewItemDialog({
 
   /** Takes a screenshot off the server: it's nobody's once off the draft. */
   function discardShot(id: string | null) {
-    if (!id || id === addedShot.current) return;
+    if (!id || id === addedShot.current || id === addingShot.current) return;
     // Housekeeping only: one left behind is cleared out within the week
     // (addScreenshot), and the draft has already let go of it.
     discardScreenshotAction(id).catch((error) => unstable_rethrow(error));

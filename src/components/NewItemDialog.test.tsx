@@ -280,6 +280,37 @@ describe("NewItemDialog", () => {
     expect(vi.mocked(discardScreenshotAction)).toHaveBeenCalledOnce();
   });
 
+  it("doesn't throw away the screenshot of an add still saving when it's cancelled", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:preview");
+    URL.revokeObjectURL = vi.fn();
+    vi.mocked(discardScreenshotAction).mockClear();
+    let finish!: () => void;
+    vi.mocked(addItemAction).mockReturnValueOnce(
+      new Promise((resolve) => (finish = () => resolve({ id: "new", projectId: "p1", title: "Fix" } as BoardItem))),
+    );
+    render(
+      <NewItemDialog
+        open
+        onOpenChange={() => {}}
+        openItem={() => {}}
+        projects={[home]}
+        assigneesByProject={{ p1: [] }}
+        viewerId="me"
+        initialProjectId="p1"
+        screenshots
+      />,
+    );
+    const file = new File([new Uint8Array([1])], "shot.png", { type: "image/png" });
+    await act(async () => {
+      fireEvent.paste(screen.getByPlaceholderText("Add a task…"), { clipboardData: { files: [file] } });
+    });
+    fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Fix" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add item" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => finish());
+    expect(vi.mocked(discardScreenshotAction)).not.toHaveBeenCalled();
+  });
+
   it("keeps what's picked through a reload, until it's cancelled", () => {
     const { rerender } = render(dialog(true, false));
     rerender(dialog(true));

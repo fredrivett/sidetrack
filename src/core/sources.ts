@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, isNotNull, isNull, lt, notExists } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, notExists } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { sniffImageType } from "../lib/favicon";
 import { type Repeat, repeatOf } from "../lib/repeat";
@@ -7,7 +7,7 @@ import { isDay } from "../lib/time";
 import { listAccess } from "./access";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
-import { addItem, assertRepeat, completeItem, getItem, updateItem } from "./items";
+import { addItem, assertRepeat, completeItem, getItem, SCREENSHOT_DRAFT_TTL_MS, updateItem } from "./items";
 import type { LabelEmoji } from "./labels";
 import { listAssignees } from "./members";
 import { getProject } from "./projects";
@@ -271,8 +271,28 @@ function screenshotItemVisible(db: Db, userId: string, sourceId: string): boolea
 
 /** The largest screenshot kept: the browser shrinks it to ~400 KB first. */
 export const SCREENSHOT_MAX_BYTES = 800 * 1024;
-/** How long a screenshot uploaded to New item, and never added, is kept. */
-export const SCREENSHOT_DRAFT_TTL_MS = 7 * 24 * 60 * 60_000;
+export { SCREENSHOT_DRAFT_TTL_MS };
+
+/**
+ * A screenshot of `userId`'s on New item, not yet added with an item, for
+ * Claude to read: never a photo, nor someone else's, nor one gone stale.
+ */
+export function getScreenshotDraft(db: Db, userId: string, id: string, now = Date.now()) {
+  const row = db
+    .select({ contentType: sources.contentType, data: sources.data })
+    .from(sources)
+    .where(
+      and(
+        eq(sources.id, id),
+        eq(sources.userId, userId),
+        eq(sources.kind, "screenshot"),
+        isNull(sources.reviewedAt),
+        gte(sources.createdAt, now - SCREENSHOT_DRAFT_TTL_MS),
+      ),
+    )
+    .get();
+  return row?.data && row.contentType ? { contentType: row.contentType, data: row.data } : null;
+}
 
 /**
  * Keep a screenshot pasted into New item, while the item is written, and
@@ -335,7 +355,9 @@ export function getItemSource(
   userId: string,
   itemId: string,
 ): { sourceId: string; kind: SourceKind; region: SourceRegion | null; createdAt: number } | null {
-  const row = db
+  // Several photos can tick off one item, each its own adder's: the first
+  // this viewer may see.
+  const rows = db
     .select({
       sourceId: sources.id,
       owner: sources.userId,
@@ -346,11 +368,12 @@ export function getItemSource(
     .from(sourceLines)
     .innerJoin(sources, eq(sources.id, sourceLines.sourceId))
     .where(and(eq(sourceLines.itemId, itemId), eq(sourceLines.status, "added")))
-    .get();
+    .orderBy(asc(sources.createdAt))
+    .all();
+  const seesItem = () => Boolean(getItem(db, userId, itemId));
+  const row = rows.find((r) => r.owner === userId || (r.kind === "screenshot" && seesItem()));
   if (!row) return null;
-  const { owner, ...found } = row;
-  const visible = owner === userId || (row.kind === "screenshot" && Boolean(getItem(db, userId, itemId)));
-  return visible ? found : null;
+  return { sourceId: row.sourceId, kind: row.kind, region: row.region, createdAt: row.createdAt };
 }
 
 /**
@@ -499,10 +522,22 @@ export function addFromSource(
 
 /** Drop a photo that hasn't been added, with its lines. */
 // audit-exempt: discards a proposal only its owner saw; the board is untouched.
-export function discardSource(db: Db, userId: string, sourceId: string): boolean {
+export function discardSource(
+  db: Db,
+  userId: string,
+  sourceId: string,
+  kind: SourceKind = "photo",
+): boolean {
   const { changes } = db
     .delete(sources)
-    .where(and(eq(sources.id, sourceId), eq(sources.userId, userId), isNull(sources.reviewedAt)))
+    .where(
+      and(
+        eq(sources.id, sourceId),
+        eq(sources.userId, userId),
+        eq(sources.kind, kind),
+        isNull(sources.reviewedAt),
+      ),
+    )
     .run();
   return changes > 0;
 }

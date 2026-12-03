@@ -398,6 +398,12 @@ export type SubItemLine = {
   completed?: boolean;
 };
 
+/**
+ * How long a screenshot uploaded to New item (addScreenshot) can be added
+ * with an item; after that it's cleared out, as untouched drafts are.
+ */
+export const SCREENSHOT_DRAFT_TTL_MS = 7 * 24 * 60 * 60_000;
+
 export function addItem(
   db: Db,
   userId: string,
@@ -475,11 +481,21 @@ export function addItem(
   if (screenshotId) {
     // Only one of theirs, and only once: it belongs to the item it's added with.
     const shot = db
-      .select({ kind: sources.kind, reviewedAt: sources.reviewedAt, contentType: sources.contentType })
+      .select({
+        kind: sources.kind,
+        reviewedAt: sources.reviewedAt,
+        contentType: sources.contentType,
+        createdAt: sources.createdAt,
+      })
       .from(sources)
       .where(and(eq(sources.id, screenshotId), eq(sources.userId, userId)))
       .get();
-    if (shot?.kind !== "screenshot" || shot.reviewedAt !== null || !shot.contentType) {
+    if (
+      shot?.kind !== "screenshot" ||
+      shot.reviewedAt !== null ||
+      !shot.contentType ||
+      shot.createdAt < now - SCREENSHOT_DRAFT_TTL_MS
+    ) {
       throw new Error(`screenshot not found: ${screenshotId}`);
     }
   }
@@ -1371,6 +1387,18 @@ export function deleteItem(
     const gone = [...children, existing].map((it) => it.id);
     // Smart dates that hang off them, worked out again once they're gone.
     const dependents = smartDependents(tx as unknown as Db, gone);
+    // A screenshot added with one goes with it: it was only ever the item's.
+    tx.delete(sources)
+      .where(
+        and(
+          eq(sources.kind, "screenshot"),
+          inArray(
+            sources.id,
+            tx.select({ id: sourceLines.sourceId }).from(sourceLines).where(inArray(sourceLines.itemId, gone)),
+          ),
+        ),
+      )
+      .run();
     for (const it of [...children, existing]) {
       tx.delete(items).where(eq(items.id, it.id)).run();
       recordAudit(tx as unknown as Db, {
