@@ -6,10 +6,13 @@ extension KeyboardShortcuts.Name {
     static let quickAdd = Self("quickAdd", initial: .init(.space, modifiers: [.control, .option]))
 }
 
-/// The menu bar item, the hotkey, and what they open.
+/// The menu bar item, the hotkey, and what they open: the quick-add panel
+/// and popover, and the main window.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let server = Server.current
-    private lazy var quickAdd = QuickAdd(server: server)
+    private lazy var quickAdd = WebPage(server: server, source: .quickAdd, home: server.quickAddURL)
+    /// The main window, while it's open.
+    private var board: BoardWindow?
     private let panel = QuickAddPanel(size: QuickAddPanel.size)
     private let popover = NSPopover()
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -21,7 +24,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Load the page now, in the panel, so the first hotkey is instant.
         host(in: panel.contentView!)
-        quickAdd.onHide = { [weak self] in self?.hideQuickAdd() }
+        quickAdd.load()
+        quickAdd.onMessage = { [weak self] in self?.handle($0) }
+        quickAdd.onOpenedInBrowser = { [weak self] in self?.hideQuickAdd() }
+        quickAdd.onOpenInApp = { [weak self] url in
+            self?.hideQuickAdd()
+            self?.showBoard(at: url)
+        }
         panel.onDismiss = { [weak self] in self?.panel.hide() }
 
         let popoverContent = NSViewController()
@@ -74,6 +83,75 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.performClose(nil)
     }
 
+    // MARK: The bridge
+
+    /// A message a page is allowed to send (WebPage checks where it's from).
+    private func handle(_ message: BridgeMessage) {
+        switch message {
+        case .closePanel:
+            finishQuickAdd()
+        case .openItem(let id):
+            finishQuickAdd()
+            showBoard(at: server.itemURL(id: id))
+        case .setBadge(let count):
+            NSApp.dockTile.badgeLabel = BridgeMessage.badgeLabel(count)
+        }
+    }
+
+    /// The page has finished (added an item or cancelled): hide, and load a
+    /// fresh form for next time while nobody's looking.
+    private func finishQuickAdd() {
+        hideQuickAdd()
+        quickAdd.load()
+    }
+
+    // MARK: Main window
+
+    /// Opens the main window, or brings it forward, at `url` if given.
+    private func showBoard(at url: URL? = nil) {
+        let board: BoardWindow
+        if let open = self.board {
+            board = open
+            if let url { board.page.load(url) }
+        } else {
+            board = makeBoard()
+            board.page.load(url)
+        }
+        // The Dock icon and the app's menus come with the window, as for
+        // any app with a window open; it goes back to the menu bar alone
+        // when the window closes (boardClosed).
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        board.show()
+    }
+
+    private func makeBoard() -> BoardWindow {
+        let page = WebPage(server: server, source: .board, home: server.url)
+        page.onMessage = { [weak self] in self?.handle($0) }
+        // Cmd-click and target="_blank" on the board: this window, as it's
+        // the only one.
+        page.onOpenInApp = { [weak page] url in page?.load(url) }
+        let board = BoardWindow(page: page)
+        board.onClose = { [weak self] in self?.boardClosed() }
+        self.board = board
+        return board
+    }
+
+    private func boardClosed() {
+        // Dropped once AppKit has finished closing it, which frees its page.
+        let closing = board
+        board = nil
+        DispatchQueue.main.async { withExtendedLifetime(closing) {} }
+        NSApp.dockTile.badgeLabel = nil
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    /// The Dock icon clicked, or the app opened again from Finder.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showBoard()
+        return false
+    }
+
     // MARK: Status item and menu
 
     @objc private func statusItemClicked(_ button: NSStatusBarButton) {
@@ -112,9 +190,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The board in the browser, until the app has its own window (SDT-293).
     @objc private func openSidetrack() {
-        NSWorkspace.shared.open(server.url)
+        showBoard()
     }
 
     @objc func showSettings() {

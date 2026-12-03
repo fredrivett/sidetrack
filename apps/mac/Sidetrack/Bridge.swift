@@ -12,8 +12,11 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
     case closePanel
     /// `{ type: "openItem", id: string }`: open `<server>/item/<id>`.
     case openItem(id: String)
+    /// `{ type: "setBadge", count: number }`: the Dock icon's badge, the
+    /// board's unread notifications.
+    case setBadge(count: Int)
 
-    private enum CodingKeys: String, CodingKey { case type, id }
+    private enum CodingKeys: String, CodingKey { case type, id, count }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -26,6 +29,13 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
                 throw DecodingError.dataCorruptedError(forKey: .id, in: container, debugDescription: "Not an item id")
             }
             self = .openItem(id: id)
+        case "setBadge":
+            // A JavaScript number, which WebKit may hand over as a double.
+            let count = try container.decode(Double.self, forKey: .count)
+            guard count >= 0, count <= 1_000_000, count.rounded() == count else {
+                throw DecodingError.dataCorruptedError(forKey: .count, in: container, debugDescription: "Not a count")
+            }
+            self = .setBadge(count: Int(count))
         case let type:
             throw DecodingError.dataCorruptedError(forKey: .type, in: container, debugDescription: "Unknown type \(type)")
         }
@@ -39,7 +49,24 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
         case .openItem(let id):
             try container.encode("openItem", forKey: .type)
             try container.encode(id, forKey: .id)
+        case .setBadge(let count):
+            try container.encode("setBadge", forKey: .type)
+            try container.encode(count, forKey: .count)
         }
+    }
+
+    /// What each web view may ask for: the panel's page closes the panel and
+    /// opens items, and only the main window's board sets the badge.
+    func isAllowed(from source: BridgeSource) -> Bool {
+        switch self {
+        case .closePanel, .openItem: source == .quickAdd
+        case .setBadge: source == .board
+        }
+    }
+
+    /// The Dock badge's text for `count` unread: none at 0.
+    static func badgeLabel(_ count: Int) -> String? {
+        count > 0 ? String(count) : nil
     }
 
     /// The message in a `WKScriptMessage` body, or nil for anything that isn't
@@ -60,26 +87,35 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
 
     /// Only the server's own page may use the bridge: its main frame, on the
     /// server's exact origin (scheme, host and port). An iframe or any other
-    /// site the panel ends up showing is ignored.
+    /// site a web view ends up showing is ignored.
     static func accepts(isMainFrame: Bool, origin: Origin?, server: Origin) -> Bool {
         isMainFrame && origin == server
     }
 }
 
-/// Where a navigation in the quick-add web view should happen.
+/// Which of the app's web views a message came from.
+nonisolated enum BridgeSource: Equatable, Sendable {
+    /// The hotkey's panel and the menu bar popover: /quick-add.
+    case quickAdd
+    /// The main window: the board.
+    case board
+}
+
+/// Where a navigation in one of the app's web views should happen.
 nonisolated enum NavigationTarget: Equatable, Sendable {
-    /// Stays in the panel: the server's own pages (quick-add, /login).
-    case panel
+    /// Stays in the app: the server's own pages (the board, quick-add,
+    /// /login).
+    case app
     /// Handed to the default browser (or mail app): any other site.
     case browser
     /// Dropped: schemes with no business replacing the page.
     case blocked
 
     static func of(_ url: URL, server: Origin) -> NavigationTarget {
-        if Origin(url: url) == server { return .panel }
+        if Origin(url: url) == server { return .app }
         switch url.scheme?.lowercased() {
         case "http", "https", "mailto": return .browser
-        case "about": return .panel
+        case "about": return .app
         default: return .blocked
         }
     }
