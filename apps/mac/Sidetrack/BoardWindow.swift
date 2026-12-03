@@ -66,10 +66,6 @@ final class BoardWindow: NSObject, NSWindowDelegate {
         }
     }
 
-    deinit {
-        frameObservers.forEach(NotificationCenter.default.removeObserver)
-    }
-
     /// The buttons and the title bar view they're in.
     private var trafficLightViews: [NSView] {
         let buttons: [NSView] = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
@@ -147,6 +143,8 @@ final class BoardWindow: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        frameObservers.forEach(NotificationCenter.default.removeObserver)
+        frameObservers = []
         onClose()
     }
 }
