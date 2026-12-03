@@ -3,7 +3,6 @@ import { nanoid } from "nanoid";
 import {
   FEEDBACK_AREAS,
   FEEDBACK_CONTEXT_MAX,
-  FEEDBACK_KINDS,
   FEEDBACK_MAX,
   type FeedbackArea,
   type FeedbackKind,
@@ -24,12 +23,18 @@ import { auditLog, items, projects } from "./schema";
 // add, to that list, and the reporter can't see the item afterwards.
 
 /** Each kind's label on the item, plus the one every feedback item carries. */
-const KIND_LABELS: Record<FeedbackKind, string> = { bug: "Bug", idea: "Idea", other: "Other" };
+const KIND_LABELS: Record<FeedbackKind, string> = {
+  bug: "Bug",
+  idea: "Idea",
+  other: "Other",
+  "render-report": "Render report",
+};
 const FEEDBACK_LABEL = "Feedback";
 const LABEL_EMOJI: Record<string, LabelEmoji> = {
   Bug: { emoji: "🐛", chosen: true },
   Idea: { emoji: "💡", chosen: true },
   Other: { emoji: "💬", chosen: true },
+  "Render report": { emoji: "🔍", chosen: true },
   [FEEDBACK_LABEL]: { emoji: "📣", chosen: true },
   [FEEDBACK_AREAS.greeting]: { emoji: "👋", chosen: true },
 };
@@ -87,7 +92,7 @@ export function submitFeedback(
   },
   source: AuditOrigin,
 ): { itemId: string; ref: string } {
-  if (!FEEDBACK_KINDS.includes(input.kind)) throw new Error(`unknown feedback kind: ${input.kind}`);
+  if (!Object.hasOwn(KIND_LABELS, input.kind)) throw new Error(`unknown feedback kind: ${input.kind}`);
   const about = input.about ?? null;
   if (
     about &&

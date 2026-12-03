@@ -79,6 +79,7 @@ import { useItemDetailDialog } from "./use-item-detail-dialog";
 import { useSameContent } from "./use-same-content";
 import { LabelsContext } from "./Labels";
 import { LiveUpdates } from "./LiveUpdates";
+import { ReactScan } from "./ReactScan";
 import { ListAccessContext } from "./list-access";
 import { type ListMove, moveInLists, RemoveListContext, useOptimisticLists } from "./use-list-saves";
 import { flipColumns, ListDragging, MoveListDialog, type TrayView } from "./ListDrag";
@@ -262,7 +263,7 @@ export function Kanban({
   aiEnabled: boolean;
   /** Whether this deployment takes feedback (FEEDBACK_LIST_ID). */
   feedbackEnabled?: boolean;
-  /** Whether the viewer is in ADMIN_USER_IDS, for the account menu's Admin link. */
+  /** Whether the viewer is in ADMIN_USER_IDS, for the Admin tools in the account menu and ⌘K. */
   admin?: boolean;
   /** The number of the last change the page was rendered with (changeSeq). */
   seq: number;
@@ -1107,6 +1108,7 @@ export function Kanban({
     <RemoveListContext value={removeList}>
     <BoardDrag groups={moveTargets}>
       <LiveUpdates seq={seq} rows={liveRows} refreshAt={refreshAt} />
+      {admin && <ReactScan />}
       <ListDragging
         nameOf={(id) => projects.find((p) => p.id === id)?.name ?? "list"}
         canDrop={canDropList}
@@ -1213,6 +1215,7 @@ export function Kanban({
             onShowActivity={() => setAudit({ open: true })}
             onInvite={() => setInviting(true)}
             admin={admin}
+            feedbackEnabled={feedbackEnabled}
           />
         </BoardHeader>
         <InvitesBanner
@@ -1428,6 +1431,8 @@ export function Kanban({
           onOpenList={openList}
           onOpenItem={paletteDetail.openDetail}
           onSearch={setSearch}
+          admin={admin}
+          feedbackEnabled={feedbackEnabled}
         />
 
         {paletteDetail.item && paletteProject && (

@@ -1,7 +1,9 @@
 // What the feedback form and core/feedback.ts share.
 
+/** What someone picks their feedback as, in the form or through an agent. */
 export const FEEDBACK_KINDS = ["bug", "idea", "other"] as const;
-export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+/** Those, or an admin's render report from React Scan (ReactScan.tsx). */
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number] | "render-report";
 
 /** The longest feedback, in characters (code points). */
 export const FEEDBACK_MAX = 5000;

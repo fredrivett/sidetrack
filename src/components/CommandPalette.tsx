@@ -15,6 +15,8 @@ import {
   ListPlus,
   Mail,
   Plus,
+  ScanEye,
+  Send,
   UserRound,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -41,6 +43,7 @@ import {
 import type { BoardView, ProjectView } from "./Kanban";
 import { GitHubMark } from "./GitHubMark";
 import { ProjectIcon } from "./ProjectIcon";
+import { useReactScan } from "./ReactScan";
 
 /**
  * ⌘K palette: fuzzy-matches commands, the board's lists, and their items.
@@ -60,6 +63,8 @@ export function CommandPalette({
   onOpenList,
   onOpenItem,
   onSearch,
+  admin = false,
+  feedbackEnabled = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -79,8 +84,13 @@ export function CommandPalette({
    * it hasn't loaded that match it (into `itemsByProject`).
    */
   onSearch: (search: string) => void;
+  /** Whether the viewer is in ADMIN_USER_IDS: adds the Admin tools. */
+  admin?: boolean;
+  /** Whether this deployment takes feedback, which render reports are sent as. */
+  feedbackEnabled?: boolean;
 }) {
   const router = useRouter();
+  const scan = useReactScan();
   const searchRef = useRef<HTMLInputElement>(null);
   const visibleHeight = useSyncExternalStore(
     subscribeVisualViewport,
@@ -99,6 +109,8 @@ export function CommandPalette({
     label: string;
     icon: ReactNode;
     shortcut?: string;
+    /** More words it's found by. */
+    keywords?: string[];
     action: () => void;
   }[] = [
     ...(onNewItem ? [{ label: "New item", icon: <Plus />, shortcut: "C", action: onNewItem }] : []),
@@ -117,6 +129,25 @@ export function CommandPalette({
     { label: "API keys", icon: <KeyRound />, action: () => router.push("/settings/keys") },
     { label: "GitHub webhook", icon: <GitHubMark />, action: () => router.push("/settings/github") },
     { label: "Email forwarding", icon: <Mail />, action: () => router.push("/settings/email") },
+    ...(admin
+      ? [
+          {
+            label: scan.on ? "Turn off React Scan" : "Turn on React Scan",
+            icon: <ScanEye />,
+            action: scan.toggle,
+          },
+          ...(scan.on && feedbackEnabled
+            ? [
+                {
+                  label: "Send render report",
+                  icon: <Send />,
+                  keywords: ["React Scan"],
+                  action: () => void scan.send(),
+                },
+              ]
+            : []),
+        ]
+      : []),
   ];
 
   return (
@@ -161,7 +192,7 @@ export function CommandPalette({
                 <CommandEmpty>No matches.</CommandEmpty>
                 <CommandGroup heading="Commands">
                   {commands.map((c) => (
-                    <CommandItem key={c.label} value={c.label} onSelect={() => run(c.action)}>
+                    <CommandItem key={c.label} value={c.label} keywords={c.keywords} onSelect={() => run(c.action)}>
                       {c.icon}
                       {c.label}
                       {/* Key hints mean nothing on a phone. */}
