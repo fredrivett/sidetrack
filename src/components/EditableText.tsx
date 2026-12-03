@@ -236,12 +236,14 @@ function clickedOffset(e: React.MouseEvent<HTMLElement>, source: string): number
   // A click from the keyboard has no point in the text: it reports (0, 0),
   // which the browser snaps to the nearest text, maybe this one.
   if (e.detail === 0) return null;
-  // Optional for Safari before 26.2, which lacks it.
+  // Safari before 26.2 has only the older caretRangeFromPoint.
   const at = document.caretPositionFromPoint?.(e.clientX, e.clientY);
-  const node = at?.offsetNode;
-  if (!at || node?.nodeType !== Node.TEXT_NODE || !e.currentTarget.contains(node)) return null;
+  const range = at ? null : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+  const node = at?.offsetNode ?? range?.startContainer;
+  const offset = at?.offset ?? range?.startOffset ?? 0;
+  if (node?.nodeType !== Node.TEXT_NODE || !e.currentTarget.contains(node)) return null;
   const text = node.textContent ?? "";
   const start = source.indexOf(text);
   if (!text.trim() || start === -1 || start !== source.lastIndexOf(text)) return null;
-  return start + at.offset;
+  return start + offset;
 }
