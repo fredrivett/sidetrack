@@ -333,6 +333,8 @@ export function NewItemDialog({
     shotNow.current = screenshot;
   });
   const addedShot = useRef<string | null>(null);
+  // Bumped by each paste or drop, so only the latest one's upload is kept.
+  const attachGen = useRef(0);
   // The one an add in flight carries: not the draft's to throw away either.
   const addingShot = useRef<string | null>(null);
   // What Claude read off the screenshot, once per screenshot.
@@ -760,6 +762,7 @@ export function NewItemDialog({
     if (!screenshots || !file.type.startsWith("image/") || pending) return;
     const url = URL.createObjectURL(file);
     const startedIn = session.current;
+    const gen = ++attachGen.current;
     setPreview(url);
     startAttach(async () => {
       let id = "";
@@ -774,8 +777,8 @@ export function NewItemDialog({
       URL.revokeObjectURL(url);
       setPreview((cur) => (cur === url ? null : cur));
       if (!id) return;
-      // Closed meanwhile: it belongs to no draft.
-      if (session.current !== startedIn) return discardShot(id);
+      // Closed meanwhile, or another pasted since: it belongs to no draft.
+      if (session.current !== startedIn || gen !== attachGen.current) return discardShot(id);
       discardShot(shotNow.current);
       setScreenshot(id);
     });

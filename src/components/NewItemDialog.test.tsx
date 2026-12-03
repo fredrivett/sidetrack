@@ -280,6 +280,37 @@ describe("NewItemDialog", () => {
     expect(vi.mocked(discardScreenshotAction)).toHaveBeenCalledOnce();
   });
 
+  it("keeps the latest of two screenshots pasted, whichever uploads first", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:preview");
+    URL.revokeObjectURL = vi.fn();
+    vi.mocked(discardScreenshotAction).mockClear();
+    let first!: () => void;
+    vi.mocked(uploadScreenshotAction)
+      .mockReturnValueOnce(new Promise((resolve) => (first = () => resolve("older"))))
+      .mockResolvedValueOnce("newer");
+    render(
+      <NewItemDialog
+        open
+        onOpenChange={() => {}}
+        openItem={() => {}}
+        projects={[home]}
+        assigneesByProject={{ p1: [] }}
+        viewerId="me"
+        initialProjectId="p1"
+        screenshots
+      />,
+    );
+    const paste = () =>
+      fireEvent.paste(screen.getByPlaceholderText("Add a task…"), {
+        clipboardData: { files: [new File([new Uint8Array([1])], "s.png", { type: "image/png" })] },
+      });
+    await act(async () => paste());
+    await act(async () => paste());
+    await act(async () => first());
+    expect(screen.getByRole("img", { name: "Screenshot" }).getAttribute("src")).toBe("/api/sources/newer/photo");
+    expect(vi.mocked(discardScreenshotAction)).toHaveBeenCalledWith("older");
+  });
+
   it("doesn't throw away the screenshot of an add still saving when it's cancelled", async () => {
     URL.createObjectURL = vi.fn(() => "blob:preview");
     URL.revokeObjectURL = vi.fn();
