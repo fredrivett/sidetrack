@@ -207,6 +207,34 @@ describe("NewItemDialog", () => {
     expect(step.getAttribute("aria-disabled")).toBeNull();
   });
 
+  it("lets an add cancelled while it saves neither close nor clear the next New item", async () => {
+    let finish!: () => void;
+    vi.mocked(addItemAction).mockReturnValueOnce(
+      new Promise((resolve) => (finish = () => resolve({ id: "new", projectId: "p1", title: "Pack" } as BoardItem))),
+    );
+    const onOpenChange = vi.fn();
+    const props = {
+      open: true,
+      onOpenChange,
+      openItem: () => {},
+      projects: [home],
+      assigneesByProject: { p1: [] },
+      viewerId: "me",
+      initialProjectId: "p1",
+    };
+    // As /quick-add has it: cancelling starts a new New item, still open.
+    const { rerender } = render(<NewItemDialog key={0} {...props} />);
+    fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Pack" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add item" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    rerender(<NewItemDialog key={1} {...props} />);
+    fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Socks" } });
+    await act(async () => finish());
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(screen.getByPlaceholderText<HTMLInputElement>("Add a task…").value).toBe("Socks");
+  });
+
   it("keeps what's picked through a reload, until it's cancelled", () => {
     const { rerender } = render(dialog(true, false));
     rerender(dialog(true));

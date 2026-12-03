@@ -323,7 +323,7 @@ export function NewItemDialog({
     // The line unmounts, so keep focus in the checklist.
     subRef.current?.focus();
   }
-  // Bumped each time the dialog opens, so an add that finishes after the dialog
+  // Bumped each time the dialog opens or closes, so an add that finishes after the dialog
   // was closed (and maybe reopened) can't write into the new session's form.
   const session = useRef(0);
   useEffect(() => {
@@ -688,6 +688,10 @@ export function NewItemDialog({
 
   /** Closes the dialog, dropping what's typed. */
   function close() {
+    // Ends the session: an add still in flight, cancelled, mustn't later
+    // close or clear the form, whose drafts the next New item shares (in
+    // the Mac panel, the next one is a new instance that stays open).
+    session.current += 1;
     setTitle("");
     setDescription("");
     clearSubItems();
