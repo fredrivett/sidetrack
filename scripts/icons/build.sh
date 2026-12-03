@@ -55,3 +55,49 @@ render $src/icon-16.svg 16 "PNG32:$tmp/16.png"
 render $src/icon.svg 32 "PNG32:$tmp/32.png"
 render $src/icon.svg 48 "PNG32:$tmp/48.png"
 magick "$tmp/16.png" "$tmp/32.png" "$tmp/48.png" src/app/favicon.ico
+
+# The Mac app's icon (apps/mac): an Icon Composer document, which Xcode 26
+# compiles into the layered Liquid Glass icon macOS 26 draws, plus a flat one
+# for macOS 15. The cards are its one layer, white, on the icon's colour, at
+# the size they have in icon.svg (the 1024pt canvas is twice icon.svg's 512).
+# macOS draws the squircle and its margin itself, so the fill runs edge to edge.
+mac=apps/mac/Sidetrack/AppIcon.icon
+rm -rf "$mac"
+mkdir -p "$mac/Assets"
+read -r vx vy vw vh < <(sed -n 's/.*viewBox="\([0-9 ]*\)".*/\1/p' public/icons/mark.svg)
+sed "s|<svg viewBox=\"[0-9 ]*\"|<svg width=\"$((2 * vw))\" height=\"$((2 * vh))\" viewBox=\"$vx $vy $vw $vh\" fill=\"#FAFAFA\"|" \
+  public/icons/mark.svg > "$mac/Assets/cards.svg"
+# The fill as Icon Composer writes it: sRGB components from 0 to 1.
+hex=${bg#\#}
+fill=$(awk -v r=$((16#${hex:0:2})) -v g=$((16#${hex:2:2})) -v b=$((16#${hex:4:2})) \
+  'BEGIN { printf "%.5f,%.5f,%.5f", r / 255, g / 255, b / 255 }')
+cat > "$mac/icon.json" <<JSON
+{
+  "fill" : {
+    "solid" : "srgb:$fill,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "cards.svg",
+          "name" : "cards"
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.4
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "macOS"
+    ]
+  }
+}
+JSON
