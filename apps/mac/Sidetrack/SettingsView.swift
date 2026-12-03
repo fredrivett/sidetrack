@@ -5,7 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     let server: Server
     @State private var loginItem = SMAppService.mainApp.status
-    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var launchAtLogin = SettingsView.isOn(SMAppService.mainApp.status)
     @State private var loginItemError: String?
 
     var body: some View {
@@ -44,13 +44,19 @@ struct SettingsView: View {
 
     private func refreshLoginItem() {
         loginItem = SMAppService.mainApp.status
-        launchAtLogin = loginItem == .enabled
+        launchAtLogin = Self.isOn(loginItem)
+    }
+
+    /// Waiting for approval in System Settings counts as on, so the toggle
+    /// doesn't snap back, and turning it off cancels the request.
+    private static func isOn(_ status: SMAppService.Status) -> Bool {
+        status == .enabled || status == .requiresApproval
     }
 
     /// Also called when refreshLoginItem moves the toggle to match the
     /// system, which needs nothing doing.
     private func setLaunchAtLogin(_ on: Bool) {
-        guard on != (SMAppService.mainApp.status == .enabled) else { return refreshLoginItem() }
+        guard on != Self.isOn(SMAppService.mainApp.status) else { return refreshLoginItem() }
         do {
             if on {
                 try SMAppService.mainApp.register()

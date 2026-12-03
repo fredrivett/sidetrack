@@ -79,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func statusItemClicked(_ button: NSStatusBarButton) {
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
+            // The panel stays key through a click on the menu bar.
+            panel.hide()
             // Attached only while it's open, so a left click still reaches
             // this action.
             statusItem.menu = menu

@@ -43,8 +43,8 @@ Run `xcodegen generate` again after adding or removing files, or editing
 
 ## Trying a CI build
 
-Every change under `apps/mac/` builds on GitHub Actions (`Mac app`
-workflow). Download the run's `Sidetrack-mac` artifact, unzip it, then unzip
+Pull requests and pushes to `main` that change `apps/mac/` build on GitHub
+Actions (`Mac app` workflow). Download the run's `Sidetrack-mac` artifact, unzip it, then unzip
 the `Sidetrack.zip` inside (the inner zip keeps the app bundle intact) and
 move `Sidetrack.app` to Applications.
 
@@ -80,7 +80,9 @@ xcodebuild build -project Sidetrack.xcodeproj -scheme Sidetrack -configuration R
   SIDETRACK_URL=https://tasks.example.com
 ```
 
-Use https. Plain http only works for local addresses such as `localhost`.
+It has to be https: plain http is only accepted for this Mac (`localhost`,
+`127.0.0.1`), since the page's messages to the app are trusted by origin. A
+build without a usable `SIDETRACK_URL` stops at launch rather than guess.
 
 ## Layout
 
@@ -88,6 +90,9 @@ Use https. Plain http only works for local addresses such as `localhost`.
   hotkey, popover, Settings window
 - `Sidetrack/QuickAdd.swift`: the one quick-add web view, its navigation
   rules and the "Can't reach Sidetrack" card
+- `Sidetrack/SettingsView.swift`: the Settings window's content
+- `Sidetrack/MainMenu.swift`: the hidden main menu that makes ⌘C, ⌘V and
+  ⌘A work
 - `Sidetrack/QuickAddPanel.swift`: the hotkey's floating panel
 - `Sidetrack/Bridge.swift`: the page-to-app messages and the origin check
 - `Sidetrack/Server.swift`: which server, and its URLs

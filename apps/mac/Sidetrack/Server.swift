@@ -6,41 +6,47 @@ import Foundation
 nonisolated struct Server: Equatable, Sendable {
     static let infoKey = "SidetrackURL"
     static let overrideKey = "serverURL"
-    static let fallback = URL(string: "https://sidetrack.it")!
 
     let url: URL
     /// Whether the `serverURL` default chose `url` rather than the build.
     let isOverridden: Bool
 
     static var current: Server {
-        resolve(
+        guard let server = resolve(
             infoValue: Bundle.main.object(forInfoDictionaryKey: infoKey),
             override: UserDefaults.standard.string(forKey: overrideKey)
-        )
+        ) else {
+            // A build mistake: fail loudly rather than quietly talk to
+            // some other server.
+            fatalError("SIDETRACK_URL must be an https URL (or http on this Mac), such as https://sidetrack.it")
+        }
+        return server
     }
 
-    /// An override that isn't a usable URL is ignored, as is an empty or
-    /// malformed build value, so the app always has a server to load.
-    static func resolve(infoValue: Any?, override: String?) -> Server {
+    /// An override that isn't a usable URL is ignored. Nil when the build's
+    /// value isn't usable either.
+    static func resolve(infoValue: Any?, override: String?) -> Server? {
         if let override, let url = normalized(override) {
             return Server(url: url, isOverridden: true)
         }
         if let value = infoValue as? String, let url = normalized(value) {
             return Server(url: url, isOverridden: false)
         }
-        return Server(url: fallback, isOverridden: false)
+        return nil
     }
 
-    /// An http(s) URL with a host, lowercased scheme and host, and no trailing
-    /// slash, query, fragment or credentials. A path is kept, for a server
-    /// that lives under one.
+    /// An https URL with a host (http only for this Mac: the bridge trusts
+    /// this origin, so it mustn't be one the network can impersonate), with
+    /// lowercased scheme and host, and no trailing slash, query, fragment or
+    /// credentials. A path is kept, for a server that lives under one.
     static func normalized(_ string: String) -> URL? {
         guard var parts = URLComponents(string: string.trimmingCharacters(in: .whitespacesAndNewlines)),
-              let scheme = parts.scheme?.lowercased(), scheme == "https" || scheme == "http",
-              let host = parts.host, !host.isEmpty
+              let scheme = parts.scheme?.lowercased(),
+              let host = parts.host?.lowercased(), !host.isEmpty,
+              scheme == "https" || (scheme == "http" && loopbackHosts.contains(host))
         else { return nil }
         parts.scheme = scheme
-        parts.host = host.lowercased()
+        parts.host = host
         while parts.path.hasSuffix("/") { parts.path.removeLast() }
         parts.query = nil
         parts.fragment = nil
@@ -48,6 +54,8 @@ nonisolated struct Server: Equatable, Sendable {
         parts.password = nil
         return parts.url
     }
+
+    private static let loopbackHosts: Set = ["localhost", "127.0.0.1", "::1", "[::1]"]
 
     var origin: Origin { Origin(url: url)! }
 

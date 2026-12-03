@@ -145,7 +145,8 @@ extension QuickAdd: WKNavigationDelegate, WKUIDelegate {
         for action: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        if let url = action.request.url, NavigationTarget.of(url, server: server.origin) != .blocked {
+        // An about:blank popup has nothing to show anywhere.
+        if let url = action.request.url, NavigationTarget.of(url, server: server.origin) == .browser || Origin(url: url) == server.origin {
             NSWorkspace.shared.open(url)
             onHide()
         }
