@@ -80,11 +80,11 @@ export function QuickAdd({
 }
 
 /**
- * In the Mac app, sizes its panel to the dialog as it grows and shrinks
- * (checklist lines, a screenshot), with the dialog's margin above and below,
- * and room for a toast under it while one shows. The dialog is no taller
- * than the screen (`--quick-add-max-height`, globals.css), where it scrolls,
- * as the panel can't be either.
+ * In the Mac app, sizes its panel, which is the dialog's card, to the dialog
+ * as it grows and shrinks (checklist lines, a screenshot), with room for a
+ * toast under it while one shows. The dialog is no taller than the screen
+ * (`--quick-add-max-height`, globals.css), where it scrolls, as the panel
+ * can't be either.
  */
 function useFitPanel() {
   useEffect(() => {
@@ -95,13 +95,12 @@ function useFitPanel() {
     function report() {
       const card = document.querySelector<HTMLElement>('[data-slot="dialog-content"]');
       if (!card) return;
-      // Layout sizes, not the opening animation's scaled-down ones.
-      const margin = parseFloat(getComputedStyle(card).top) || 0;
+      // Layout sizes, not an animation's scaled ones.
       const toasts = [...document.querySelectorAll<HTMLElement>("[data-sonner-toast]")];
       // Sonner stacks them at its 24px offset from the bottom, the front one
-      // showing; they keep the dialog's margin from it.
-      const toast = toasts.length ? margin + Math.max(...toasts.map((t) => t.offsetHeight)) + 24 : margin;
-      const height = Math.ceil(margin + card.offsetHeight + toast);
+      // showing, 1rem clear of the dialog.
+      const toast = toasts.length ? 16 + Math.max(...toasts.map((t) => t.offsetHeight)) + 24 : 0;
+      const height = Math.ceil(card.offsetHeight + toast);
       if (height !== sent) resizePanel((sent = height));
     }
     // The dialog and toasts come and go (a fresh dialog after each item), so

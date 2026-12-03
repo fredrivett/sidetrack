@@ -49,9 +49,10 @@ final class BoardWindow: NSObject, NSWindowDelegate {
             }
         }
         placeTrafficLights()
-        // The header's room for them, from where they are on this macOS.
-        if let zoom = window.standardWindowButton(.zoomButton) {
-            let inset = TitleBar.headerInset(zoomMaxX: zoom.frame.maxX)
+        // The header's room for them, from where they are on this macOS,
+        // once moved (by nothing, if they already have been).
+        if let close = window.standardWindowButton(.closeButton), let zoom = window.standardWindowButton(.zoomButton) {
+            let inset = TitleBar.headerInset(zoomMaxX: zoom.frame.maxX + TitleBar.shift(closeMinX: close.frame.minX))
             page.addScriptAtStart("document.documentElement.style.setProperty(\"--mac-title-bar-inset\", \"\(Int(inset))px\")")
         }
         // AppKit lays the title bar out again whenever it likes (a resize,
@@ -73,9 +74,9 @@ final class BoardWindow: NSObject, NSWindowDelegate {
         return buttons + [row, row?.superview].compactMap { $0 }
     }
 
-    /// Centres the traffic lights on the header's row: the title bar made
-    /// as tall as the row, so they're inside it and take clicks, and each
-    /// button centred in it. Idempotent, as its own changes call it again.
+    /// Centres the traffic lights on the header's row, `TitleBar.leading`
+    /// from the window's edge: the title bar made as tall as the row, so
+    /// they're inside it and take clicks, and each button centred in it. Idempotent, as its own changes call it again.
     private func placeTrafficLights() {
         guard !window.styleMask.contains(.fullScreen),
               let close = window.standardWindowButton(.closeButton),
@@ -84,12 +85,15 @@ final class BoardWindow: NSObject, NSWindowDelegate {
         let height = TitleBar.height
         let frame = NSRect(x: titleBar.frame.minX, y: window.frame.height - height, width: titleBar.frame.width, height: height)
         if titleBar.frame != frame { titleBar.frame = frame }
+        // All three move by the same amount, keeping AppKit's spacing; none
+        // once the close button's in place.
+        let dx = TitleBar.shift(closeMinX: close.frame.minX)
         for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
             guard let button = window.standardWindowButton(type), let row = button.superview else { continue }
             // The buttons' own view fills the title bar's height.
             if row.frame.height != height { row.frame = NSRect(x: row.frame.minX, y: 0, width: row.frame.width, height: height) }
-            let y = ((height - button.frame.height) / 2).rounded()
-            if button.frame.minY != y { button.setFrameOrigin(NSPoint(x: button.frame.minX, y: y)) }
+            let origin = NSPoint(x: button.frame.minX + dx, y: ((height - button.frame.height) / 2).rounded())
+            if button.frame.origin != origin { button.setFrameOrigin(origin) }
         }
     }
 

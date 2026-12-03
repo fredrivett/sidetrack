@@ -4,27 +4,27 @@ import XCTest
 final class PanelFrameTests: XCTestCase {
     // A 1440×900 screen: menu bar above y = 875, no Dock.
     private let screen = CGRect(x: 0, y: 0, width: 1440, height: 875)
-    private let size = CGSize(width: 608, height: 400)
+    // The panel is the dialog's card, 36rem wide.
+    private let size = CGSize(width: 576, height: 400)
 
     func testFromTheHotkeyNearTheTopOfTheScreen() {
         XCTAssertEqual(
             PanelFrame.forHotkey(size: size, visibleFrame: screen),
-            CGRect(x: 416, y: 387.5, width: 608, height: 400)
+            CGRect(x: 432, y: 387.5, width: 576, height: 400)
         )
         // A second screen, to the right, with the Dock below y = 70.
         let other = CGRect(x: 1440, y: 70, width: 1280, height: 700)
         XCTAssertEqual(
             PanelFrame.forHotkey(size: size, visibleFrame: other),
-            CGRect(x: 1776, y: 300, width: 608, height: 400)
+            CGRect(x: 1792, y: 300, width: 576, height: 400)
         )
     }
 
-    func testFromTheMenuBarCentredUnderItsButton() {
+    func testFromTheMenuBarCentredUnderItsButtonWithAGap() {
         let button = CGRect(x: 1000, y: 875, width: 30, height: 24)
-        XCTAssertEqual(
-            PanelFrame.underStatusItem(size: size, button: button, visibleFrame: screen),
-            CGRect(x: 711, y: 475, width: 608, height: 400)
-        )
+        let frame = PanelFrame.underStatusItem(size: size, button: button, visibleFrame: screen)
+        XCTAssertEqual(frame, CGRect(x: 727, y: 469, width: 576, height: 400))
+        XCTAssertEqual(button.minY - frame.maxY, 6)
     }
 
     func testFromAButtonNearTheEdgeStaysOnScreen() {
@@ -35,30 +35,30 @@ final class PanelFrameTests: XCTestCase {
     }
 
     func testGrowsAndShrinksDownwardsKeepingItsTop() {
-        let shown = CGRect(x: 711, y: 475, width: 608, height: 400)
+        let shown = CGRect(x: 727, y: 469, width: 576, height: 400)
         let grown = PanelFrame.resized(current: shown, height: 600, visibleFrame: screen)
-        XCTAssertEqual(grown, CGRect(x: 711, y: 275, width: 608, height: 600))
+        XCTAssertEqual(grown, CGRect(x: 727, y: 269, width: 576, height: 600))
         XCTAssertEqual(PanelFrame.resized(current: grown, height: 400, visibleFrame: screen), shown)
     }
 
     func testNeverTallerThanTheScreen() {
-        let shown = CGRect(x: 711, y: 475, width: 608, height: 400)
+        let shown = CGRect(x: 727, y: 469, width: 576, height: 400)
         XCTAssertEqual(
             PanelFrame.resized(current: shown, height: 2000, visibleFrame: screen),
-            CGRect(x: 711, y: 0, width: 608, height: 875)
+            CGRect(x: 727, y: 0, width: 576, height: 875)
         )
     }
 
     func testMovesUpRatherThanRunOffTheBottom() {
-        let low = CGRect(x: 416, y: 50, width: 608, height: 400)
+        let low = CGRect(x: 432, y: 50, width: 576, height: 400)
         XCTAssertEqual(
             PanelFrame.resized(current: low, height: 600, visibleFrame: screen),
-            CGRect(x: 416, y: 0, width: 608, height: 600)
+            CGRect(x: 432, y: 0, width: 576, height: 600)
         )
     }
 
     func testKeepsItsTopUnderTheMenuBar() {
-        let high = CGRect(x: 416, y: 500, width: 608, height: 400)
+        let high = CGRect(x: 432, y: 500, width: 576, height: 400)
         XCTAssertEqual(PanelFrame.resized(current: high, height: 400, visibleFrame: screen).maxY, 875)
     }
 }
@@ -72,10 +72,20 @@ final class TitleBarTests: XCTestCase {
         XCTAssertEqual(TitleBar.doubleClickAction("None"), .nothing)
     }
 
+    func testMovesTheTrafficLightsTwentyPointsIn() {
+        // AppKit's close button, about 7pt in on macOS 15 and 26.
+        XCTAssertEqual(TitleBar.shift(closeMinX: 7), 13)
+        XCTAssertEqual(TitleBar.shift(closeMinX: 8.5), 11.5)
+        // Already moved: stays put, so placing them again changes nothing.
+        XCTAssertEqual(TitleBar.shift(closeMinX: 20), 0)
+    }
+
     func testLeavesTheHeaderRoomForTheTrafficLights() {
-        // Where the zoom button ends on macOS 15 and 26.
-        XCTAssertEqual(TitleBar.headerInset(zoomMaxX: 66), 78)
-        XCTAssertEqual(TitleBar.headerInset(zoomMaxX: 67.5), 80)
+        // The zoom button, moved: 20pt in, three 14pt buttons 6pt apart.
+        XCTAssertEqual(TitleBar.headerInset(zoomMaxX: 74), 92)
+        XCTAssertEqual(TitleBar.headerInset(zoomMaxX: 75.5), 94)
+        // From AppKit's own place, before the move.
+        XCTAssertEqual(TitleBar.headerInset(zoomMaxX: 61 + TitleBar.shift(closeMinX: 7)), 92)
     }
 }
 

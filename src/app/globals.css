@@ -373,14 +373,34 @@ body:has([data-quick-add]) {
 }
 
 /* The Mac app, which marks <html data-mac-app> with the window the page is
-   in (WebPage.swift). Its quick-add panel is as tall as the dialog
-   (QuickAdd.tsx's useFitPanel), so the dialog sits a fixed 1rem from the
-   top rather than in proportion to the panel's height, and is no taller
-   than the screen less its margins rather than the panel, which would only
-   ever shrink it. */
+   in (WebPage.swift). Its quick-add panel is the dialog's card, frosted
+   (QuickAddPanel.swift), and as tall as the dialog (QuickAdd.tsx's
+   useFitPanel). So the dialog fills it: no card, border, shadow, margin or
+   opening zoom of its own, and no taller than the screen rather than the
+   panel, which would only ever shrink it. What it paints solid is made
+   see-through, so the blur shows: its own and the pinned header's
+   background, and the fills of fields and outline buttons. Popovers and
+   menus are outside it, and stay solid. */
 [data-mac-app="quick-add"] body:has([data-quick-add]) [data-slot="dialog-content"] {
-  top: 1rem;
-  max-height: calc(var(--quick-add-max-height, 100vh) - 2rem);
+  top: 0;
+  left: 0;
+  translate: 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: var(--quick-add-max-height, 100vh);
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+  --color-popover: transparent;
+  --color-background: color-mix(in oklab, var(--background) 45%, transparent);
+  --color-muted: color-mix(in oklab, var(--muted) 60%, transparent);
+  --color-secondary: color-mix(in oklab, var(--secondary) 60%, transparent);
+  background: transparent;
+  /* Pinned, it's over what scrolls under it: frosted again, by the page. */
+  & [data-pinned-header] > :first-child {
+    background: color-mix(in oklab, var(--popover) 55%, transparent);
+    backdrop-filter: blur(24px);
+  }
 }
 /* Its main window has no title bar: the board's header is the title bar,
    with the traffic lights in it, 44px tall like theirs (BoardWindow.swift).
