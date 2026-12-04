@@ -151,7 +151,7 @@ export function CommandPalette({
   ];
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange} escapeClosesFromFields>
       {/* A bottom sheet on phones, swiped down to close; a modal a quarter
           of the way down on desktop. */}
       <ResponsiveDialogContent
