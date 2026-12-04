@@ -36,7 +36,7 @@ export function Field({
 }) {
   return (
     <div className="space-y-1">
-      <span data-replay-safe className="block text-xs font-medium text-neutral-500">
+      <span data-replay-safe data-field-label className="block text-xs font-medium text-neutral-500">
         {label}
       </span>
       {children}

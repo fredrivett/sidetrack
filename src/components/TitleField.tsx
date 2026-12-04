@@ -232,6 +232,7 @@ export function TitleField({
       {variant === "line" && (
         <span
           aria-hidden
+          data-line-circle
           className="size-4 shrink-0 rounded-full border-[1.5px] border-neutral-200 dark:border-neutral-700"
         />
       )}

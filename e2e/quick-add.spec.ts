@@ -173,9 +173,9 @@ test("in the Mac app, showing the panel puts the caret in the title, and the pan
   await expect(title).toBeFocused();
 
   // The panel is the dialog's card: the dialog's own fill is the checklist's
-  // surface, mostly opaque, so the blur only tints it.
+  // surface, the frosted part at 78%, so the blur shows through a little.
   const bodyFill = await dialog.evaluate((card) => getComputedStyle(card).backgroundColor);
-  expect(bodyFill).toMatch(/\/ 0\.82\)$|, 0\.82\)$/);
+  expect(bodyFill).toMatch(/\/ 0\.78\)$|, 0\.78\)$/);
   // Its outline buttons' fill, translucent too.
   const cancelFill = await dialog
     .getByRole("button", { name: "Cancel" })
