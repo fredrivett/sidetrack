@@ -892,6 +892,12 @@ export function Kanban({
       opening ? 300 : 0,
     );
   }
+  // For a toast's Open, clicked after the board has refreshed: this render's
+  // openList knows nothing of a list made since, such as which tray it's in.
+  const latestOpenList = useRef(openList);
+  useEffect(() => {
+    latestOpenList.current = openList;
+  });
 
   const showListActivity = useCallback(
     (projectId: string) => setAudit({ open: true, projectId }),
@@ -1422,7 +1428,7 @@ export function Kanban({
             // new list is nowhere in sight.
             toast.success(`Created “${list.name}”`, {
               id: `list:${list.id}`,
-              action: { label: "Open", onClick: () => openList(list.id) },
+              action: { label: "Open", onClick: () => latestOpenList.current(list.id) },
             });
             if (newList.thenItem) setNewItem({ open: true, projectId: list.id, dueToday: newList.thenItem.dueToday });
           }}

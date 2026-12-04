@@ -27,6 +27,9 @@ test("a list made from the Brief says where it went, and Open goes there", async
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(/\/board/);
   await expect(page.getByRole("button", { name: "Add item to Garden" })).toBeInViewport();
+  // Open aimed at Garden, not just the Board, where a sole list shows anyway.
+  const garden = await page.locator("[data-project-id]", { hasText: "Garden" }).first().getAttribute("data-project-id");
+  expect(await page.evaluate(() => sessionStorage.getItem("sidetrack:list-in-view"))).toBe(JSON.stringify(garden));
 });
 
 // `user` signs in a brand-new user, with no lists.
