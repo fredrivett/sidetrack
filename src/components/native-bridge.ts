@@ -24,9 +24,13 @@ export type NativeMessage =
    * Quick add's dialog, with its margin, is `height` CSS pixels tall: the app
    * sizes its panel to it, keeping the panel's top where it is and on screen.
    * More than 0 and at most 10,000; the app ignores anything else, and takes
-   * it only from the panel.
+   * it only from the panel. While one of its menus or popovers is open and
+   * reaches below that, `overflow` says how far, as many CSS pixels: the app
+   * makes the window that much taller, clear under the dialog's card, so the
+   * menu shows over the desktop. At least 0 and at most 10,000; absent
+   * otherwise, and ignored by app versions from before it.
    */
-  | { type: "resize"; height: number }
+  | { type: "resize"; height: number; overflow?: number }
   /** The board's header was pressed on its empty part: the app drags its
    * window, as by a title bar. Only from the main window. */
   | { type: "startWindowDrag" }
@@ -80,9 +84,10 @@ export function setBadge(count: number): boolean {
   return post({ type: "setBadge", count });
 }
 
-/** Has the Mac app size its quick-add panel to `height`; false outside it. */
-export function resizePanel(height: number): boolean {
-  return post({ type: "resize", height });
+/** Has the Mac app size its quick-add panel to `height`, and its window
+ * `overflow` taller for an open menu; false outside it. */
+export function resizePanel(height: number, overflow = 0): boolean {
+  return post(overflow > 0 ? { type: "resize", height, overflow } : { type: "resize", height });
 }
 
 /** Has the Mac app drag its window by the title bar; false outside it. */
@@ -100,9 +105,23 @@ export function titleBarDoubleClick(): boolean {
  * sets its focus then. */
 export const SHOWN_EVENT = "sidetrack:shown";
 
+/** What the app says as it shows the page. `room`: for quick add's panel,
+ * how far the screen's usable part reaches below the panel's top, in CSS
+ * pixels, which its menus may use (QuickAdd's useMenuRoom). Absent for the
+ * board, and from app versions before it. */
+export type Shown = { room?: number };
+
 /** Calls `listener` each time the Mac app shows the page; returns what stops
  * it. Never called in a browser. */
-export function onShown(listener: () => void): () => void {
-  window.addEventListener(SHOWN_EVENT, listener);
-  return () => window.removeEventListener(SHOWN_EVENT, listener);
+export function onShown(listener: (shown: Shown) => void): () => void {
+  function shown(event: Event) {
+    const room = event instanceof CustomEvent ? event.detail?.room : undefined;
+    listener(
+      typeof room === "number" && Number.isFinite(room) && room > 0 && room <= 10_000
+        ? { room }
+        : {},
+    );
+  }
+  window.addEventListener(SHOWN_EVENT, shown);
+  return () => window.removeEventListener(SHOWN_EVENT, shown);
 }

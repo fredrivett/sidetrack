@@ -19,8 +19,10 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
     /// `{ type: "resize", height: number }`: the quick-add page's dialog,
     /// with its margin, is this tall, so the panel takes its height. Points,
     /// more than 0 and at most `maxHeight`; the app also keeps it within the
-    /// screen (`PanelFrame`).
-    case resize(height: Double)
+    /// screen (`PanelFrame`). `overflow`, optional: how far an open menu
+    /// reaches below that, which the window grows to show, clear under the
+    /// card; 0 to `maxHeight`, and 0 when absent, as from pages before it.
+    case resize(height: Double, overflow: Double = 0)
     /// `{ type: "startWindowDrag" }`: the board's header was pressed on its
     /// empty part, which drags the window, as a title bar does.
     case startWindowDrag
@@ -32,7 +34,7 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
     /// The tallest `resize` taken: taller than any screen.
     static let maxHeight = 10_000.0
 
-    private enum CodingKeys: String, CodingKey { case type, id, count, height }
+    private enum CodingKeys: String, CodingKey { case type, id, count, height, overflow }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -57,7 +59,11 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
             guard height.isFinite, height > 0, height <= Self.maxHeight else {
                 throw DecodingError.dataCorruptedError(forKey: .height, in: container, debugDescription: "Not a height")
             }
-            self = .resize(height: height)
+            let overflow = try container.decodeIfPresent(Double.self, forKey: .overflow) ?? 0
+            guard overflow.isFinite, overflow >= 0, overflow <= Self.maxHeight else {
+                throw DecodingError.dataCorruptedError(forKey: .overflow, in: container, debugDescription: "Not an overflow")
+            }
+            self = .resize(height: height, overflow: overflow)
         case "startWindowDrag":
             self = .startWindowDrag
         case "titleBarDoubleClick":
@@ -78,9 +84,10 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
         case .setBadge(let count):
             try container.encode("setBadge", forKey: .type)
             try container.encode(count, forKey: .count)
-        case .resize(let height):
+        case .resize(let height, let overflow):
             try container.encode("resize", forKey: .type)
             try container.encode(height, forKey: .height)
+            if overflow > 0 { try container.encode(overflow, forKey: .overflow) }
         case .startWindowDrag:
             try container.encode("startWindowDrag", forKey: .type)
         case .titleBarDoubleClick:

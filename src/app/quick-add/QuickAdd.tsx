@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import type { ProjectView } from "@/components/Kanban";
 import { LabelsContext } from "@/components/Labels";
 import { useReloadWhenShownOutdated } from "@/components/LatestDeploy";
-import { closePanel, inMacApp, openItem, resizePanel } from "@/components/native-bridge";
+import { closePanel, inMacApp, onShown, openItem, resizePanel } from "@/components/native-bridge";
 import { NewItemDialog } from "@/components/NewItemDialog";
+import { type CollisionPadding, CollisionPaddingContext } from "@/components/ui/collision-padding";
 import { ResponsiveDialogDesktopQuery } from "@/components/ui/responsive-dialog";
 import type { Label } from "@/core/schema";
 import type { AssigneeView } from "@/core/members";
@@ -40,41 +41,44 @@ export function QuickAdd({
   // reload keeps.
   useReloadWhenShownOutdated();
   useFitPanel();
+  const menuRoom = useMenuRoom();
 
   return (
     // Marks the page for its transparent background and the dialog's place
     // near the top (globals.css).
     <div data-quick-add>
-      <LabelsContext value={labelsByProject}>
-        {/* The Mac app's panel is narrower than the board's switch to the
-            phone's drawer, so here a mouse gets the centred dialog. */}
-        <ResponsiveDialogDesktopQuery query="(min-width: 768px), (pointer: fine)">
-          <NewItemDialog
-            key={opened}
-            open={open}
-            onOpenChange={(next) => {
-              if (next) return;
-              if (closePanel()) {
-                // Unseen once the panel hides, they'd greet the next item.
-                toast.dismiss();
-                setOpened((n) => n + 1);
-                return;
-              }
-              setOpen(false);
-              router.push("/");
-            }}
-            openItem={(id) => {
-              if (!openItem(id)) router.push(itemPath(id));
-            }}
-            projects={projects}
-            assigneesByProject={assigneesByProject}
-            viewerId={viewerId}
-            initialProjectId={null}
-            screenshots
-            focusWhenShown
-          />
-        </ResponsiveDialogDesktopQuery>
-      </LabelsContext>
+      <CollisionPaddingContext value={menuRoom}>
+        <LabelsContext value={labelsByProject}>
+          {/* The Mac app's panel is narrower than the board's switch to the
+              phone's drawer, so here a mouse gets the centred dialog. */}
+          <ResponsiveDialogDesktopQuery query="(min-width: 768px), (pointer: fine)">
+            <NewItemDialog
+              key={opened}
+              open={open}
+              onOpenChange={(next) => {
+                if (next) return;
+                if (closePanel()) {
+                  // Unseen once the panel hides, they'd greet the next item.
+                  toast.dismiss();
+                  setOpened((n) => n + 1);
+                  return;
+                }
+                setOpen(false);
+                router.push("/");
+              }}
+              openItem={(id) => {
+                if (!openItem(id)) router.push(itemPath(id));
+              }}
+              projects={projects}
+              assigneesByProject={assigneesByProject}
+              viewerId={viewerId}
+              initialProjectId={null}
+              screenshots
+              focusWhenShown
+            />
+          </ResponsiveDialogDesktopQuery>
+        </LabelsContext>
+      </CollisionPaddingContext>
     </div>
   );
 }
@@ -84,14 +88,16 @@ export function QuickAdd({
  * as it grows and shrinks (checklist lines, a screenshot), with room for a
  * toast under it while one shows. The dialog is no taller than the screen
  * (`--quick-add-max-height`, globals.css), where it scrolls, as the panel
- * can't be either.
+ * can't be either. While a popover or menu is open and reaches below that
+ * (useMenuRoom), it says how far, and the app makes the window that much
+ * taller, clear under the card, so the menu shows whole over the desktop.
  */
 function useFitPanel() {
   useEffect(() => {
     if (!inMacApp()) return;
     const root = document.documentElement;
     root.style.setProperty("--quick-add-max-height", `${screen.availHeight}px`);
-    let sent = 0;
+    let sent = "";
     function report() {
       const card = document.querySelector<HTMLElement>('[data-slot="dialog-content"]');
       if (!card) return;
@@ -104,26 +110,85 @@ function useFitPanel() {
       // dialog's max height, so a screen-tall one still leaves it.
       root.style.setProperty("--quick-add-toast-room", `${toast}px`);
       const height = Math.ceil(card.offsetHeight + toast);
-      if (height !== sent) resizePanel((sent = height));
+      // Open popovers and menus, whichever they are (the ui/ primitives'
+      // popups), by their Positioner's box: where Base UI put them, rather
+      // than the popup's, which its opening animation scales.
+      let bottom = 0;
+      for (const popup of document.querySelectorAll<HTMLElement>(POPUPS)) {
+        bottom = Math.max(bottom, (popup.parentElement ?? popup).getBoundingClientRect().bottom);
+      }
+      const overflow = bottom > 0 ? Math.max(0, Math.ceil(bottom + POPUP_SHADOW) - height) : 0;
+      if (`${height} ${overflow}` === sent) return;
+      sent = `${height} ${overflow}`;
+      resizePanel(height, overflow);
     }
-    // The dialog and toasts come and go (a fresh dialog after each item), so
-    // whatever's there now is what's watched.
+    // The dialog, toasts and popups come and go (a fresh dialog after each
+    // item), so whatever's there now is what's watched; and popups move as
+    // they open (their Positioner's style) without changing size.
     const sizes = new ResizeObserver(report);
     let watched: Element[] = [];
     function watch() {
-      const now = [...document.querySelectorAll('[data-slot="dialog-content"], [data-sonner-toast]')];
-      if (now.length === watched.length && now.every((el, i) => el === watched[i])) return;
-      sizes.disconnect();
-      for (const el of now) sizes.observe(el);
-      watched = now;
+      const now = [
+        ...document.querySelectorAll('[data-slot="dialog-content"], [data-sonner-toast]'),
+        ...[...document.querySelectorAll(POPUPS)].map((popup) => popup.parentElement ?? popup),
+      ];
+      if (now.length !== watched.length || now.some((el, i) => el !== watched[i])) {
+        sizes.disconnect();
+        for (const el of now) sizes.observe(el);
+        watched = now;
+      }
       report();
     }
     const added = new MutationObserver(watch);
-    added.observe(document.body, { childList: true, subtree: true });
+    added.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style", "data-open"],
+    });
     watch();
     return () => {
       added.disconnect();
       sizes.disconnect();
     };
   }, []);
+}
+
+/** The ui/ primitives' open popups: popovers, menus, combobox lists,
+ * tooltips. */
+const POPUPS = '[data-slot$="-content"][data-side][data-open]';
+/** How far a popup's shadow (shadow-md) shows below it. */
+const POPUP_SHADOW = 10;
+/** Base UI's own distance from the edge it keeps popups within. */
+const EDGE = 5;
+
+/**
+ * In the Mac app, lets popovers and menus open below the panel, over the
+ * desktop, as a native menu would, rather than squeezed or flipped into the
+ * window, which is only the dialog's height until they open. As it shows the
+ * panel, the app says how far the screen reaches below its top (`room`,
+ * onShown). Base UI fits popups within the viewport less their
+ * `collisionPadding`, which floating-ui adds to how far they overflow it
+ * (detectOverflow): a bottom padding of minus the room below the window
+ * moves that edge down to the screen's. Then useFitPanel has the app grow
+ * the window to show the popup. The edge is measured from the window's
+ * bottom, so the padding follows the window's height (a resize, which Base
+ * UI repositions on too) to keep it at the screen's.
+ */
+function useMenuRoom(): CollisionPadding | undefined {
+  const [room, setRoom] = useState<number>();
+  useEffect(() => onShown((shown) => setRoom(shown.room)), []);
+  const viewport = useSyncExternalStore(subscribeToResize, () => window.innerHeight, () => 0);
+  return useMemo(
+    () =>
+      room === undefined
+        ? undefined
+        : { top: EDGE, right: EDGE, left: EDGE, bottom: EDGE - Math.max(0, room - viewport) },
+    [room, viewport],
+  );
+}
+
+function subscribeToResize(onChange: () => void) {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
 }

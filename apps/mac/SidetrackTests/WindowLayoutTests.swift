@@ -61,6 +61,58 @@ final class PanelFrameTests: XCTestCase {
         let high = CGRect(x: 432, y: 500, width: 576, height: 400)
         XCTAssertEqual(PanelFrame.resized(current: high, height: 400, visibleFrame: screen).maxY, 875)
     }
+
+    func testGrowsDownwardsForAnOpenMenuAndBackWhenItCloses() {
+        let shown = CGRect(x: 727, y: 469, width: 576, height: 400)
+        let open = PanelFrame.resized(current: shown, height: 400, overflow: 250, visibleFrame: screen)
+        XCTAssertEqual(open, CGRect(x: 727, y: 219, width: 576, height: 650))
+        // The card: the dialog's 400 at the top of the window's 650.
+        XCTAssertEqual(
+            PanelFrame.card(height: 400, in: CGRect(origin: .zero, size: open.size)),
+            CGRect(x: 0, y: 250, width: 576, height: 400)
+        )
+        XCTAssertEqual(PanelFrame.resized(current: open, height: 400, visibleFrame: screen), shown)
+        // The dialog grows while it's open: the menu's still below it.
+        XCTAssertEqual(
+            PanelFrame.resized(current: open, height: 450, overflow: 200, visibleFrame: screen),
+            CGRect(x: 727, y: 219, width: 576, height: 650)
+        )
+    }
+
+    func testAMenuReachesNoFurtherThanTheScreenAndNeverMovesTheDialog() {
+        let low = CGRect(x: 432, y: 100, width: 576, height: 400)
+        let open = PanelFrame.resized(current: low, height: 400, overflow: 250, visibleFrame: screen)
+        XCTAssertEqual(open, CGRect(x: 432, y: 0, width: 576, height: 500))
+        XCTAssertEqual(open.maxY, low.maxY)
+        XCTAssertEqual(
+            PanelFrame.card(height: 400, in: CGRect(origin: .zero, size: open.size)),
+            CGRect(x: 0, y: 100, width: 576, height: 400)
+        )
+        // At the screen's bottom already: no room, so no taller.
+        let bottom = CGRect(x: 432, y: 0, width: 576, height: 400)
+        XCTAssertEqual(PanelFrame.resized(current: bottom, height: 400, overflow: 250, visibleFrame: screen), bottom)
+        // A screen-tall dialog leaves none either.
+        XCTAssertEqual(
+            PanelFrame.resized(current: low, height: 2000, overflow: 250, visibleFrame: screen),
+            CGRect(x: 432, y: 0, width: 576, height: 875)
+        )
+        // Nonsense below 0 is none.
+        XCTAssertEqual(PanelFrame.resized(current: low, height: 400, overflow: -50, visibleFrame: screen), low)
+    }
+
+    func testTheCardIsNoTallerThanTheWindow() {
+        XCTAssertEqual(
+            PanelFrame.card(height: 2000, in: CGRect(x: 0, y: 0, width: 576, height: 875)),
+            CGRect(x: 0, y: 0, width: 576, height: 875)
+        )
+    }
+
+    func testRoomForMenusIsFromThePanelsTopToTheScreensBottom() {
+        XCTAssertEqual(PanelFrame.room(below: CGRect(x: 727, y: 469, width: 576, height: 400), visibleFrame: screen), 869)
+        // A second screen, with the Dock below y = 70.
+        let other = CGRect(x: 1440, y: 70, width: 1280, height: 700)
+        XCTAssertEqual(PanelFrame.room(below: CGRect(x: 1792, y: 300, width: 576, height: 400), visibleFrame: other), 630)
+    }
 }
 
 final class TitleBarTests: XCTestCase {

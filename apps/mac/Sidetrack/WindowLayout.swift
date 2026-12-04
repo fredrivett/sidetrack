@@ -21,9 +21,28 @@ nonisolated enum PanelFrame {
     static let gapBelowMenuBar: CGFloat = 6
 
     /// `height` tall, keeping `current`'s top edge, so it grows and shrinks
-    /// downwards as the dialog does, like reeve's `WindowFit.frame`.
-    static func resized(current: CGRect, height: CGFloat, visibleFrame: CGRect) -> CGRect {
-        fit(top: current.maxY, midX: current.midX, size: CGSize(width: current.width, height: height), visibleFrame: visibleFrame)
+    /// downwards as the dialog does, like reeve's `WindowFit.frame`. With a
+    /// menu open that reaches `overflow` below the dialog, the window is
+    /// that much taller again, downwards as far as the screen goes, and the
+    /// card stays the dialog's height at its top (`card(height:in:)`); a
+    /// menu never moves the dialog.
+    static func resized(current: CGRect, height: CGFloat, overflow: CGFloat = 0, visibleFrame: CGRect) -> CGRect {
+        let dialog = fit(top: current.maxY, midX: current.midX, size: CGSize(width: current.width, height: height), visibleFrame: visibleFrame)
+        let below = min(max(overflow, 0), dialog.minY - visibleFrame.minY)
+        return CGRect(x: dialog.minX, y: dialog.minY - below, width: dialog.width, height: dialog.height + below)
+    }
+
+    /// The card in the window's content view (`bounds`): `height` tall at
+    /// its top, or all of it if the window is shorter.
+    static func card(height: CGFloat, in bounds: CGRect) -> CGRect {
+        let height = min(height, bounds.height)
+        return CGRect(x: bounds.minX, y: bounds.maxY - height, width: bounds.width, height: height)
+    }
+
+    /// How far the screen's usable part reaches below the panel's top
+    /// (`frame`): room for its menus, which the page is told as it's shown.
+    static func room(below frame: CGRect, visibleFrame: CGRect) -> CGFloat {
+        max(frame.maxY - visibleFrame.minY, 0)
     }
 
     /// Top edge at `top` and centred on `midX` where that fits; otherwise

@@ -8,7 +8,11 @@ import AppKit
 ///
 /// The panel is the dialog's card: frosted, rounded, with a hairline edge
 /// and the system's window shadow, and the page's dialog, which drops its
-/// own card in the app (globals.css), drawn on it.
+/// own card in the app (globals.css), drawn on it. While one of the page's
+/// menus is open and reaches below the dialog, the window grows down to
+/// show it, over the desktop: the card stays the dialog's height at the
+/// top, and the page, over the whole window, is clear under it but for the
+/// menu.
 final class QuickAddPanel: NSPanel {
     /// The dialog's width (36rem, globals.css); a height for until the page
     /// says.
@@ -40,7 +44,27 @@ final class QuickAddPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = true
         animationBehavior = .utilityWindow
-        contentView = PanelCard(cornerRadius: Self.cornerRadius)
+        let content = NSView()
+        content.frame = NSRect(origin: .zero, size: size)
+        contentView = content
+        for view in [card, edge] {
+            view.frame = content.bounds
+            // Keeps its top edge as the window grows downwards.
+            view.autoresizingMask = [.width, .minYMargin]
+            content.addSubview(view)
+        }
+    }
+
+    /// The frosted card, under the page, and its hairline edge, over it.
+    private let card = PanelCard(cornerRadius: QuickAddPanel.cornerRadius)
+    private let edge = PanelEdge(cornerRadius: QuickAddPanel.cornerRadius)
+
+    /// Adds the page, over the whole window, between the card and its edge.
+    func embed(_ page: NSView) {
+        guard let contentView else { return }
+        page.frame = contentView.bounds
+        page.autoresizingMask = [.width, .height]
+        contentView.addSubview(page, positioned: .below, relativeTo: edge)
     }
 
     // Borderless windows can't become key unless they say so.
@@ -57,8 +81,15 @@ final class QuickAddPanel: NSPanel {
         if isVisible { onDismiss() }
     }
 
-    /// The height the page last asked for.
+    /// The height the page last asked for: the dialog's.
     private var contentHeight = QuickAddPanel.size.height
+
+    /// How far below the panel's top its page's menus may reach: to the
+    /// bottom of its screen's usable part.
+    var menuRoom: Double {
+        guard let area = (screen ?? NSScreen.main)?.visibleFrame else { return 0 }
+        return PanelFrame.room(below: frame, visibleFrame: area)
+    }
 
     /// Shows it under the status item's `button`, or else near the top of the
     /// screen with the mouse.
@@ -74,6 +105,7 @@ final class QuickAddPanel: NSPanel {
                 setFrame(PanelFrame.forHotkey(size: size, visibleFrame: area), display: false)
             }
         }
+        placeCard()
         makeKeyAndOrderFront(nil)
         makeFirstResponder(view)
         // Clicks in other apps; resignKey covers the rest.
@@ -83,16 +115,28 @@ final class QuickAddPanel: NSPanel {
     }
 
     /// `height` tall, keeping its top edge where it is and on screen: what
-    /// the page's dialog needs, which changes as it grows and shrinks.
-    func fit(height: Double) {
+    /// the page's dialog needs, which changes as it grows and shrinks; and
+    /// `overflow` taller again, clear under the card, while one of its menus
+    /// reaches that far below it.
+    func fit(height: Double, overflow: Double = 0) {
         contentHeight = height
         guard let area = (screen ?? NSScreen.main)?.visibleFrame else { return }
-        let fitted = PanelFrame.resized(current: frame, height: height, visibleFrame: area)
+        let fitted = PanelFrame.resized(current: frame, height: height, overflow: overflow, visibleFrame: area)
         if fitted != frame {
             setFrame(fitted, display: true)
-            // The shadow is drawn from the window's shape at its last size.
-            invalidateShadow()
         }
+        placeCard()
+        // The shadow is drawn from the window's shape at its last size and
+        // what was drawn in it: the card, and a menu over the clear part.
+        invalidateShadow()
+    }
+
+    /// The card and its edge: the dialog's height, at the window's top.
+    private func placeCard() {
+        guard let contentView else { return }
+        let frame = PanelFrame.card(height: contentHeight, in: contentView.bounds)
+        card.frame = frame
+        edge.frame = frame
     }
 
     func hide() {
@@ -102,9 +146,9 @@ final class QuickAddPanel: NSPanel {
     }
 }
 
-/// The panel's content: the frosted card, which the page is added to. Behind
-/// the window, so it blurs whatever's under the panel, and active even
-/// though the panel's app never is.
+/// The frosted card, under the page, whose dialog clips itself to the same
+/// corners (globals.css). Behind the window, so it blurs whatever's under
+/// the panel, and active even though the panel's app never is.
 final class PanelCard: NSView {
     private let material = NSVisualEffectView()
 
@@ -113,7 +157,6 @@ final class PanelCard: NSView {
         wantsLayer = true
         layer?.cornerRadius = cornerRadius
         layer?.cornerCurve = .continuous
-        // Clips the page to the corners; the border draws over it.
         layer?.masksToBounds = true
 
         material.material = .popover
@@ -141,12 +184,29 @@ final class PanelCard: NSView {
         image.resizingMode = .stretch
         return image
     }
+}
+
+/// The card's hairline edge, over the page so its fills don't hide it:
+/// light on dark, dark on light, as on the system's own panels. Clicks go
+/// through it to the page.
+final class PanelEdge: NSView {
+    init(cornerRadius: CGFloat) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = cornerRadius
+        layer?.cornerCurve = .continuous
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     // A CGColor doesn't follow light and dark itself.
     override func updateLayer() {
         super.updateLayer()
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.borderColor = PanelCard.edge.cgColor
+            layer?.borderColor = PanelEdge.color.cgColor
         }
         // One device pixel.
         layer?.borderWidth = 1 / (window?.backingScaleFactor ?? 2)
@@ -164,9 +224,7 @@ final class PanelCard: NSView {
         needsDisplay = true
     }
 
-    /// The hairline edge: light on dark, dark on light, as on the system's
-    /// own panels.
-    private static let edge = NSColor(name: nil) { appearance in
+    private static let color = NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             ? NSColor(white: 1, alpha: 0.15)
             : NSColor(white: 0, alpha: 0.12)
