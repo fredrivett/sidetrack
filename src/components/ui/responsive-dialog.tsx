@@ -184,8 +184,16 @@ function ResponsiveDialogTitle({
   children: React.ReactNode
 }) {
   const Title = React.useContext(IsDesktopContext) ? DialogTitle : DrawerTitle
+  // Its letters centre on the header row's ✕ (text-box-cap). Not a flex
+  // title, which isn't trimmed (its text takes text-box-cap on a span of
+  // its own), nor an editable one, whose field would overflow the trim.
   return (
-    <Title className={cn("text-left text-base leading-normal", className)}>
+    <Title
+      className={cn(
+        "text-left text-base leading-normal not-[.flex,.inline-flex,.grid,:has(input,textarea,button)]:text-box-cap",
+        className
+      )}
+    >
       {children}
     </Title>
   )

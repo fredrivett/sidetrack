@@ -486,7 +486,8 @@ function MoveListSheet({
     >
       <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
         <ResponsiveDialogTitle className="flex min-w-0 items-center gap-1.5">
-          {leaving ? "Remove from" : "Move to"} <TrayBadge tray={leaving ? from : to} />
+          <span className="shrink-0 text-box-cap">{leaving ? "Remove from" : "Move to"}</span>{" "}
+          <TrayBadge tray={leaving ? from : to} />
         </ResponsiveDialogTitle>
         <ResponsiveDialogDescription className="sr-only">
           Check who gains and loses this list before it moves.

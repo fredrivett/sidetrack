@@ -165,7 +165,7 @@ export function InviteDialog({
           <div className="flex items-center gap-2">
             <ResponsiveDialogTitle className="flex items-center gap-2">
               <UserPlus className="size-4 shrink-0 text-neutral-500" aria-hidden />
-              Invite people
+              <span className="text-box-cap">Invite people</span>
             </ResponsiveDialogTitle>
             <ResponsiveDialogCloseButton className="ml-auto shrink-0" />
           </div>

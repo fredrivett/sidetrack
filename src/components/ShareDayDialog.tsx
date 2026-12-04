@@ -160,7 +160,7 @@ export function ShareDayDialog({
           <div className="flex items-center gap-2">
             <ResponsiveDialogTitle className="flex items-center gap-2">
               <HeartHandshake className="size-4 shrink-0 text-neutral-500" aria-hidden />
-              Share my day
+              <span className="text-box-cap">Share my day</span>
             </ResponsiveDialogTitle>
             <ResponsiveDialogCloseButton className="ml-auto shrink-0" />
           </div>
