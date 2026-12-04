@@ -440,6 +440,17 @@ body:has([data-quick-add]) {
     background: var(--quick-add-band);
     border-top-color: var(--quick-add-hairline);
   }
+  /* Over the frost, the faintest greys fade into it: a field's label, such
+     as Checklist's, and the circle a checklist line will have. A step
+     stronger, as readable as the placeholder beside them. */
+  & [data-field-label] {
+    @variant dark {
+      color: var(--color-neutral-400);
+    }
+  }
+  & [data-line-circle] {
+    border-color: var(--color-neutral-400);
+  }
   /* Add item before there's anything to add: the same button, faded, rather
      than a grey one. */
   & [data-dialog-footer] [data-slot="button"][type="submit"]:disabled {
