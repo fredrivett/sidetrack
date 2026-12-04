@@ -35,6 +35,12 @@ test("signs in to Quick add, adds an item, and goes on to the board", async ({ p
   // Opaque: a colour with any transparency is written with its alpha.
   const fill = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(fill).not.toMatch(/\/|rgba\(|transparent/);
+  // Its footer has no band of its own, and Add item, not ready, is the
+  // button's usual faded self.
+  expect(await card.locator("[data-dialog-footer]").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    "rgba(0, 0, 0, 0)",
+  );
+  expect(await card.getByRole("button", { name: "Add item" }).evaluate((el) => getComputedStyle(el).opacity)).toBe("0.5");
   await expect(page.getByPlaceholder("Add a task…")).toBeFocused();
   await addItem(page, "Water plants", "Home");
   // Without the Mac app, it goes on to the Brief once added.
@@ -173,6 +179,27 @@ test("in the Mac app, showing the panel puts the caret in the title, and the pan
     .getByRole("button", { name: "Cancel" })
     .evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(cancelFill).toMatch(/\/ 0\.45\)$|, 0\.45\)$/);
+  // The footer is a band like the pinned header, framing the checklist.
+  const headerBand = await dialog
+    .locator("[data-pinned-header] > :first-child")
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(headerBand).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await dialog.locator("[data-dialog-footer]").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    headerBand,
+  );
+  // Add item, not ready yet: the enabled button's own fill, faded.
+  const add = dialog.getByRole("button", { name: "Add item" });
+  await expect(add).toBeDisabled();
+  const [addFill, addOpacity, primary] = await add.evaluate((el) => {
+    const probe = document.createElement("div");
+    probe.style.background = "var(--primary)";
+    el.parentElement!.append(probe);
+    const primary = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return [getComputedStyle(el).backgroundColor, getComputedStyle(el).opacity, primary];
+  });
+  expect(addFill).toBe(primary);
+  expect(addOpacity).toBe("0.4");
   // The panel's height: the dialog's.
   const heights = () =>
     page.evaluate(() =>
