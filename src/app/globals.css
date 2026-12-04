@@ -416,7 +416,7 @@ body:has([data-quick-add]) {
   --muted: oklch(0.95 0 0 / 80%);
   --secondary: oklch(0.95 0 0 / 80%);
   @variant dark {
-    --quick-add-body: oklch(0.25 0 0 / 78%);
+    --quick-add-body: oklch(0.215 0 0 / 78%);
     --background: oklch(0.145 0 0 / 55%);
     --muted: oklch(0.269 0 0 / 75%);
     --secondary: oklch(0.269 0 0 / 75%);
@@ -428,7 +428,7 @@ body:has([data-quick-add]) {
   --quick-add-band: oklch(0.97 0 0 / 70%);
   --quick-add-hairline: oklch(0 0 0 / 10%);
   @variant dark {
-    --quick-add-band: oklch(0.235 0 0 / 70%);
+    --quick-add-band: oklch(0.2 0 0 / 70%);
     --quick-add-hairline: oklch(1 0 0 / 10%);
   }
   /* Pinned, it's over what scrolls under it: frosted again, by the page. */

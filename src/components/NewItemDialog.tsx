@@ -1297,7 +1297,9 @@ export function NewItemDialog({
             </div>
           </div>
 
-          <div className="px-4 py-4">
+          {/* A little less below: the step's row has padding of its own,
+              so the checklist sits evenly between the bands. */}
+          <div className="px-4 pt-4 pb-3">
             <Field
               label={
                 subItems.length
@@ -1307,8 +1309,9 @@ export function NewItemDialog({
             >
               {/* Laid out as the item's own checklist will be once it's
                   added, and ticked off the same way: a line already done is
-                  added done. */}
-              <div className="space-y-1">
+                  added done. A gap, not space-y, so the line's empty
+                  panel, out of the layout, leaves none under it. */}
+              <div className="flex flex-col gap-1">
                 {subItems.map((sub) => {
                   const lineAssigned = editors.filter((a) => sub.assigneeIds?.includes(a.userId));
                   return (
