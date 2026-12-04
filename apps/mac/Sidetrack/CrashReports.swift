@@ -45,7 +45,7 @@ final class CrashReports {
             defaults.set(latest, forKey: Self.handledUntilKey)
         }
         let reports = names.compactMap { name in
-            (try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)).flatMap(CrashLog.parse)
+            (try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)).flatMap { CrashLog.parse($0) }
         }
         guard !reports.isEmpty else { return }
         if defaults.bool(forKey: Self.alwaysSendKey) || ask(count: reports.count) {
