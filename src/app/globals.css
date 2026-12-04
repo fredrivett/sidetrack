@@ -404,10 +404,10 @@ body:has([data-quick-add]) {
   border-radius: 0;
   box-shadow: none;
   animation: none;
-  /* The checklist's band, and under the others: a surface of its own,
-     mostly opaque, so the desktop's blur only tints it. Lighter than the
-     bands round it in dark, whiter in light. */
-  --quick-add-body: oklch(0.99 0 0 / 82%);
+  /* The checklist's band, and under the others: the frosted part, 78%
+     opaque, so the desktop's blur shows through a little but never makes
+     it hard to read. */
+  --quick-add-body: oklch(0.99 0 0 / 78%);
   background: var(--quick-add-body);
   /* The theme's fills, see-through (the theme is inline, so the utilities
      read these, and they can't refer to themselves): enough to show on
@@ -416,18 +416,19 @@ body:has([data-quick-add]) {
   --muted: oklch(0.95 0 0 / 80%);
   --secondary: oklch(0.95 0 0 / 80%);
   @variant dark {
-    --quick-add-body: color-mix(in oklab, color-mix(in oklab, var(--popover) 88%, white) 78%, transparent);
+    --quick-add-body: oklch(0.25 0 0 / 78%);
     --background: oklch(0.145 0 0 / 55%);
     --muted: oklch(0.269 0 0 / 75%);
     --secondary: oklch(0.269 0 0 / 75%);
   }
   /* The bands that frame the checklist, over the body: the pinned header
-     and the footer, darker in dark and a little greyer in light, with a
-     hairline between the footer and what's above it. */
-  --quick-add-band: oklch(0.93 0 0 / 55%);
+     and the footer, nearly solid (about 93% with the body under them), a
+     shade darker in dark and greyer in light, with a hairline between the
+     footer and what's above it. */
+  --quick-add-band: oklch(0.97 0 0 / 70%);
   --quick-add-hairline: oklch(0 0 0 / 10%);
   @variant dark {
-    --quick-add-band: color-mix(in oklab, var(--popover) 55%, transparent);
+    --quick-add-band: oklch(0.235 0 0 / 70%);
     --quick-add-hairline: oklch(1 0 0 / 10%);
   }
   /* Pinned, it's over what scrolls under it: frosted again, by the page. */
