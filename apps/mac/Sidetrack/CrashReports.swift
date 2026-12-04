@@ -12,7 +12,8 @@ final class CrashReports {
 
     /// When the logs were last looked at: none older is reported.
     private static let handledUntilKey = "crashReports.handledUntil"
-    private static let alwaysSendKey = "crashReports.alwaysSend"
+    /// "Always send", which Settings can turn off again.
+    static let alwaysSendKey = "crashReports.alwaysSend"
     /// Reports the user agreed to send that the server doesn't have yet.
     private static let pendingKey = "crashReports.pending"
     /// Most kept waiting, the newest.
@@ -66,6 +67,7 @@ final class CrashReports {
         // A menu bar app's alert opens behind the app you're in otherwise.
         NSApp.activate(ignoringOtherApps: true)
         let send = alert.runModal() == .alertFirstButtonReturn
+        // Only with Send: ticked with Don't Send, it's not what they chose.
         if send, alert.suppressionButton?.state == .on {
             defaults.set(true, forKey: Self.alwaysSendKey)
         }
@@ -79,10 +81,15 @@ final class CrashReports {
         triedThisLaunch = true
         Task {
             var left: [CrashReport] = []
-            for report in reports {
+            for (index, report) in reports.enumerated() {
                 guard let body = try? String(data: JSONEncoder().encode(report), encoding: .utf8) else { continue }
                 let status = await page.post(path: "/api/crash-reports", json: body)
-                if CrashLog.keepAfterSending(status: status) { left.append(report) }
+                // Signed out, over the limit or offline: the rest would fare
+                // the same, so they all wait for the next launch.
+                if CrashLog.keepAfterSending(status: status) {
+                    left += reports[index...]
+                    break
+                }
             }
             keep(left)
         }

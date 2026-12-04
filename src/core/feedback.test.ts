@@ -228,6 +228,7 @@ describe("submitCrashReport", () => {
   const mac = { source: "mac" as const, device: { id: "dev1", name: "Fred's MacBook" } };
   /** What the Mac app sends for the crash fixed in #560, trimmed as it trims it. */
   const report: CrashReport = {
+    id: "8E5B0C4A-1D2F-4E3A-9B7C-6D5E4F3A2B1C",
     signature: "EXC_BAD_ACCESS · BoardWindow.placeTrafficLights()",
     appVersion: "0.1.0",
     build: "1",
@@ -265,7 +266,8 @@ describe("submitCrashReport", () => {
         "EXC_BAD_ACCESS (SIGSEGV) · KERN_PROTECTION_FAILURE at 0x000000016cd1bfd8\n\n" +
         "```text\n" +
         report.frames.join("\n") +
-        "\n```\n\nThe thread had 30495 frames; macOS kept some of them.\n\n---\nFrom @fred · from the Mac app",
+        "\n```\n\nThe thread had 30495 frames; macOS kept some of them.\n\n" +
+        `Report ${report.id}\n\n---\nFrom @fred · from the Mac app`,
     );
     expect(listLabels(db, owner, list.id).find((l) => l.name === "Crash")?.emoji).toBe("💥");
     const audit = db.select().from(auditLog).where(eq(auditLog.entityId, filed.itemId)).all();
@@ -278,7 +280,7 @@ describe("submitCrashReport", () => {
     const { db, owner, fred, list } = setup();
     const first = submitCrashReport(db, fred, { listId: list.id, report }, mac);
     // Another build, same bug.
-    const again = submitCrashReport(db, fred, { listId: list.id, report: { ...report, build: "2" } }, mac);
+    const again = submitCrashReport(db, fred, { listId: list.id, report: { ...report, id: "second-report-0002", build: "2" } }, mac);
     expect(again).toEqual({ ...first, repeat: true });
     expect(db.select().from(items).where(eq(items.projectId, list.id)).all()).toHaveLength(1);
     const [comment] = listComments(db, owner, first.itemId);
@@ -287,7 +289,12 @@ describe("submitCrashReport", () => {
     const audit = db.select().from(auditLog).where(eq(auditLog.entityId, comment.id)).all();
     expect(audit.map((a) => [a.actor, a.action, a.entityType, a.source])).toEqual([[fred, "create", "comment", "mac"]]);
     // A different bug is its own item.
-    const other = submitCrashReport(db, fred, { listId: list.id, report: { ...report, signature: "EXC_CRASH · main" } }, mac);
+    const other = submitCrashReport(
+      db,
+      fred,
+      { listId: list.id, report: { ...report, id: "third-report-0003", signature: "EXC_CRASH · main" } },
+      mac,
+    );
     expect(other.repeat).toBe(false);
     expect(other.itemId).not.toBe(first.itemId);
   });
@@ -296,7 +303,7 @@ describe("submitCrashReport", () => {
     const { db, owner, fred, list } = setup();
     const first = submitCrashReport(db, fred, { listId: list.id, report }, mac);
     completeItem(db, owner, first.itemId, "web");
-    const again = submitCrashReport(db, fred, { listId: list.id, report }, mac);
+    const again = submitCrashReport(db, fred, { listId: list.id, report: { ...report, id: "after-fix-0002" } }, mac);
     expect(again.repeat).toBe(false);
     expect(again.itemId).not.toBe(first.itemId);
   });
@@ -313,11 +320,37 @@ describe("submitCrashReport", () => {
   it("takes only so many reports an hour from one person", () => {
     const { db, fred, list } = setup();
     const sam = createTestUser(db, { username: "sam" });
-    for (let i = 0; i < CRASH_REPORTS_PER_HOUR; i++) {
-      submitCrashReport(db, fred, { listId: list.id, report: { ...report, signature: `bug ${i}` } }, mac);
+    // A new bug, then repeats of it as comments: both count.
+    submitCrashReport(db, fred, { listId: list.id, report }, mac);
+    for (let i = 1; i < CRASH_REPORTS_PER_HOUR; i++) {
+      expect(submitCrashReport(db, fred, { listId: list.id, report: { ...report, id: `repeat-000${i}` } }, mac).repeat).toBe(true);
     }
-    expect(() => submitCrashReport(db, fred, { listId: list.id, report }, mac)).toThrow(/too many crash reports/);
-    // Repeats count too, and someone else isn't held up.
-    expect(submitCrashReport(db, sam, { listId: list.id, report }, mac).repeat).toBe(false);
+    expect(() =>
+      submitCrashReport(db, fred, { listId: list.id, report: { ...report, id: "one-too-many" } }, mac),
+    ).toThrow(/too many crash reports/);
+    // Someone else isn't held up, and Fred's feedback form isn't either.
+    expect(
+      submitFeedback(db, fred, { listId: list.id, kind: "bug", message: "It crashed when I resized" }, "web").ref,
+    ).toBeTruthy();
+    expect(submitCrashReport(db, sam, { listId: list.id, report: { ...report, id: "sams-report-01" } }, mac).repeat).toBe(true);
+  });
+
+  it("doesn't count crash reports against the feedback form's limit", () => {
+    const { db, fred, list } = setup();
+    for (let i = 0; i < 6; i++) {
+      submitCrashReport(db, fred, { listId: list.id, report: { ...report, id: `bug-report-${i}`, signature: `bug ${i}` } }, mac);
+    }
+    expect(submitFeedback(db, fred, { listId: list.id, kind: "bug", message: "It keeps crashing" }, "web").ref).toBeTruthy();
+  });
+
+  it("files a report sent twice once, its first answer lost on the way", () => {
+    const { db, owner, fred, list } = setup();
+    const first = submitCrashReport(db, fred, { listId: list.id, report }, mac);
+    const again = { ...report, id: "second-report-0002" };
+    submitCrashReport(db, fred, { listId: list.id, report: again }, mac);
+    expect(submitCrashReport(db, fred, { listId: list.id, report }, mac)).toEqual({ ...first, repeat: true });
+    expect(submitCrashReport(db, fred, { listId: list.id, report: again }, mac).itemId).toBe(first.itemId);
+    expect(db.select().from(items).where(eq(items.projectId, list.id)).all()).toHaveLength(1);
+    expect(listComments(db, owner, first.itemId)).toHaveLength(1);
   });
 });

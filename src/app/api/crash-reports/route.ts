@@ -5,18 +5,25 @@ import { getDb } from "@/core/db";
 import { DEVICE_COOKIE, deviceOrigin, parseDeviceCookie } from "@/core/devices";
 import { submitCrashReport } from "@/core/feedback";
 import { getEnv } from "@/lib/env";
+import { readBody, sameOrigin, status } from "../request";
 
 /** Most a report can be: far more than a trimmed one. */
 const MAX_BODY_BYTES = 32 * 1024;
 
 const line = (max: number) => z.string().max(max);
+// What may be missing: Swift's Codable leaves out a nil.
+const optionalLine = (max: number) =>
+  line(max)
+    .nullish()
+    .transform((v) => v ?? null);
 const Report = z.object({
+  id: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),
   signature: line(200).min(1),
   appVersion: line(32),
   build: line(32),
   os: line(64),
   cpu: line(32),
-  exception: z.object({ type: line(64).min(1), signal: line(32).nullable(), subtype: line(200).nullable() }),
+  exception: z.object({ type: line(64).min(1), signal: optionalLine(32), subtype: optionalLine(200) }),
   frames: z.array(line(300)).max(80),
   totalFrames: z.number().int().min(0).max(10_000_000),
 });
@@ -39,7 +46,7 @@ export async function POST(request: Request) {
   if (!parseDeviceCookie(cookie)) return status(403);
   const listId = getEnv().FEEDBACK_LIST_ID;
   if (!listId) return status(404);
-  const body = await readBody(request);
+  const body = await readBody(request, MAX_BODY_BYTES);
   if (body === null) return status(413);
   let json: unknown;
   try {
@@ -57,40 +64,4 @@ export async function POST(request: Request) {
     throw error;
   }
   return status(201);
-}
-
-function status(code: number) {
-  return new Response(null, { status: code, headers: { "Cache-Control": "no-store" } });
-}
-
-/** Whether the request comes from a page on this host (as /api/ai's reads). */
-function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (!origin || !host) return false;
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
-}
-
-/** The body as text, or null once it passes MAX_BODY_BYTES (stopping there). */
-async function readBody(request: Request): Promise<string | null> {
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return null;
-  if (!request.body) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = request.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BODY_BYTES) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }

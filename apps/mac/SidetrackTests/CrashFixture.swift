@@ -1,7 +1,8 @@
 // Fred's crash from #560 (BoardWindow.placeTrafficLights recursing), as
-// macOS wrote it, cut down to what CrashLog reads: its own identifiers,
-// paths and other fields removed, and fake ones (FAKE-…) put in their
-// place so the tests can check none reach a report.
+// macOS wrote it, cut down to what CrashLog reads plus its versions and
+// timestamp: its identifiers, paths and other fields removed, and fake ones
+// (FAKE-…, a pid, a user id, another thread) put in their place so the tests
+// can check none reach a report.
 let fredsCrash = #"""
 {"app_name":"Sidetrack","app_version":"0.1.0","build_version":"1","bug_type":"309","bundleID":"it.sidetrack.mac","name":"Sidetrack","os_version":"macOS 26.6.2 (25G83)","platform":1,"timestamp":"2026-12-04 07:39:47.00 +0000","incident_id":"FAKE-INCIDENT-0000"}
 {

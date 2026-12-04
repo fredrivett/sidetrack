@@ -120,6 +120,8 @@ export function submitFeedback(
         eq(auditLog.action, "create"),
         eq(auditLog.entityType, "item"),
         gt(auditLog.ts, Date.now() - 60 * 60 * 1000),
+        // Crash reports have their own limit (submitCrashReport).
+        sql`not exists (select 1 from ${items} where ${items.id} = ${auditLog.entityId} and ${items.labels} like ${`%"${CRASH_LABEL}"%`})`,
       ),
     )
     .get()?.n ?? 0;
@@ -326,12 +328,16 @@ export const CRASH_LABEL = "Crash";
 export const CRASH_REPORTS_PER_HOUR = 10;
 /** The line in a crash item's description that names its bug. */
 const SIGNATURE_LINE = "Signature: ";
+/** A report's id, from the app (a UUID). */
+const REPORT_ID = /^[A-Za-z0-9-]{8,64}$/;
 
 /**
  * A crash of the Mac app, trimmed by the app (apps/mac CrashLog.swift) to
  * what helps fix it: no paths, ids or other threads.
  */
 export type CrashReport = {
+  /** The app's id for this report, so sending it twice files it once. */
+  id: string;
   /** The exception and the first of the app's own frames, which names the bug. */
   signature: string;
   appVersion: string;
@@ -383,6 +389,22 @@ export function submitCrashReport(
   if (recent >= CRASH_REPORTS_PER_HOUR) throw new Error("too many crash reports; try again later");
 
   const r = input.report;
+  if (!REPORT_ID.test(r.id)) throw new Error("crash report has no id");
+  // Sent before, its answer lost on the way: it's filed already.
+  const reportLine = `Report ${r.id}`;
+  const sentBefore =
+    db
+      .select({ id: items.id, number: items.number })
+      .from(items)
+      .where(and(eq(items.projectId, list.id), sql`instr(${items.description}, ${reportLine}) > 0`))
+      .get() ??
+    db
+      .select({ id: items.id, number: items.number })
+      .from(comments)
+      .innerJoin(items, eq(items.id, comments.itemId))
+      .where(and(eq(items.projectId, list.id), sql`instr(${comments.body}, ${reportLine}) > 0`))
+      .get();
+  if (sentBefore) return { itemId: sentBefore.id, ref: formatItemRef(list.prefix, sentBefore.number), repeat: true };
   const signature = crashLine(r.signature, 200);
   if (!signature) throw new Error("crash report has no signature");
   const exception = [
@@ -398,6 +420,7 @@ export function submitCrashReport(
     `Sidetrack ${crashLine(r.appVersion, 32)} (${crashLine(r.build, 32)}) · ${crashLine(r.os, 64)} · ${crashLine(r.cpu, 32)}`,
     exception,
     `\`\`\`text\n${frames.join("\n")}\n\`\`\`${kept}`,
+    reportLine,
   ].join("\n\n");
   const reporter = db
     .select({ username: users.username, name: users.name })
@@ -416,9 +439,16 @@ export function submitCrashReport(
   const open = db
     .select()
     .from(items)
-    .where(and(eq(items.projectId, list.id), isNull(items.parentId), isNull(items.completedAt)))
-    .all()
-    .find((i) => i.labels.includes(CRASH_LABEL) && (i.description ?? "").split("\n")[0] === marker);
+    .where(
+      and(
+        eq(items.projectId, list.id),
+        isNull(items.parentId),
+        isNull(items.completedAt),
+        sql`${items.labels} like ${`%"${CRASH_LABEL}"%`}`,
+        sql`substr(${items.description}, 1, ${marker.length + 1}) = ${`${marker}\n`}`,
+      ),
+    )
+    .get();
 
   if (open) {
     const id = nanoid(12);

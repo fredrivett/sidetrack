@@ -2,7 +2,7 @@ import XCTest
 
 final class CrashLogTests: XCTestCase {
     private func fred() throws -> CrashReport {
-        try XCTUnwrap(CrashLog.parse(fredsCrash))
+        try XCTUnwrap(CrashLog.parse(fredsCrash, id: "8E5B0C4A-1D2F-4E3A-9B7C-6D5E4F3A2B1C"))
     }
 
     func testReadsTheVersionsAndException() throws {
@@ -15,6 +15,11 @@ final class CrashLogTests: XCTestCase {
         XCTAssertEqual(report.exception.signal, "SIGSEGV")
         XCTAssertEqual(report.exception.subtype, "KERN_PROTECTION_FAILURE at 0x000000016cd1bfd8")
         XCTAssertEqual(report.totalFrames, 30495)
+    }
+
+    func testEachReportHasItsOwnID() throws {
+        XCTAssertEqual(try fred().id, "8E5B0C4A-1D2F-4E3A-9B7C-6D5E4F3A2B1C")
+        XCTAssertNotEqual(CrashLog.parse(fredsCrash)?.id, CrashLog.parse(fredsCrash)?.id)
     }
 
     func testSignatureIsTheExceptionAndTheAppsFirstFrame() throws {

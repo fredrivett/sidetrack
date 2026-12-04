@@ -11,6 +11,9 @@ nonisolated struct CrashReport: Codable, Equatable, Sendable {
         var subtype: String?
     }
 
+    /// This report's own id, so the server files it once however often it's
+    /// sent (a reply lost on the way). Random: it names nothing else.
+    var id: String
     /// The exception and the first of the app's own frames, without offsets,
     /// so the same bug reads the same in every build.
     var signature: String
@@ -48,7 +51,7 @@ nonisolated enum CrashLog {
     /// The report in an `.ips` file's text: a JSON header line, then the log
     /// as one JSON object. Nil for anything that isn't a crash of this app
     /// (bug type 309), such as a hang report.
-    static func parse(_ text: String) -> CrashReport? {
+    static func parse(_ text: String, id: String = UUID().uuidString) -> CrashReport? {
         guard let newline = text.firstIndex(of: "\n"),
               let header = object(text[..<newline]),
               let body = object(text[text.index(after: newline)...]),
@@ -80,6 +83,7 @@ nonisolated enum CrashLog {
         let place = (ownFrame ?? frames.first)?["symbol"] as? String ?? "unknown"
 
         return CrashReport(
+            id: id,
             signature: clip("\(type) · \(place)", 200),
             appVersion: clip(bundle?["CFBundleShortVersionString"] as? String ?? header["app_version"] as? String ?? "?", 32),
             build: clip(bundle?["CFBundleVersion"] as? String ?? header["build_version"] as? String ?? "?", 32),

@@ -22,12 +22,14 @@ const HOST = "sidetrack.example";
 /** The Mac app's device cookie, as cookies() decodes it. */
 const MAC = "kind=mac&id=0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0&name=Fred%27s%20MacBook&version=0.1.0%20(1)";
 const report = {
+  id: "8E5B0C4A-1D2F-4E3A-9B7C-6D5E4F3A2B1C",
   signature: "EXC_BAD_ACCESS · BoardWindow.placeTrafficLights()",
   appVersion: "0.1.0",
   build: "1",
   os: "macOS 26.6.2 (25G83)",
   cpu: "ARM-64",
-  exception: { type: "EXC_BAD_ACCESS", signal: "SIGSEGV", subtype: null },
+  // No subtype: the app leaves out a nil.
+  exception: { type: "EXC_BAD_ACCESS", signal: "SIGSEGV" },
   frames: ["Sidetrack  BoardWindow.placeTrafficLights()+816"],
   totalFrames: 87,
 };
@@ -77,6 +79,7 @@ describe("POST /api/crash-reports", () => {
   it("refuses what isn't a trimmed report, and anything too big", async () => {
     expect((await send("{")).status).toBe(400);
     expect((await send({ ...report, signature: "" })).status).toBe(400);
+    expect((await send({ ...report, id: "../x" })).status).toBe(400);
     expect((await send({ ...report, frames: Array(81).fill("x") })).status).toBe(400);
     expect((await send({ ...report, frames: ["x".repeat(301)] })).status).toBe(400);
     expect((await send({ ...report, padding: "x".repeat(40_000) })).status).toBe(413);
@@ -88,7 +91,9 @@ describe("POST /api/crash-reports", () => {
     ctx.listId = "";
     expect((await send(report)).status).toBe(404);
     ctx.listId = listId;
-    for (let i = 0; i < 10; i++) expect((await send({ ...report, signature: `bug ${i}` })).status).toBe(201);
+    for (let i = 0; i < 10; i++) {
+      expect((await send({ ...report, id: `report-000${i}`, signature: `bug ${i}` })).status).toBe(201);
+    }
     expect((await send(report)).status).toBe(429);
   });
 });

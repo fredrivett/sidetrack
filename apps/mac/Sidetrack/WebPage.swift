@@ -135,7 +135,8 @@ final class WebPage: NSObject {
         guard status.state == .loaded, let url = webView.url, Origin(url: url) == server.origin else { return nil }
         let result = try? await webView.callAsyncJavaScript(
             """
-            const response = await fetch(path, {
+            // Against the page's own origin, not a <base> its scripts set.
+            const response = await fetch(new URL(path, location.origin), {
               method: "POST",
               credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
