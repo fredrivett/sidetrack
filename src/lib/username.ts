@@ -75,9 +75,15 @@ export function deriveUsername(email: string): string {
 export function usernameCandidates(name: string): string[] {
   const clean = (s: string) =>
     s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_.]/g, "");
-  const words = name.trim().split(/\s+/).map(clean).filter(Boolean);
+  // A title such as "Dr." isn't part of a handle.
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((w) => !w.endsWith("."))
+    .map(clean)
+    .filter(Boolean);
   const whole = words.join("").slice(0, USERNAME_MAX);
-  const first = (words[0] ?? "").length >= USERNAME_MIN ? words[0].slice(0, USERNAME_MAX - 1) : whole;
+  const first = (words[0] ?? "").length >= USERNAME_MIN ? words[0].slice(0, USERNAME_MAX) : whole;
   if (first.length < USERNAME_MIN) return [];
   const numbered = Array.from({ length: 8 }, (_, i) => `${first.slice(0, USERNAME_MAX - 1)}${i + 2}`);
   return [...new Set([first, whole, ...numbered])].filter((c) => validateUsername(c) === null && !isReservedUsername(c));

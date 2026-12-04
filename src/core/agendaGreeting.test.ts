@@ -123,6 +123,10 @@ describe("templateGreeting", () => {
     expect(
       templateGreeting(brief({ joinedToday: true, ahead: [{ day: "2026-11-19", open: 1 }] }), "Ada"),
     ).not.toContain("Welcome");
+    // Closing the first day still says goodnight.
+    expect(
+      templateGreeting(brief({ partOfDay: "evening", joinedToday: true, closed: { mood: ["Tired"], words: null } }), "Ada"),
+    ).toMatch(/That's today closed/);
   });
 
   it("says goodnight once the day's closed, leaving what's open alone", () => {

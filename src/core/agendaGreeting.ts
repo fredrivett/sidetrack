@@ -542,6 +542,7 @@ function newAndEmpty(brief: AgendaBrief): boolean {
     brief.overdue.length === 0 &&
     brief.thisWeek.length === 0 &&
     brief.undated.length === 0 &&
+    brief.stale.length === 0 &&
     brief.ahead.every((d) => d.open === 0)
   );
 }

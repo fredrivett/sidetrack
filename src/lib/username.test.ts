@@ -16,8 +16,11 @@ describe("usernameCandidates", () => {
     // Nothing usable: no suggestion.
     expect(usernameCandidates("Ed")).toEqual([]);
     expect(usernameCandidates("李")).toEqual([]);
+    expect(usernameCandidates("Dr. Jane Smith")[0]).toBe("jane");
     // Never a reserved handle.
     expect(usernameCandidates("Admin Smith")[0]).toBe("adminsmith");
+    // A full-length name is tried whole; only the numbered ones are cut.
+    expect(usernameCandidates("a".repeat(30)).slice(0, 2)).toEqual(["a".repeat(30), `${"a".repeat(29)}2`]);
     for (const name of ["Dorothy Vaughan", "Zoë O'Brien", "A".repeat(40)]) {
       for (const c of usernameCandidates(name)) expect(validateUsername(c)).toBeNull();
     }

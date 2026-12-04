@@ -99,14 +99,15 @@ export function LoginForm({
       for (const handle of candidates) {
         const res = await authClient.isUsernameAvailable({ username: handle });
         if (cancelled) return;
-        // Can't tell: offer it, and the check under the field says so.
-        if (res.error || res.data?.available) {
+        // Can't tell: suggest nothing rather than one that may be taken.
+        if (res.error) break;
+        if (res.data?.available) {
           setUsername(handle);
-          if (!res.error) setAvail({ handle, result: "available" });
+          setAvail({ handle, result: "available" });
           return;
         }
       }
-      // All taken, or no name to go on: theirs to choose.
+      // All taken, unknown, or no name to go on: theirs to choose.
       if (!cancelled) setUsername("");
     }, 350);
     return () => {
@@ -209,8 +210,16 @@ export function LoginForm({
               required
               autoFocus
               className="h-9"
+              value={nameTyped}
               onChange={(e) => {
                 setNameTyped(e.target.value);
+                // A suggestion from the old name goes at once, so it can't be
+                // submitted before the new one's found; a username they
+                // cleared follows the name again.
+                if (!usernameEdited || username === "") {
+                  setUsernameEdited(false);
+                  setUsername("");
+                }
               }}
             />
           </Field>
@@ -253,8 +262,7 @@ export function LoginForm({
               value={username}
               onChange={(e) => {
                 setUsername(e.target.value);
-                // Cleared, it follows the name again.
-                setUsernameEdited(e.target.value !== "");
+                setUsernameEdited(true);
               }}
               minLength={USERNAME_MIN}
               maxLength={USERNAME_MAX}
