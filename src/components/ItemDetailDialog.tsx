@@ -880,6 +880,9 @@ export function ItemDetailView({
   const cancelled = completed && item.cancelled;
   const [cancelOpen, setCancelOpen] = useState(false);
   const [newParentOpen, setNewParentOpen] = useState(false);
+  // Something is scrolled under the top row: the item's fields, when they
+  // aren't pinned, or the rest. The row then gets a line, like the footer's.
+  const [underTopRow, setUnderTopRow] = useState(false);
   // Done and cancelled titles share the strike; the ✕ and chip tell them apart.
   const strike = "text-neutral-400 line-through";
   const ref = formatItemRef(prefix, item.number);
@@ -999,14 +1002,9 @@ export function ItemDetailView({
 
   return (
     <>
-    {/* One scrolling body, the item's fields included, so on a phone the
-        drawer's keyboard handling can bring any field above the keyboard: a
-        fixed header would take most of what's left of the drawer once the
-        keyboard's up, hiding the checklist input. On desktop the fields stay
-        put over the rest, as in New item. */}
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" ref={pinnedHeader}>
-    <div className="flex flex-col gap-2 border-b border-neutral-200 bg-popover px-4 pt-3 pb-4 md:sticky md:top-0 md:z-10 data-tall:static dark:border-neutral-800">
-      <div className="flex min-w-0 items-center gap-1">
+    {/* The ref, follow and close row stays above the scrolling body, so
+        however long the item, closing it is never a scroll away. */}
+      <div className={`flex min-w-0 shrink-0 items-center gap-1 border-b px-4 pt-3 pb-2 ${underTopRow ? "border-neutral-200 dark:border-neutral-800" : "border-transparent"}`}>
         {back}
         <button
           type="button"
@@ -1047,6 +1045,22 @@ export function ItemDetailView({
         )}
         <ResponsiveDialogCloseButton className={follows ? "" : "ml-auto"} />
       </div>
+    {/* One scrolling body, the item's fields included, so on a phone the
+        drawer's keyboard handling can bring any field above the keyboard:
+        fixed fields would take most of what's left of the drawer once the
+        keyboard's up, hiding the checklist input. On desktop the fields stay
+        put over the rest, as in New item. */}
+    <div
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      ref={pinnedHeader}
+      // A pinned header stays at the top, so only an unpinned one moves up.
+      onScroll={(e) => {
+        const body = e.currentTarget;
+        const fields = body.firstElementChild;
+        setUnderTopRow(!!fields && fields.getBoundingClientRect().top < body.getBoundingClientRect().top);
+      }}
+    >
+    <div className="flex flex-col gap-2 border-b border-neutral-200 bg-popover px-4 pb-4 md:sticky md:top-0 md:z-10 data-tall:static dark:border-neutral-800">
       <div className="flex items-start gap-2">
         {!canEdit ? (
           <span
