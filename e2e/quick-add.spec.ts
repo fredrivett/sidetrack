@@ -172,18 +172,21 @@ test("in the Mac app, showing the panel puts the caret in the title, and the pan
   await page.evaluate(() => dispatchEvent(new Event("sidetrack:shown")));
   await expect(title).toBeFocused();
 
-  // The panel is the dialog's card: the dialog paints none of its own.
-  expect(await dialog.evaluate((card) => getComputedStyle(card).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
-  // Its outline buttons' fill shows the blur through it.
+  // The panel is the dialog's card: the dialog's own fill is the checklist's
+  // surface, mostly opaque, so the blur only tints it.
+  const bodyFill = await dialog.evaluate((card) => getComputedStyle(card).backgroundColor);
+  expect(bodyFill).toMatch(/\/ 0\.82\)$|, 0\.82\)$/);
+  // Its outline buttons' fill, translucent too.
   const cancelFill = await dialog
     .getByRole("button", { name: "Cancel" })
     .evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(cancelFill).toMatch(/\/ 0\.45\)$|, 0\.45\)$/);
+  expect(cancelFill).toMatch(/\/ 0\.8\)$|, 0\.8\)$/);
   // The footer is a band like the pinned header, framing the checklist.
   const headerBand = await dialog
     .locator("[data-pinned-header] > :first-child")
     .evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(headerBand).not.toBe("rgba(0, 0, 0, 0)");
+  expect(headerBand).not.toBe(bodyFill);
   expect(await dialog.locator("[data-dialog-footer]").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
     headerBand,
   );
