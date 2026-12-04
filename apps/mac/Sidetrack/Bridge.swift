@@ -59,7 +59,8 @@ nonisolated enum BridgeMessage: Codable, Equatable, Sendable {
             guard height.isFinite, height > 0, height <= Self.maxHeight else {
                 throw DecodingError.dataCorruptedError(forKey: .height, in: container, debugDescription: "Not a height")
             }
-            let overflow = try container.decodeIfPresent(Double.self, forKey: .overflow) ?? 0
+            // Absent is none; present, it's a number like `height` (not null).
+            let overflow = container.contains(.overflow) ? try container.decode(Double.self, forKey: .overflow) : 0
             guard overflow.isFinite, overflow >= 0, overflow <= Self.maxHeight else {
                 throw DecodingError.dataCorruptedError(forKey: .overflow, in: container, debugDescription: "Not an overflow")
             }
