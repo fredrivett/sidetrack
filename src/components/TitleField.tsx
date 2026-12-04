@@ -275,11 +275,12 @@ export function TitleField({
       </div>
       {/* One panel: what it adds as, then, while the caret's in a part, that
           part. Always there, as the title's description, so screen readers
-          hear it change. */}
+          hear it change; out of the layout while empty, so it adds no gap. */}
       <div
         id={panelId}
         ref={panelRef}
         aria-live="polite"
+        className="empty:absolute"
         onBlur={(e) => {
           if (e.relatedTarget !== inputRef.current && !e.currentTarget.contains(e.relatedTarget)) {
             setCaret(null);
