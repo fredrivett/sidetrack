@@ -536,23 +536,25 @@ export function NewItemDialog({
   const baseLabels = picked.labels ?? (suggestedLabel ? [suggestedLabel] : NO_IDS);
   // A label in the title adds to the others; taking its chip off drops it.
   const labels = titleLabels.length ? [...new Set([...baseLabels, ...titleLabels])] : baseLabels;
-  // On a list only they can edit, it's theirs to do unless they say not.
+  const canAssignSelf = editors.some((a) => a.userId === viewerId);
+  // It's theirs to do unless they say not: on a list only they can edit, or
+  // added from the Brief's "+", for their own today.
   const onlyMe = editors.length === 1 && editors[0].userId === viewerId;
+  const mine = onlyMe || (dueToday && canAssignSelf);
   const suggestedAssignee = editors.find((a) => a.userId === forThisList?.assigneeId);
   const whoFromTitle = picked.assigneeIds === undefined && titleWho.length > 0;
   const assigneesSuggested =
-    picked.assigneeIds === undefined && !onlyMe && !whoFromTitle && Boolean(suggestedAssignee);
+    picked.assigneeIds === undefined && !mine && !whoFromTitle && Boolean(suggestedAssignee);
   const assigneeIds =
     picked.assigneeIds ??
     (whoFromTitle
       ? titleWho
-      : onlyMe
+      : mine
         ? [viewerId]
         : suggestedAssignee
           ? [suggestedAssignee.userId]
           : NO_IDS);
   const assigned = editors.filter((a) => assigneeIds.includes(a.userId));
-  const canAssignSelf = editors.some((a) => a.userId === viewerId);
   const anySuggested =
     listSuggested || dueSuggested || repeatSuggested || labelsSuggested || assigneesSuggested;
   // Whether closing now would lose anything entered: text, a sub-item, a
@@ -565,7 +567,7 @@ export function NewItemDialog({
       p.projectId || openedFrom,
       p.parent?.item.id ?? null,
       [...(p.labels ?? NO_IDS)].sort(),
-      [...(p.assigneeIds ?? (onlyMe ? [viewerId] : NO_IDS))].sort(),
+      [...(p.assigneeIds ?? (mine ? [viewerId] : NO_IDS))].sort(),
       d && [d.dueFrom ?? null, d.dueDate],
       p.repeat ?? null,
     ]);
