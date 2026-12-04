@@ -190,7 +190,7 @@ function ResponsiveDialogTitle({
   return (
     <Title
       className={cn(
-        "text-left text-base leading-normal not-[.flex,:has(input,textarea,button)]:text-box-cap",
+        "text-left text-base leading-normal not-[.flex,.inline-flex,.grid,:has(input,textarea,button)]:text-box-cap",
         className
       )}
     >
