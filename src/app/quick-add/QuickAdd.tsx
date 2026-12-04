@@ -157,8 +157,9 @@ function useFitPanel() {
 /** The ui/ primitives' open popups: popovers, menus, combobox lists,
  * tooltips. */
 const POPUPS = '[data-slot$="-content"][data-side][data-open]';
-/** How far a popup's shadow (shadow-md) shows below it. */
-const POPUP_SHADOW = 10;
+/** How far a popup's shadow shows below it: shadow-lg's, a submenu's, the
+ * deepest of theirs. */
+const POPUP_SHADOW = 24;
 /** Base UI's own distance from the edge it keeps popups within. */
 const EDGE = 5;
 

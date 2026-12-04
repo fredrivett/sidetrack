@@ -83,6 +83,9 @@ final class QuickAddPanel: NSPanel {
 
     /// The height the page last asked for: the dialog's.
     private var contentHeight = QuickAddPanel.size.height
+    /// And how far below it an open menu reached: the page only says again
+    /// when it changes, so showing the panel keeps room for it.
+    private var contentOverflow = 0.0
 
     /// How far below the panel's top its page's menus may reach: to the
     /// bottom of its screen's usable part.
@@ -105,6 +108,9 @@ final class QuickAddPanel: NSPanel {
                 setFrame(PanelFrame.forHotkey(size: size, visibleFrame: area), display: false)
             }
         }
+        if contentOverflow > 0, let area = (screen ?? NSScreen.main)?.visibleFrame {
+            setFrame(PanelFrame.resized(current: frame, height: contentHeight, overflow: contentOverflow, visibleFrame: area), display: false)
+        }
         placeCard()
         makeKeyAndOrderFront(nil)
         makeFirstResponder(view)
@@ -120,6 +126,7 @@ final class QuickAddPanel: NSPanel {
     /// reaches that far below it.
     func fit(height: Double, overflow: Double = 0) {
         contentHeight = height
+        contentOverflow = overflow
         guard let area = (screen ?? NSScreen.main)?.visibleFrame else { return }
         let fitted = PanelFrame.resized(current: frame, height: height, overflow: overflow, visibleFrame: area)
         if fitted != frame {
