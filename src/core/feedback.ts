@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import {
   FEEDBACK_AREAS,
@@ -15,7 +15,7 @@ import type { Db } from "./db";
 import { resolvePosition } from "./fracidx";
 import { ensureLabels, type LabelEmoji } from "./labels";
 import { users } from "./auth-schema";
-import { auditLog, items, projects } from "./schema";
+import { auditLog, comments, COMMENT_MAX, items, projects } from "./schema";
 
 // Feedback from anyone signed in, filed as an item in one list (the
 // deployment's FEEDBACK_LIST_ID). The reporter isn't a member of that list,
@@ -37,6 +37,7 @@ const LABEL_EMOJI: Record<string, LabelEmoji> = {
   "Render report": { emoji: "🔍", chosen: true },
   [FEEDBACK_LABEL]: { emoji: "📣", chosen: true },
   [FEEDBACK_AREAS.greeting]: { emoji: "👋", chosen: true },
+  Crash: { emoji: "💥", chosen: true },
 };
 
 const TITLE_MAX = 80;
@@ -119,6 +120,8 @@ export function submitFeedback(
         eq(auditLog.action, "create"),
         eq(auditLog.entityType, "item"),
         gt(auditLog.ts, Date.now() - 60 * 60 * 1000),
+        // Crash reports have their own limit (submitCrashReport).
+        sql`not exists (select 1 from ${items} where ${items.id} = ${auditLog.entityId} and ${items.labels} like ${`%"${CRASH_LABEL}"%`})`,
       ),
     )
     .get()?.n ?? 0;
@@ -158,8 +161,20 @@ export function submitFeedback(
   const area = about ? FEEDBACK_AREAS[about.area] : null;
   const title = about ? `${thumb} ${area}${message ? `: ${titleOf(message)}` : ""}` : titleOf(message);
   const labels = [KIND_LABELS[input.kind], FEEDBACK_LABEL, ...(area ? [area] : [])];
+  return fileItem(db, list, userId, { title, description, labels }, source);
+}
+
+/** Adds an item to the top of the feedback list, newest first, as New item
+ * does, with its labels, audited as `userId`'s. */
+function fileItem(
+  db: Db,
+  list: { id: string; prefix: string },
+  userId: string,
+  input: { title: string; description: string; labels: string[] },
+  source: AuditOrigin,
+): { itemId: string; ref: string } {
+  const { title, description, labels } = input;
   const id = nanoid(12);
-  // At the top of the list, newest first, as New item adds them.
   const siblings = db
     .select({ id: items.id, position: items.position })
     .from(items)
@@ -305,4 +320,163 @@ export function addFeedbackFollowUp(
       },
     });
   });
+}
+
+/** The label every crash report carries, besides Feedback. */
+export const CRASH_LABEL = "Crash";
+/** Crash reports, new or repeats, from one person per hour. */
+export const CRASH_REPORTS_PER_HOUR = 10;
+/** The line in a crash item's description that names its bug. */
+const SIGNATURE_LINE = "Signature: ";
+/** A report's id, from the app (a UUID). */
+const REPORT_ID = /^[A-Za-z0-9-]{8,64}$/;
+
+/**
+ * A crash of the Mac app, trimmed by the app (apps/mac CrashLog.swift) to
+ * what helps fix it: no paths, ids or other threads.
+ */
+export type CrashReport = {
+  /** The app's id for this report, so sending it twice files it once. */
+  id: string;
+  /** The exception and the first of the app's own frames, which names the bug. */
+  signature: string;
+  appVersion: string;
+  build: string;
+  os: string;
+  cpu: string;
+  exception: { type: string; signal: string | null; subtype: string | null };
+  /** The crashing thread's frames, "image  symbol+offset", repeats folded. */
+  frames: string[];
+  /** How many frames the thread had, when macOS kept only some. */
+  totalFrames: number;
+};
+
+/** One line of text from the app, safe in a code block: no line breaks,
+ * control characters or backticks. */
+function crashLine(raw: string, max: number): string {
+  const text = [...String(raw).replace(/[\u0000-\u001f\u007f`]/g, " ").replace(/ {3,}/g, "  ").trim()];
+  return text.length > max ? `${text.slice(0, max - 1).join("")}…` : text.join("");
+}
+
+/**
+ * Files a crash of the Mac app in the feedback list: one item per bug. A
+ * report whose signature matches an open crash item is added to it as a
+ * comment; otherwise, or once that item is closed (fixed, it came back), it's
+ * a new item labelled Crash.
+ */
+export function submitCrashReport(
+  db: Db,
+  userId: string,
+  input: { listId: string; report: CrashReport },
+  source: AuditOrigin,
+  now = Date.now(),
+): { itemId: string; ref: string; repeat: boolean } {
+  const list = db.select().from(projects).where(eq(projects.id, input.listId)).get();
+  if (!list) throw new Error(`feedback list not found: ${input.listId}`);
+  const recent = db
+    .select({ n: count() })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.actor, userId),
+        eq(auditLog.projectId, list.id),
+        eq(auditLog.action, "create"),
+        inArray(auditLog.entityType, ["item", "comment"]),
+        gt(auditLog.ts, now - 60 * 60 * 1000),
+      ),
+    )
+    .get()?.n ?? 0;
+  if (recent >= CRASH_REPORTS_PER_HOUR) throw new Error("too many crash reports; try again later");
+
+  const r = input.report;
+  if (!REPORT_ID.test(r.id)) throw new Error("crash report has no id");
+  // Sent before, its answer lost on the way: it's filed already.
+  const reportLine = `Report ${r.id}`;
+  const sentBefore =
+    db
+      .select({ id: items.id, number: items.number })
+      .from(items)
+      .where(and(eq(items.projectId, list.id), sql`instr(${items.description}, ${reportLine}) > 0`))
+      .get() ??
+    db
+      .select({ id: items.id, number: items.number })
+      .from(comments)
+      .innerJoin(items, eq(items.id, comments.itemId))
+      .where(and(eq(items.projectId, list.id), sql`instr(${comments.body}, ${reportLine}) > 0`))
+      .get();
+  if (sentBefore) return { itemId: sentBefore.id, ref: formatItemRef(list.prefix, sentBefore.number), repeat: true };
+  const signature = crashLine(r.signature, 200);
+  if (!signature) throw new Error("crash report has no signature");
+  const exception = [
+    crashLine(r.exception.type, 64),
+    r.exception.signal && `(${crashLine(r.exception.signal, 32)})`,
+    r.exception.subtype && `· ${crashLine(r.exception.subtype, 200)}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const frames = r.frames.slice(0, 80).map((f) => crashLine(f, 300));
+  const kept = r.totalFrames > frames.length ? `\n\nThe thread had ${r.totalFrames} frames; macOS kept some of them.` : "";
+  const report = [
+    `Sidetrack ${crashLine(r.appVersion, 32)} (${crashLine(r.build, 32)}) · ${crashLine(r.os, 64)} · ${crashLine(r.cpu, 32)}`,
+    exception,
+    `\`\`\`text\n${frames.join("\n")}\n\`\`\`${kept}`,
+    reportLine,
+  ].join("\n\n");
+  const reporter = db
+    .select({ username: users.username, name: users.name })
+    .from(users)
+    .where(eq(users.id, userId))
+    .get();
+  const from = [
+    `From ${reporter?.username ? `@${reporter.username}` : (reporter?.name ?? "a deleted user")}`,
+    typeof source === "object" && "device" in source && "from the Mac app",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  // Open crash items in the list, the one for this bug among them.
+  const marker = `${SIGNATURE_LINE}\`${signature}\``;
+  const open = db
+    .select()
+    .from(items)
+    .where(
+      and(
+        eq(items.projectId, list.id),
+        isNull(items.parentId),
+        isNull(items.completedAt),
+        sql`${items.labels} like ${`%"${CRASH_LABEL}"%`}`,
+        // Its first line, matched without counting characters, which JS and
+        // SQLite count differently (an emoji is 2 to one, 1 to the other).
+        sql`instr(${items.description}, ${`${marker}\n`}) = 1`,
+      ),
+    )
+    .get();
+
+  if (open) {
+    const id = nanoid(12);
+    const body = [...`Again: ${from}\n\n${report}`].slice(0, COMMENT_MAX).join("");
+    db.transaction((tx) => {
+      tx.insert(comments).values({ id, itemId: open.id, userId, body, createdAt: now }).run();
+      recordAudit(tx as unknown as Db, {
+        actor: userId,
+        source,
+        event: {
+          type: "comment.created",
+          projectId: list.id,
+          commentId: id,
+          item: { itemId: open.id, title: open.title },
+        },
+      });
+    });
+    return { itemId: open.id, ref: formatItemRef(list.prefix, open.number), repeat: true };
+  }
+  const description = `${marker}\n\n${report}${FOOTER}${from}`;
+  const filed = fileItem(
+    db,
+    list,
+    userId,
+    { title: `💥 ${titleOf(signature)}`, description, labels: [CRASH_LABEL, FEEDBACK_LABEL] },
+    source,
+  );
+  return { ...filed, repeat: false };
 }

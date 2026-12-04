@@ -2,6 +2,7 @@ import { getCurrentSession } from "@/auth/session";
 import { aiFetch } from "@/core/aiUsage";
 import { getDb } from "@/core/db";
 import { AI_READS, type AiReadName } from "../reads";
+import { readBody, sameOrigin, status } from "../../request";
 
 /** Most a request body can be; far more than any read's input. */
 const MAX_BODY_BYTES = 64 * 1024;
@@ -27,7 +28,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ read: stri
   if (!session) return status(401);
   const userId = session.user.id;
   if (!allow(`${userId}:${name}`)) return status(429);
-  const body = await readBody(request);
+  const body = await readBody(request, MAX_BODY_BYTES);
   if (body === null) return status(413);
   let json: unknown;
   try {
@@ -59,46 +60,6 @@ export async function POST(request: Request, ctx: { params: Promise<{ read: stri
     if (signal.aborted) return status(499);
     throw error;
   }
-}
-
-function status(code: number) {
-  return new Response(null, { status: code, headers: { "Cache-Control": "no-store" } });
-}
-
-/**
- * Whether the request comes from a page on this host, as Next checks for
- * Server Actions: another site's page can't make a signed-in browser ask
- * (and spend the AI budget), however the session cookie is set.
- */
-function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (!origin || !host) return false;
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
-}
-
-/** The body as text, or null once it passes MAX_BODY_BYTES (stopping there). */
-async function readBody(request: Request): Promise<string | null> {
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return null;
-  if (!request.body) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = request.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BODY_BYTES) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }
 
 // Asks in the current minute, by user and read. In memory: Sidetrack runs as

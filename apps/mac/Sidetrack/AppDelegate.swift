@@ -17,9 +17,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
     private var settingsWindow: NSWindow?
+    private let crashReports = CrashReports()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
+
+        // Before anything else shows: a crash last time asks first.
+        crashReports.checkForNewCrashes()
 
         // Load the page now, in the panel, so the first hotkey is instant.
         quickAdd.view.frame = panel.contentView!.bounds
@@ -27,6 +31,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.contentView!.addSubview(quickAdd.view)
         quickAdd.load()
         quickAdd.onMessage = { [weak self] in self?.handle($0) }
+        // Sent from the panel's page once it's loaded signed in: on /login
+        // they wait until it's back on quick add.
+        quickAdd.onLoaded = { [weak self] in
+            guard let self, quickAdd.webView.url?.path == server.quickAddURL.path else { return }
+            crashReports.send(from: quickAdd)
+        }
         quickAdd.onOpenedInBrowser = { [weak self] in self?.hideQuickAdd() }
         quickAdd.onOpenInApp = { [weak self] url in
             self?.hideQuickAdd()

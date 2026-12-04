@@ -100,6 +100,9 @@ build without a usable `SIDETRACK_URL` stops at launch rather than guess.
   board's header, traffic lights and all
 - `Sidetrack/QuickAddPanel.swift`, `WindowLayout.swift`: the quick-add
   panel, sized to its page's dialog, and where it and the traffic lights go
+- `Sidetrack/CrashLog.swift`, `CrashReports.swift`: crash reports, read
+  from macOS's logs of the app's crashes, sent (if you agree) from the
+  signed-in quick-add page to `/api/crash-reports`, filed in the feedback list
 - `Sidetrack/StatusIcon.swift`: the menu bar item's S, drawn from the logo
 - `Sidetrack/SettingsView.swift`: the Settings window's content
 - `Sidetrack/MainMenu.swift`: the app's menus (Edit, View → Reload,

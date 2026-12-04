@@ -7,6 +7,8 @@ struct SettingsView: View {
     @State private var loginItem = SMAppService.mainApp.status
     @State private var launchAtLogin = SettingsView.isOn(SMAppService.mainApp.status)
     @State private var loginItemError: String?
+    /// "Always send" from the crash report question (CrashReports).
+    @AppStorage(CrashReports.alwaysSendKey) private var alwaysSendCrashReports = false
 
     var body: some View {
         Form {
@@ -23,6 +25,8 @@ struct SettingsView: View {
             if let loginItemError {
                 Text(loginItemError).font(.callout).foregroundStyle(.red)
             }
+
+            Toggle("Send crash reports without asking", isOn: $alwaysSendCrashReports)
 
             LabeledContent("Server") {
                 Text(server.url.absoluteString).textSelection(.enabled)
