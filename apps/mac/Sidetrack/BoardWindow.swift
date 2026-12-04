@@ -18,6 +18,11 @@ final class BoardWindow: NSObject, NSWindowDelegate {
     var onClose: () -> Void = {}
     private var titleObservation: NSKeyValueObservation?
     private var frameObservers: [NSObjectProtocol] = []
+    /// Set while `placeTrafficLights` moves them. Moving a button posts its
+    /// frame change at once, which calls it again; during a live resize
+    /// AppKit's own placement and ours fed each other until the stack ran
+    /// out (the crash on resizing the window).
+    private var placing = false
 
     init(page: WebPage) {
         self.page = page
@@ -76,12 +81,15 @@ final class BoardWindow: NSObject, NSWindowDelegate {
 
     /// Centres the traffic lights on the header's row, `TitleBar.leading`
     /// from the window's edge: the title bar made as tall as the row, so
-    /// they're inside it and take clicks, and each button centred in it. Idempotent, as its own changes call it again.
+    /// they're inside it and take clicks, and each button centred in it.
+    /// Its own moves don't call it again (`placing`).
     private func placeTrafficLights() {
-        guard !window.styleMask.contains(.fullScreen),
+        guard !placing, !window.styleMask.contains(.fullScreen),
               let close = window.standardWindowButton(.closeButton),
               let titleBar = close.superview?.superview
         else { return }
+        placing = true
+        defer { placing = false }
         let height = TitleBar.height
         let frame = NSRect(x: titleBar.frame.minX, y: window.frame.height - height, width: titleBar.frame.width, height: height)
         if titleBar.frame != frame { titleBar.frame = frame }
