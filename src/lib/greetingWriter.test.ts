@@ -38,6 +38,7 @@ const brief: AgendaBrief = {
   dayNote: null,
   closed: null,
   lastNight: null,
+  joinedToday: false,
 };
 const pick: GreetingPick = {
   moments: ["triage", "plan"],

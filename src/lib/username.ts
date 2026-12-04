@@ -63,3 +63,22 @@ export function deriveUsername(email: string): string {
   if (base.length > USERNAME_MAX) return base.slice(0, USERNAME_MAX);
   return base;
 }
+
+/**
+ * Handles to suggest from someone's name as they sign up, best first: their
+ * first name, the whole name run together, then the first name numbered
+ * ("Dorothy Vaughan" → dorothy, dorothyvaughan, dorothy2 … dorothy9). In the
+ * allowed charset, accents dropped; a first name too short to be a handle
+ * starts from the whole name instead. Empty when nothing usable is left.
+ * The sign-up form fills in the first one that's free.
+ */
+export function usernameCandidates(name: string): string[] {
+  const clean = (s: string) =>
+    s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_.]/g, "");
+  const words = name.trim().split(/\s+/).map(clean).filter(Boolean);
+  const whole = words.join("").slice(0, USERNAME_MAX);
+  const first = (words[0] ?? "").length >= USERNAME_MIN ? words[0].slice(0, USERNAME_MAX - 1) : whole;
+  if (first.length < USERNAME_MIN) return [];
+  const numbered = Array.from({ length: 8 }, (_, i) => `${first.slice(0, USERNAME_MAX - 1)}${i + 2}`);
+  return [...new Set([first, whole, ...numbered])].filter((c) => validateUsername(c) === null && !isReservedUsername(c));
+}

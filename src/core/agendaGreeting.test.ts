@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { users } from "./auth-schema";
 import type { AgendaBrief, BriefItem } from "./agendaBrief";
 import { greetingFor, templateGreeting, writtenGreetingFor } from "./agendaGreeting";
 import { addItem, completeItem, updateItem } from "./items";
@@ -50,6 +52,7 @@ const brief = (more: Partial<AgendaBrief> = {}): AgendaBrief => ({
   dayNote: null,
   closed: null,
   lastNight: null,
+  joinedToday: false,
   ...more,
 });
 
@@ -101,8 +104,25 @@ describe("templateGreeting", () => {
     expect(templateGreeting(open, "Fred")).toMatch(
       /^Evening, Fred\. Two things still open from today\. (They'll keep until tomorrow|Fine to leave them for tomorrow)\.$/,
     );
+    const one = brief({ partOfDay: "evening", dueToday: [it_("a")] });
+    expect(templateGreeting(one, "Fred")).toMatch(
+      /^Evening, Fred\. One thing still open from today\. (It'll keep until tomorrow|Fine to leave it for tomorrow)\.$/,
+    );
     const clear = brief({ partOfDay: "evening", dueToday: [it_("a", { completedAt: 1 })] });
     expect(templateGreeting(clear, "Fred")).toMatch(/^Evening, Fred\. .*Enjoy the (rest of the )?evening\.$/);
+  });
+
+  it("welcomes someone on their first, empty day, and greets as usual once there's something", () => {
+    const welcome = "Welcome to Sidetrack. This is your Brief, where each day starts: what's due, and what's next.";
+    expect(templateGreeting(brief({ partOfDay: "evening", joinedToday: true }), "Ada")).toBe(`Evening, Ada. ${welcome}`);
+    // Not a welcome the next day, nor once something's due.
+    expect(templateGreeting(brief({ partOfDay: "evening" }), "Ada")).not.toContain("Welcome");
+    expect(templateGreeting(brief({ partOfDay: "evening", joinedToday: true, dueToday: [it_("a")] }), "Ada")).toMatch(
+      /^Evening, Ada\. One thing still open/,
+    );
+    expect(
+      templateGreeting(brief({ joinedToday: true, ahead: [{ day: "2026-11-19", open: 1 }] }), "Ada"),
+    ).not.toContain("Welcome");
   });
 
   it("says goodnight once the day's closed, leaving what's open alone", () => {
@@ -283,6 +303,17 @@ describe("greetingFor", () => {
       const loft = addItem(db, fred, { projectId: home.id, title: "Sort the loft", dueDate: "2026-11-18" }, "web");
       return { db, fred, home, loft };
     }
+
+    it("welcomes a brand-new, empty account without asking Claude", async () => {
+      const { db } = createTestDb();
+      const ada = createTestUser(db, { name: "Ada Lovelace" });
+      db.update(users).set({ createdAt: new Date(now - 3_600_000) }).where(eq(users.id, ada)).run();
+      const { calls, impl } = fake();
+      const g = await writtenGreetingFor(db, ada, "UTC", keys, now, impl);
+      expect(g.text).toMatch(/^Welcome to Sidetrack\./);
+      expect(g.trace?.why).toBe("It's your first day, with nothing on it yet");
+      expect(calls).toEqual({ jev: 0, claude: 0 });
+    });
 
     it("asks once, then reads it back until something changes", async () => {
       const { db, fred, loft } = setup();

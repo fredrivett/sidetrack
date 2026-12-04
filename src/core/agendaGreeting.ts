@@ -330,6 +330,8 @@ export async function writtenGreetingFor(
   const hello = helloFor(brief, name);
   const template = (why: string, trace = traceOf(brief, prefs, timeZone, now, why)) =>
     fromTemplate(brief, name, prefs, { ...trace, why });
+  // Nothing to write about on a first, empty day: the welcome, without asking.
+  if (newAndEmpty(brief)) return template("It's your first day, with nothing on it yet");
   // One greeting a morning, afternoon and evening, written again when an
   // item it names changes (ticked off, renamed, moved to another day or
   // person) or the viewer's note for today does, but not as other things
@@ -531,6 +533,19 @@ export function helloFor(brief: AgendaBrief, name: string | null): string {
   return `Evening${to}.`;
 }
 
+/** Signed up today, with nothing for the Brief to talk about yet. */
+function newAndEmpty(brief: AgendaBrief): boolean {
+  return (
+    brief.joinedToday &&
+    brief.dueToday.length === 0 &&
+    brief.doneToday === 0 &&
+    brief.overdue.length === 0 &&
+    brief.thisWeek.length === 0 &&
+    brief.undated.length === 0 &&
+    brief.ahead.every((d) => d.open === 0)
+  );
+}
+
 /**
  * The greeting for `brief`, with item and action tokens. `name` is the
  * viewer's first name, or null to greet without one.
@@ -551,6 +566,11 @@ export function templateGreeting(
     return `${hello} That's today closed${done}. ${pick(brief, "closed", ["Sleep well.", "Rest well."])}`;
   }
 
+  // Their first day with nothing on it yet: a welcome, not a goodnight.
+  if (newAndEmpty(brief)) {
+    return `${hello} Welcome to Sidetrack. This is your Brief, where each day starts: what's due, and what's next.`;
+  }
+
   // Evening winds down: today's left, or nothing, and no looking ahead.
   if (brief.partOfDay === "evening") {
     if (brief.dueToday.length === 0) {
@@ -565,9 +585,10 @@ export function templateGreeting(
         "Nothing left for today. Enjoy the rest of the evening.",
       ])}`;
     }
+    const them = open.length === 1 ? ["It'll keep", "it"] : ["They'll keep", "them"];
     return `${hello} ${capital(things(open.length))} still open from today. ${pick(brief, "evening-open", [
-      "They'll keep until tomorrow.",
-      "Fine to leave them for tomorrow.",
+      `${them[0]} until tomorrow.`,
+      `Fine to leave ${them[1]} for tomorrow.`,
     ])}`;
   }
 

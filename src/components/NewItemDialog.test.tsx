@@ -117,6 +117,33 @@ describe("NewItemDialog", () => {
     expect(vi.mocked(addItemAction)).toHaveBeenLastCalledWith(expect.objectContaining({ assigneeIds: [] }));
   });
 
+  it("adds to your only list without asking, and asks when there are two", async () => {
+    const opened = (projects: ProjectView[]) => (
+      <NewItemDialog
+        open
+        onOpenChange={() => {}}
+        onOpenItem={() => {}}
+        findItem={() => undefined}
+        renderItem={() => null}
+        projects={projects}
+        assigneesByProject={{}}
+        viewerId="me"
+        initialProjectId={null}
+        shownOnBoard={() => true}
+      />
+    );
+    const shared = { ...home, id: "p2", name: "Work", refPrefix: "WOR" } as ProjectView;
+    render(opened([shared, home]));
+    expect(screen.getByRole("combobox", { name: "List" }).textContent).toContain("Choose a list");
+    cleanup();
+    localStorage.clear();
+    render(opened([home]));
+    expect(screen.getByRole("combobox", { name: "List" }).textContent).toContain("Home");
+    fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Call the plumber" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Add item" })));
+    expect(vi.mocked(addItemAction)).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: "p1" }));
+  });
+
   it("keeps what's typed through a reload, until it's cancelled", () => {
     render(dialog());
     fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Buy milk" } });
