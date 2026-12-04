@@ -58,6 +58,7 @@ targets:
     sources:
       - SidetrackTests
       - Sidetrack/Bridge.swift
+      - Sidetrack/CrashLog.swift
       - Sidetrack/Device.swift
       - Sidetrack/Server.swift
       - Sidetrack/StatusIcon.swift

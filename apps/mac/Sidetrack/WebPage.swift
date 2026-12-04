@@ -123,6 +123,33 @@ final class WebPage: NSObject {
     /// The event `didShow` sends: `onShown` in native-bridge.ts.
     static let shownEvent = "sidetrack:shown"
 
+    /// Called each time a page has loaded.
+    var onLoaded: () -> Void = {}
+
+    /// POSTs `json` to `path` on the server from the loaded page, so the
+    /// page's session and the device cookie go with it and the app never
+    /// holds a credential: the status the server answered, or nil when the
+    /// page isn't the server's or the request didn't get an answer. In the
+    /// app's own script world, out of reach of the page's scripts.
+    func post(path: String, json: String) async -> Int? {
+        guard status.state == .loaded, let url = webView.url, Origin(url: url) == server.origin else { return nil }
+        let result = try? await webView.callAsyncJavaScript(
+            """
+            const response = await fetch(path, {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body,
+            });
+            return response.status;
+            """,
+            arguments: ["path": path, "body": json],
+            in: nil,
+            contentWorld: .defaultClient
+        )
+        return (result as? NSNumber)?.intValue
+    }
+
     /// Runs `source` in the main frame of every page it loads, before the
     /// page's own scripts.
     func addScriptAtStart(_ source: String) {
@@ -198,6 +225,7 @@ extension WebPage: WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if status.state == .loading { setState(.loaded) }
+        if status.state == .loaded { onLoaded() }
         if shownWhileLoading, status.state == .loaded {
             shownWhileLoading = false
             // It was hidden when its window made it first responder.

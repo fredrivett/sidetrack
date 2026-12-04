@@ -1,7 +1,16 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { addFeedbackFollowUp, FOLLOW_UP_MS, feedbackFollowUps, submitFeedback } from "./feedback";
-import { getItem } from "./items";
+import { listComments } from "./comments";
+import {
+  addFeedbackFollowUp,
+  CRASH_REPORTS_PER_HOUR,
+  type CrashReport,
+  FOLLOW_UP_MS,
+  feedbackFollowUps,
+  submitCrashReport,
+  submitFeedback,
+} from "./feedback";
+import { completeItem, getItem } from "./items";
 import { listLabels } from "./labels";
 import { createProject } from "./projects";
 import { auditLog, items } from "./schema";
@@ -212,5 +221,103 @@ describe("feedback follow-ups", () => {
     const createdAt = getItem(db, owner, itemId)?.createdAt ?? 0;
     expect(add(jane, "Late", createdAt + FOLLOW_UP_MS + 1000)).toThrow(/can't be added/);
     expect(add(jane, "Just in time", createdAt + FOLLOW_UP_MS - 1000)).not.toThrow();
+  });
+});
+
+describe("submitCrashReport", () => {
+  const mac = { source: "mac" as const, device: { id: "dev1", name: "Fred's MacBook" } };
+  /** What the Mac app sends for the crash fixed in #560, trimmed as it trims it. */
+  const report: CrashReport = {
+    signature: "EXC_BAD_ACCESS · BoardWindow.placeTrafficLights()",
+    appVersion: "0.1.0",
+    build: "1",
+    os: "macOS 26.6.2 (25G83)",
+    cpu: "ARM-64",
+    exception: { type: "EXC_BAD_ACCESS", signal: "SIGSEGV", subtype: "KERN_PROTECTION_FAILURE at 0x000000016cd1bfd8" },
+    frames: [
+      "CoreFoundation  CFXNotificationRegistrarFind+68",
+      "AppKit  -[NSView setFrameOrigin:]+616",
+      "Sidetrack  BoardWindow.placeTrafficLights()+816",
+      "… the 13 frames above, 4 more times",
+      "Sidetrack  main+88",
+    ],
+    totalFrames: 30495,
+  };
+
+  function setup() {
+    const { db } = createTestDb();
+    const owner = createTestUser(db);
+    const fred = createTestUser(db, { username: "fred" });
+    const list = createProject(db, owner, { name: "Sidetrack feedback" }, "web");
+    return { db, owner, fred, list };
+  }
+
+  it("files a new crash as an item labelled Crash, with the trimmed report", () => {
+    const { db, owner, fred, list } = setup();
+    const filed = submitCrashReport(db, fred, { listId: list.id, report }, mac);
+    expect(filed.repeat).toBe(false);
+    const item = getItem(db, owner, filed.itemId);
+    expect(item?.title).toBe("💥 EXC_BAD_ACCESS · BoardWindow.placeTrafficLights()");
+    expect(item?.labels).toEqual(["Crash", "Feedback"]);
+    expect(item?.description).toBe(
+      "Signature: `EXC_BAD_ACCESS · BoardWindow.placeTrafficLights()`\n\n" +
+        "Sidetrack 0.1.0 (1) · macOS 26.6.2 (25G83) · ARM-64\n\n" +
+        "EXC_BAD_ACCESS (SIGSEGV) · KERN_PROTECTION_FAILURE at 0x000000016cd1bfd8\n\n" +
+        "```text\n" +
+        report.frames.join("\n") +
+        "\n```\n\nThe thread had 30495 frames; macOS kept some of them.\n\n---\nFrom @fred · from the Mac app",
+    );
+    expect(listLabels(db, owner, list.id).find((l) => l.name === "Crash")?.emoji).toBe("💥");
+    const audit = db.select().from(auditLog).where(eq(auditLog.entityId, filed.itemId)).all();
+    expect(audit.map((a) => [a.actor, a.action, a.source, a.deviceName])).toEqual([
+      [fred, "create", "mac", "Fred's MacBook"],
+    ]);
+  });
+
+  it("adds the same crash to its open item as a comment, one item per bug", () => {
+    const { db, owner, fred, list } = setup();
+    const first = submitCrashReport(db, fred, { listId: list.id, report }, mac);
+    // Another build, same bug.
+    const again = submitCrashReport(db, fred, { listId: list.id, report: { ...report, build: "2" } }, mac);
+    expect(again).toEqual({ ...first, repeat: true });
+    expect(db.select().from(items).where(eq(items.projectId, list.id)).all()).toHaveLength(1);
+    const [comment] = listComments(db, owner, first.itemId);
+    expect(comment.userId).toBe(fred);
+    expect(comment.body).toMatch(/^Again: From @fred · from the Mac app\n\nSidetrack 0\.1\.0 \(2\)/);
+    const audit = db.select().from(auditLog).where(eq(auditLog.entityId, comment.id)).all();
+    expect(audit.map((a) => [a.actor, a.action, a.entityType, a.source])).toEqual([[fred, "create", "comment", "mac"]]);
+    // A different bug is its own item.
+    const other = submitCrashReport(db, fred, { listId: list.id, report: { ...report, signature: "EXC_CRASH · main" } }, mac);
+    expect(other.repeat).toBe(false);
+    expect(other.itemId).not.toBe(first.itemId);
+  });
+
+  it("files a new item when the bug's item was closed, since it came back", () => {
+    const { db, owner, fred, list } = setup();
+    const first = submitCrashReport(db, fred, { listId: list.id, report }, mac);
+    completeItem(db, owner, first.itemId, "web");
+    const again = submitCrashReport(db, fred, { listId: list.id, report }, mac);
+    expect(again.repeat).toBe(false);
+    expect(again.itemId).not.toBe(first.itemId);
+  });
+
+  it("keeps the report to one line per frame, whatever the app sends", () => {
+    const { db, owner, fred, list } = setup();
+    const sneaky = { ...report, signature: "EXC\n```\n# Heading", frames: ["a\n```\nb"] };
+    const { itemId } = submitCrashReport(db, fred, { listId: list.id, report: sneaky }, mac);
+    const description = getItem(db, owner, itemId)?.description ?? "";
+    expect(description.split("\n")[0]).toBe("Signature: `EXC  # Heading`");
+    expect(description).toContain("```text\na  b\n```");
+  });
+
+  it("takes only so many reports an hour from one person", () => {
+    const { db, fred, list } = setup();
+    const sam = createTestUser(db, { username: "sam" });
+    for (let i = 0; i < CRASH_REPORTS_PER_HOUR; i++) {
+      submitCrashReport(db, fred, { listId: list.id, report: { ...report, signature: `bug ${i}` } }, mac);
+    }
+    expect(() => submitCrashReport(db, fred, { listId: list.id, report }, mac)).toThrow(/too many crash reports/);
+    // Repeats count too, and someone else isn't held up.
+    expect(submitCrashReport(db, sam, { listId: list.id, report }, mac).repeat).toBe(false);
   });
 });
