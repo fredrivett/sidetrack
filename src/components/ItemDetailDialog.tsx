@@ -880,9 +880,27 @@ export function ItemDetailView({
   const cancelled = completed && item.cancelled;
   const [cancelOpen, setCancelOpen] = useState(false);
   const [newParentOpen, setNewParentOpen] = useState(false);
-  // Something is scrolled under the top row: the item's fields, when they
-  // aren't pinned, or the rest. The row then gets a line, like the footer's.
+  // The item's fields, when they aren't pinned, are scrolled under the top
+  // row. The row then gets a line, like the footer's.
   const [underTopRow, setUnderTopRow] = useState(false);
+  const bodyRef = useCallback((body: HTMLDivElement | null) => {
+    const unpin = pinnedHeader(body);
+    const fields = body?.firstElementChild;
+    if (!body || !fields) return unpin;
+    // A pinned header stays at the top, so only an unpinned one moves up.
+    // Measured on resize too: the fields can pin or unpin without a scroll.
+    const measure = () =>
+      setUnderTopRow(fields.getBoundingClientRect().top < body.getBoundingClientRect().top);
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    observer.observe(fields);
+    body.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      unpin?.();
+      observer.disconnect();
+      body.removeEventListener("scroll", measure);
+    };
+  }, []);
   // Done and cancelled titles share the strike; the ✕ and chip tell them apart.
   const strike = "text-neutral-400 line-through";
   const ref = formatItemRef(prefix, item.number);
@@ -1050,16 +1068,7 @@ export function ItemDetailView({
         fixed fields would take most of what's left of the drawer once the
         keyboard's up, hiding the checklist input. On desktop the fields stay
         put over the rest, as in New item. */}
-    <div
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-      ref={pinnedHeader}
-      // A pinned header stays at the top, so only an unpinned one moves up.
-      onScroll={(e) => {
-        const body = e.currentTarget;
-        const fields = body.firstElementChild;
-        setUnderTopRow(!!fields && fields.getBoundingClientRect().top < body.getBoundingClientRect().top);
-      }}
-    >
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" ref={bodyRef}>
     <div className="flex flex-col gap-2 border-b border-neutral-200 bg-popover px-4 pb-4 md:sticky md:top-0 md:z-10 data-tall:static dark:border-neutral-800">
       <div className="flex items-start gap-2">
         {!canEdit ? (
