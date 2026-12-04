@@ -86,11 +86,13 @@ describe("native-bridge", () => {
     const stop = onShown((shown) => heard.push(shown));
     const show = (detail?: unknown) => window.dispatchEvent(new CustomEvent(SHOWN_EVENT, { detail }));
     show({ room: 869 });
+    show({ room: 1 });
+    show({ room: 10_000 });
     // From app versions before it, and from the board.
     window.dispatchEvent(new Event(SHOWN_EVENT));
     show();
     for (const room of [0, -5, 10_001, Infinity, NaN, "869", null]) show({ room });
-    expect(heard).toEqual([{ room: 869 }, {}, {}, {}, {}, {}, {}, {}, {}, {}]);
+    expect(heard).toEqual([{ room: 869 }, { room: 1 }, { room: 10_000 }, {}, {}, {}, {}, {}, {}, {}, {}, {}]);
     stop();
   });
 });

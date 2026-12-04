@@ -178,7 +178,7 @@ const EDGE = 5;
  */
 function useMenuRoom(): CollisionPadding | undefined {
   const [room, setRoom] = useState<number>();
-  useEffect(() => onShown((shown) => setRoom(shown.room)), []);
+  useEffect(() => (inMacApp() ? onShown((shown) => setRoom(shown.room)) : undefined), []);
   const viewport = useSyncExternalStore(subscribeToResize, () => window.innerHeight, () => 0);
   return useMemo(
     () =>
@@ -190,6 +190,8 @@ function useMenuRoom(): CollisionPadding | undefined {
 }
 
 function subscribeToResize(onChange: () => void) {
+  // Only the panel's window grows for its menus.
+  if (!inMacApp()) return () => {};
   window.addEventListener("resize", onChange);
   return () => window.removeEventListener("resize", onChange);
 }
