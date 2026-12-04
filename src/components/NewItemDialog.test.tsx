@@ -397,7 +397,8 @@ describe("NewItemDialog", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Complete Hoover" }));
     // Escape in a field only leaves it; the next one asks.
     step.focus();
-    fireEvent.keyDown(step, { key: "Escape" });
+    // Marked handled (keyDown returns false), or the Mac app beeps.
+    expect(fireEvent.keyDown(step, { key: "Escape" })).toBe(false);
     expect(document.activeElement).not.toBe(step);
     expect(screen.queryByText("Discard this item?")).toBeNull();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
