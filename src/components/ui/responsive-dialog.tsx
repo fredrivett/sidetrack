@@ -106,6 +106,9 @@ function ResponsiveDialog({
       target.matches(TEXT_FIELD)
     ) {
       details.cancel()
+      // Handled, though Base UI only marks it so when it closes: left
+      // unhandled, the Mac app's web view hands it on to macOS, which beeps.
+      details.event.preventDefault()
       target.blur()
       return
     }
