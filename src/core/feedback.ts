@@ -445,7 +445,9 @@ export function submitCrashReport(
         isNull(items.parentId),
         isNull(items.completedAt),
         sql`${items.labels} like ${`%"${CRASH_LABEL}"%`}`,
-        sql`substr(${items.description}, 1, ${marker.length + 1}) = ${`${marker}\n`}`,
+        // Its first line, matched without counting characters, which JS and
+        // SQLite count differently (an emoji is 2 to one, 1 to the other).
+        sql`instr(${items.description}, ${`${marker}\n`}) = 1`,
       ),
     )
     .get();

@@ -299,6 +299,14 @@ describe("submitCrashReport", () => {
     expect(other.itemId).not.toBe(first.itemId);
   });
 
+  it("finds the open item for a signature with characters outside the BMP", () => {
+    const { db, fred, list } = setup();
+    const odd = { ...report, signature: "EXC_BAD_ACCESS · 💥 closure in 𝒻()" };
+    const first = submitCrashReport(db, fred, { listId: list.id, report: odd }, mac);
+    const again = submitCrashReport(db, fred, { listId: list.id, report: { ...odd, id: "emoji-again-02" } }, mac);
+    expect(again).toEqual({ ...first, repeat: true });
+  });
+
   it("files a new item when the bug's item was closed, since it came back", () => {
     const { db, owner, fred, list } = setup();
     const first = submitCrashReport(db, fred, { listId: list.id, report }, mac);
