@@ -895,7 +895,7 @@ export function NewItemDialog({
                 {subItems.length ? `, its checklist included` : ""}.
               </ResponsiveDialogDescription>
             </div>
-            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+            <div data-dialog-footer className="flex shrink-0 items-center justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
               {/* Focused, so Enter or a second Escape keeps what's entered. */}
               <Button
                 type="button"
@@ -1406,7 +1406,7 @@ export function NewItemDialog({
           </div>
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <div data-dialog-footer className="flex shrink-0 items-center justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
             <Button
               type="button"
               variant="outline"
