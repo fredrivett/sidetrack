@@ -367,6 +367,7 @@ test("your profile's Invites links to inviting a friend and sharing your day", a
   await expect(page).toHaveURL(/\/brief$/);
   // It opens in its field: the first Escape leaves it, the second closes.
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Invite people" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 

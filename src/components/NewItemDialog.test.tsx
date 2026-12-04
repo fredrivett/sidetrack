@@ -382,6 +382,11 @@ describe("NewItemDialog", () => {
     fireEvent.change(step, { target: { value: "Hoover" } });
     fireEvent.keyDown(step, { key: "Enter" });
     fireEvent.click(screen.getByRole("checkbox", { name: "Complete Hoover" }));
+    // Escape in a field only leaves it; the next one asks.
+    step.focus();
+    fireEvent.keyDown(step, { key: "Escape" });
+    expect(document.activeElement).not.toBe(step);
+    expect(screen.queryByText("Discard this item?")).toBeNull();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(screen.getByText("Discard this item?")).toBeTruthy();

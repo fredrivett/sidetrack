@@ -336,7 +336,10 @@ test("gives an item a new parent from its right-click menu, then adds a sibling"
   await expect(parent.getByRole("checkbox", { name: "Complete Pack bags" })).toBeVisible();
   // The first Escape leaves the field, the second closes the dialog.
   await page.keyboard.press("Escape");
+  await expect(parent.getByPlaceholder("Add another…")).not.toBeFocused();
+  await expect(parent).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(parent).toBeHidden();
 
   // Saved: after a reload both sit under it, in order.
   await page.reload();
