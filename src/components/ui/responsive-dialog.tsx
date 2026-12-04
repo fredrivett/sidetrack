@@ -46,10 +46,15 @@ function ResponsiveDialogDesktopQuery({
 function ResponsiveDialog({
   open,
   onOpenChange,
+  escapeClosesFromFields = false,
   children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Escape in a text field closes the dialog at once, as in the command
+   * palette, whose search field is the whole dialog. Otherwise it only
+   * leaves the field. */
+  escapeClosesFromFields?: boolean
   children: React.ReactNode
 }) {
   const matchesDesktop = useMediaQuery(React.useContext(DesktopQueryContext), true)
@@ -91,6 +96,19 @@ function ResponsiveDialog({
       details.allowPropagation()
       return
     }
+    // Escape in a field leaves the field, not the dialog: a second one
+    // closes it (asking first, where closing would lose what's entered).
+    const target = details.event.target
+    if (
+      details.reason === "escape-key" &&
+      !escapeClosesFromFields &&
+      target instanceof HTMLElement &&
+      target.matches(TEXT_FIELD)
+    ) {
+      details.cancel()
+      target.blur()
+      return
+    }
     onOpenChange(next)
   }
   return (
@@ -111,6 +129,11 @@ function ResponsiveDialog({
     </IsDesktopContext.Provider>
   )
 }
+
+// Where Escape leaves the field rather than closing the dialog: anything
+// typed in, not checkboxes and the like.
+const TEXT_FIELD =
+  'textarea, [contenteditable]:not([contenteditable="false"]), input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"])'
 
 // A row picked up from the keyboard to drag (dnd-kit's sortable rows, such as
 // the item's checklist): the keys that move or drop it are dnd-kit's, which

@@ -73,6 +73,11 @@ test("asks before closing New item would throw away what's entered", async ({ pa
   await expect(dialog.getByRole("checkbox", { name: "Uncomplete Laundry" })).toBeVisible();
   await expect(dialog.getByPlaceholder("Add a task…")).toHaveValue("Clear bedroom floor");
 
+  // Escape in a field only leaves it; the next one asks.
+  await step.focus();
+  await page.keyboard.press("Escape");
+  await expect(step).not.toBeFocused();
+  await expect(dialog.getByText("Discard this item?")).toBeHidden();
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toBeHidden();
@@ -329,7 +334,12 @@ test("gives an item a new parent from its right-click menu, then adds a sibling"
   await parent.getByPlaceholder("Add another…").fill("Pack bags");
   await page.keyboard.press("Enter");
   await expect(parent.getByRole("checkbox", { name: "Complete Pack bags" })).toBeVisible();
+  // The first Escape leaves the field, the second closes the dialog.
   await page.keyboard.press("Escape");
+  await expect(parent.getByPlaceholder("Add another…")).not.toBeFocused();
+  await expect(parent).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(parent).toBeHidden();
 
   // Saved: after a reload both sit under it, in order.
   await page.reload();
