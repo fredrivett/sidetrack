@@ -1418,6 +1418,12 @@ export function Kanban({
           spaces={spaces.filter((s) => s.role === "admin" || s.role === "member")}
           defaultSpaceId={newList.spaceId}
           onCreated={(list) => {
+            // Says where it went, as adding an item does: from the Brief a
+            // new list is nowhere in sight.
+            toast.success(`Created “${list.name}”`, {
+              id: `list:${list.id}`,
+              action: { label: "Open", onClick: () => openList(list.id) },
+            });
             if (newList.thenItem) setNewItem({ open: true, projectId: list.id, dueToday: newList.thenItem.dueToday });
           }}
         />

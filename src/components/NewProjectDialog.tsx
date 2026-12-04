@@ -61,7 +61,7 @@ export function NewProjectDialog({
   /** The Space to create the list in by default: the tray whose + opened it. */
   defaultSpaceId?: string;
   /** Called with the new list once it's saved, after the dialog closes. */
-  onCreated?: (list: { id: string }) => void;
+  onCreated?: (list: { id: string; name: string }) => void;
 }) {
   // Kept until the list is created or the dialog's cancelled (useDraft).
   const nameDraft = useDraft("new-list:name");
@@ -122,7 +122,7 @@ export function NewProjectDialog({
       );
       if (created) {
         close();
-        if (list) onCreated?.(list);
+        if (list) onCreated?.({ id: list.id, name: trimmedName });
       }
     });
   }

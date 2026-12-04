@@ -17,6 +17,20 @@ test("creates a list", async ({ page, user }) => {
 
 // `user` signs in a brand-new user, with no lists.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
+test("a list made from the Brief says where it went, and Open goes there", async ({ page, user }) => {
+  await page.goto("/brief");
+  await page.getByRole("button", { name: "Add a list" }).click();
+  const dialog = page.getByRole("dialog", { name: "New list" });
+  await dialog.getByPlaceholder("List name, e.g. Home or Buy").fill("Garden");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByText("Created “Garden”")).toBeVisible();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page).toHaveURL(/\/board/);
+  await expect(page.getByRole("button", { name: "Add item to Garden" })).toBeInViewport();
+});
+
+// `user` signs in a brand-new user, with no lists.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 test("with no list, adding an item makes one first, then goes on to the item", async ({ page, user }) => {
   await page.goto("/brief");
   // Nothing offers to add an item until there's a list to put it in…
