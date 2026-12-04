@@ -11,6 +11,7 @@ import { formatItemRef } from "../lib/itemRef";
 import { nestItems } from "../lib/itemTree";
 import { addDays, agendaSection, dayOf, weekSpan } from "../lib/time";
 import { hasItemAccess, inDayOf } from "./access";
+import { users } from "./auth-schema";
 import type { Db } from "./db";
 import { getDayNote } from "./dayNotes";
 import { getWrapUp } from "./dayWrapUps";
@@ -105,6 +106,8 @@ export interface AgendaBrief {
   closed: DayWentAs | null;
   /** How yesterday went, if they closed it; null if they didn't. */
   lastNight: DayWentAs | null;
+  /** Whether the viewer signed up today, their first day here. */
+  joinedToday: boolean;
 }
 
 /** How a closed day went: its wrap-up's moods, and its words, if any. */
@@ -292,9 +295,12 @@ export function buildAgendaBrief(
   });
   const weekIds = new Set(weekOpen.map((i) => i.id));
 
+  const joined = db.select({ at: users.createdAt }).from(users).where(eq(users.id, viewerId)).get()?.at;
+
   return {
     today,
     weekday,
+    joinedToday: joined !== undefined && dayOf(joined.getTime(), timeZone) === today,
     weekend: weekday === "Saturday" || weekday === "Sunday",
     partOfDay: partOfDay(now, timeZone),
     since,

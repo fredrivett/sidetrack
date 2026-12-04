@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { PendingLabel } from "@/components/ui/pending-label";
 import { authClient, signIn, signUp } from "@/auth/client";
 import { sanitizeNext } from "@/lib/safe-next";
-import { USERNAME_MAX, USERNAME_MIN, validateUsername } from "@/lib/username";
+import { USERNAME_MAX, USERNAME_MIN, usernameCandidates, validateUsername } from "@/lib/username";
 
 export type Mode = "sign-in" | "sign-up";
 
@@ -50,6 +50,10 @@ export function LoginForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
+  // Filled in from the name until they type their own: the first of its
+  // candidates that's free, never one known to be taken.
+  const [usernameEdited, setUsernameEdited] = useState(false);
+  const [nameTyped, setNameTyped] = useState("");
   // Async availability result, tagged with the handle it was checked for so a
   // stale result is never shown against newer input. `result` captures the
   // errored case explicitly so it's distinguishable from "still in flight"
@@ -86,6 +90,31 @@ export function LoginForm({
       clearTimeout(t);
     };
   }, [username, mode]);
+
+  useEffect(() => {
+    if (mode !== "sign-up" || usernameEdited) return;
+    const candidates = usernameCandidates(nameTyped);
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      for (const handle of candidates) {
+        const res = await authClient.isUsernameAvailable({ username: handle });
+        if (cancelled) return;
+        // Can't tell: suggest nothing rather than one that may be taken.
+        if (res.error) break;
+        if (res.data?.available) {
+          setUsername(handle);
+          setAvail({ handle, result: "available" });
+          return;
+        }
+      }
+      // All taken, unknown, or no name to go on: theirs to choose.
+      if (!cancelled) setUsername("");
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [nameTyped, usernameEdited, mode]);
 
   let usernameStatus: UsernameStatus;
   if (mode !== "sign-up" || username === "") usernameStatus = { kind: "idle" };
@@ -174,7 +203,25 @@ export function LoginForm({
         {mode === "sign-up" && (
           <Field id="name" label="Name">
             {/* The first field, so typing starts there. */}
-            <Input id="name" name="name" autoComplete="name" required autoFocus className="h-9" />
+            <Input
+              id="name"
+              name="name"
+              autoComplete="name"
+              required
+              autoFocus
+              className="h-9"
+              value={nameTyped}
+              onChange={(e) => {
+                setNameTyped(e.target.value);
+                // A suggestion from the old name goes at once, so it can't be
+                // submitted before the new one's found; a username they
+                // cleared follows the name again.
+                if (!usernameEdited || username === "") {
+                  setUsernameEdited(false);
+                  setUsername("");
+                }
+              }}
+            />
           </Field>
         )}
         {mode === "sign-up" && (
@@ -213,7 +260,10 @@ export function LoginForm({
               autoComplete="username"
               required
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                setUsernameEdited(true);
+              }}
               minLength={USERNAME_MIN}
               maxLength={USERNAME_MAX}
               className="h-9"

@@ -263,7 +263,10 @@ export function NewItemDialog({
   const [openedFrom, setOpenedFrom] = useState(initialProjectId ?? "");
   // The list the user chose, or the one the dialog was opened from; "" until
   // then, while Jev's suggestion (if any) stands in.
-  const pickedProjectId = picked.projectId || openedFrom;
+  // With only one list to add to, it's that one, as if opened from it; the
+  // List chip still makes another.
+  const startList = openedFrom || (projects.length === 1 ? projects[0].id : "");
+  const pickedProjectId = picked.projectId || startList;
   const setPickedProjectId = pick.projectId;
   // A parent the user accepted from a suggestion, with the list it's in.
   const parent = picked.parent;
@@ -564,7 +567,7 @@ export function NewItemDialog({
   const asOpened = (p: Picked) => {
     const d = p.due === undefined ? initialDue : p.due;
     return JSON.stringify([
-      p.projectId || openedFrom,
+      p.projectId || startList,
       p.parent?.item.id ?? null,
       [...(p.labels ?? NO_IDS)].sort(),
       [...(p.assigneeIds ?? (mine ? [viewerId] : NO_IDS))].sort(),

@@ -36,6 +36,7 @@ const brief = (more: Partial<AgendaBrief> = {}): AgendaBrief => ({
   dayNote: null,
   closed: null,
   lastNight: null,
+  joinedToday: false,
   ...more,
 });
 
