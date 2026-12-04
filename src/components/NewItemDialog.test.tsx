@@ -104,6 +104,19 @@ describe("NewItemDialog", () => {
     expect(vi.mocked(addItemAction)).toHaveBeenLastCalledWith(expect.objectContaining({ dueDate: "2026-11-14" }));
   });
 
+  it("assigns the Brief's + to you, even on a shared list, and other adds to no one", async () => {
+    render(dialog(true, true, [me, bob]));
+    fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Buy milk" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Add & create more/ })));
+    expect(vi.mocked(addItemAction)).toHaveBeenLastCalledWith(expect.objectContaining({ assigneeIds: ["me"] }));
+    cleanup();
+    localStorage.clear();
+    render(dialog(false, true, [me, bob]));
+    fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Post parcel" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Add & create more/ })));
+    expect(vi.mocked(addItemAction)).toHaveBeenLastCalledWith(expect.objectContaining({ assigneeIds: [] }));
+  });
+
   it("keeps what's typed through a reload, until it's cancelled", () => {
     render(dialog());
     fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Buy milk" } });
@@ -465,6 +478,40 @@ describe("NewItemDialog", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /Add & create more/ })));
     expect(vi.mocked(addItemAction)).toHaveBeenLastCalledWith(
       expect.objectContaining({ assigneeIds: ["me"] }),
+    );
+  });
+
+  it("assigns you on a list Jev suggests that only you can edit", async () => {
+    vi.mocked(aiRead).mockResolvedValueOnce({
+      projectId: "p1",
+      duplicate: null,
+      parent: null,
+      due: null,
+      repeat: null,
+      label: null,
+      assigneeId: null,
+      titleParts: [],
+    });
+    const shared = { ...home, id: "p2", name: "Shared", refPrefix: "SHA" } as ProjectView;
+    render(
+      <NewItemDialog
+        open
+        onOpenChange={() => {}}
+        onOpenItem={() => {}}
+        findItem={() => undefined}
+        renderItem={() => null}
+        projects={[home, shared]}
+        assigneesByProject={{ p1: [me, { ...bob, canEdit: false }], p2: [me, bob] }}
+        viewerId="me"
+        initialProjectId={null}
+        shownOnBoard={() => true}
+      />,
+    );
+    fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Water plants" } });
+    await act(() => new Promise((r) => setTimeout(r, 500)));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Add & create more/ })));
+    expect(vi.mocked(addItemAction)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ projectId: "p1", assigneeIds: ["me"] }),
     );
   });
 
