@@ -17,6 +17,8 @@ describe("usernameCandidates", () => {
     expect(usernameCandidates("Ed")).toEqual([]);
     expect(usernameCandidates("李")).toEqual([]);
     expect(usernameCandidates("Dr. Jane Smith")[0]).toBe("jane");
+    expect(usernameCandidates("John Q. Public").slice(0, 2)).toEqual(["john", "johnqpublic"]);
+    expect(usernameCandidates("St. John")[0]).toBe("stjohn");
     // Never a reserved handle.
     expect(usernameCandidates("Admin Smith")[0]).toBe("adminsmith");
     // A full-length name is tried whole; only the numbered ones are cut.

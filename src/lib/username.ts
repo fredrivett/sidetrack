@@ -68,20 +68,18 @@ export function deriveUsername(email: string): string {
  * Handles to suggest from someone's name as they sign up, best first: their
  * first name, the whole name run together, then the first name numbered
  * ("Dorothy Vaughan" → dorothy, dorothyvaughan, dorothy2 … dorothy9). In the
- * allowed charset, accents dropped; a first name too short to be a handle
+ * allowed charset without dots, accents dropped; a first name too short to be a handle
  * starts from the whole name instead. Empty when nothing usable is left.
  * The sign-up form fills in the first one that's free.
  */
 export function usernameCandidates(name: string): string[] {
   const clean = (s: string) =>
-    s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_.]/g, "");
-  // A title such as "Dr." isn't part of a handle.
-  const words = name
-    .trim()
-    .split(/\s+/)
-    .filter((w) => !w.endsWith("."))
-    .map(clean)
-    .filter(Boolean);
+    s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_]/g, "");
+  // A leading title such as "Dr." isn't part of a handle; other words with
+  // a dot ("John Q. Public") are.
+  const parts = name.trim().split(/\s+/);
+  const titled = parts.length > 1 && /^(dr|mr|mrs|ms|mx|prof|rev|sir)\.$/i.test(parts[0]);
+  const words = (titled ? parts.slice(1) : parts).map(clean).filter(Boolean);
   const whole = words.join("").slice(0, USERNAME_MAX);
   const first = (words[0] ?? "").length >= USERNAME_MIN ? words[0].slice(0, USERNAME_MAX) : whole;
   if (first.length < USERNAME_MIN) return [];
