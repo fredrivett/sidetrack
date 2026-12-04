@@ -5,6 +5,7 @@ import { type RefObject, useCallback, useState } from "react";
 
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import { cn } from "@/lib/utils";
+import { useCollisionPadding } from "@/components/ui/collision-padding";
 
 function Popover({ ...props }: PopoverPrimitive.Root.Props) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
@@ -55,9 +56,11 @@ function PopoverContent({
       setTyping(false);
     };
   }, []);
+  const collisionPadding = useCollisionPadding();
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
+        collisionPadding={collisionPadding}
         sticky={touch && typing}
         className="isolate z-50 outline-none"
         anchor={anchor}

@@ -50,6 +50,8 @@ describe("native-bridge", () => {
     expect(closePanel()).toBe(true);
     expect(openItem("9yvYQ2cjRAbb")).toBe(true);
     expect(resizePanel(420)).toBe(true);
+    expect(resizePanel(420, 180)).toBe(true);
+    expect(resizePanel(420, 0)).toBe(true);
     expect(startWindowDrag()).toBe(true);
     expect(titleBarDoubleClick()).toBe(true);
     expect(sent).toEqual([
@@ -57,6 +59,10 @@ describe("native-bridge", () => {
       { type: "setBadge", count: 0 },
       { type: "closePanel" },
       { type: "openItem", id: "9yvYQ2cjRAbb" },
+      { type: "resize", height: 420 },
+      // How far an open menu reaches below the dialog; none sent without one,
+      // as before, so older app builds read the same message.
+      { type: "resize", height: 420, overflow: 180 },
       { type: "resize", height: 420 },
       { type: "startWindowDrag" },
       { type: "titleBarDoubleClick" },
@@ -73,5 +79,20 @@ describe("native-bridge", () => {
     stop();
     window.dispatchEvent(new Event(SHOWN_EVENT));
     expect(shown).toBe(2);
+  });
+
+  it("hears the room the app gives quick add's menus, and nothing it can't use", () => {
+    const heard: unknown[] = [];
+    const stop = onShown((shown) => heard.push(shown));
+    const show = (detail?: unknown) => window.dispatchEvent(new CustomEvent(SHOWN_EVENT, { detail }));
+    show({ room: 869 });
+    show({ room: 1 });
+    show({ room: 10_000 });
+    // From app versions before it, and from the board.
+    window.dispatchEvent(new Event(SHOWN_EVENT));
+    show();
+    for (const room of [0, -5, 10_001, Infinity, NaN, "869", null]) show({ room });
+    expect(heard).toEqual([{ room: 869 }, { room: 1 }, { room: 10_000 }, {}, {}, {}, {}, {}, {}, {}, {}, {}]);
+    stop();
   });
 });

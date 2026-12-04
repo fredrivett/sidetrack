@@ -108,14 +108,22 @@ final class WebPage: NSObject {
     /// Once it's shown: tells the page, which puts the caret where it
     /// belongs (quick add's title). The page's own focus is from when it
     /// loaded, out of sight, and WebKit doesn't keep it. A page still
-    /// loading (a retry, or a fresh form) is told once it has.
-    func didShow() {
+    /// loading (a retry, or a fresh form) is told once it has. `room`: how
+    /// far below the window's top its menus may reach, in points (quick
+    /// add's panel, `PanelFrame.room`), passed as the event's `detail`.
+    func didShow(room: Double? = nil) {
         guard status.state == .loaded else {
             shownWhileLoading = true
+            roomWhenShown = room
             return
         }
-        webView.evaluateJavaScript("dispatchEvent(new Event(\"\(Self.shownEvent)\"))", completionHandler: nil)
+        // A number the app worked out, never the page's: no quoting needed.
+        let detail = room.map { $0.isFinite ? "{room: \($0)}" : "{}" } ?? "{}"
+        webView.evaluateJavaScript("dispatchEvent(new CustomEvent(\"\(Self.shownEvent)\", {detail: \(detail)}))", completionHandler: nil)
     }
+
+    /// The room `didShow` was given before the page had loaded.
+    private var roomWhenShown: Double?
 
     /// Shown before it had loaded: `didShow` waits for it.
     private var shownWhileLoading = false
@@ -231,7 +239,7 @@ extension WebPage: WKNavigationDelegate, WKUIDelegate {
             shownWhileLoading = false
             // It was hidden when its window made it first responder.
             webView.window?.makeFirstResponder(webView)
-            didShow()
+            didShow(room: roomWhenShown)
         }
     }
 

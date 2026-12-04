@@ -221,3 +221,66 @@ test("in the Mac app, showing the panel puts the caret in the title, and the pan
   await description.fill("");
   await expect.poll(async () => (await heights()).at(-1)).toBe(before);
 });
+
+test("in the Mac app, a menu opens below the panel, which grows to show it", async ({ page, user }) => {
+  for (const name of ["Home", "Garden", "Car", "Taxes", "Holiday", "Books", "Music", "Bike"]) {
+    user.addList(name);
+  }
+  await page.addInitScript(() => {
+    const sent: unknown[] = [];
+    Object.assign(window, {
+      sent,
+      webkit: { messageHandlers: { sidetrack: { postMessage: (m: unknown) => sent.push(m) } } },
+    });
+    new MutationObserver((_, observer) => {
+      if (!document.documentElement) return;
+      document.documentElement.dataset.macApp = "quick-add";
+      observer.disconnect();
+    }).observe(document, { childList: true });
+  });
+  const resizes = () =>
+    page.evaluate(() =>
+      (window as unknown as { sent: { type: string; height: number; overflow?: number }[] }).sent.filter(
+        (m) => m.type === "resize",
+      ),
+    );
+  // The panel's width.
+  await page.setViewportSize({ width: 576, height: 720 });
+  await page.goto("/quick-add");
+  const dialog = page.getByRole("dialog", { name: "New item" });
+  await expect(dialog.getByPlaceholder("Add a task…")).toBeFocused();
+  // The window is the dialog's height, as the app makes it, and the screen
+  // has 900pt below its top, as the app says as it shows it.
+  await expect.poll(async () => (await resizes()).length).toBeGreaterThan(0);
+  const height = (await resizes()).at(-1)!.height;
+  await page.setViewportSize({ width: 576, height });
+  await page.evaluate(() => dispatchEvent(new CustomEvent("sidetrack:shown", { detail: { room: 900 } })));
+
+  await dialog.getByRole("combobox", { name: "List" }).click();
+  const menu = page.locator('[data-slot$="-content"][data-side][data-open]');
+  await expect(menu.getByRole("option", { name: "Bike" })).toBeVisible();
+  // Below its trigger, whole, rather than flipped above it or squeezed into
+  // the window: it reaches past the window's bottom, and the page says how far.
+  await expect(menu).toHaveAttribute("data-side", "bottom");
+  // Where Base UI put it: its Positioner's box, which its opening animation
+  // doesn't scale.
+  const placed = () => menu.evaluate((el) => el.parentElement!.getBoundingClientRect().toJSON() as DOMRect);
+  const box = await placed();
+  expect(box.y + box.height).toBeGreaterThan(height);
+  await expect.poll(async () => (await resizes()).at(-1)!.overflow ?? 0).toBeGreaterThan(0);
+  const { overflow } = (await resizes()).at(-1)!;
+  expect((await resizes()).at(-1)!.height).toBe(height);
+  expect(overflow).toBeGreaterThanOrEqual(Math.ceil(box.y + box.height) - height);
+  expect(overflow).toBeLessThan(900 - height);
+  // The app grows the window by as much: the menu stays where it is, and the
+  // page doesn't scroll.
+  await page.setViewportSize({ width: 576, height: height + overflow! });
+  await expect(menu).toHaveAttribute("data-side", "bottom");
+  expect((await placed()).y).toBeCloseTo(box.y, 0);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+
+  // Closed, the window goes back to the dialog's height.
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect.poll(async () => (await resizes()).at(-1)).toEqual({ type: "resize", height });
+});

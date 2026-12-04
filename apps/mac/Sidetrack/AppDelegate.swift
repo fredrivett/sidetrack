@@ -26,9 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         crashReports.checkForNewCrashes()
 
         // Load the page now, in the panel, so the first hotkey is instant.
-        quickAdd.view.frame = panel.contentView!.bounds
-        quickAdd.view.autoresizingMask = [.width, .height]
-        panel.contentView!.addSubview(quickAdd.view)
+        panel.embed(quickAdd.view)
         quickAdd.load()
         quickAdd.onMessage = { [weak self] in self?.handle($0) }
         // Sent from the panel's page once it's loaded signed in: on /login
@@ -72,7 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         button?.highlight(true)
         // Once the page has heard it has focus (WebKit tells it after this
         // turn of the run loop), so its title field takes it.
-        DispatchQueue.main.async { [weak self] in self?.quickAdd.didShow() }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            quickAdd.didShow(room: panel.menuRoom)
+        }
     }
 
     private func hideQuickAdd() {
@@ -94,8 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Not from a page still closing with its window.
             guard board != nil else { return }
             NSApp.dockTile.badgeLabel = BridgeMessage.badgeLabel(count)
-        case .resize(let height):
-            panel.fit(height: height)
+        case .resize(let height, let overflow):
+            panel.fit(height: height, overflow: overflow)
         case .startWindowDrag:
             board?.drag()
         case .titleBarDoubleClick:

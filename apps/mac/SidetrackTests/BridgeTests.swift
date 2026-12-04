@@ -66,6 +66,19 @@ final class BridgeMessageTests: XCTestCase {
         XCTAssertNil(BridgeMessage.decode(["type": "resize", "width": 400]))
     }
 
+    func testDecodesHowFarAnOpenMenuReachesBelowTheDialog() {
+        XCTAssertEqual(
+            BridgeMessage.decode(["type": "resize", "height": 412, "overflow": 230]),
+            .resize(height: 412, overflow: 230)
+        )
+        XCTAssertEqual(BridgeMessage.decode(["type": "resize", "height": 412, "overflow": 0]), .resize(height: 412))
+        // From pages before it: none.
+        XCTAssertEqual(BridgeMessage.decode(["type": "resize", "height": 412]), .resize(height: 412, overflow: 0))
+        for overflow: Any in [-1, 10_001, 1e12, Double.infinity, "230", true, NSNull(), [230]] {
+            XCTAssertNil(BridgeMessage.decode(["type": "resize", "height": 412, "overflow": overflow]), "\(overflow)")
+        }
+    }
+
     func testDecodesTitleBarMessages() {
         XCTAssertEqual(BridgeMessage.decode(["type": "startWindowDrag"]), .startWindowDrag)
         XCTAssertEqual(BridgeMessage.decode(["type": "titleBarDoubleClick"]), .titleBarDoubleClick)
@@ -103,7 +116,7 @@ final class BridgeMessageTests: XCTestCase {
     func testRoundTripsThroughJSON() throws {
         for message in [
             BridgeMessage.closePanel, .openItem(id: "9yvYQ2cjRAbb"), .setBadge(count: 4),
-            .resize(height: 400.5), .startWindowDrag, .titleBarDoubleClick,
+            .resize(height: 400.5), .resize(height: 400, overflow: 120.5), .startWindowDrag, .titleBarDoubleClick,
         ] {
             let data = try JSONEncoder().encode(message)
             XCTAssertEqual(try JSONDecoder().decode(BridgeMessage.self, from: data), message)
