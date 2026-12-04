@@ -415,9 +415,6 @@ export function GetStartedStack({
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {actions}
             {laterButton}
-            <span className="ml-auto text-xs text-muted-foreground">
-              {order.length > 1 ? `${order.length - 1} more` : "Last one"}
-            </span>
           </div>
         </div>
       </div>
