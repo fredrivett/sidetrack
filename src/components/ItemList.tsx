@@ -131,7 +131,9 @@ export function useVirtualRows(
     estimateSize: () => 52,
     // space-y-1.5, which the rendered rows keep as margins.
     gap: 6,
-    overscan: 10,
+    // About 1,400px of rows each side of the view, two phone screens, so a
+    // fast scroll or fling reaches rows already rendered, not blank space.
+    overscan: 25,
     scrollMargin,
     getItemKey: (i) => ids[i],
     rangeExtractor: (range: Range) =>
