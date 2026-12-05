@@ -27,6 +27,7 @@ import { useCollapsedItems } from "./use-collapsed-items";
 import { useLabelDay, useListBounds, useToday } from "./use-day-start";
 import { readStored, useStoredState } from "./use-stored-state";
 import { useItemDetailDialog } from "./use-item-detail-dialog";
+import { LingeringContext, useLingering } from "./use-lingering";
 import { runAction } from "./run-action";
 import { ListSaveContext, useNewListSave } from "./use-list-saves";
 
@@ -100,13 +101,31 @@ export const ProjectColumn = memo(function ProjectColumn({
     (i) =>
       i.completedAt === null || (filters.doneToday && i.completedAt >= doneBefore),
   );
+  // The rows the filters leave, kept as ids so the list still knows every
+  // item's real place and checklist: a drag lands among the rows on view, and
+  // an item with hidden sub-items still can't become one.
+  const matching = shownInGroups(
+    inList,
+    (i, parent) =>
+      (filters.doneToday || i.completedAt === null) &&
+      !isHiddenParent(i) && matchesFilters(i, parent, filters, today),
+  );
+  // An item the viewer's change took out of the filters stays until they
+  // move on from it.
+  const { displayed, lingering } = useLingering(
+    new Map([...matching].map((id) => [id, true])),
+    (id) => items.find((i) => i.id === id)?.parentId,
+  );
+  const shownInList = new Set(displayed.keys());
   // What's not for now folds away under Later at the foot of the list:
   // Someday, and anything due to start after next week (isLaterGroup), the
   // soonest first, then Someday in list order. It rises back into the list
   // by itself as its day comes near. Before the browser knows its day, the
   // split uses the server's guess (useLabelDay), so rows don't jump on load.
   const { today: splitDay } = useLabelDay();
+  // A lingering item keeps its place in the list, though put off to Someday.
   const isLaterNow = (g: (typeof groups)[number]) =>
+    !lingering.has(g.id) &&
     g.completedAt === null && (splitDay ? isLaterGroup(g, splitDay) : g.somedayAt !== null);
   const later = inList
     .filter(isLaterNow)
@@ -121,16 +140,16 @@ export const ProjectColumn = memo(function ProjectColumn({
         )
         .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
     : [];
-  // The rows the filters leave, kept as ids so the list still knows every
-  // item's real place and checklist: a drag lands among the rows on view, and
-  // an item with hidden sub-items still can't become one.
-  const shownInList = shownInGroups(
-    inList,
-    (i, parent) =>
-      (filters.doneToday || i.completedAt === null) &&
-      !isHiddenParent(i) && matchesFilters(i, parent, filters, today),
+  // Done this week's rows linger the same way.
+  const doneLingering = useLingering(
+    new Map(
+      [...shownInGroups(done, (i, parent) => !isHiddenParent(i) && matchesFilters(i, parent, filters, today))].map(
+        (id) => [id, true],
+      ),
+    ),
+    (id) => items.find((i) => i.id === id)?.parentId,
   );
-  const shownDone = shownInGroups(done, (i, parent) => !isHiddenParent(i) && matchesFilters(i, parent, filters, today));
+  const shownDone = new Set(doneLingering.displayed.keys());
   const doneShown = done.filter((g) => shownDone.has(g.id));
   // The header's badge swaps the list for these, and shows only for more than
   // one. Derived, so the list comes back by itself when they drop to one.
@@ -194,6 +213,7 @@ export const ProjectColumn = memo(function ProjectColumn({
   };
 
   return (
+    <LingeringContext value={showDone ? doneLingering.lingering : lingering}>
     <ListSaveContext value={listSave}>
     <DraggableColumnCard
       projectId={project.id}
@@ -411,6 +431,7 @@ export const ProjectColumn = memo(function ProjectColumn({
     {/* Beside the card, not in it, so clicks in the menu don't reach it. */}
     <ProjectContextMenu {...menu} />
     </ListSaveContext>
+    </LingeringContext>
   );
 }, (prev, next) =>
   (Object.keys({ ...prev, ...next }) as (keyof typeof prev)[]).every((k) =>

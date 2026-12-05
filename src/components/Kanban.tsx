@@ -95,6 +95,7 @@ import { assigneeName, type AvatarUser } from "./UserAvatar";
 import type { ChangelogPost } from "@/lib/changelog";
 import { UserMenu } from "./UserMenu";
 import { createSelection, NAV_KEYS, SelectedItemContext, stepItemRow } from "./useItemShortcuts";
+import { createHolds, HoldsContext } from "./use-lingering";
 
 /**
  * A list (a "project" in code) plus per-viewer display data: whether the viewer owns it (vs. it
@@ -781,6 +782,9 @@ export function Kanban({
   const sameLabels = useSameContent(labelsByProject);
   // Kept out of state, so moving it doesn't re-render the board.
   const [selection] = useState(createSelection);
+  // The items the viewer is busy with, which stay in a view they've left
+  // until the viewer moves on (useLingering).
+  const [holds] = useState(createHolds);
   // Items opened from the palette get their own dialog here, since the item
   // may sit in a list the current view doesn't show.
   const boardItems = shown.flatMap((p) => itemsByProject[p.id] ?? []);
@@ -1107,6 +1111,7 @@ export function Kanban({
     <OpenItemRefProvider open={openItemRef}>
     <FollowsProvider>
     <SelectedItemContext value={selection}>
+    <HoldsContext value={holds}>
     <NotificationLevelsProvider levels={notificationLevels}>
     <PostsProvider posts={posts}>
     <ItemChangesContext value={itemChanges}>
@@ -1522,6 +1527,7 @@ export function Kanban({
     </ItemChangesContext>
     </PostsProvider>
     </NotificationLevelsProvider>
+    </HoldsContext>
     </SelectedItemContext>
     </FollowsProvider>
     </OpenItemRefProvider>

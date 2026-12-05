@@ -103,6 +103,7 @@ import { AssigneeChip, CHIP, DueChip, EMPTY_CHIP, Field, RepeatChip } from "./Di
 import { CloseOnOpenItemRef } from "./item-refs";
 import { InlineCode, Markdown } from "./Markdown";
 import { rowAfterDelete, SelectedItemContext, useItemShortcuts } from "./useItemShortcuts";
+import { useHold } from "./use-lingering";
 import { useOptimisticAssignees } from "./use-optimistic-assignees";
 import type { ItemHistory } from "./use-item-detail-dialog";
 import { useItemChanges } from "./use-optimistic-items";
@@ -864,6 +865,10 @@ export function ItemDetailView({
   /** A way back to the view it was opened from. */
   back?: React.ReactNode;
 }) {
+  // Its item, and the checklist it shows, stay where they are in the view
+  // behind while it's open, whatever changes here (useLingering), from
+  // whichever dialog shows it.
+  useHold([item.id, ...checklist.map((c) => c.id)], open);
   const [pending, start] = useTransition();
   const { agentOptions, setAgent } = useAgentAssignment(item, start);
   // A viewer or commenter reads it all, changing nothing (commenters comment).

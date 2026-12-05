@@ -73,6 +73,7 @@ import { PrLink } from "./PrLink";
 import { ProjectIcon } from "./ProjectIcon";
 import { RepeatBadge } from "./RepeatBadge";
 import { useToday } from "./use-day-start";
+import { LingeringContext, useHold } from "./use-lingering";
 import { toast } from "sonner";
 import {
   NAV_KEYS,
@@ -213,6 +214,15 @@ function ItemRowView({
   );
   const menu = useRowMenu(rowRef);
   if (confirmingDelete && !menu?.open) setConfirmingDelete(false);
+  // While the viewer is on the row or one of its menus, a change that takes
+  // it out of the view leaves it in place until they move on (useLingering).
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [newParentOpen, setNewParentOpen] = useState(false);
+  useHold(
+    [item.id],
+    hovered || selected || assignOpen || dueOpen || !!menu?.open || cancelOpen || newParentOpen,
+  );
+  const lingering = useContext(LingeringContext).has(item.id);
 
   // Clicking anywhere on the row opens the detail dialog, but a drag must not.
   // Track whether dnd-kit treated this gesture as a drag (per its sensors'
@@ -224,8 +234,6 @@ function ItemRowView({
   const completed = item.completedAt !== null;
   // Closed without being done: an ✕, a dashed strike and a Cancelled chip.
   const cancelled = completed && item.cancelled;
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [newParentOpen, setNewParentOpen] = useState(false);
   // Sub-items go one level deep, so only a plain top-level task can get one.
   const canAddParent = onOpenItem !== undefined && item.parentId === null && !checklist;
   const repeat = repeatOf(item);
@@ -386,6 +394,7 @@ function ItemRowView({
         data-item-row={item.id}
         data-parent-id={item.parentId ?? undefined}
         data-selected={selected || undefined}
+        data-lingering={lingering || undefined}
         onPointerEnter={() => {
           setHovered(true);
           setMenusWanted(true);
@@ -397,6 +406,13 @@ function ItemRowView({
         // drag starts.
         className={`group relative flex cursor-pointer select-none items-start gap-2 rounded-lg border border-neutral-200 bg-white p-2 outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 data-selected:ring-2 data-selected:ring-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 ${
           keyDelete ? "ring-2 ring-destructive! " : ""
+        }${
+          // Leaving the view once the viewer moves on (useLingering): a
+          // dashed outline, as for what isn't settled, its text untouched,
+          // since it can still be changed.
+          lingering && !isDragging
+            ? "border-dashed border-neutral-300! bg-transparent! dark:border-neutral-700! "
+            : ""
         }${
           drag ? "touch-manipulation" : ""
         } ${
