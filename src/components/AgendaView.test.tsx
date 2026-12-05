@@ -228,17 +228,20 @@ describe("AgendaView", () => {
     expect(screen.getByText("Nothing to do.")).toBeTruthy();
   });
 
-  it("groups undated items by list and keeps a filtered sub-item with its parent named", () => {
+  it("groups undated items by list, and a step due elsewhere than its item under its item's heading", () => {
     const buy = list("p2", "Buy");
     const tidy = item("Tidy flat", null);
     const kitchen = item("Kitchen", null, { parentId: tidy.id, assigneeIds: ["me"] });
     const plan = item("Phone plan", "2026-11-18");
+    const trip = item("Cape Town trip", "2026-11-25");
     const items = [
       tidy,
       kitchen,
       plan,
       item("Fred's SIM", null, { parentId: plan.id }),
       item("Slippers", null, { projectId: "p2" }),
+      trip,
+      item("Look at flights", "2026-11-14", { parentId: trip.id }),
     ];
     renderAgenda(items, [home, buy]);
 
@@ -252,6 +255,16 @@ describe("AgendaView", () => {
     expect(nextWeek.getByText("Phone plan")).toBeTruthy();
     expect(nextWeek.getByLabelText(/checklist, 0 of 1 done/)).toBeTruthy();
     expect(nextWeek.getByText("Fred's SIM")).toBeTruthy();
+
+    // Today's step heads under its trip, which isn't due today: named to
+    // open, nothing to tick, and itself where it's due.
+    const today = within(section(/^Today/));
+    expect(today.getByText("Look at flights")).toBeTruthy();
+    expect(today.getByLabelText("Its checklist, 0 of 1 done")).toBeTruthy();
+    expect(today.getAllByRole("checkbox")).toHaveLength(1);
+    expect(within(section(/^Later/)).getByText("Cape Town trip")).toBeTruthy();
+    fireEvent.click(today.getByRole("button", { name: /Cape Town trip/ }));
+    expect(within(screen.getByRole("dialog")).getByText(`P1-${trip.number}`)).toBeTruthy();
   });
 
   it("folds an undated checklist away as stored on the item, and saves a toggle", () => {

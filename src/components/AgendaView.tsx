@@ -26,7 +26,7 @@ import { PostStack } from "./PostCard";
 import type { GetStarted } from "@/lib/getStarted";
 import type { FeedbackAbout } from "./FeedbackDialog";
 import { ItemDetailDialog, ItemDetailView } from "./ItemDetailDialog";
-import { ChecklistDragContext, ItemGroupView, useVirtualRows, VIRTUAL_FROM } from "./ItemList";
+import { ChecklistDragContext, ItemGroupView, useVirtualRows, VIRTUAL_FROM, withContextParents } from "./ItemList";
 import { ItemRow } from "./ItemRow";
 import { MoveToTomorrowDialog } from "./MoveToTomorrowDialog";
 import type { ProjectView } from "./Kanban";
@@ -270,7 +270,7 @@ export function AgendaView({
     rows: [item.id, ...item.children.map((c) => c.id)],
     node: (
       <div
-        data-lit={lit === item.id || undefined}
+        data-lit={(lit !== null && [item.id, ...item.children.map((c) => c.id)].includes(lit)) || undefined}
         className="rounded-lg transition-shadow duration-200 data-lit:ring-2 data-lit:ring-neutral-300 dark:data-lit:ring-neutral-600"
       >
         {row}
@@ -353,10 +353,10 @@ export function AgendaView({
   const renderRows = (label: AgendaSection, rows: BoardItem[]) =>
     label === "No date"
       ? projects.map((project) => {
-          // A sub-item whose parent the filter hides stays, at the top
-          // level, naming its parent (see nestItems).
+          // A sub-item whose parent isn't here shows under it, as its
+          // heading (withContextParents).
           const listRows = rows.filter((i) => i.projectId === project.id);
-          const groups = nestItems(listRows);
+          const groups = nestItems(withContextParents(listRows, byId));
           if (groups.length === 0) return null;
           const row = rowProps(project);
           const folded = foldedLists.includes(project.id);
@@ -394,21 +394,7 @@ export function AgendaView({
                 <BriefRows
                   key="rows"
                   entries={shown.map((group) =>
-                    lightable(
-                      group,
-                      group.parentId ? (
-                        <ItemRow
-                          item={group}
-                          prefix={row.prefix}
-                          assignees={row.assignees}
-                          viewerId={viewerId}
-                          context={byId.get(group.parentId)?.title}
-                          onOpenDetail={() => openDetail(group)}
-                        />
-                      ) : (
-                        <ItemGroupView group={group} sortable {...row} />
-                      ),
-                    ),
+                    lightable(group, <ItemGroupView group={group} sortable {...row} />),
                   )}
                 />,
                 groups.length > NO_DATE_SHOWN && !allShown.has(project.id) && (
@@ -441,9 +427,10 @@ export function AgendaView({
         })
       : (
           <BriefRows
-            entries={nestItems(rows).map((item) => {
+            // A sub-item whose parent is in another section, or not the
+            // viewer's, shows under it, as its heading (withContextParents).
+            entries={nestItems(withContextParents(rows, byId)).map((item) => {
               const project = projectOf.get(item.projectId);
-              const parent = item.parentId ? byId.get(item.parentId) : undefined;
               return lightable(
                 item,
                 item.children.length > 0 ? (
@@ -461,7 +448,6 @@ export function AgendaView({
                     prefix={project?.refPrefix ?? ""}
                     assignees={assigneesByProject[item.projectId] ?? []}
                     viewerId={viewerId}
-                    context={parent?.title}
                     list={project}
                     onOpenDetail={() => openDetail(item)}
                   />
