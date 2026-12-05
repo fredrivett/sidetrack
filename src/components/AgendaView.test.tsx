@@ -259,6 +259,8 @@ describe("AgendaView", () => {
     // Today's step heads under its trip, which isn't due today: named to
     // open, nothing to tick, and itself where it's due.
     const today = within(section(/^Today/));
+    expect(today.getByText("Look at flights")).toBeTruthy();
+    expect(today.getByLabelText("Its checklist, 0 of 1 done")).toBeTruthy();
     expect(today.getAllByRole("checkbox")).toHaveLength(1);
     expect(within(section(/^Later/)).getByText("Cape Town trip")).toBeTruthy();
     fireEvent.click(today.getByRole("button", { name: /Cape Town trip/ }));

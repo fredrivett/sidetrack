@@ -205,6 +205,15 @@ export const BRANCH =
 export const TRUNK =
   "after:absolute after:top-0 after:-bottom-1.5 after:-left-5 after:border-l-2 after:border-neutral-200 dark:after:border-neutral-700";
 
+/**
+ * A parent read from its sub-items on view: done once they all are, and
+ * cancelled only when every one was, not as its first was.
+ */
+const rolledUp = (subs: BoardItem[]) => ({
+  completedAt: subs.every((i) => i.completedAt !== null) ? Math.max(...subs.map((i) => i.completedAt ?? 0)) : null,
+  cancelled: subs.every((i) => i.cancelled),
+});
+
 /** A stand-in for someone else's item the viewer sees only the title of (withHiddenParents). */
 type HiddenParent = BoardItem & { hiddenParent: true };
 export const isHiddenParent = (item: BoardItem): item is HiddenParent => "hiddenParent" in item;
@@ -225,7 +234,6 @@ export function withHiddenParents(items: BoardItem[], titles: Record<string, str
     if (!id || ids.has(id) || !(id in titles) || added.has(id)) return [item];
     added.add(id);
     const subs = items.filter((i) => i.parentId === id);
-    const done = subs.every((i) => i.completedAt !== null) ? Math.max(...subs.map((i) => i.completedAt ?? 0)) : null;
     // Nothing of a sub-item's but its list and place: the filters read a
     // parent's labels and dates, and these aren't the hidden item's.
     const stub: HiddenParent = {
@@ -241,9 +249,7 @@ export function withHiddenParents(items: BoardItem[], titles: Record<string, str
       repeatEvery: null,
       repeatUnit: null,
       repeatOn: null,
-      completedAt: done,
-      // Cancelled only when every sub-item on view was, not as its first was.
-      cancelled: subs.every((i) => i.cancelled),
+      ...rolledUp(subs),
       cancelReason: null,
       replacedById: null,
       collapsed: false,
@@ -283,14 +289,7 @@ export const isContextParent = (item: BoardItem): item is ContextParent => "cont
  * (withHiddenParents), whatever the parent itself is.
  */
 export function asContextParent(parent: BoardItem, subs: BoardItem[]): ContextParent {
-  const done = subs.every((i) => i.completedAt !== null);
-  return {
-    ...parent,
-    collapsed: false,
-    completedAt: done ? Math.max(...subs.map((i) => i.completedAt ?? 0)) : null,
-    cancelled: subs.every((i) => i.cancelled),
-    contextParent: true,
-  };
+  return { ...parent, collapsed: false, ...rolledUp(subs), contextParent: true };
 }
 
 /**
