@@ -107,30 +107,30 @@ test("moves through a long list with the keys and reorders it by dragging", asyn
   await selectFirst();
 
   // Down the list, past the rows rendered at first, and open the one reached.
-  await expect(page.getByRole("button", { name: "Task 30", exact: true })).toHaveCount(0);
-  for (let i = 0; i < 29; i++) await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("button", { name: "Task 50", exact: true })).toHaveCount(0);
+  for (let i = 0; i < 49; i++) await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Task 30" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Task 50" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
   // Scrolled far from it, the keys still go on from the selected row.
   await page.mouse.wheel(0, 3000);
-  await expect(page.getByRole("button", { name: "Task 30", exact: true })).not.toBeInViewport();
+  await expect(page.getByRole("button", { name: "Task 50", exact: true })).not.toBeInViewport();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Task 31" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Task 51" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
-  // Pick up Task 35 from the keyboard and drop it 3 rows further down.
+  // Pick up Task 55 from the keyboard and drop it 3 rows further down.
   const row = (title: string) =>
     page.getByRole("listitem").filter({
       has: page.getByRole("button", { name: title, exact: true }),
     });
-  await row("Task 35")
+  await row("Task 55")
     .getByRole("button")
-    .filter({ has: page.getByRole("button", { name: "Task 35", exact: true }) })
+    .filter({ has: page.getByRole("button", { name: "Task 55", exact: true }) })
     .focus();
   await page.keyboard.press("Space");
   // dnd-kit moves the row on from where the rows are drawn, so a key
@@ -150,14 +150,14 @@ test("moves through a long list with the keys and reorders it by dragging", asyn
     await expect.poll(depth, { intervals: [20] }).toBeGreaterThan(before);
   }
   await page.keyboard.press("Space");
-  await expect(row("Task 35")).toHaveAttribute("aria-posinset", "38");
+  await expect(row("Task 55")).toHaveAttribute("aria-posinset", "58");
 
   // Saved: after a reload it's still there, reached from the keys again.
   await page.reload();
   await selectFirst();
-  for (let i = 0; i < 34; i++) await page.keyboard.press("ArrowDown");
-  await expect(row("Task 35")).toHaveAttribute("aria-posinset", "38");
-  await expect(row("Task 36")).toHaveAttribute("aria-posinset", "35");
+  for (let i = 0; i < 54; i++) await page.keyboard.press("ArrowDown");
+  await expect(row("Task 55")).toHaveAttribute("aria-posinset", "58");
+  await expect(row("Task 56")).toHaveAttribute("aria-posinset", "55");
 });
 
 test("switches between the Brief and the board, with Done in the account menu", async ({ page, user }) => {
