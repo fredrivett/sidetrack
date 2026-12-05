@@ -813,9 +813,6 @@ export function ItemDetailDialog({
   /** Where it's been, to go back; absent, there's no way back. */
   history?: ItemHistory;
 }) {
-  // Its item, and the checklist it shows, stay where they are in the view
-  // behind while it's open, whatever changes here (useLingering).
-  useHold([props.item.id, ...props.checklist.map((c) => c.id)], props.open);
   return (
     <CloseOnOpenItemRef close={() => onOpenChange(false)}>
     <ResponsiveDialog open={props.open} onOpenChange={onOpenChange}>
@@ -868,6 +865,10 @@ export function ItemDetailView({
   /** A way back to the view it was opened from. */
   back?: React.ReactNode;
 }) {
+  // Its item, and the checklist it shows, stay where they are in the view
+  // behind while it's open, whatever changes here (useLingering), from
+  // whichever dialog shows it.
+  useHold([item.id, ...checklist.map((c) => c.id)], open);
   const [pending, start] = useTransition();
   const { agentOptions, setAgent } = useAgentAssignment(item, start);
   // A viewer or commenter reads it all, changing nothing (commenters comment).

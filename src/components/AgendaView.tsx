@@ -309,24 +309,33 @@ export function AgendaView({
     (assigneesByProject[projectId] ?? []).every((a) => a.userId === viewerId || !a.canEdit);
   // A sub-item sorts by its parent's day when it has none of its own.
   const dueOf = (i: BoardItem) => i.dueDate ?? (i.parentId ? byId.get(i.parentId)?.dueDate : null) ?? "";
-  const yours = new Map<string, AgendaSection>();
+  // Each item's place: its due day to sort by, then its section, as one
+  // string, so an unchanged place is the same value from render to render.
+  const yours = new Map<string, string>();
   for (const i of all) {
     const s = sectionOf.get(i.id);
-    if (s && isYours(i, i.parentId ? byId.get(i.parentId) : undefined, viewerId, alone)) yours.set(i.id, s);
+    if (s && isYours(i, i.parentId ? byId.get(i.parentId) : undefined, viewerId, alone)) {
+      yours.set(i.id, `${dueOf(i)} ${s}`);
+    }
   }
   // One the viewer just gave away, or put off to Someday, stays where it
-  // was until they move on from it.
+  // was, in its old place in the section, until they move on from it.
   const { displayed, lingering } = useLingering(yours, (id) => byId.get(id)?.parentId);
+  const place = (id: string) => {
+    const at = displayed.get(id) ?? "";
+    const gap = at.indexOf(" ");
+    return { due: at.slice(0, gap), section: at.slice(gap + 1) };
+  };
   const onAgenda = all
     .filter((i) => displayed.has(i.id))
-    .sort((a, b) => dueOf(a).localeCompare(dueOf(b)));
+    .sort((a, b) => place(a.id).due.localeCompare(place(b.id).due));
   const sections = agendaSections(today).map(
-    (label) => [label, onAgenda.filter((i) => displayed.get(i.id) === label)] as const,
+    (label) => [label, onAgenda.filter((i) => place(i.id).section === label)] as const,
   ).filter(([, rows]) => rows.length > 0);
 
   // The greeting's lighter-day offer: today's open items, as the greeting reads them.
   const [lightenOpen, setLightenOpen] = useState(false);
-  const openToday = onAgenda.filter((i) => i.completedAt === null && yours.get(i.id) === "Today");
+  const openToday = onAgenda.filter((i) => i.completedAt === null && sectionOf.get(i.id) === "Today" && yours.has(i.id));
 
   const detailProject = detail.item ? projectOf.get(detail.item.projectId) : undefined;
   // What the item's details show, wherever they open.

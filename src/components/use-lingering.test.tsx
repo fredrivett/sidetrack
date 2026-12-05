@@ -39,6 +39,29 @@ describe("useLingering", () => {
     expect(result.current.lingering.size).toBe(0);
   });
 
+  it("waits for every hold on an item, and holding it again while it lingers keeps it", () => {
+    vi.useFakeTimers();
+    const holds = createHolds();
+    const { result, rerender } = view(holds, ["a"]);
+    const pointer = holds.hold("a");
+    const menu = holds.hold("a");
+    rerender({ ids: [] });
+
+    act(() => pointer());
+    act(() => vi.advanceTimersByTime(LINGER_MS * 2));
+    expect(result.current.displayed.has("a")).toBe(true);
+
+    act(() => menu());
+    act(() => vi.advanceTimersByTime(LINGER_MS - 1));
+    const back = holds.hold("a");
+    act(() => vi.advanceTimersByTime(LINGER_MS * 2));
+    expect(result.current.displayed.has("a")).toBe(true);
+
+    act(() => back());
+    act(() => vi.advanceTimersByTime(LINGER_MS));
+    expect(result.current.displayed.has("a")).toBe(false);
+  });
+
   it("drops an item nobody holds at once, and never brings back one that wasn't shown", () => {
     const holds = createHolds();
     holds.hold("c");
