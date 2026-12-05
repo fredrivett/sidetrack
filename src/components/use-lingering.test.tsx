@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createHolds, HoldsContext, LINGER_MS, useLingering } from "./use-lingering";
+
+afterEach(() => vi.useRealTimers());
+
+const parents: Record<string, string> = { step: "task" };
+
+/** A view showing `shown` ids, under `holds`. */
+function view(holds: ReturnType<typeof createHolds>, shown: string[]) {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <HoldsContext value={holds}>{children}</HoldsContext>
+  );
+  return renderHook(
+    ({ ids }: { ids: string[] }) =>
+      useLingering(new Map(ids.map((id) => [id, `at ${id}`])), (id) => parents[id]),
+    { wrapper, initialProps: { ids: shown } },
+  );
+}
+
+describe("useLingering", () => {
+  it("keeps an item the viewer holds where it was until they let go, then drops it after LINGER_MS", () => {
+    vi.useFakeTimers();
+    const holds = createHolds();
+    const { result, rerender } = view(holds, ["a", "b"]);
+    const letGo = holds.hold("a");
+
+    rerender({ ids: ["b"] });
+    expect(result.current.displayed.get("a")).toBe("at a");
+    expect([...result.current.lingering]).toEqual(["a"]);
+
+    act(() => letGo());
+    act(() => vi.advanceTimersByTime(LINGER_MS - 1));
+    expect(result.current.displayed.has("a")).toBe(true);
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.displayed.has("a")).toBe(false);
+    expect(result.current.lingering.size).toBe(0);
+  });
+
+  it("drops an item nobody holds at once, and never brings back one that wasn't shown", () => {
+    const holds = createHolds();
+    holds.hold("c");
+    const { result, rerender } = view(holds, ["a", "b"]);
+    rerender({ ids: ["b"] });
+    expect([...result.current.displayed.keys()]).toEqual(["b"]);
+    expect(result.current.lingering.size).toBe(0);
+  });
+
+  it("keeps a held sub-item's parent with it, and a held parent's sub-item", () => {
+    for (const held of ["step", "task"]) {
+      const holds = createHolds();
+      const { result, rerender } = view(holds, ["task", "step", "other"]);
+      holds.hold(held);
+      rerender({ ids: [] });
+      expect([...result.current.lingering].sort()).toEqual(["step", "task"]);
+    }
+  });
+});

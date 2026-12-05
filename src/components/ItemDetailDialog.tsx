@@ -103,6 +103,7 @@ import { AssigneeChip, CHIP, DueChip, EMPTY_CHIP, Field, RepeatChip } from "./Di
 import { CloseOnOpenItemRef } from "./item-refs";
 import { InlineCode, Markdown } from "./Markdown";
 import { rowAfterDelete, SelectedItemContext, useItemShortcuts } from "./useItemShortcuts";
+import { useHold } from "./use-lingering";
 import { useOptimisticAssignees } from "./use-optimistic-assignees";
 import type { ItemHistory } from "./use-item-detail-dialog";
 import { useItemChanges } from "./use-optimistic-items";
@@ -812,6 +813,9 @@ export function ItemDetailDialog({
   /** Where it's been, to go back; absent, there's no way back. */
   history?: ItemHistory;
 }) {
+  // Its item, and the checklist it shows, stay where they are in the view
+  // behind while it's open, whatever changes here (useLingering).
+  useHold([props.item.id, ...props.checklist.map((c) => c.id)], props.open);
   return (
     <CloseOnOpenItemRef close={() => onOpenChange(false)}>
     <ResponsiveDialog open={props.open} onOpenChange={onOpenChange}>
