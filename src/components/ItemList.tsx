@@ -33,7 +33,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS, getEventCoordinates } from "@dnd-kit/utilities";
 import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/react-virtual";
-import { Plus } from "lucide-react";
+import { ListChecks, ListTree, Plus } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -57,6 +57,7 @@ import { columnEl, MOUSE, TOUCH, useBoardDrag } from "./BoardDrag";
 import { useItemSaves } from "./item-saves";
 import { ItemRow, type RowDrag } from "./ItemRow";
 import { useMoveItem } from "./MoveItem";
+import { ProjectIcon } from "./ProjectIcon";
 import { Button } from "./ui/button";
 import { closeRows, holdScroll, openRows } from "./ui/fold";
 import { runAction } from "./run-action";
@@ -268,12 +269,96 @@ function HiddenParentRow({ title }: { title: string }) {
   );
 }
 
+/**
+ * A parent shown only to hold sub-items that are in view when it isn't, such
+ * as steps due this weekend of a trip due later: its title, as a heading
+ * over them, not a thing to tick here (ContextParentRow).
+ */
+type ContextParent = BoardItem & { contextParent: true };
+export const isContextParent = (item: BoardItem): item is ContextParent => "contextParent" in item;
+
+/**
+ * `parent` as the heading over `subs`, its sub-items in view: always open,
+ * and done, for where the group goes, once they all are, as a stand-in is
+ * (withHiddenParents), whatever the parent itself is.
+ */
+export function asContextParent(parent: BoardItem, subs: BoardItem[]): ContextParent {
+  const done = subs.every((i) => i.completedAt !== null);
+  return {
+    ...parent,
+    collapsed: false,
+    completedAt: done ? Math.max(...subs.map((i) => i.completedAt ?? 0)) : null,
+    cancelled: subs.every((i) => i.cancelled),
+    contextParent: true,
+  };
+}
+
+/**
+ * `items` with the parent of each sub-item whose parent isn't among them,
+ * from `all`, as its heading (asContextParent), just before its first
+ * sub-item, so they nest under it.
+ */
+export function withContextParents(items: BoardItem[], all: ReadonlyMap<string, BoardItem>): BoardItem[] {
+  const ids = new Set(items.map((i) => i.id));
+  const added = new Set<string>();
+  return items.flatMap((item) => {
+    const parent = item.parentId ? all.get(item.parentId) : undefined;
+    if (!parent || ids.has(parent.id) || added.has(parent.id)) return [item];
+    added.add(parent.id);
+    return [asContextParent(parent, items.filter((i) => i.parentId === parent.id)), item];
+  });
+}
+
+/** A context parent's row: its title, muted, to open but not tick. */
+function ContextParentRow({
+  item,
+  list,
+  checklist,
+  onOpen,
+}: {
+  item: BoardItem;
+  list?: Parameters<typeof ItemRow>[0]["list"];
+  /** Its progress, as its row would show it, with nothing to fold. */
+  checklist?: { done: number; total: number };
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={`Its steps here are part of “${item.title}”`}
+      className="flex w-full items-center gap-2 rounded-lg border border-dashed border-neutral-200 p-2 text-left text-sm text-neutral-500 outline-none hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:border-neutral-800 dark:hover:text-neutral-200 dark:focus-visible:ring-neutral-600"
+    >
+      <ListTree aria-hidden className="size-4 shrink-0 text-neutral-400" />
+      <span className="min-w-0 flex-1 truncate leading-5">{item.title}</span>
+      {list && (
+        <span className="inline-flex max-w-[40%] shrink-0 items-center gap-1 text-[10px]">
+          <ProjectIcon icon={list.icon} homepageUrl={list.homepageUrl} name={list.name} size={12} />
+          <span className="truncate">{list.name}</span>
+        </span>
+      )}
+      {checklist && (
+        <span
+          aria-label={`Its checklist, ${checklist.done} of ${checklist.total} done`}
+          className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium tabular-nums"
+        >
+          <ListChecks aria-hidden className="size-3.5" />
+          {checklist.done}/{checklist.total}
+        </span>
+      )}
+    </button>
+  );
+}
+
 function rowFor(
   row: RowProps,
   item: BoardItem,
   extra: Partial<Parameters<typeof ItemRow>[0]> = {},
 ) {
   if (isHiddenParent(item)) return <HiddenParentRow title={item.title} />;
+  if (isContextParent(item)) return (
+    <ContextParentRow item={item} list={extra.list} checklist={extra.checklist} onOpen={() => row.onOpenDetail(item)} />
+  );
   return (
     <ItemRow
       item={item}

@@ -34,7 +34,7 @@ import {
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { OverdueCard } from "./AgendaView";
 import { ItemDetailDialog } from "./ItemDetailDialog";
-import { isHiddenParent, ItemGroupView, withHiddenParents } from "./ItemList";
+import { asContextParent, isContextParent, isHiddenParent, ItemGroupView, withHiddenParents } from "./ItemList";
 import { UserAvatar } from "./UserAvatar";
 import type { ProjectView } from "./Kanban";
 import { runAction } from "./run-action";
@@ -105,8 +105,8 @@ const dayName = (day: string) =>
  * it began. An undated sub-item is due when its item is. On the sharer's
  * own lists the server sends an item's whole checklist once any of it is in
  * the day; a step due another day, or finished before it, stays off the card. Its item still
- * shows, to hold the steps that are in it, but counts only when it's in
- * the day itself.
+ * shows, as the heading of the steps that are in it, and counts only when
+ * it's in the day itself.
  */
 function dayItems(items: BoardItem[], d: { within: OnlyWithin; day: string; today: string; startsAt: number }) {
   const last = d.within === "week" ? addDays(d.day, 6) : d.today;
@@ -197,15 +197,25 @@ export function CheckInsView({
   // and once it's finished, under Done, or Cancelled if it was cancelled.
   // Only the groups and steps in the day (`shown`, dayItems) show, nested
   // from all the items sent, so a checklist's count still covers every step.
-  const groups = ({ all: items, shown }: ReturnType<typeof dayItems>, today: string) => {
+  const groups = ({ all: items, inDay, shown }: ReturnType<typeof dayItems>, today: string) => {
     const many = new Set(items.filter((i) => shown.has(i.id)).map((i) => i.projectId)).size > 1;
     const order = agendaSections(today);
-    // Someone else's item holding sub-items of theirs shows by its title alone.
+    const inTheDay = new Set(inDay.map((i) => i.id));
+    // Someone else's item holding sub-items of theirs shows by its title
+    // alone; an item that's here only for its steps in the day, as their
+    // heading (asContextParent), not as something due in it.
     return nestItems(withHiddenParents(items, titles))
       .filter((g) => shown.has(g.id))
+      .map((g) =>
+        isHiddenParent(g) || inTheDay.has(g.id)
+          ? g
+          : { ...asContextParent(g, g.children.filter((c) => shown.has(c.id))), children: g.children },
+      )
       .map((group) => {
       const list = projectOf.get(group.projectId);
-      const open = [group, ...group.children.filter((c) => shown.has(c.id))].filter((i) => i.completedAt === null && !isHiddenParent(i));
+      const open = [group, ...group.children.filter((c) => shown.has(c.id))].filter(
+        (i) => i.completedAt === null && !isHiddenParent(i) && !isContextParent(i),
+      );
       const soonest = open
         .flatMap((i) => {
           // An undated sub-item is planned with its dated item.
