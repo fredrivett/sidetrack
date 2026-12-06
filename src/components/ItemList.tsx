@@ -259,6 +259,7 @@ export function withHiddenParents(items: BoardItem[], titles: Record<string, str
       commentCount: 0,
       agentSessions: [],
       followed: false,
+      source: null,
       hiddenParent: true,
     };
     return [stub, item];

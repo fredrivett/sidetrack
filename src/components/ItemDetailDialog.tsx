@@ -36,7 +36,7 @@ import {
   startTransition,
   useTransition,
 } from "react";
-import { getItemSourceAction, listAuditAction } from "@/app/actions";
+import { listAuditAction } from "@/app/actions";
 import type { AuditEntryWithActor } from "@/core/audit";
 import type { LabelEmoji } from "@/core/labels";
 import type { AssigneeView } from "@/core/members";
@@ -1362,7 +1362,7 @@ export function ItemDetailView({
         </Field>
       )}
 
-      <ItemSource itemId={item.id} />
+      <ItemSource source={item.source} />
 
       <Field label="Comments">
         <ItemComments key={item.id} item={item} viewerId={viewerId} people={assignees} />
@@ -1437,24 +1437,7 @@ export function ItemDetailView({
  * highlighted, or the screenshot it was added with. Nothing for an item that
  * wasn't added from one.
  */
-function ItemSource({ itemId }: { itemId: string }) {
-  // Keyed by item, so moving to another item never shows this one's photo.
-  const [loaded, setLoaded] = useState<{
-    itemId: string;
-    source: Awaited<ReturnType<typeof getItemSourceAction>>;
-  } | null>(null);
-  useEffect(() => {
-    let stale = false;
-    // Only an extra: if it doesn't load, the item reads the same without it.
-    getItemSourceAction(itemId).then(
-      (source) => !stale && setLoaded({ itemId, source }),
-      (error) => unstable_rethrow(error),
-    );
-    return () => {
-      stale = true;
-    };
-  }, [itemId]);
-  const source = loaded?.itemId === itemId ? loaded.source : null;
+function ItemSource({ source }: { source: BoardItem["source"] }) {
   if (!source) return null;
   return (
     <Field label={`${source.kind === "screenshot" ? "Screenshot" : "From a photo"} · ${dayLabel(source.createdAt)}`}>
@@ -1462,6 +1445,8 @@ function ItemSource({ itemId }: { itemId: string }) {
         <SourcePhoto
           sourceId={source.sourceId}
           highlight={source.region}
+          width={source.width}
+          height={source.height}
           alt={source.kind === "screenshot" ? "The screenshot it was added with" : undefined}
         />
       </a>

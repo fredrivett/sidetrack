@@ -6,6 +6,7 @@ import { acceptInvite, inviteMember } from "./members";
 import {
   addFromSource,
   addScreenshot,
+  backfillSourceSizes,
   discardSource,
   getScreenshotDraft,
   getItemSource,
@@ -18,8 +19,18 @@ import {
   SCREENSHOT_MAX_BYTES,
 } from "./sources";
 import { createTestDb, createTestUser } from "./test-helpers";
+import { toBoardItems } from "./boardItems";
+import { sources } from "./schema";
+import { eq } from "drizzle-orm";
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+// 30 wide by 20 tall, so a swapped width and height shows.
+const PNG = new Uint8Array(
+  Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAB4AAAAUAQMAAACgZR+HAAAAA1BMVEX/AAAZ4gk3AAAADElEQVQI12NgoD0AAABkAAFXRyNqAAAAAElFTkSuQmCC",
+    "base64",
+  ),
+);
 const mcp = { source: "mcp" as const, agent: { keyId: "k1", name: "Fred's Claude" } };
 
 function setup() {
@@ -275,6 +286,28 @@ describe("a screenshot pasted into New item", () => {
     expect(getItemSource(db, alice, item.id)?.sourceId).toBe(shot);
     expect(getSourcePhoto(db, bob, shot)).toBeNull();
     expect(getItemSource(db, bob, item.id)).toBeNull();
+  });
+
+  it("is on its item on the board, with its size, for everyone who sees the item", () => {
+    const { db, fred, home } = setup();
+    const alice = createTestUser(db, { username: "alice" });
+    inviteMember(db, fred, home.id, "alice", "web");
+    acceptInvite(db, alice, home.id, "web");
+    const item = addItem(db, fred, { projectId: home.id, title: "Fix this", screenshotId: addScreenshot(db, fred, PNG) }, "web");
+    const other = addItem(db, fred, { projectId: home.id, title: "Plain" }, "web");
+    for (const viewer of [fred, alice]) {
+      const [withShot, plain] = toBoardItems(db, viewer, [item, other]);
+      expect(withShot.source).toMatchObject({ kind: "screenshot", width: 30, height: 20 });
+      expect(plain.source).toBeNull();
+    }
+  });
+
+  it("gets its size on boot when it was kept before sizes were", () => {
+    const { db, fred } = setup();
+    const shot = addScreenshot(db, fred, PNG);
+    db.update(sources).set({ width: null, height: null }).where(eq(sources.id, shot)).run();
+    backfillSourceSizes(db);
+    expect(db.select({ w: sources.width, h: sources.height }).from(sources).get()).toEqual({ w: 30, h: 20 });
   });
 
   it("takes only a small image, and clears out week-old ones never added", () => {

@@ -60,6 +60,7 @@ const item = (title: string, more: Partial<BoardItem> = {}): BoardItem => ({
   commentCount: 0,
   agentSessions: [],
   followed: false,
+  source: null,
   ...more,
 });
 const at = (day: number, h: number) => new Date(2026, 10, day, h).getTime();

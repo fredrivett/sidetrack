@@ -216,7 +216,6 @@ import {
   addFromSource as addFromSourceCore,
   addScreenshot as addScreenshotCore,
   discardSource as discardSourceCore,
-  getItemSource as getItemSourceCore,
   type LineReview,
 } from "@/core/sources";
 import { getCurrentSession, requireUserId } from "@/auth/session";
@@ -1087,12 +1086,6 @@ export async function getReplacementAction(itemId: string) {
   if (!it) return null;
   const prefix = projectRefPrefixesCore(db, userId)[it.projectId] ?? "";
   return { id: it.id, ref: formatItemRef(prefix, it.number), title: it.title, done: it.completedAt !== null };
-}
-
-export async function getItemSourceAction(itemId: string) {
-  const userId = await requireUserId();
-  const { db } = getDb();
-  return getItemSourceCore(db, userId, itemId);
 }
 
 /** An item's comments, and who a comment on it can mention: one read, as

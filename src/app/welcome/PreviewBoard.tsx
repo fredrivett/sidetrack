@@ -147,6 +147,7 @@ function demo(today: string, now: number) {
       commentCount: 0,
       agentSessions: [],
       followed: false,
+      source: null,
       ...extra,
     };
     items.push(it);
@@ -684,6 +685,7 @@ export function PreviewBoard({
         commentCount: 0,
         agentSessions: [],
         followed: false,
+        source: null,
       };
       // The list's order is its array's, so the parent goes just before it.
       setItems((list) =>

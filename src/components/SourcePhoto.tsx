@@ -8,11 +8,16 @@ import type { SourceRegion } from "@/core/schema";
  * place rather than cropped. `regions` tints every line faintly, like a
  * highlighter pen, and tapping one picks it. The photo fits its box's `--photo-max-h` when set,
  * keeping its shape, so a tall portrait photo shrinks rather than crops.
+ * Given its `width` and `height` (null when unknown), it takes its room at
+ * once, before it loads, so nothing around it jumps. Every caller passes
+ * them, so every photo does this.
  */
 export function SourcePhoto({
   sourceId,
   highlight,
   regions = [],
+  width,
+  height,
   onPick,
   className = "",
   alt = "The photo these items were read from",
@@ -20,6 +25,8 @@ export function SourcePhoto({
   sourceId: string;
   highlight: SourceRegion | null;
   regions?: Array<{ id: string; region: SourceRegion }>;
+  width: number | null;
+  height: number | null;
   onPick?: (id: string) => void;
   className?: string;
   alt?: string;
@@ -32,14 +39,28 @@ export function SourcePhoto({
     // Turned about its centre, for a line written on a slant.
     ...(r.angle && { transform: `rotate(${r.angle}deg)` }),
   });
+  const size = width && height ? { width, height } : null;
   return (
     <div className={className}>
-    <div className="relative mx-auto w-fit overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900">
+    <div
+      className={`relative mx-auto overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900 ${size ? "" : "w-fit"}`}
+      style={
+        size
+          ? {
+              // As wide as it is, as the box, or as the height it may take allows.
+              width: `min(100%, ${size.width}px, var(--photo-max-h, 100000px) * ${size.width / size.height})`,
+              aspectRatio: `${size.width} / ${size.height}`,
+            }
+          : undefined
+      }
+    >
       {/* eslint-disable-next-line @next/next/no-img-element -- a private, per-user image */}
       <img
         src={`/api/sources/${sourceId}/photo`}
         alt={alt}
-        className="block h-auto max-h-(--photo-max-h,none) w-auto max-w-full select-none"
+        width={size?.width}
+        height={size?.height}
+        className={`block select-none ${size ? "size-full" : "h-auto max-h-(--photo-max-h,none) w-auto max-w-full"}`}
         draggable={false}
       />
       {regions.map(({ id, region }) => (

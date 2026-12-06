@@ -5,6 +5,7 @@ import { listFollowedItemIds } from "./follows";
 import type { Saved } from "./items";
 import { listAllPrLinks } from "./prLinks";
 import type { AgentSession, Item, ItemPrLink } from "./schema";
+import { type ItemSource, listItemSources } from "./sources";
 
 /**
  * An item as the board shows it: with its PR links, how many comments it
@@ -18,6 +19,8 @@ export type BoardItem = Item & {
   commentCount: number;
   agentSessions: AgentSession[];
   followed: boolean;
+  /** The photo or screenshot it was added from, for its dialog to show. */
+  source: ItemSource | null;
 };
 
 /** `Saved` with the board's items: what a save or a live update hands it. */
@@ -27,7 +30,7 @@ const READ_AT_ONCE = 5000;
 
 /**
  * Gives each of `items` its extras, reading them for all of them at once
- * (four reads, however many items), in the order given.
+ * (five reads, however many items), in the order given.
  */
 export function toBoardItems(db: Db, userId: string, items: Item[]): BoardItem[] {
   // SQLite binds at most 32,766 values a query, and the follows read binds
@@ -41,12 +44,14 @@ export function toBoardItems(db: Db, userId: string, items: Item[]): BoardItem[]
   const sessions = Map.groupBy(listAllAgentSessions(db, userId, ids), (s) => s.itemId);
   const comments = countCommentsByItem(db, userId, ids);
   const followed = new Set(listFollowedItemIds(db, userId, ids));
+  const sources = listItemSources(db, userId, ids);
   return items.map((item) => ({
     ...item,
     prLinks: prLinks.get(item.id) ?? [],
     commentCount: comments[item.id] ?? 0,
     agentSessions: sessions.get(item.id) ?? [],
     followed: followed.has(item.id),
+    source: sources.get(item.id) ?? null,
   }));
 }
 

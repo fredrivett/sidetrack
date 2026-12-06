@@ -15,7 +15,6 @@ vi.mock("@/app/actions", () => ({
   addSubItemAction: vi.fn(),
   listAuditAction: vi.fn(),
   listCommentsAction: vi.fn(async () => ({ comments: [], mentionable: [] })),
-  getItemSourceAction: vi.fn(async () => null),
   addCommentAction: vi.fn(),
   updateCommentAction: vi.fn(),
   deleteCommentAction: vi.fn(),
@@ -88,6 +87,7 @@ const item: BoardItem = {
   commentCount: 0,
   agentSessions: [],
   followed: false,
+  source: null,
 };
 
 const viewer = {

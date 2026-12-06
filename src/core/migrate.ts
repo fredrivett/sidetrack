@@ -2,6 +2,7 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { resolve } from "node:path";
 import { getDb } from "./db";
 import { backfillItemPrefixes } from "./item-ref-backfill";
+import { backfillSourceSizes } from "./sources";
 import { backfillUsernames } from "./username-backfill";
 
 let migrated = false;
@@ -39,6 +40,8 @@ export function runMigrations() {
   // Likewise turn the 0006 placeholder project prefixes into real, de-duplicated
   // ones derived from each project name. Idempotent for the same reason.
   backfillItemPrefixes(db);
+  // Give photos kept before 0086 their size, so items make room for them.
+  backfillSourceSizes(db);
   migrated = true;
 }
 
