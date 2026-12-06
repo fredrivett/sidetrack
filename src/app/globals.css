@@ -294,6 +294,21 @@ body {
   }
 }
 
+/* The Home Screen app on an iPhone runs up under the status bar (clock,
+   Dynamic Island), whose height is safe-area-inset-top (viewportFit: cover,
+   layout.tsx); it's 0 everywhere else. The board's header grows by it, keeping
+   its py-2 below the status bar, and other pages start below it. The title bar rules
+   below come later, so they win on a computer. */
+[data-board-header] {
+  padding-top: calc(var(--spacing) * 2 + env(safe-area-inset-top));
+}
+body:not(:has([data-board-header])) {
+  padding-top: env(safe-area-inset-top);
+  & .min-h-dvh {
+    min-height: calc(100dvh - env(safe-area-inset-top));
+  }
+}
+
 /* The installed app in Chrome or Edge on a computer, once its title bar is
    hidden (manifest.ts, display_override): the page runs up under the window
    controls, which the browser lays over the titlebar-area rectangle's sides
