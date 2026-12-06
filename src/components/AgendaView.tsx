@@ -26,8 +26,8 @@ import { PostStack } from "./PostCard";
 import type { GetStarted } from "@/lib/getStarted";
 import type { FeedbackAbout } from "./FeedbackDialog";
 import { ItemDetailDialog, ItemDetailView } from "./ItemDetailDialog";
-import { ChecklistDragContext, ItemGroupView, useVirtualRows, VIRTUAL_FROM, withContextParents } from "./ItemList";
-import { ItemRow } from "./ItemRow";
+import { ChecklistDragContext, ItemGroupView, SortableChecklist, useVirtualRows, VIRTUAL_FROM, withContextParents } from "./ItemList";
+import { ItemRow, type RowDrag } from "./ItemRow";
 import { MoveToTomorrowDialog } from "./MoveToTomorrowDialog";
 import type { ProjectView } from "./Kanban";
 import { Button } from "./ui/button";
@@ -301,14 +301,18 @@ export function AgendaView({
       if (s) sectionOf.set(i.id, s);
     }
   }
-  // Items arrive in board order, then list order; a stable sort by due day
-  // keeps that order within a day (and leaves No date as it is).
+  // By due day, then in the one order shared across lists (core/order.ts),
+  // where a sub-item stands for its parent and keeps its checklist's order.
+  // No date shows each list's items in that list's order, which it keeps.
   // Only what's the viewer's: theirs, or nobody's on a list nobody else can
   // be assigned on (isYours), as the greeting reads it.
   const alone = (projectId: string) =>
     (assigneesByProject[projectId] ?? []).every((a) => a.userId === viewerId || !a.canEdit);
   // A sub-item sorts by its parent's day when it has none of its own.
   const dueOf = (i: BoardItem) => i.dueDate ?? (i.parentId ? byId.get(i.parentId)?.dueDate : null) ?? "";
+  // Within a day, the one order shared across lists (core/order.ts), where
+  // a sub-item stands for its parent and keeps its checklist's order.
+  const topOf = (i: BoardItem) => (i.parentId ? byId.get(i.parentId)?.position : undefined) ?? i.position;
   // Each item's place: its due day to sort by, then its section, as one
   // string, so an unchanged place is the same value from render to render.
   const yours = new Map<string, string>();
@@ -328,7 +332,10 @@ export function AgendaView({
   };
   const onAgenda = all
     .filter((i) => displayed.has(i.id))
-    .sort((a, b) => place(a.id).due.localeCompare(place(b.id).due));
+    .sort((a, b) => {
+      const [ta, tb] = [topOf(a), topOf(b)];
+      return place(a.id).due.localeCompare(place(b.id).due) || (ta < tb ? -1 : ta > tb ? 1 : 0);
+    });
   const sections = agendaSections(today).map(
     (label) => [label, onAgenda.filter((i) => place(i.id).section === label)] as const,
   ).filter(([, rows]) => rows.length > 0);
@@ -363,6 +370,34 @@ export function AgendaView({
     viewerId,
     onOpenDetail: openDetail,
   });
+
+  // A row of a dated section: an item, with its checklist when it has one.
+  // `drag` is the row's drag wiring; `still` for the lifted copy, whose
+  // checklist needn't be sortable.
+  const datedRow = (item: BoardItem & { children: BoardItem[] }, drag?: RowDrag, still = false) => {
+    const project = projectOf.get(item.projectId);
+    return item.children.length > 0 ? (
+      <ItemGroupView
+        group={item}
+        list={project}
+        drag={drag}
+        // Sorted by day here: only steps due the same day show in
+        // their checklist's order, so only they can be reordered.
+        sortable={!still && new Set(item.children.map(dueOf)).size === 1}
+        {...rowProps(project)}
+      />
+    ) : (
+      <ItemRow
+        item={item}
+        prefix={project?.refPrefix ?? ""}
+        assignees={assigneesByProject[item.projectId] ?? []}
+        viewerId={viewerId}
+        list={project}
+        drag={drag}
+        onOpenDetail={() => openDetail(item)}
+      />
+    );
+  };
 
   const renderRows = (label: AgendaSection, rows: BoardItem[]) =>
     label === "No date"
@@ -439,36 +474,23 @@ export function AgendaView({
             </div>
           );
         })
-      : (
-          <BriefRows
-            // A sub-item whose parent is in another section, or not the
-            // viewer's, shows under it, as its heading (withContextParents).
-            entries={nestItems(withContextParents(rows, byId)).map((item) => {
-              const project = projectOf.get(item.projectId);
-              return lightable(
-                item,
-                item.children.length > 0 ? (
-                  <ItemGroupView
-                    group={item}
-                    list={project}
-                    // Sorted by day here: only steps due the same day show in
-                    // their checklist's order, so only they can be reordered.
-                    sortable={new Set(item.children.map(dueOf)).size === 1}
-                    {...rowProps(project)}
-                  />
-                ) : (
-                  <ItemRow
-                    item={item}
-                    prefix={project?.refPrefix ?? ""}
-                    assignees={assigneesByProject[item.projectId] ?? []}
-                    viewerId={viewerId}
-                    list={project}
-                    onOpenDetail={() => openDetail(item)}
-                  />
-                ),
-              );
-            })}
-          />
+      : label === "Today" && rows.length < VIRTUAL_FROM ? (
+          // Today's rows drag up and down, each directly below the row above
+          // it in the one order, which moves it on its list too. A step shown
+          // without its parent stays where its parent is. A Today long enough
+          // to need rendering only near the view (BriefRows) doesn't drag.
+          // A sub-item whose parent is in another section, or not the
+          // viewer's, shows under it, as its heading (withContextParents).
+          <SortableChecklist
+            items={nestItems(withContextParents(rows, byId))}
+            canDrag={(item) => item.parentId === null}
+            noun="item"
+            lifted={(item) => datedRow(item, undefined, true)}
+          >
+            {(item, drag) => lightable(item, datedRow(item, drag)).node}
+          </SortableChecklist>
+        ) : (
+          <BriefRows entries={nestItems(withContextParents(rows, byId)).map((item) => lightable(item, datedRow(item)))} />
         );
 
   return (

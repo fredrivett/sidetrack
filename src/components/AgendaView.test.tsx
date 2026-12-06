@@ -91,7 +91,7 @@ const item = (title: string, dueDate: string | null, more: Partial<BoardItem> = 
   cancelled: false,
   cancelReason: null,
   replacedById: null,
-  position: `a${n}`,
+  position: `a${String(n).padStart(4, "0")}`,
   number: n,
   completedAt: null,
   createdAt: 0,

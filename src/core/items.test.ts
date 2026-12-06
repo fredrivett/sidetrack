@@ -306,6 +306,44 @@ describe("items", () => {
     expect(titles()).toEqual(["a", "d", "b", "c"]);
   });
 
+  it("keeps one order across lists: a drop goes directly next to its anchor, from any list", () => {
+    const { db, userId, projectId: life } = seedProject();
+    const home = createProject(db, userId, { name: "Home" }, "web").id;
+    const add = (projectId: string, title: string, positionRef?: string) =>
+      addItem(db, userId, { projectId, title, positionRef }, "web");
+    const jas = add(life, "jas", "end");
+    add(life, "din", "end");
+    // A new list's first item goes after every item.
+    const wea = add(home, "wea", "end");
+    add(home, "bab", "end");
+    const order = () =>
+      db
+        .select({ title: items.title })
+        .from(items)
+        .orderBy(items.position)
+        .all()
+        .map((r) => r.title);
+    expect(order()).toEqual(["jas", "din", "wea", "bab"]);
+
+    // As on the Brief: below an item on another list, and above the next.
+    reorderItem(db, userId, jas.id, `after:${wea.id}`, "web");
+    expect(order()).toEqual(["din", "wea", "jas", "bab"]);
+    expect(listItems(db, userId, life).map((i) => i.title)).toEqual(["din", "jas"]);
+
+    // New goes directly above its list's first item, not above everything.
+    add(home, "new");
+    expect(order()).toEqual(["din", "new", "wea", "jas", "bab"]);
+
+    // A sort reuses the list's slots, so Life's items keep their places.
+    sortItems(db, userId, home, "title", "web");
+    expect(order()).toEqual(["din", "bab", "new", "jas", "wea"]);
+
+    // Not next to an item on a list the user can't see.
+    const other = createTestUser(db, { email: "o@example.com" });
+    const hidden = addItem(db, other, { projectId: createProject(db, other, { name: "X" }, "web").id, title: "x" }, "web");
+    expect(() => reorderItem(db, userId, jas.id, `after:${hidden.id}`, "web")).toThrow(/anchor not found/);
+  });
+
   it("returns undefined for an empty or unknown id", () => {
     const { db, userId, projectId } = seedProject();
     addItem(db, userId, { projectId, title: "real" }, "web");
