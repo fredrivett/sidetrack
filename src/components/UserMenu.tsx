@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Bug, ChartColumn, Check, CircleUserRound, History, ListFilter, LogOut, Megaphone, Moon, ScanEye, Send, Sun, SunMoon, UserPlus } from "lucide-react";
+import { Archive, Bug, ChartColumn, Check, CircleUserRound, History, ListFilter, LogOut, Megaphone, ScanEye, Send, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
@@ -29,15 +29,9 @@ import { PostsMenuItems, useUnseenPosts } from "./PostCard";
 import { useReactScan } from "./ReactScan";
 import { forgetDrafts } from "./use-draft";
 import { RELEASE } from "@/lib/release";
-import { parseTheme, setTheme, THEMES, type Theme } from "@/lib/theme";
-import { useTheme } from "@/components/use-theme";
+import { parseTheme, setTheme, THEMES } from "@/lib/theme";
+import { THEME_OPTIONS, useTheme } from "@/components/use-theme";
 import { PendingLabel } from "@/components/ui/pending-label";
-
-const THEME_OPTIONS: Record<Theme, { label: string; Icon: typeof Sun }> = {
-  system: { label: "System", Icon: SunMoon },
-  light: { label: "Light", Icon: Sun },
-  dark: { label: "Dark", Icon: Moon },
-};
 
 
 /**
