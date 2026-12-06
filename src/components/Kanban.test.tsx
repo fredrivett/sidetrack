@@ -7,7 +7,7 @@ import { NO_FILTERS } from "@/lib/filters";
 import * as itemRef from "@/lib/itemRef";
 import { Kanban, type ProjectView } from "./Kanban";
 import * as shortcuts from "./useItemShortcuts";
-import { completeItemAction, listDoneBeforeAction } from "@/app/actions";
+import { completeItemAction, historyAction, listDoneBeforeAction } from "@/app/actions";
 import { useCollapsedItems } from "./use-collapsed-items";
 import { GET_STARTED_STEPS, type GetStarted } from "@/lib/getStarted";
 
@@ -449,6 +449,26 @@ describe("Kanban, re-rendering rows", () => {
       expect(columnRenders("a")).toBeGreaterThan(0);
       expect(columnRenders("b")).toBe(0);
     });
+  });
+
+  // Rewind reads its counts in a transition (never finishing here); the
+  // matches mustn't wait for it, as one started meanwhile would.
+  it("shows ⌘K's older matches while Rewind is reading", async () => {
+    vi.mocked(listDoneBeforeAction).mockResolvedValue({
+      items: [item(3, { title: "Task 3 old", completedAt: -1 })],
+      since: 0,
+      more: false,
+    });
+    render(board(work, [], { b: [item(2)] }));
+    // Mocks aren't cleared between tests: only this one's read counts.
+    vi.mocked(historyAction).mockClear();
+    fireEvent.keyDown(document, { key: "4" });
+    await waitFor(() => expect(historyAction).toHaveBeenCalled());
+    fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+    fireEvent.change(screen.getByPlaceholderText("Search commands, lists, items…"), {
+      target: { value: "Task" },
+    });
+    await waitFor(() => expect(screen.getByRole("option", { name: /Task 3 old/ })).toBeTruthy());
   });
 
   it("finds an item in the palette once something is typed", () => {

@@ -112,14 +112,15 @@ export function listItemsByList(
 
 /**
  * Items finished before `before` in the user's lists that aren't archived,
- * newest first: the history the board leaves out (the Done view's older
- * pages, ⌘K's search of them). With `query`, only those whose title has
- * each of its words, in any order, or whose ref it is ("SID-12", "sid 12"). It returns every one finished from `since`
- * on: back to the `limit`th newest, and any finished at the same moment as
- * that one, so a parent and the sub-items it closed never split. `since` is
- * 0 when that's all of them, and `more` says older ones remain. Each comes
- * with the rest of its group (its parent and their sub-items), however old,
- * so its checklist and parent are whole.
+ * newest first: the history the board leaves out, for ⌘K's search of it
+ * and MCP's search_done. With `query`, only those whose title has each of
+ * its words, in any order, or whose ref it is ("SID-12", "sid 12"). It
+ * returns every one finished from `since` on: back to the `limit`th newest,
+ * and any finished at the same moment as that one, so a parent and the
+ * sub-items it closed never split. `since` is 0 when that's all of them,
+ * and `more` says older ones remain. Each comes with the rest of its group
+ * (its parent and their sub-items), however old, so its checklist and
+ * parent are whole.
  */
 export function listDoneBefore(
   db: Db,
