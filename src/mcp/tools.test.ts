@@ -798,7 +798,11 @@ describe("search_done, labels and notifications", () => {
     completeItem(db, fred, tap.id, "web");
     const call = await connectAs(fred);
 
-    const days = (await call("get_history", {})).data.days as { day: string; done: number; added: number; open: number }[];
+    const counts = (await call("get_history", {})).data;
+    // Fred hasn't opened Sidetrack in a browser, so his days are UTC's, and it says so.
+    expect(counts.timeZone).toBe("UTC");
+    expect(counts.note).toMatch(/days are in UTC/);
+    const days = counts.days as { day: string; done: number; added: number; open: number }[];
     // From the day Fred joined, today.
     expect(days).toHaveLength(1);
     const today = days.at(-1) as (typeof days)[number];
