@@ -79,6 +79,77 @@ const noServerCalls = () => expect(called, "server actions the preview called").
 const row = (title: string) =>
   screen.getByText(title).closest(".group") as HTMLElement;
 
+it("plays its story once in view, waiting while the visitor uses it, and agents answer", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.parse("2026-11-16T09:00:00Z"));
+  // In view at once.
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      cb: IntersectionObserverCallback;
+      constructor(cb: IntersectionObserverCallback) {
+        this.cb = cb;
+      }
+      observe() {
+        this.cb([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+      }
+      disconnect() {
+        return undefined;
+      }
+    },
+  );
+  render(
+    <PreviewBoard
+      today="2026-11-16"
+      now={Date.parse("2026-11-16T09:00:00Z")}
+      signUp={{ href: "/login?mode=sign-up", label: "Get started", nudge: "Sign up to try it out." }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Board" }));
+  const wait = (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
+  const spam = () => row("Fix signup email going to spam");
+  // Claude's report from before the visitor came is under its item already.
+  expect(screen.getByText("Two of the three roofers have quoted. Chasing the third, then I'll compare them on the item.")).toBeTruthy();
+
+  // Pressing on the board just before a step holds it back until they stop.
+  await wait(2_500);
+  fireEvent.pointerDown(spam());
+  await wait(1_000);
+  expect(screen.queryByText(/mail host/)).toBeNull();
+  await wait(4_000);
+  expect(within(spam()).getByText("Found it: the mail host is missing from the SPF record.")).toBeTruthy();
+
+  await wait(7_000);
+  expect(within(spam()).getByText("Opened a PR with the SPF fix. Waiting on checks.")).toBeTruthy();
+  expect(within(spam()).getByText(/42/)).toBeTruthy();
+  // Sam books the overdue boiler service.
+  await wait(7_000);
+  expect(within(row("Book the boiler service")).getByRole("checkbox").getAttribute("aria-checked")).toBe("true");
+  // Amp's PR merges: done, and its update goes with its work.
+  await wait(7_000);
+  expect(within(spam()).getByRole("checkbox").getAttribute("aria-checked")).toBe("true");
+  expect(within(spam()).queryByText(/SPF/)).toBeNull();
+
+  // The visitor's own turn: an agent they assign answers with an update.
+  fireEvent.click(within(row("Email the waitlist")).getByLabelText(/Change assignees/));
+  fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Claude/ }));
+  // The start settles first (it holds the row), then the agent's reply comes.
+  await act(async () => {});
+  expect(within(row("Email the waitlist")).queryByText(/On it/)).toBeNull();
+  await wait(3_000);
+  expect(within(row("Email the waitlist")).getByText("On it. I'll post updates here as I go.")).toBeTruthy();
+
+  // Activity tells it the same way, Sam's tick as his.
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+  const entries = within(screen.getByRole("dialog")).getAllByRole("listitem").map((li) => li.textContent);
+  expect(entries.slice(0, 6).join("\n")).toMatch(
+    /reported on Email the waitlist: picked it up[\s\S]*asked Claude[\s\S]*completed Fix signup email going to spam.*via Amp[\s\S]*completed Book the boiler service\S*Sam ·[\s\S]*opened a PR/,
+  );
+  noServerCalls();
+  vi.unstubAllGlobals();
+  vi.stubGlobal("fetch", fetched);
+});
+
 it("keeps every change in the page", async () => {
   // The browser's day matches the page's, as it does for most visitors.
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -94,11 +165,11 @@ it("keeps every change in the page", async () => {
   // The landing page's headline is its one h1; the preview's logo isn't another.
   expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
 
-  // It opens on the Brief, whose greeting names today's item and the
+  // It opens on the Brief, whose greeting names today's items and the
   // overdue boiler service.
   const greeting = () => screen.getByRole("heading", { level: 2, name: /Fred\./ }).nextElementSibling as HTMLElement;
   expect(greeting().textContent).toMatch(
-    /^Write the launch post is the one for today\. Book the boiler service slipped/,
+    /^Write the launch post and Fix signup email going to spam are on for today\. Book the boiler service slipped/,
   );
 
   // Fold Overdue away: it stays folded once its save settles.
@@ -116,7 +187,7 @@ it("keeps every change in the page", async () => {
   noServerCalls();
   expect(greeting().textContent).not.toMatch(/boiler/);
   expect(greeting().textContent).toMatch(
-    /^Write the launch post is the one for today\. Email the waitlist is due tomorrow, so worth a head start today\./,
+    /^Write the launch post and Fix signup email going to spam are on for today\. Email the waitlist is due tomorrow, so worth a head start today\./,
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Board" }));
