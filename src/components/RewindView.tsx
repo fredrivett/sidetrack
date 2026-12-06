@@ -6,10 +6,11 @@ import type { AssigneeView } from "@/core/members";
 import type { BoardItem } from "@/core/boardItems";
 import type { SeenWrapUp } from "@/core/dayWrapUps";
 import { daySections, type HistoryCounts } from "@/lib/history";
+import { nestItems } from "@/lib/itemTree";
 import { dayLabel, dayOf, localDate } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { ItemDetailDialog } from "./ItemDetailDialog";
-import { ItemRow } from "./ItemRow";
+import { type ItemGroup, ItemGroupView, withContextParents } from "./ItemList";
 import type { ProjectView } from "./Kanban";
 import { MenuSelect } from "./RepeatPicker";
 import { LingeringContext, useLingering } from "./use-lingering";
@@ -108,7 +109,6 @@ export function RewindView({
   const inScope = listsIn(scope, allProjects);
   const projects = inScope ? allProjects.filter((p) => inScope.includes(p.id)) : allProjects;
   const all = projects.flatMap((p) => itemsByProject[p.id] ?? []);
-  const byId = new Map(all.map((i) => [i.id, i]));
   const projectOf = new Map(projects.map((p) => [p.id, p]));
   const detailDialog = useItemDetailDialog(all);
 
@@ -117,20 +117,21 @@ export function RewindView({
   // The last day read, dimmed while the one picked loads.
   const loaded = detail;
   const busy = !detail || detail.day !== picked;
-  const row = (item: BoardItem, reason: string | undefined) => {
-    const project = projectOf.get(item.projectId);
-    const parent = item.parentId ? byId.get(item.parentId) : undefined;
+  // A row and its sub-items in the same section, as the Brief shows them
+  // (ItemGroupView); a sub-item whose parent isn't in it shows under it, as
+  // its heading (withContextParents).
+  const row = (group: ItemGroup, reason: (item: BoardItem) => string | undefined) => {
+    const project = projectOf.get(group.projectId);
     return (
-      <ItemRow
-        key={item.id}
-        item={item}
+      <ItemGroupView
+        key={group.id}
+        group={group}
         prefix={project?.refPrefix ?? ""}
-        assignees={assigneesByProject[item.projectId] ?? []}
+        assignees={assigneesByProject[group.projectId] ?? []}
         viewerId={viewerId}
-        context={parent?.title}
         list={project}
         reason={reason}
-        onOpenDetail={() => (onOpenItem ?? detailDialog.openDetail)(item)}
+        onOpenDetail={onOpenItem ?? detailDialog.openDetail}
       />
     );
   };
@@ -265,7 +266,7 @@ function DaySections({
   day: HistoryDay;
   today: string;
   items: BoardItem[];
-  row: (item: BoardItem, reason: string | undefined) => ReactNode;
+  row: (group: ItemGroup, reason: (item: BoardItem) => string | undefined) => ReactNode;
 }) {
   const byId = new Map(items.map((i) => [i.id, i]));
   const within = (ts: number | null) => ts !== null && ts >= day.start && ts < day.end;
@@ -302,7 +303,9 @@ function DaySections({
   return (
     <LingeringContext value={lingering}>
       <Section title="Done" count={done.length}>
-        {done.map((i) => row(i, within(i.createdAt) ? (day.day === today ? "Added today" : "Added that day") : undefined))}
+        {nestItems(withContextParents(done, byId)).map((g) =>
+          row(g, (i) => (within(i.createdAt) ? (day.day === today ? "Added today" : "Added that day") : undefined)),
+        )}
       </Section>
       <Section
         title="Added"
@@ -313,7 +316,7 @@ function DaySections({
             : undefined
         }
       >
-        {added.map((i) => row(i, doneWhen(i)))}
+        {nestItems(withContextParents(added, byId)).map((g) => row(g, doneWhen))}
       </Section>
     </LingeringContext>
   );
