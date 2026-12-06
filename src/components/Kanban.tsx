@@ -5,7 +5,6 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   startTransition,
   useOptimistic,
@@ -34,7 +33,7 @@ import type { PendingSpaceInviteView, SpaceView } from "@/core/spaces";
 import { activeFilterCount, type ItemFilters, matchesFilters } from "@/lib/filters";
 import { isEditableTarget, matchesShortcut } from "@/lib/keyboard";
 import { LOCALE_COOKIE } from "@/lib/time";
-import { HeartHandshake, MessageSquarePlus, Plus, Rewind, SquareKanban, Sunrise } from "lucide-react";
+import { MessageSquarePlus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -45,6 +44,7 @@ import { CommandPalette } from "./CommandPalette";
 import { AgendaView } from "./AgendaView";
 import { listsIn, RewindView, rewindDay, type HistoryData } from "./RewindView";
 import { useMediaQuery } from "./ui/use-media-query";
+import { BOARD_VIEWS, type ViewTab, ViewTabs as ViewSwitch } from "./ViewTabs";
 import { FilterMenu } from "./FilterMenu";
 import { InvitesBanner } from "./InvitesBanner";
 import type { JoinRequestView } from "@/core/agents";
@@ -117,15 +117,8 @@ export type ProjectView = Project & {
   suggestedRepository?: string;
 };
 
-/** The header's views, each at its own path (/brief, /board); / opens the Brief. */
-const BOARD_VIEWS = [
-  ["brief", "Brief", Sunrise],
-  ["board", "Board", SquareKanban],
-  ["check-ins", "Check-ins", HeartHandshake],
-  ["rewind", "Rewind", Rewind],
-] as const;
 /** The switch's views, plus Archived, which the account menu opens (/archived). */
-export type BoardView = (typeof BOARD_VIEWS)[number][0] | "archived";
+export type BoardView = ViewTab | "archived";
 
 
 const NO_CHECK_INS: CheckIn[] = [];
@@ -1672,9 +1665,10 @@ function PaletteHost({
 }
 
 /**
- * The Brief and Board switch, with an underline under the current view
- * that slides to the next. Its own component so measuring the underline
- * re-renders only the tabs, not the board under them.
+ * The view switch, showing the view asked for at once, busy while the view
+ * itself catches up. Its own component so that re-renders only the tabs,
+ * not the board under them. Dimming the view instead cost more than the
+ * switch: restyling all of it, then a frame per step of the fade.
  */
 function ViewTabs({
   view: shownView,
@@ -1686,96 +1680,6 @@ function ViewTabs({
   chosen: ReturnType<typeof valueStore<BoardView>>;
   onSwitch: (next: BoardView) => void;
 }) {
-  // The tabs, and their underline, go to the view asked for at once, busy
-  // while the view itself catches up. Dimming the view instead cost more
-  // than the switch: restyling all of it, then a frame per step of the fade.
   const view = useSyncExternalStore(chosen.subscribe, chosen.get, chosen.get);
-  // The view switch's underline sits on the header's bottom border under the
-  // current view, and slides to the next one. Measured, since the tabs differ
-  // in width and the header's height depends on what's beside them.
-  const viewTabs = useRef<HTMLDivElement>(null);
-  const [underline, setUnderline] = useState<{ left: number; width: number; top: number } | null>(null);
-  useLayoutEffect(() => {
-    const group = viewTabs.current;
-    const header = group?.closest("[data-board-header]");
-    if (!group || !header) return;
-    const place = () => {
-      const tab = group.querySelector<HTMLElement>('[aria-pressed="true"]');
-      if (!tab) return setUnderline(null);
-      const g = group.getBoundingClientRect();
-      const t = tab.getBoundingClientRect();
-      const h = header.getBoundingClientRect();
-      setUnderline({ left: t.left - g.left, width: t.width, top: h.bottom - g.top - 2 });
-    };
-    place();
-    // Again once the fonts are in (the Brief's serif changes its width), and
-    // whenever the header or the tabs change size: the header wrapping or the
-    // window resizing. (No ResizeObserver in jsdom.)
-    void document.fonts?.ready.then(place);
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
-    ro?.observe(header);
-    ro?.observe(group);
-    window.addEventListener("resize", place);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener("resize", place);
-    };
-  }, [view]);
-
-  return (
-    <div
-      ref={viewTabs}
-      role="group"
-      aria-label="View"
-      aria-busy={view !== shownView || undefined}
-      // Tabs that fill the header top to bottom, through its padding
-      // (-my-2 against its py-2), so they click anywhere above the
-      // underline: at least the header's buttons beside them (28px, 36px
-      // on touch) plus that padding, taller when the header wraps. As the
-      // installed app's title bar, no taller than it (globals.css).
-      className="relative -my-2 flex min-h-11 self-stretch titlebar:my-0 titlebar:min-h-0 text-[13px] font-medium max-[360px]:text-xs touch:min-h-13 touch:text-sm touch:max-[360px]:text-xs"
-    >
-      {BOARD_VIEWS.map(([v, label, Icon], i) => (
-        <Tooltip key={v}>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                aria-pressed={view === v}
-                aria-keyshortcuts={String(i + 1)}
-                onClick={() => onSwitch(v)}
-                // Icon and name; just the icon on phones, where the
-                // header is full.
-                className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-300 sm:px-2.5 dark:focus-visible:ring-neutral-600 [&_svg]:size-3.5 touch:[&_svg]:size-4 touch:max-sm:[&_svg]:size-5 ${
-                  view === v
-                    ? "text-neutral-900 dark:text-neutral-100"
-                    : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
-                }`}
-              >
-                <Icon aria-hidden />
-                {/* The Brief's name in the greeting's italic serif. */}
-                <span
-                  className={`max-sm:sr-only ${
-                    v === "brief" ? "font-display text-[18px] leading-none font-normal tracking-[-0.01em] italic" : ""
-                  }`}
-                >
-                  {label}
-                </span>
-              </button>
-            }
-          />
-          <TooltipContent side="bottom">
-            Go to {label} <Kbd>{i + 1}</Kbd>
-          </TooltipContent>
-        </Tooltip>
-      ))}
-      {underline && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute h-0.5 rounded-full bg-neutral-900 transition-[left,width] duration-300 ease-out motion-reduce:transition-none dark:bg-neutral-100"
-          style={underline}
-        />
-      )}
-    </div>
-  );
+  return <ViewSwitch view={view} busy={view !== shownView} onSwitch={onSwitch} />;
 }

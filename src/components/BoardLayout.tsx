@@ -31,8 +31,9 @@ export function BoardHeader({
     // The header is the app's own text; the avatar's initial is data-private.
     // data-board-header marks the page's own board, the one that becomes the
     // window's title bar in an installed app (globals.css), not a preview
-    // inside another page.
-    <div data-replay-safe data-board-header={Title === "h1" ? "" : undefined} className="flex items-center justify-between gap-2 max-[360px]:gap-1.5 border-b border-neutral-200 px-3 py-2 sm:gap-3 sm:px-4 dark:border-neutral-800">
+    // inside another page. data-header marks either, for the view switch's
+    // underline (ViewTabs).
+    <div data-replay-safe data-header data-board-header={Title === "h1" ? "" : undefined} className="flex items-center justify-between gap-2 max-[360px]:gap-1.5 border-b border-neutral-200 px-3 py-2 sm:gap-3 sm:px-4 dark:border-neutral-800">
       <div className="flex shrink-0 items-center gap-2 self-stretch sm:gap-3">
         <Title className="flex items-center gap-2 text-sm font-semibold tracking-tight">
           <LogoMark />

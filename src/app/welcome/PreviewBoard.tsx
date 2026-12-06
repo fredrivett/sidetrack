@@ -1,11 +1,12 @@
 "use client";
 
-import { HeartHandshake, History, Rewind, SquareKanban, Sunrise } from "lucide-react";
+import { History } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { Greeting } from "@/core/agendaGreeting";
 import type { AuditEntryWithActor } from "@/core/audit";
+import type { SeenWrapUp } from "@/core/dayWrapUps";
 import type { FeedComment } from "@/core/comments";
 import type { Part } from "@/core/describe";
 import type { AssigneeView } from "@/core/members";
@@ -38,6 +39,7 @@ import {
   ItemChangesContext,
 } from "@/components/use-optimistic-items";
 import { UserMenu } from "@/components/UserMenu";
+import { type ViewTab, ViewTabs } from "@/components/ViewTabs";
 import { type ItemFilters, matchesFilters, NO_FILTERS, shownInGroups } from "@/lib/filters";
 import { nestItems } from "@/lib/itemTree";
 import { countHistory } from "@/lib/history";
@@ -156,41 +158,56 @@ function demo(today: string, now: number) {
     return it.id;
   };
   const hoursAgo = (h: number) => now - h * 3_600_000;
+  // `days` days ago, at `hour` o'clock: when the lists' older work was added
+  // and done, for Rewind. Only Rewind reads these, after a click, so the
+  // browser's clock placing them can't split the server's render from its.
+  const daysAgo = (days: number, hour: number) =>
+    localDate(addDays(today, -days)).getTime() + hour * 3_600_000;
   const thisWeek = weekSpan(today, 0, "week");
 
   // Today's one thing, and one already done today.
   add("lch", 7, "Write the launch post", {
+    createdAt: daysAgo(9, 10),
     labels: ["Marketing"],
     assigneeIds: [VIEWER],
     dueDate: today,
   });
   // Tomorrow's, which wants a head start today.
   add("lch", 13, "Email the waitlist", {
+    createdAt: daysAgo(3, 16),
     labels: ["Marketing"],
     assigneeIds: [VIEWER],
     dueDate: addDays(today, 1),
   });
   add("lch", 11, "Set up a waitlist", {
+    createdAt: daysAgo(6, 9.5),
     labels: ["Infra"],
     assigneeIds: [VIEWER],
     dueDate: today,
     completedAt: hoursAgo(1),
   });
   const demoVideo = add("lch", 9, "Record the demo video", {
+    createdAt: daysAgo(4, 11),
     labels: ["Marketing"],
     assigneeIds: [VIEWER],
     dueDate: addDays(today, 3),
   });
-  add("lch", 10, "Write the script", { parentId: demoVideo, completedAt: hoursAgo(20) });
-  add("lch", 15, "Record the screen", { parentId: demoVideo });
-  add("lch", 16, "Edit and add captions", { parentId: demoVideo });
+  add("lch", 10, "Write the script", {
+    parentId: demoVideo,
+    createdAt: daysAgo(4, 11),
+    completedAt: hoursAgo(20),
+  });
+  add("lch", 15, "Record the screen", { parentId: demoVideo, createdAt: daysAgo(4, 11) });
+  add("lch", 16, "Edit and add captions", { parentId: demoVideo, createdAt: daysAgo(4, 11) });
   add("lch", 12, "Fix signup email going to spam", {
+    createdAt: daysAgo(2, 9),
     labels: ["Bug", "Infra"],
     assigneeIds: [VIEWER],
   });
-  add("lch", 14, "Submit to Product Hunt", { labels: ["Marketing"], ...thisWeek });
+  add("lch", 14, "Submit to Product Hunt", { labels: ["Marketing"], createdAt: daysAgo(5, 14), ...thisWeek });
 
   add("cho", 3, "Water the plants", {
+    createdAt: daysAgo(13, 9),
     assigneeIds: ["jo"],
     labels: ["Garden"],
     dueDate: today,
@@ -199,16 +216,19 @@ function demo(today: string, now: number) {
     completedAt: hoursAgo(3),
   });
   add("cho", 5, "Take the bins out", {
+    createdAt: daysAgo(13, 9),
     assigneeIds: ["sam"],
     dueDate: addDays(today, 1),
     repeatEvery: 1,
     repeatUnit: "week",
   });
   add("cho", 7, "Deep clean the oven", {
+    createdAt: daysAgo(7, 19),
     assigneeIds: [VIEWER, "sam"],
     labels: ["Cleaning"],
   });
   add("cho", 2, "Descale the coffee machine", {
+    createdAt: daysAgo(13, 9),
     assigneeIds: [VIEWER],
     labels: ["Cleaning"],
     repeatEvery: 1,
@@ -217,6 +237,7 @@ function demo(today: string, now: number) {
   });
 
   add("fix", 4, "Book the boiler service", {
+    createdAt: daysAgo(8, 8.5),
     assigneeIds: [VIEWER],
     labels: ["Heating"],
     dueDate: addDays(today, -2),
@@ -224,22 +245,74 @@ function demo(today: string, now: number) {
   // Folded, to leave room for the roof's checklist below. Sam's doing it at
   // the weekend, as he says in its comment, which puts it in his week.
   const tap = add("fix", 6, "Fix the dripping tap", {
+    createdAt: daysAgo(3, 20),
     assigneeIds: ["sam"],
     labels: ["Plumbing"],
     ...weekSpan(today, 0, "weekend"),
     collapsed: true,
   });
-  add("fix", 8, "Buy washers", { parentId: tap, completedAt: hoursAgo(26) });
-  add("fix", 9, "Turn the water off", { parentId: tap });
-  add("fix", 10, "Swap the washer", { parentId: tap });
+  add("fix", 8, "Buy washers", { parentId: tap, createdAt: daysAgo(3, 20), completedAt: hoursAgo(26) });
+  add("fix", 9, "Turn the water off", { parentId: tap, createdAt: daysAgo(3, 20) });
+  add("fix", 10, "Swap the washer", { parentId: tap, createdAt: daysAgo(3, 20) });
   // A person and an agent on one item, its sub-items split between them.
   const roof = add("fix", 11, "Get three quotes for the roof", {
+    createdAt: hoursAgo(30),
     assigneeIds: [VIEWER],
     labels: ["Roof"],
   });
-  add("fix", 12, "Email the roofers", { parentId: roof });
-  add("fix", 13, "Check the loft for the leak", { parentId: roof, assigneeIds: [VIEWER] });
-  add("fix", 14, "Pick a roofer", { parentId: roof, assigneeIds: [VIEWER, "sam"] });
+  add("fix", 12, "Email the roofers", { parentId: roof, createdAt: hoursAgo(30) });
+  add("fix", 13, "Check the loft for the leak", { parentId: roof, assigneeIds: [VIEWER], createdAt: hoursAgo(30) });
+  add("fix", 14, "Pick a roofer", { parentId: roof, assigneeIds: [VIEWER, "sam"], createdAt: hoursAgo(30) });
+
+  // The last fortnight's work, finished before today, which only Rewind
+  // shows (the Brief and Board show today's done items, as on the board):
+  // the launch from its name to its landing page, and the house's jobs.
+  const done = (days: number, hour: number, extra: Partial<BoardItem>) => ({
+    completedAt: daysAgo(days, hour),
+    ...extra,
+  });
+  add("lch", 1, "Pick a name for the launch", done(10, 10.25, { createdAt: daysAgo(13, 21), assigneeIds: [VIEWER] }));
+  add("lch", 2, "Buy the domain", done(10, 11.75, { createdAt: daysAgo(13, 21), labels: ["Infra"], assigneeIds: [VIEWER] }));
+  const landing = add("lch", 3, "Design the landing page", done(7, 16.5, {
+    createdAt: daysAgo(12, 9),
+    labels: ["Marketing"],
+    assigneeIds: [VIEWER],
+  }));
+  add("lch", 4, "Sketch the hero section", done(9, 14, { parentId: landing, createdAt: daysAgo(12, 9) }));
+  add("lch", 5, "Pick fonts and colours", done(8, 11.33, { parentId: landing, createdAt: daysAgo(12, 9) }));
+  add("lch", 18, "Get feedback from Sam", done(7, 15, { parentId: landing, createdAt: daysAgo(8, 17) }));
+  add("lch", 8, "Set up analytics", done(6, 10.08, { createdAt: daysAgo(10, 15), labels: ["Infra"], assigneeIds: [VIEWER] }));
+  add("lch", 6, "Write the FAQ", done(5, 15.16, { createdAt: daysAgo(11, 12), labels: ["Marketing"], assigneeIds: [VIEWER] }));
+  add("lch", 17, "Ask five friends to try the beta", done(3, 18.33, {
+    createdAt: daysAgo(6, 9),
+    labels: ["Marketing"],
+    assigneeIds: [VIEWER],
+  }));
+  add("lch", 19, "Fix the broken pricing link", done(2, 11, {
+    createdAt: daysAgo(2, 9.5),
+    labels: ["Bug"],
+    assigneeIds: [VIEWER],
+  }));
+  add("lch", 20, "Draft the launch thread", done(1, 21.5, {
+    createdAt: daysAgo(4, 11),
+    labels: ["Marketing"],
+    assigneeIds: [VIEWER],
+  }));
+
+  add("cho", 1, "Clear out the gutters", done(9, 10.5, { createdAt: daysAgo(13, 9), labels: ["Garden"], assigneeIds: ["sam"] }));
+  add("cho", 4, "Defrost the freezer", done(8, 19, { createdAt: daysAgo(11, 20), labels: ["Cleaning"], assigneeIds: ["jo"] }));
+  add("cho", 6, "Take the old sofa to the tip", done(7, 8.5, { createdAt: daysAgo(9, 18), assigneeIds: [VIEWER, "sam"] }));
+  add("cho", 8, "Mow the lawn", done(4, 13, { createdAt: daysAgo(6, 8), labels: ["Garden"], assigneeIds: ["jo"] }));
+  add("cho", 9, "Wash the windows", done(2, 15.75, { createdAt: daysAgo(5, 10), labels: ["Cleaning"], assigneeIds: [VIEWER, "jo"] }));
+  // Added this week and not done yet, so it's on the board and in Rewind's Added.
+  add("cho", 10, "Plant the spring bulbs", { createdAt: daysAgo(3, 12), labels: ["Garden"], assigneeIds: ["jo"] });
+
+  add("fix", 1, "Bleed the radiators", done(10, 9.5, { createdAt: daysAgo(12, 22), labels: ["Heating"], assigneeIds: [VIEWER] }));
+  add("fix", 2, "Reset the tripped fuse", done(9, 8.66, { createdAt: daysAgo(9, 8), assigneeIds: ["sam"] }));
+  add("fix", 3, "Unblock the bathroom sink", done(6, 20.25, { createdAt: daysAgo(8, 7.5), labels: ["Plumbing"], assigneeIds: ["sam"] }));
+  add("fix", 5, "Replace the hallway bulb", done(5, 19.16, { createdAt: daysAgo(7, 18), assigneeIds: [VIEWER] }));
+  add("fix", 7, "Oil the squeaky gate", done(4, 18, { createdAt: daysAgo(4, 17.5), assigneeIds: ["sam"] }));
+  add("fix", 15, "Reseal around the bath", done(1, 17, { createdAt: daysAgo(6, 21), labels: ["Plumbing"], assigneeIds: [VIEWER] }));
 
   // One agent working now, one gone quiet (idle after 15 minutes), and one
   // on the house's roof, both on the item and on its own sub-item.
@@ -548,6 +621,32 @@ function agentSession(itemId: string, agentName: string, lastActiveAt: number): 
 }
 
 /**
+ * The viewer's check-ins and wrap-ups on some of the days before, by days
+ * ago, for Rewind; a wrap-up's closedAt is the hour it was closed.
+ */
+const PAST_DAYS: Record<number, Pick<HistoryDay, "note"> & { wrapUp?: SeenWrapUp }> = {
+  1: {
+    note: { tags: ["Motivated"], rest: "Launch is close enough to taste. Thread drafted by tonight, and the bath finally resealed." },
+    wrapUp: { note: "Both done. The bath sealant needs 24 hours, so showers at the gym tomorrow.", mood: ["Got a lot done"], closedAt: 22 },
+  },
+  2: {
+    note: { tags: ["Busy"], rest: "Pricing link is broken on the live site, so that first. Then windows with Jo." },
+    wrapUp: { note: "Link fixed before anyone noticed, I think. Windows are sparkling.", mood: ["Good day"], closedAt: 21.5 },
+  },
+  4: {
+    note: { tags: ["Tired"], rest: "Bad night's sleep. Keeping it small: plan the demo video and nothing else." },
+    wrapUp: { note: "Planned the video, then a long walk. Sometimes that's the day.", mood: ["Got through it"], closedAt: 20 },
+  },
+  7: {
+    note: { tags: ["Focused"], rest: "Landing page day. Sam's going to give it a proper look this afternoon." },
+    wrapUp: { note: "Sam liked it, with two sensible notes. Shipped it with both in.", mood: ["Good day"], closedAt: 22.25 },
+  },
+  10: {
+    note: { tags: ["Motivated"], rest: "Day one of the launch. Name it, buy the domain, and get the heating sorted while I'm at it." },
+  },
+};
+
+/**
  * Rewind over the demo's items, worked out here as the server would, with
  * the demo's check-in and wrap-up on today.
  */
@@ -572,7 +671,8 @@ function previewHistory(
   const day = rewindDay(history, picked) ?? today;
   const at = days.indexOf(day);
   const { myDay } = demoDays(items, today, now);
-  const mine = day === today;
+  const ago = Math.round((localDate(today).getTime() - localDate(day).getTime()) / 86_400_000);
+  const past = PAST_DAYS[ago];
   return {
     history,
     day,
@@ -580,8 +680,18 @@ function previewHistory(
       day,
       start: bounds[at],
       end: bounds[at + 1],
-      note: mine && (myDay.note || myDay.mood.length) ? { tags: myDay.mood, rest: myDay.note ?? "" } : null,
-      wrapUp: mine ? myDay.wrapUp : null,
+      note:
+        day === today
+          ? myDay.note || myDay.mood.length
+            ? { tags: myDay.mood, rest: myDay.note ?? "" }
+            : null
+          : (past?.note ?? null),
+      wrapUp:
+        day === today
+          ? myDay.wrapUp
+          : past?.wrapUp
+            ? { ...past.wrapUp, closedAt: localDate(day).getTime() + past.wrapUp.closedAt * 3_600_000 }
+            : null,
     },
   };
 }
@@ -611,7 +721,7 @@ export function PreviewBoard({
   const [log, setLog] = useState(initial.log);
   const [collapsedTrays, setCollapsedTrays] = useState<ReadonlySet<string>>(new Set());
   const [filters, setFilters] = useState(NO_FILTERS);
-  const [view, setView] = useState<"brief" | "board" | "check-ins" | "rewind">("brief");
+  const [view, setView] = useState<ViewTab>("brief");
   // Twelve weeks on phones, as on the board (Kanban's historyWeeks).
   const [historyWeeks, setHistoryWeeks] = useState<number | null>(null);
   const [historyScope, setHistoryScope] = useState("all");
@@ -956,47 +1066,16 @@ export function PreviewBoard({
             <BoardHeader
               titleAs="div"
               nav={
-                // The board's view switch (Kanban). The underline sits on the header's bottom border: 8px of
-                // padding and the 1px border below the tabs, which stretch to
-                // the header's height when its right side wraps to two rows.
-                <div className="flex min-h-7 items-stretch self-stretch text-[13px] font-medium max-[360px]:text-xs touch:min-h-9 touch:text-sm touch:max-[360px]:text-xs">
-                  {(
-                    [
-                      ["Brief", Sunrise],
-                      ["Board", SquareKanban],
-                      ["Check-ins", HeartHandshake],
-                      ["Rewind", Rewind],
-                    ] as const
-                  ).map(([label, Icon]) => {
-                    const to = label.toLowerCase() as typeof view;
-                    return (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => {
-                        setView(to);
-                        if (to === "rewind" && historyWeeks === null)
-                          setHistoryWeeks(matchMedia("(max-width: 639px)").matches ? 12 : 26);
-                      }}
-                      aria-pressed={view === to}
-                      className={`relative flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 sm:px-2.5 [&_svg]:size-3.5 touch:[&_svg]:size-4 touch:max-sm:[&_svg]:size-5 ${
-                        view === to
-                          ? "text-neutral-900 after:absolute after:inset-x-0 after:-bottom-[9px] after:h-0.5 after:rounded-full after:bg-neutral-900 dark:text-neutral-100 dark:after:bg-neutral-100"
-                          : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
-                      }`}
-                    >
-                      <Icon aria-hidden />
-                      <span
-                        className={`max-sm:sr-only ${
-                          label === "Brief" ? "font-display text-[18px] leading-none font-normal tracking-[-0.01em] italic" : ""
-                        }`}
-                      >
-                        {label}
-                      </span>
-                    </button>
-                    );
-                  })}
-                </div>
+                // The board's view switch, without its number keys.
+                <ViewTabs
+                  view={view}
+                  shortcuts={false}
+                  onSwitch={(to) => {
+                    setView(to);
+                    if (to === "rewind" && historyWeeks === null)
+                      setHistoryWeeks(matchMedia("(max-width: 639px)").matches ? 12 : 26);
+                  }}
+                />
               }
             >
               {/* On the board only, as on the real one (Kanban's filtersApply). */}
@@ -1135,7 +1214,8 @@ function PreviewColumn({
   // The rows the filters leave, as ProjectColumn decides them. Finished items
   // stay in the list here, with no Done section, so "Done today" says
   // whether they show.
-  const groups = nestItems(items);
+  // Done items only from today, as the board's Done today keeps them.
+  const groups = nestItems(items).filter((g) => g.completedAt === null || (today !== null && dayOf(g.completedAt) === today));
   const shown = shownInGroups(
     groups,
     (i, parent) =>
