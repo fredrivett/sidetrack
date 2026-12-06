@@ -273,7 +273,7 @@ export function RepeatPicker({
  * A small menu that picks one of `options`, shaped like the count beside it;
  * a null option is a line between groups.
  */
-function MenuSelect<T extends string>({
+export function MenuSelect<T extends string>({
   label,
   value,
   options,

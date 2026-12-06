@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Bug, ChartColumn, Check, CircleCheck, CircleUserRound, History, ListFilter, LogOut, Megaphone, Moon, ScanEye, Send, Sun, SunMoon, UserPlus } from "lucide-react";
+import { Archive, Bug, ChartColumn, Check, CircleUserRound, History, ListFilter, LogOut, Megaphone, Moon, ScanEye, Send, Sun, SunMoon, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
@@ -53,7 +53,6 @@ export function UserMenu({
   ref,
   user,
   archivedCount,
-  onShowDone,
   onShowArchived,
   onShowActivity,
   onTry,
@@ -67,8 +66,6 @@ export function UserMenu({
   user: AvatarUser | null;
   /** How many lists are archived, for the Archived lists item. */
   archivedCount: number;
-  /** Opens the Done view: everything finished, newest first. */
-  onShowDone: () => void;
   /** Opens the Archived lists view. */
   onShowArchived: () => void;
   /** Opens Activity for the whole board. */
@@ -261,10 +258,6 @@ export function UserMenu({
           <DropdownMenuItem onClick={onShowActivity}>
             <History />
             Activity
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onShowDone}>
-            <CircleCheck />
-            Done items
           </DropdownMenuItem>
           <DropdownMenuItem onClick={onTry ?? onShowArchived}>
             <Archive />

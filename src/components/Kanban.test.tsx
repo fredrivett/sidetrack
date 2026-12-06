@@ -23,6 +23,9 @@ const GET_STARTED_DONE: GetStarted = {
 // The server actions pull in server-only modules (next/cache, the DB).
 vi.mock("@/app/actions", () => ({
   listDoneBeforeAction: vi.fn(),
+  // History's reads, which never arrive here.
+  historyAction: vi.fn(() => new Promise(() => {})),
+  historyDayAction: vi.fn(() => new Promise(() => {})),
   completeItemAction: vi.fn(),
   setTimeZoneAction: vi.fn(() => Promise.resolve()),
   // What an item's dialog loads as it opens.
@@ -176,23 +179,20 @@ describe("Kanban, switching views", () => {
     fireEvent.click(account);
   };
 
-  it("puts each view at its own path, Brief on 1, Board on 2 and Check-ins on 3, Done in the account menu, keeping the query", async () => {
+  it("puts each view at its own path, Brief on 1, Board on 2, Check-ins on 3 and Rewind on 4, keeping the query", async () => {
     window.history.replaceState(null, "", "/board?x=1");
     render(board([list("b", "Work", "active", null)], []));
     const path = () => window.location.pathname + window.location.search;
     fireEvent.keyDown(document, { key: "1" });
     await waitFor(() => expect(path()).toBe("/brief?x=1"));
-    // 3 is Check-ins, after Brief and Board; Done isn't a view any more.
     fireEvent.keyDown(document, { key: "3" });
     await waitFor(() => expect(path()).toBe("/check-ins?x=1"));
     fireEvent.keyDown(document, { key: "4" });
-    expect(path()).toBe("/check-ins?x=1");
+    await waitFor(() => expect(path()).toBe("/rewind?x=1"));
+    // Its tab is in the header, after Check-ins; nothing else is in the account menu.
     openAccountMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Done items" }));
-    await waitFor(() => expect(path()).toBe("/done?x=1"));
-    expect(screen.getByRole("heading", { name: "Done items" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Back to board" }));
-    await waitFor(() => expect(path()).toBe("/board?x=1"));
+    expect(screen.queryByRole("menuitem", { name: /History|Rewind/ })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.keyDown(document, { key: "2" });
     await waitFor(() => expect(path()).toBe("/board?x=1"));
   });
@@ -208,9 +208,8 @@ describe("Kanban, switching views", () => {
     fireEvent.keyDown(document, { key: "f" });
     expect(screen.queryByRole("menu")).toBeNull();
 
-    openAccountMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Done items" }));
-    await screen.findByRole("heading", { name: "Done items" });
+    fireEvent.keyDown(document, { key: "4" });
+    await waitFor(() => expect(window.location.pathname).toBe("/rewind"));
     expect(filter()).toBeNull();
 
     openAccountMenu();

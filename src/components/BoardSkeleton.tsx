@@ -157,11 +157,12 @@ function BriefBody() {
   );
 }
 
-/** Done (DoneView): the days' sections, newest first, each row with its list's chip. */
-function DoneBody() {
+/** Sections of rows, each with its list's chip (Check-ins), under Rewind's chart with `chart`. */
+function DoneBody({ chart = false }: { chart?: boolean }) {
   return (
     <div className="flex-1 overflow-y-auto" aria-hidden="true">
       <div className="mx-auto w-full max-w-xl space-y-4 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {chart && <Bone className="h-[180px] w-full rounded-md" />}
         <SectionBone label="w-12" titles={["w-2/3", "w-1/2"]} context />
         <SectionBone label="w-20" titles={["w-3/4", "w-3/5", "w-1/2"]} context />
       </div>
@@ -184,12 +185,12 @@ export function BoardSkeleton({ view }: { view: BoardView }) {
           <Bone className="size-7 rounded-full touch:size-9" />
         </span>
       </BoardHeader>
-      {view === "brief" || view === "done" || view === "check-ins" ? (
+      {view === "brief" || view === "rewind" || view === "check-ins" ? (
         <>
           <span className="sr-only" role="status">
-            {view === "brief" ? "Loading your Brief…" : "Loading what's done…"}
+            {view === "brief" ? "Loading your Brief…" : view === "rewind" ? "Loading your days…" : "Loading what's done…"}
           </span>
-          {view === "brief" ? <BriefBody /> : <DoneBody />}
+          {view === "brief" ? <BriefBody /> : <DoneBody chart={view === "rewind"} />}
         </>
       ) : (
         <BoardBody />

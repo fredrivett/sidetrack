@@ -18,6 +18,8 @@ import {
 import type { AssigneeView, PendingInviteView } from "@/core/members";
 import {
   getItemWithSubItemsAction,
+  historyAction,
+  historyDayAction,
   listDoneBeforeAction,
   reorderProjectAction,
   reorderSpaceAction,
@@ -32,7 +34,7 @@ import type { PendingSpaceInviteView, SpaceView } from "@/core/spaces";
 import { activeFilterCount, type ItemFilters, matchesFilters } from "@/lib/filters";
 import { isEditableTarget, matchesShortcut } from "@/lib/keyboard";
 import { LOCALE_COOKIE } from "@/lib/time";
-import { HeartHandshake, MessageSquarePlus, Plus, SquareKanban, Sunrise } from "lucide-react";
+import { HeartHandshake, MessageSquarePlus, Plus, Rewind, SquareKanban, Sunrise } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -41,7 +43,8 @@ import { AuditDialog } from "./AuditDialog";
 import { BoardHeader, BoardMain, BoardRail, MenuViewTitle } from "./BoardLayout";
 import { CommandPalette } from "./CommandPalette";
 import { AgendaView } from "./AgendaView";
-import { DoneView } from "./DoneView";
+import { listsIn, RewindView, rewindDay, type HistoryData } from "./RewindView";
+import { useMediaQuery } from "./ui/use-media-query";
 import { FilterMenu } from "./FilterMenu";
 import { InvitesBanner } from "./InvitesBanner";
 import type { JoinRequestView } from "@/core/agents";
@@ -118,22 +121,23 @@ const BOARD_VIEWS = [
   ["brief", "Brief", Sunrise],
   ["board", "Board", SquareKanban],
   ["check-ins", "Check-ins", HeartHandshake],
+  ["rewind", "Rewind", Rewind],
 ] as const;
-/** The switch's views, plus Done and Archived, which the account menu opens (/done, /archived). */
-export type BoardView = (typeof BOARD_VIEWS)[number][0] | "done" | "archived";
+/** The switch's views, plus Archived, which the account menu opens (/archived). */
+export type BoardView = (typeof BOARD_VIEWS)[number][0] | "archived";
 
 
 const NO_CHECK_INS: CheckIn[] = [];
 const NO_DAY_SHARE_INVITES: DayShareInvite[] = [];
 
-/** How many more older finished items the Done view loads at a time. */
-const DONE_PAGE = 50;
 // One empty list each, so a list with nothing in it keeps the same props.
 const NO_ITEMS: BoardItem[] = [];
 const NO_TITLES: Record<string, string> = {};
 const NO_INVITES: InvitationView[] = [];
 const NO_ASSIGNEES: AssigneeView[] = [];
 /** `copy` with `items`, or `copy` itself when they are its own (applySaved left them). */
+type HistoryDayRead = Awaited<ReturnType<typeof historyDayAction>>;
+
 function keep<T extends { items: BoardItem[] }>(copy: T, items: BoardItem[]): T {
   return items === copy.items ? copy : { ...copy, items };
 }
@@ -271,47 +275,28 @@ export function Kanban({
 }) {
   const railRef = useRef<HTMLDivElement>(null);
 
-  // Finished items older than the board's: the Done view's pages, the newest
-  // `doneLimit` of them, and ⌘K's matches for `search`. Both read again
-  // whenever the server's items do (after any change), so an edit, reopen or
-  // delete shows in them too.
-  const [doneLimit, setDoneLimit] = useState(0);
-  const [older, setOlder] = useState<
-    (Awaited<ReturnType<typeof listDoneBeforeAction>> & { limit: number }) | null
-  >(null);
-  // A failed read stops the paging (no retrying on its own) until Try again.
-  const [doneFailed, setDoneFailed] = useState(false);
-  const [doneTries, setDoneTries] = useState(0);
+  // Rewind's counts for the weeks it shows, and the day picked there with
+  // its items, which join the board's (below) so their rows tick and open
+  // as anywhere. Read while Rewind is open (below, after the view), and
+  // again whenever the server's items are (after any change), so an edit,
+  // reopen or delete shows in them too.
+  // The period picked; until then 26 weeks, or 12 on a phone.
+  const [historyWeeks, setHistoryWeeks] = useState<number | null>(null);
+  const phone = useMediaQuery("(max-width: 639px)");
+  const rewindWeeks = historyWeeks ?? (phone ? 12 : 26);
+  // Which lists it counts: every one ("all"), a Space's, or one list (RewindView's listsIn).
+  const [historyScope, setHistoryScope] = useState("all");
+  const [history, setHistory] = useState<HistoryData | null>(null);
+  const [historyPicked, setHistoryPicked] = useState<string | null>(null);
+  const [historyDay, setHistoryDay] = useState<HistoryDayRead | null>(null);
+  // Days already read, so going back to one shows it at once, and the days
+  // either side of the one picked, read ahead. Emptied whenever the server's
+  // items are read again, as any of them may have changed.
+  const historyDays = useRef(new Map<string, HistoryDayRead>());
+  // A failed read of the counts stops until Try again, as Done's paging did.
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const [historyTries, setHistoryTries] = useState(0);
   const [, startRead] = useTransition();
-  useEffect(() => {
-    if (doneLimit === 0) return;
-    let stale = false;
-    startRead(async () => {
-      // A signed-out read rejects with Next's redirect to /login; let that
-      // through so it navigates.
-      const page = await listDoneBeforeAction({
-        before: completedSince,
-        limit: doneLimit,
-      }).catch((e) => {
-        unstable_rethrow(e);
-        return null;
-      });
-      if (stale) return;
-      if (page) setOlder({ ...page, limit: doneLimit });
-      setDoneFailed(!page);
-    });
-    return () => {
-      stale = true;
-    };
-  }, [doneLimit, doneTries, completedSince, serverItemsByProject]);
-  const loadingDone = !doneFailed && doneLimit !== (older?.limit ?? 0);
-  const loadMoreDone = useCallback(() => {
-    if (!loadingDone && !doneFailed) setDoneLimit((n) => n + DONE_PAGE);
-  }, [loadingDone, doneFailed]);
-  const retryDone = useCallback(() => {
-    setDoneFailed(false);
-    setDoneTries((n) => n + 1);
-  }, []);
 
   const [search, setSearch] = useState("");
   const [found, setFound] = useState<{ query: string; items: BoardItem[] } | null>(null);
@@ -338,7 +323,7 @@ export function Kanban({
 
   const allItemsByProject = useMemo(() => {
     const extra = [
-      ...(older?.items ?? []),
+      ...(historyDay?.items ?? []),
       ...(found?.query === search ? found.items : []),
     ];
     if (extra.length === 0) return serverItemsByProject;
@@ -358,13 +343,13 @@ export function Kanban({
       merged[item.projectId].push(item);
     }
     return merged;
-  }, [serverItemsByProject, older, found, search]);
+  }, [serverItemsByProject, historyDay, found, search]);
 
   // Items a notification or ?item= opens can be anywhere the viewer can open:
   // an archived list, or Done from before this week, which is fetched.
   const [fetchedItems, setFetchedItems] = useState<BoardItem[]>(initialItemExtra);
   // Rows item saves and live updates hand back, over the server's (see
-  // useSavedItems). The Done view's older pages, ⌘K's matches and the
+  // useSavedItems). Rewind's day, ⌘K's matches and the
   // fetched items are copies no refresh replaces, so the rows go into them
   // too; otherwise an older item would show as it was until they're read
   // again.
@@ -395,7 +380,8 @@ export function Kanban({
       mergeSaved(rows);
       // Each copy is kept as it was when the rows aren't in it, so it
       // doesn't re-render every list for a change it doesn't show.
-      setOlder((o) => o && keep(o, applySaved(o.items, rows)));
+      setHistoryDay((d) => d && keep(d, applySaved(d.items, rows)));
+      for (const [day, read] of historyDays.current) historyDays.current.set(day, keep(read, applySaved(read.items, rows)));
       setFound((f) => f && keep(f, applySaved(f.items, rows)));
       setFetchedItems((had) => applySaved(had, rows));
     },
@@ -502,6 +488,83 @@ export function Kanban({
     url.pathname = `/${view}`;
     window.history.replaceState(null, "", url.toString());
   }, [view]);
+
+  // The lists Rewind counts, null for all of them; the same while the same.
+  const historyListKey =
+    listsIn(
+      historyScope,
+      projects.filter((p) => p.status === "active"),
+    )?.join(" ") ?? null;
+  const historyListIds = useMemo(() => (historyListKey === null ? null : historyListKey.split(" ").filter(Boolean)), [historyListKey]);
+  // Rewind's reads (see its state, above). The counts read once it's open;
+  // the day picked from the days read, or once it has stayed picked a moment.
+  useEffect(() => {
+    if (view !== "rewind" || historyFailed) return;
+    let stale = false;
+    startRead(async () => {
+      // A signed-out read rejects with Next's redirect to /login; let that
+      // through so it navigates.
+      const counts = await historyAction(rewindWeeks, historyListIds).catch((e) => {
+        unstable_rethrow(e);
+        return null;
+      });
+      if (stale) return;
+      if (counts) setHistory(counts);
+      else setHistoryFailed(true);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [view, rewindWeeks, historyListIds, historyFailed, historyTries, serverItemsByProject]);
+  const historyShown = rewindDay(history, historyPicked);
+  useEffect(() => {
+    historyDays.current.clear();
+  }, [serverItemsByProject]);
+  useEffect(() => {
+    if (view !== "rewind" || !historyShown || !history) return;
+    const cache = historyDays.current;
+    let stale = false;
+    // The days either side, read quietly: a failure only means reading it when it's picked.
+    const readAhead = () => {
+      const at = history.days.indexOf(historyShown);
+      for (const day of [at > history.from ? history.days[at - 1] : undefined, history.days[at + 1]]) {
+        if (!day || cache.has(day)) continue;
+        historyDayAction(day)
+          .then((read) => void cache.set(day, read))
+          .catch((e) => {
+            unstable_rethrow(e);
+          });
+      }
+    };
+    const had = cache.get(historyShown);
+    if (had) {
+      setHistoryDay(had);
+      readAhead();
+      return;
+    }
+    // Once it has stayed picked a moment, so dragging across the chart reads only the day it stops on.
+    const read = setTimeout(
+      () =>
+        void runAction(
+          historyDayAction(historyShown).then((day) => {
+            cache.set(historyShown, day);
+            if (stale) return;
+            setHistoryDay(day);
+            readAhead();
+          }),
+          "load that day",
+        ),
+      150,
+    );
+    return () => {
+      stale = true;
+      clearTimeout(read);
+    };
+  }, [view, historyShown, history, serverItemsByProject]);
+  const retryHistory = useCallback(() => {
+    setHistoryFailed(false);
+    setHistoryTries((n) => n + 1);
+  }, []);
 
   const router = useRouter();
   // Check-ins, on screen or once it's opened, reloads for rows on a day (merge).
@@ -1230,7 +1293,6 @@ export function Kanban({
                 : undefined
             }
             archivedCount={archived.length}
-            onShowDone={() => switchView("done")}
             onShowArchived={() => switchView("archived")}
             onShowActivity={() => setAudit({ open: true })}
             onInvite={() => setInviting(true)}
@@ -1287,21 +1349,24 @@ export function Kanban({
             viewerId={viewerId}
             onShareDay={(person) => setSharingDay(person ?? "")}
           />
-        ) : view === "done" ? (
-          // Opened from the account menu, like Archived lists.
+        ) : view === "rewind" ? (
           <>
-            <MenuViewTitle title="Done items" onBack={() => switchView("board")} />
-            <DoneView
+            <RewindView
               projects={active}
+              spaces={spaces}
+              scope={historyScope}
+              onScope={setHistoryScope}
               itemsByProject={itemsByProject}
               assigneesByProject={assigneesByProject}
               viewerId={viewerId}
-              since={older?.since ?? completedSince}
-              more={older?.more ?? true}
-              loading={loadingDone}
-              failed={doneFailed}
-              onLoadMore={loadMoreDone}
-              onRetry={retryDone}
+              weeks={rewindWeeks}
+              onWeeks={setHistoryWeeks}
+              history={history}
+              failed={historyFailed}
+              onRetry={retryHistory}
+              day={historyShown}
+              onDay={setHistoryPicked}
+              detail={historyDay}
             />
           </>
         ) : view === "archived" ? (

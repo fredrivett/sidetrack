@@ -143,6 +143,8 @@ type ItemRowProps = {
   context?: string;
   /** The item's list, as the first tag, in views that don't group by list. */
   list?: { name: string; icon: string | null; homepageUrl: string | null };
+  /** A word on why it shows where it does, such as Rewind's "Added today". */
+  reason?: string;
   onOpenDetail: () => void;
   /**
    * Opens another item, such as a parent just added for this one. Where it's
@@ -189,6 +191,7 @@ function ItemRowView({
   parentTitle,
   context,
   list,
+  reason,
   onOpenDetail,
   onOpenItem,
 }: ItemRowProps) {
@@ -580,9 +583,14 @@ function ItemRowView({
           </button>
           {/* Tags press to change them, so they sit outside the title's
               button; the gaps between them still open the item. */}
-          {(cancelled || list || labels.length > 0 || item.dueDate || item.smartRule || item.somedayAt !== null || repeat || prLinks.length > 0) && (
+          {(cancelled || reason || list || labels.length > 0 || item.dueDate || item.smartRule || item.somedayAt !== null || repeat || prLinks.length > 0) && (
             <div className="flex flex-wrap items-center gap-1">
               {cancelled && <CancelledChip item={item} />}
+              {reason && (
+                <span className="rounded px-1.5 py-0.5 text-[10px] text-neutral-500 ring-1 ring-neutral-200 ring-inset dark:ring-neutral-700">
+                  {reason}
+                </span>
+              )}
               {list &&
                 tag(
                   "list",

@@ -62,7 +62,7 @@ describe("proxy, signed in", () => {
   it.each([
     ["/brief", "https://sidetrack.test/"],
     ["/board?p=L1", "https://sidetrack.test/?p=L1"],
-    ["/done", "https://sidetrack.test/"],
+    ["/rewind", "https://sidetrack.test/"],
     ["/archived", "https://sidetrack.test/"],
   ])("serves %s from the board page", (path, target) => {
     const res = signedIn(path);
@@ -77,7 +77,7 @@ describe("proxy, signed in", () => {
   // Links from notifications and bookmarks made before views had paths.
   it.each([
     ["/", "/brief"],
-    ["/?view=done", "/done"],
+    ["/?view=rewind", "/rewind"],
     ["/?view=archived", "/archived"],
     ["/?view=today", "/brief"],
     ["/?view=no-date&p=L1", "/brief?p=L1"],

@@ -212,6 +212,7 @@ import {
 } from "@/core/dayShares";
 import { keepDayTags, removeDayTag as removeDayTagCore, setDayNote as setDayNoteCore } from "@/core/dayNotes";
 import { closeDay as closeDayCore } from "@/core/dayWrapUps";
+import { historyOn as historyOnCore, historyWeeks as historyWeeksCore } from "@/core/history";
 import {
   addFromSource as addFromSourceCore,
   addScreenshot as addScreenshotCore,
@@ -225,7 +226,7 @@ import type { ItemFilters } from "@/lib/filters";
 import type { GreetingPrefs } from "@/lib/greetingPrefs";
 import { sendPush } from "@/lib/push";
 import type { Repeat } from "@/lib/repeat";
-import { dayOf } from "@/lib/time";
+import { dayOf, isDay } from "@/lib/time";
 
 /**
  * Where the signed-in user's change in this request comes from, for its audit
@@ -924,6 +925,30 @@ export async function listDoneBeforeAction(opts: {
   const { before, limit, query } = opts;
   const page = listDoneBeforeCore(db, userId, { before, limit, query });
   return { ...page, items: toBoardItems(db, userId, page.items) };
+}
+
+/**
+ * Rewind's counts for the viewer's last `weeks` weeks, oldest day first,
+ * today last: what got done and added each day, and how many were open,
+ * in `listIds` when given (null for every list).
+ */
+export async function historyAction(weeks: number, listIds: string[] | null = null) {
+  const userId = await requireUserId();
+  const lists = Array.isArray(listIds) ? listIds.slice(0, 1000).map(String) : undefined;
+  return historyWeeksCore(getDb().db, userId, Number(weeks), { listIds: lists });
+}
+
+/**
+ * One of the viewer's days in Rewind: what was finished or added on it
+ * (with their parents), when it started and ended, and their check-in and
+ * wrap-up for it.
+ */
+export async function historyDayAction(day: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  if (!isDay(String(day))) throw new Error("not a day");
+  const found = historyOnCore(db, userId, day);
+  return { ...found, items: toBoardItems(db, userId, found.items) };
 }
 
 /** An item the viewer can open, with its sub-items, to show one not on their board. */

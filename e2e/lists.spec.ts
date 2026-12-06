@@ -1,5 +1,8 @@
+import { eq } from "drizzle-orm";
 import { getDb } from "@/core/db";
+import { listItems } from "@/core/items";
 import { updateProject } from "@/core/projects";
+import { items } from "@/core/schema";
 import { expect, test } from "./fixtures";
 
 test("creates a list", async ({ page, user }) => {
@@ -160,7 +163,7 @@ test("moves through a long list with the keys and reorders it by dragging", asyn
   await expect(row("Task 56")).toHaveAttribute("aria-posinset", "55");
 });
 
-test("switches between the Brief and the board, with Done in the account menu", async ({ page, user }) => {
+test("switches between the Brief, the board and Rewind", async ({ page, user }) => {
   user.addList("Home", ["Water plants"]);
   await page.goto("/");
   await expect(page).toHaveURL(/\/brief$/);
@@ -171,12 +174,11 @@ test("switches between the Brief and the board, with Done in the account menu", 
   await expect(page).toHaveURL(/\/board/);
   await expect(page.getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
   await expect(filter).toBeVisible();
-  await page.getByRole("button", { name: "Account" }).click();
-  await page.getByRole("menuitem", { name: "Done items" }).click();
-  await expect(page).toHaveURL(/\/done/);
-  await expect(page.getByRole("heading", { name: "Done items" })).toBeVisible();
+  await views.getByRole("button", { name: "Rewind" }).click();
+  await expect(page).toHaveURL(/\/rewind/);
+  await expect(page.getByRole("region", { name: "Added" })).toBeVisible();
   await expect(filter).toHaveCount(0);
-  await page.getByRole("button", { name: "Back to board" }).click();
+  await views.getByRole("button", { name: "Board" }).click();
   await expect(page).toHaveURL(/\/board/);
 });
 
@@ -305,4 +307,31 @@ test("archives a list from its right-click menu", async ({ page, user }) => {
   await page.reload();
   await expect(page.getByRole("button", { name: "Add item to Garden" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add item to Home" })).toBeHidden();
+});
+
+test("Rewind shows a day's done and added, and steps back to the day before", async ({ page, user }) => {
+  const home = user.addList("Home", ["Water plants", "Fix tap"]);
+  // Added two days ago and finished yesterday, written straight in: core stamps "now".
+  const { db } = getDb();
+  const water = listItems(db, user.id, home.id).find((i) => i.title === "Water plants");
+  db.update(items)
+    .set({ createdAt: Date.now() - 2 * 86_400_000, completedAt: Date.now() - 86_400_000 })
+    .where(eq(items.id, water?.id ?? ""))
+    .run();
+  await page.goto("/rewind");
+  const done = page.getByRole("region", { name: "Done" });
+  const added = page.getByRole("region", { name: "Added" });
+  // Each row's name ends with its list's chip.
+  await expect(added.getByRole("button", { name: /^Fix tap/ })).toBeVisible();
+  // Ticked here, it moves to Done, as added today; and stays there.
+  await added.getByRole("checkbox", { name: "Complete" }).click();
+  // The row under the pointer stays put until it moves on (useLingering).
+  await page.mouse.move(0, 0);
+  await expect(done.getByText("Added today")).toBeVisible();
+  await page.reload();
+  await expect(done.getByRole("button", { name: /Fix tap/ })).toBeVisible();
+  await page.getByRole("slider", { name: "Day" }).press("ArrowLeft");
+  await expect(page.getByRole("heading", { name: "Yesterday" })).toBeVisible();
+  await expect(done.getByRole("button", { name: /Water plants/ })).toBeVisible();
+  await expect(done.getByRole("button", { name: /Fix tap/ })).toHaveCount(0);
 });

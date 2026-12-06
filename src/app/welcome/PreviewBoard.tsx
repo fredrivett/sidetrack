@@ -1,6 +1,6 @@
 "use client";
 
-import { HeartHandshake, History, SquareKanban, Sunrise } from "lucide-react";
+import { HeartHandshake, History, Rewind, SquareKanban, Sunrise } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -17,11 +17,11 @@ import { RowMenus } from "@/components/RowMenu";
 import { AgendaView } from "@/components/AgendaView";
 import { StartableAgentsProvider } from "@/components/agent-sessions";
 import { AuditDialog } from "@/components/AuditDialog";
-import { BoardHeader, BoardRail, ColumnCard, MenuViewTitle } from "@/components/BoardLayout";
+import { BoardHeader, BoardRail, ColumnCard } from "@/components/BoardLayout";
 import { type CheckIn, CheckInsView, type MyDay } from "@/components/CheckInsView";
 import { repeatLabel, repeatOf } from "@/lib/repeat";
 import { cn } from "@/lib/utils";
-import { DoneView } from "@/components/DoneView";
+import { type HistoryData, type HistoryDay, listsIn, RewindView, rewindDay } from "@/components/RewindView";
 import { FilterMenu } from "@/components/FilterMenu";
 import { type ItemSaves, ItemSavesContext } from "@/components/item-saves";
 import { BoardDrag } from "@/components/BoardDrag";
@@ -40,7 +40,8 @@ import {
 import { UserMenu } from "@/components/UserMenu";
 import { type ItemFilters, matchesFilters, NO_FILTERS, shownInGroups } from "@/lib/filters";
 import { nestItems } from "@/lib/itemTree";
-import { addDays, startOfDay, startOfWeek, weekday, weekSpan } from "@/lib/time";
+import { countHistory } from "@/lib/history";
+import { addDays, dayOf, localDate, startOfDay, startOfWeek, weekday, weekSpan } from "@/lib/time";
 
 // The landing page's board: the app's own Brief, Board, Check-ins, Done,
 // Activity and account menu, on made-up lists kept in this component's state. It opens on
@@ -368,8 +369,9 @@ const AGENTS = [
   { agentId: "claude", name: "Claude" },
 ];
 const ALL_LISTS = [...PERSONAL, ...HOME].map((l) => l.id);
-// The lists as the Brief, Done and Activity read them.
+// The lists as the Brief, Rewind and Activity read them; Home's are in its Space.
 const LISTS = [...PERSONAL, ...HOME].map((l) => ({
+  spaceId: HOME.includes(l) ? "home" : null,
   id: l.id,
   name: l.name,
   icon: l.icon,
@@ -545,6 +547,50 @@ function agentSession(itemId: string, agentName: string, lastActiveAt: number): 
   };
 }
 
+/**
+ * Rewind over the demo's items, worked out here as the server would, with
+ * the demo's check-in and wrap-up on today.
+ */
+function previewHistory(
+  items: BoardItem[],
+  today: string,
+  now: number,
+  weeks: number,
+  picked: string | null,
+): { history: HistoryData; day: string; detail: HistoryDay } {
+  const n = weeks * 7;
+  const days = Array.from({ length: n }, (_, k) => addDays(today, k - n + 1));
+  // Each day's start, from midday, after its 4am turnover.
+  const bounds = [...days, addDays(today, 1)].map((d) => startOfDay(localDate(d).getTime() + 12 * 3_600_000));
+  const history: HistoryData = {
+    days,
+    // From the demo's first item, as if the visitor had joined then.
+    from: Math.max(0, days.indexOf(dayOf(Math.min(now, ...items.map((i) => i.createdAt))))),
+    ...countHistory(items, bounds),
+  };
+  const day = rewindDay(history, picked) ?? today;
+  const at = days.indexOf(day);
+  const { myDay } = demoDays(items, today, now);
+  const mine = day === today;
+  return {
+    history,
+    day,
+    detail: {
+      day,
+      start: bounds[at],
+      end: bounds[at + 1],
+      note: mine && (myDay.note || myDay.mood.length) ? { tags: myDay.mood, rest: myDay.note ?? "" } : null,
+      wrapUp: mine ? myDay.wrapUp : null,
+    },
+  };
+}
+
+/** The items in the lists Rewind's `scope` picks. */
+function scoped(items: BoardItem[], scope: string) {
+  const ids = listsIn(scope, LISTS);
+  return ids ? items.filter((i) => ids.includes(i.projectId)) : items;
+}
+
 export function PreviewBoard({
   today,
   now,
@@ -564,7 +610,11 @@ export function PreviewBoard({
   const [log, setLog] = useState(initial.log);
   const [collapsedTrays, setCollapsedTrays] = useState<ReadonlySet<string>>(new Set());
   const [filters, setFilters] = useState(NO_FILTERS);
-  const [view, setView] = useState<"brief" | "board" | "check-ins" | "done">("brief");
+  const [view, setView] = useState<"brief" | "board" | "check-ins" | "rewind">("brief");
+  // Twelve weeks on phones, as on the board (Kanban's historyWeeks).
+  const [historyWeeks, setHistoryWeeks] = useState<number | null>(null);
+  const [historyScope, setHistoryScope] = useState("all");
+  const [historyPicked, setHistoryPicked] = useState<string | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
 
   // What needs an account (an item's dialog, settings) asks for one instead.
@@ -914,6 +964,7 @@ export function PreviewBoard({
                       ["Brief", Sunrise],
                       ["Board", SquareKanban],
                       ["Check-ins", HeartHandshake],
+                      ["Rewind", Rewind],
                     ] as const
                   ).map(([label, Icon]) => {
                     const to = label.toLowerCase() as typeof view;
@@ -921,7 +972,11 @@ export function PreviewBoard({
                     <button
                       key={label}
                       type="button"
-                      onClick={() => setView(to)}
+                      onClick={() => {
+                        setView(to);
+                        if (to === "rewind" && historyWeeks === null)
+                          setHistoryWeeks(matchMedia("(max-width: 639px)").matches ? 12 : 26);
+                      }}
                       aria-pressed={view === to}
                       className={`relative flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 sm:px-2.5 [&_svg]:size-3.5 touch:[&_svg]:size-4 touch:max-sm:[&_svg]:size-5 ${
                         view === to
@@ -964,7 +1019,6 @@ export function PreviewBoard({
               <UserMenu
                 user={FRED}
                 archivedCount={0}
-                onShowDone={() => setView("done")}
                 onShowArchived={askToSignUp}
                 onShowActivity={() => setActivityOpen(true)}
                 onInvite={askToSignUp}
@@ -1001,24 +1055,23 @@ export function PreviewBoard({
                 onShareDay={askToSignUp}
                 preview={{ onOpenItem: askToSignUp, onNeedsAccount: askToSignUp }}
               />
-            ) : view === "done" ? (
-              <>
-                <MenuViewTitle title="Done items" onBack={() => setView("board")} />
-                <DoneView
+            ) : view === "rewind" ? (
+                <RewindView
                   projects={LISTS}
+                  spaces={[{ id: "home", name: "Home" }]}
+                  scope={historyScope}
+                  onScope={setHistoryScope}
                   itemsByProject={itemsByProject}
                   assigneesByProject={assigneesByProject}
                   viewerId={VIEWER}
-                  // Everything finished is here: there's no more to load.
-                  since={0}
-                  more={false}
-                  loading={false}
+                  weeks={historyWeeks}
+                  onWeeks={setHistoryWeeks}
+                  {...previewHistory(scoped(items, historyScope), today, now, historyWeeks ?? 26, historyPicked)}
                   failed={false}
-                  onLoadMore={noop}
                   onRetry={noop}
+                  onDay={setHistoryPicked}
                   onOpenItem={askToSignUp}
                 />
-              </>
             ) : (
             <BoardRail>
               {trays.map((tray) => (

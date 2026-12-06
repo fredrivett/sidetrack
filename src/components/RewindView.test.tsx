@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { BoardItem } from "@/core/boardItems";
+import { addDays } from "@/lib/time";
+import { RewindView } from "./RewindView";
+import type { ProjectView } from "./Kanban";
+
+// The server actions pull in server-only modules (next/cache, the DB).
+vi.mock("@/app/actions", () => ({
+  completeItemAction: vi.fn(),
+  uncompleteItemAction: vi.fn(),
+  deleteItemAction: vi.fn(),
+  updateItemAction: vi.fn(),
+  setItemParentAction: vi.fn(),
+}));
+
+beforeAll(() => {
+  // Midday on Sunday the 15th, in whatever zone the tests run in.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 15, 12));
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia;
+  // jsdom has no ResizeObserver: the chart measures its width with one.
+  globalThis.ResizeObserver ??= class {
+    observe() {
+      return undefined;
+    }
+    unobserve() {
+      return undefined;
+    }
+    disconnect() {
+      return undefined;
+    }
+  };
+});
+afterAll(() => vi.useRealTimers());
+afterEach(cleanup);
+
+const project = { id: "p1", name: "Home", refPrefix: "HOME" } as unknown as ProjectView;
+let n = 0;
+const item = (title: string, more: Partial<BoardItem> = {}): BoardItem => ({
+  id: `i${++n}`,
+  projectId: "p1",
+  title,
+  description: null,
+  labels: [],
+  assigneeIds: [],
+  createdBy: null,
+  parentId: null,
+  collapsed: false,
+  dueDate: null,
+  dueFrom: null,
+  repeatEvery: null,
+  repeatUnit: null,
+  repeatOn: null,
+  repeatDay: null,
+  smartRule: null,
+  smartLead: null,
+  somedayAt: null,
+  cancelled: false,
+  cancelReason: null,
+  replacedById: null,
+  position: `a${n}`,
+  number: n,
+  completedAt: null,
+  createdAt: 0,
+  prLinks: [],
+  commentCount: 0,
+  agentSessions: [],
+  followed: false,
+  source: null,
+  ...more,
+});
+const at = (day: number, h: number) => new Date(2026, 10, day, h).getTime();
+const days = Array.from({ length: 28 }, (_, k) => addDays("2026-11-15", k - 27));
+const zeros = days.map(() => 0);
+
+function show(items: BoardItem[], onDay = vi.fn(), from = 0) {
+  render(
+    <RewindView
+      projects={[project]}
+      spaces={[]}
+      scope="all"
+      onScope={() => {}}
+      itemsByProject={{ p1: items }}
+      assigneesByProject={{}}
+      viewerId="me"
+      weeks={4}
+      onWeeks={() => {}}
+      history={{ days, from, done: zeros, added: zeros, open: zeros }}
+      failed={false}
+      onRetry={() => {}}
+      day="2026-11-14"
+      onDay={onDay}
+      detail={{
+        day: "2026-11-14",
+        start: at(14, 4),
+        end: at(15, 4),
+        note: { tags: ["Tired"], rest: "Slept badly" },
+        wrapUp: { note: "Got there", mood: ["Got through it"], closedAt: at(14, 21) },
+      }}
+    />,
+  );
+  return onDay;
+}
+
+const titles = (section: string) =>
+  [...screen.getByRole("region", { name: section }).querySelectorAll("[data-item-row]")].map(
+    (row) => row.textContent ?? "",
+  );
+
+describe("RewindView", () => {
+  it("shows an item added and done the same day once, under Done, and the rest of the day's added under Added", () => {
+    show([
+      item("Bins", { createdAt: at(10, 9), completedAt: at(14, 9) }),
+      item("Water plants", { createdAt: at(14, 10), completedAt: at(14, 11) }),
+      item("Fix tap", { createdAt: at(14, 12) }),
+      item("Book trains", { createdAt: at(14, 13), completedAt: at(15, 9) }),
+      // Neither added nor finished that day.
+      item("Tax return", { createdAt: at(2, 9), completedAt: at(13, 9) }),
+    ]);
+    const done = titles("Done");
+    expect(done).toHaveLength(2);
+    expect(done[0]).toMatch(/^Bins/);
+    expect(done[0]).not.toMatch(/Added/);
+    expect(done[1]).toMatch(/Water plants.*Added that day/);
+    const added = titles("Added");
+    expect(added).toHaveLength(2);
+    expect(added[0]).toMatch(/Fix tap/);
+    expect(added[1]).toMatch(/Book trains.*Done today/);
+    expect(screen.getByText("1 more was done the same day, so it's under Done.")).toBeTruthy();
+    expect(screen.queryByText("Tax return")).toBeNull();
+    // The day's check-in, then its wrap-up.
+    expect(screen.getByText("Morning check-in")).toBeTruthy();
+    expect(screen.getByText("Slept badly")).toBeTruthy();
+    expect(screen.getByText("Wrapped up at 21:00")).toBeTruthy();
+    expect(screen.getByText("Got through it")).toBeTruthy();
+  });
+
+  it("steps to the day before with the left arrow on the chart", () => {
+    const onDay = show([]);
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Day" }), { key: "ArrowLeft" });
+    expect(onDay).toHaveBeenCalledWith("2026-11-13");
+  });
+
+  it("goes back no further than the user's first day", () => {
+    // Joined on the 12th, two days before the day shown.
+    const onDay = show([], vi.fn(), 24);
+    const chart = screen.getByRole("slider", { name: "Day" });
+    fireEvent.keyDown(chart, { key: "Home" });
+    expect(onDay).toHaveBeenLastCalledWith("2026-11-12");
+    fireEvent.keyDown(chart, { key: "ArrowLeft" });
+    fireEvent.keyDown(chart, { key: "ArrowLeft" });
+    fireEvent.keyDown(chart, { key: "ArrowLeft" });
+    expect(onDay).not.toHaveBeenCalledWith("2026-11-11");
+  });
+});

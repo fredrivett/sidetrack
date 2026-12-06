@@ -200,7 +200,7 @@ export default async function Home({
             getSignupDay(db, userId),
           )}
           initialView={
-            view === "board" || view === "done" || view === "archived" || view === "check-ins" ? view : "brief"
+            view === "board" || view === "rewind" || view === "archived" || view === "check-ins" ? view : "brief"
           }
           projects={projects}
           itemsByProject={itemsByProject}
