@@ -86,12 +86,13 @@ export function writerInput(
     title: i.title,
     list: i.list,
     ...(i.dueDate && {
-      // A span under way ("this week") is due all week, not on its last day.
+      // A span under way ("this week") is due all week, not on its last
+      // day, until that day comes and only today is left.
       due:
-        i.dueFrom && i.dueDate >= brief.today
-          ? "this week"
-          : i.dueDate === brief.today
-            ? "today"
+        i.dueDate === brief.today
+          ? "today"
+          : i.dueFrom && i.dueDate > brief.today
+            ? "this week"
             : weekdayOf(i.dueDate),
     }),
     ...(i.stepsLeft > 0 && { steps_left: i.stepsLeft }),

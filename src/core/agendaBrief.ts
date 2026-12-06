@@ -81,7 +81,7 @@ export interface AgendaBrief {
     /** Open items whose last day passed since `since`. */
     slipped: BriefItem[];
   };
-  /** The Agenda's Today: open, or finished today. */
+  /** The Agenda's Today, and spans on their last day (This weekend on a Sunday): open, or finished today. */
   dueToday: BriefItem[];
   /**
    * How many items the viewer finished today, whenever each was due: the
@@ -217,6 +217,12 @@ export function buildAgendaBrief(
   };
   const open = mine.filter((i) => i.completedAt === null);
   const sectionOf = (i: Item) => agendaSection(i, parentOf(i), today, timeZone);
+  // The Agenda's Today, and a span on its last day, which has only today
+  // left: on a Sunday, This weekend (and This week) is today's.
+  const isToday = (i: Item) => {
+    const s = sectionOf(i);
+    return s === "Today" || (s === "This week" && i.dueDate === today);
+  };
 
   // Look back: what the viewer finished (by the audit log, so a list-mate's
   // ticks aren't theirs) and what slipped. A sub-item finished with its
@@ -287,11 +293,14 @@ export function buildAgendaBrief(
     )
     .slice(0, CANDIDATE_CAP);
 
-  // The Agenda's This week, and its Tomorrow unless that's next week (on a Sunday).
+  // The Agenda's This week, but for what's today's, and its Tomorrow unless
+  // that's next week (on a Sunday).
   const sunday = weekSpan(today, 0, "week").dueDate;
   const weekOpen = open.filter((i) => {
     const s = sectionOf(i);
-    return s === "This week" || (s === "Tomorrow" && (i.dueDate ?? "") <= sunday);
+    return (
+      (s === "This week" && !isToday(i)) || (s === "Tomorrow" && (i.dueDate ?? "") <= sunday)
+    );
   });
   const weekIds = new Set(weekOpen.map((i) => i.id));
 
@@ -310,7 +319,7 @@ export function buildAgendaBrief(
       finishedCount: finished.length,
       slipped: newestFirst(slipped),
     },
-    dueToday: mine.filter((i) => sectionOf(i) === "Today").map(brief),
+    dueToday: mine.filter(isToday).map(brief),
     doneToday: db
       .select({ completedAt: items.completedAt })
       .from(items)

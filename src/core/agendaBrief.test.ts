@@ -264,6 +264,21 @@ describe("buildAgendaBrief", () => {
     expect(titles(b.thisWeek)).toEqual(["This week", "Thursday one", "Thursday two"]);
   });
 
+  it("lists This weekend and This week under this week on a Saturday, and under today on the Sunday", () => {
+    const { add, brief } = board();
+    add("Weekend", { dueFrom: "2026-11-21", dueDate: "2026-11-22" });
+    add("Week", { dueFrom: "2026-11-16", dueDate: "2026-11-22" });
+    add("Saturday", { dueDate: "2026-11-21" });
+
+    const saturday = brief({ now: at("2026-11-21") });
+    expect(titles(saturday.dueToday)).toEqual(["Saturday"]);
+    expect(titles(saturday.thisWeek)).toEqual(["Week", "Weekend"]);
+
+    const sunday = brief({ now: at("2026-11-22") });
+    expect(titles(sunday.dueToday)).toEqual(["Weekend", "Week"]);
+    expect(sunday.thisWeek).toEqual([]);
+  });
+
   it("keeps a step due this week when its parent isn't in This week, and folds it into one that is", () => {
     const { add, brief } = board();
     const move = add("Move house");
