@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import {
   FEEDBACK_AREAS,
@@ -12,7 +12,7 @@ import { ANSWER_MAX, askFollowUps, type FollowUp, MAX_QUESTIONS, QUESTION_MAX } 
 import { formatItemRef } from "../lib/itemRef";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
-import { resolvePosition } from "./fracidx";
+import { placeTopLevel } from "./order";
 import { ensureLabels, type LabelEmoji } from "./labels";
 import { users } from "./auth-schema";
 import { auditLog, comments, COMMENT_MAX, items, projects } from "./schema";
@@ -175,13 +175,7 @@ function fileItem(
 ): { itemId: string; ref: string } {
   const { title, description, labels } = input;
   const id = nanoid(12);
-  const siblings = db
-    .select({ id: items.id, position: items.position })
-    .from(items)
-    .where(and(eq(items.projectId, list.id), isNull(items.parentId)))
-    .orderBy(asc(items.position), asc(items.id))
-    .all();
-  const position = resolvePosition(siblings, "first");
+  const position = placeTopLevel(db, userId, list.id, "first");
 
   let number = 0;
   db.transaction((tx) => {

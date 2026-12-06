@@ -20,6 +20,7 @@ import {
 import { dayOf, isDay, sameDue } from "../lib/time";
 import { ITEM_SORTS, type ItemSort } from "../lib/itemSorts";
 import { parseRef, resolvePosition } from "./fracidx";
+import { placeTopLevel, reslot } from "./order";
 import { agentSessions, type Item, itemSmartMatches, items, projects, sourceLines, sources } from "./schema";
 import { recalibrate, smartDependents } from "./smartDue";
 
@@ -466,13 +467,10 @@ export function addItem(
     : parent
       ? "last"
       : "first";
-  const siblings = getAllSiblings(
-    db,
-    userId,
-    input.projectId,
-    parent?.id ?? null,
-  );
-  const position = resolvePosition(siblings, ref);
+  // A top-level item takes its place in the one order across lists (order.ts).
+  const position = parent
+    ? resolvePosition(getAllSiblings(db, userId, input.projectId, parent.id), ref)
+    : placeTopLevel(db, userId, input.projectId, ref);
   const itemLabels = normalizeLabelNames(input.labels ?? []);
   const description = input.description?.trim() || null;
   const title = assertTitle(input.title);
@@ -1202,13 +1200,14 @@ export function reorderItem(
   if (!existing) throw new Error(`item not found: ${id}`);
   requireListAccess(db, userId, existing.projectId, "edit");
   const ref = parseRef(refRaw);
-  const siblings = getAllSiblings(
-    db,
-    userId,
-    existing.projectId,
-    existing.parentId,
-  ).filter((s) => s.id !== id);
-  const position = resolvePosition(siblings, ref);
+  // A top-level item moves in the one order across lists, so its anchor may
+  // be on another list, as on the Brief (order.ts).
+  const position = existing.parentId
+    ? resolvePosition(
+        getAllSiblings(db, userId, existing.projectId, existing.parentId).filter((s) => s.id !== id),
+        ref,
+      )
+    : placeTopLevel(db, userId, existing.projectId, ref, id);
   db.transaction((tx) => {
     tx.update(items).set({ position }).where(eq(items.id, id)).run();
     recordAudit(tx as unknown as Db, {
@@ -1291,13 +1290,13 @@ function applyItemOrder(
   by: ItemSort | null,
   source: AuditOrigin,
 ) {
+  // Into the slots the list already holds, so it keeps its place among
+  // other lists' items in the one order (order.ts).
+  const slots = reslot(db, order.map((i) => i.position));
   db.transaction((tx) => {
-    const placed: Array<{ id: string; position: string }> = [];
-    for (const item of order) {
-      const position = resolvePosition(placed, "last");
-      tx.update(items).set({ position }).where(eq(items.id, item.id)).run();
-      placed.push({ id: item.id, position });
-    }
+    order.forEach((item, i) => {
+      tx.update(items).set({ position: slots[i] }).where(eq(items.id, item.id)).run();
+    });
     recordAudit(tx as unknown as Db, {
       actor: userId,
       source,
@@ -1477,8 +1476,10 @@ export function setItemParent(
     const oldParent = existing.parentId
       ? getItem(db, userId, existing.parentId)
       : undefined;
-    position = resolvePosition(
-      getAllSiblings(db, userId, existing.projectId, null),
+    position = placeTopLevel(
+      db,
+      userId,
+      existing.projectId,
       positionRef !== undefined
         ? parseRef(positionRef)
         : oldParent

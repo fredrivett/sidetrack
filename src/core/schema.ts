@@ -402,6 +402,9 @@ export const items = sqliteTable(
   },
   (t) => [
     index("items_project_position").on(t.projectId, t.position),
+    // Top-level items share one order across lists (order.ts), whose
+    // neighbours are read by position alone.
+    index("items_top_position").on(t.position).where(sql`${t.parentId} is null`),
     index("items_parent").on(t.parentId),
     uniqueIndex("items_project_number").on(t.projectId, t.number),
   ],

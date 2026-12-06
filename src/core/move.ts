@@ -1,10 +1,11 @@
 import { requireListAccess } from "./access";
 import { createHash } from "node:crypto";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { formatItemRef } from "../lib/itemRef";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
-import { parseRef, resolvePosition } from "./fracidx";
+import { parseRef } from "./fracidx";
+import { placeTopLevel } from "./order";
 import { projectRefPrefixes } from "./itemRef";
 import { assigneeLabel, getItem, listSubItems } from "./items";
 import { ensureLabels, type LabelEmoji } from "./labels";
@@ -229,15 +230,8 @@ export function moveItem(
       emoji[l.name] = { emoji: l.emoji, chosen: l.emojiChosen };
     }
   }
-  const position = resolvePosition(
-    db
-      .select({ id: items.id, position: items.position })
-      .from(items)
-      .where(and(eq(items.projectId, p.target.id), isNull(items.parentId)))
-      .orderBy(asc(items.position), asc(items.id))
-      .all(),
-    parseRef(input.position ?? "top"),
-  );
+  // Its place in the one order across lists (order.ts).
+  const position = placeTopLevel(db, userId, p.target.id, parseRef(input.position ?? "top"), id);
 
   db.transaction((tx) => {
     const t = tx as unknown as Db;

@@ -473,22 +473,28 @@ export const ChecklistDragContext = createContext<((id: string | null) => void) 
  * after the one on view above it, or just before the one below when it's
  * first, as the board's filtered drops do.
  */
-export function SortableChecklist({
+export function SortableChecklist<T extends BoardItem>({
   items,
   disabled = false,
+  canDrag,
+  noun = "step",
   children,
   lifted,
   indent = "",
 }: {
-  items: BoardItem[];
+  /** What a row is called to screen readers: a checklist's "step", Today's "item". */
+  noun?: string;
+  items: T[];
+  /** Which rows pick up; every row is still a place to drop. Default all. */
+  canDrag?: (item: T) => boolean;
   /** How far in the rows sit within their wrapper, so the lifted copy keeps its place. */
   indent?: string;
   /** For those who can't change the list. */
   disabled?: boolean;
   /** A sub-item's row, given the drag wiring for it (none when disabled). */
-  children: (item: BoardItem, drag: RowDrag | undefined, index: number) => ReactNode;
+  children: (item: T, drag: RowDrag | undefined, index: number) => ReactNode;
   /** The copy of the row that follows the pointer. */
-  lifted: (item: BoardItem) => ReactNode;
+  lifted: (item: T) => ReactNode;
 }) {
   const saves = useItemSaves();
   // The move, applied over the latest `items`: a tick, rename or new step
@@ -525,7 +531,7 @@ export function SortableChecklist({
   const title = (id: UniqueIdentifier) => order.find((i) => i.id === id)?.title ?? "item";
   const place = (over: Over | null) => {
     const at = over ? order.findIndex((i) => i.id === over.id) : -1;
-    return at === -1 ? "can't go here" : `is step ${at + 1} of ${order.length}`;
+    return at === -1 ? "can't go here" : `is ${noun} ${at + 1} of ${order.length}`;
   };
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up “${title(active.id)}”.`,
@@ -561,7 +567,7 @@ export function SortableChecklist({
         announcements,
         screenReaderInstructions: {
           draggable:
-            "To move a step, press Space. Use the up and down arrows to move it, then press Space to drop it, or Escape to cancel.",
+            `To move a ${noun}, press Space. Use the up and down arrows to move it, then press Space to drop it, or Escape to cancel.`,
         },
       }}
       onDragStart={({ active, activatorEvent }) => {
@@ -581,7 +587,12 @@ export function SortableChecklist({
         disabled={disabled}
       >
         {order.map((item, i) => (
-          <SortableStep key={item.id} id={item.id} disabled={disabled} justDraggedRef={justDraggedRef}>
+          <SortableStep
+            key={item.id}
+            id={item.id}
+            disabled={disabled || canDrag?.(item) === false}
+            justDraggedRef={justDraggedRef}
+          >
             {(drag) => children(item, drag, i)}
           </SortableStep>
         ))}
@@ -617,10 +628,13 @@ export function ItemGroupView({
   list,
   sortable = false,
   reason,
+  drag,
   ...row
 }: RowProps & {
   /** Its sub-items drag to reorder. */
   sortable?: boolean;
+  /** Its own row's drag wiring, where the rows it's among reorder (the Brief's Today). */
+  drag?: RowDrag;
   group: ItemGroup;
   /** Why each row is here, on its row (ItemRow's `reason`), as Rewind says when it was added or done. */
   reason?: (item: BoardItem) => string | undefined;
@@ -680,6 +694,7 @@ export function ItemGroupView({
       {rowFor(row, group, {
         list,
         reason: reason?.(group),
+        drag,
         checklist:
           all.length > 0
             ? {
