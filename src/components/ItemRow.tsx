@@ -100,11 +100,13 @@ import { useListAccess } from "./list-access";
 import { runAction } from "./run-action";
 
 /**
- * A row's tag that opens a quick menu to change it: outlined and brighter on
- * hover and while its menu is open, so it reads as something to press.
+ * A row's tag that opens a quick menu to change it: a shade darker (lighter
+ * in dark mode) on hover and while its menu is open, so it reads as
+ * something to press. The shade is a layer over the tag, so it shows on
+ * every tag's own colour, red and amber dates included.
  */
 const TAG =
-  "inline-flex max-w-full gap-1 rounded outline-none transition hover:ring-1 hover:ring-neutral-300 hover:brightness-95 focus-visible:ring-2 focus-visible:ring-neutral-400 aria-disabled:pointer-events-none data-popup-open:ring-1 data-popup-open:ring-neutral-300 dark:hover:ring-neutral-600 dark:hover:brightness-125 dark:data-popup-open:ring-neutral-600";
+  "relative inline-flex max-w-full gap-1 rounded outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded after:bg-black/6 after:opacity-0 after:transition hover:after:opacity-100 focus-visible:ring-2 focus-visible:ring-neutral-400 aria-disabled:pointer-events-none data-popup-open:after:opacity-100 dark:after:bg-white/10";
 
 type TagMenu = "list" | "due" | "repeat" | "labels";
 
