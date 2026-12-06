@@ -20,6 +20,8 @@ export type SettingsPage = {
   about: string;
   /** Shown only to someone with a device to list (Settings → Devices). */
   onlyWithDevices?: true;
+  /** More words ⌘K finds it by, beyond its label and `about`. */
+  keywords?: string[];
 };
 
 /**
@@ -36,12 +38,14 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
         label: "Profile",
         Icon: UserRound,
         about: "Username, avatar, password, two-factor",
+        keywords: ["account", "photo", "picture", "2fa"],
       },
       {
         href: "/settings/notifications",
         label: "Notifications",
         Icon: Bell,
         about: "Push on this device, and what you hear about",
+        keywords: ["alerts", "email"],
       },
       {
         href: "/settings/devices",
@@ -60,12 +64,14 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
         label: "Brief greeting",
         Icon: Sunrise,
         about: "How long it is, in your own words",
+        keywords: ["message", "morning"],
       },
       {
         href: "/settings/calendars",
         label: "Calendars",
         Icon: CalendarDays,
         about: "Events your Brief knows about",
+        keywords: ["google", "icloud", "caldav", "ics", "schedule"],
       },
     ],
   },
@@ -77,6 +83,7 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
         label: "Spaces",
         Icon: Boxes,
         about: "Share every list in a Space with the people in it",
+        keywords: ["teams", "workspaces", "members", "invite"],
       },
     ],
   },
@@ -88,24 +95,28 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
         label: "Agents",
         Icon: Bot,
         about: "Agents Sidetrack can start, each on the lists it joins",
+        keywords: ["ai", "bots", "automation"],
       },
       {
         href: "/settings/keys",
         label: "API keys",
         Icon: KeyRound,
         about: "Let MCP clients and agents use your board",
+        keywords: ["tokens", "integrations"],
       },
       {
         href: "/settings/github",
         label: "GitHub",
         Icon: GitHubMark,
         about: "Link items to pull requests, and complete them on merge",
+        keywords: ["webhook", "prs", "integrations"],
       },
       {
         href: "/settings/email",
         label: "Email forwarding",
         Icon: Mail,
         about: "Forward emails in to triage",
+        keywords: ["inbox", "address", "mail"],
       },
     ],
   },

@@ -1,7 +1,15 @@
 "use client";
 
+import { Moon, Sun, SunMoon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { parseTheme, type Theme } from "@/lib/theme";
+
+/** How each theme is shown: the account menu's Theme, and ⌘K. */
+export const THEME_OPTIONS: Record<Theme, { label: string; Icon: typeof Sun }> = {
+  system: { label: "System", Icon: SunMoon },
+  light: { label: "Light", Icon: Sun },
+  dark: { label: "Dark", Icon: Moon },
+};
 
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);

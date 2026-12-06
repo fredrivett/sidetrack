@@ -460,6 +460,33 @@ describe("Kanban, re-rendering rows", () => {
     expect(screen.getByRole("option", { name: /Task 2/ })).toBeTruthy();
   });
 
+  it("changes the theme from the palette", () => {
+    render(board(work, [], { b: [item(1)] }));
+    fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+    const search = screen.getByPlaceholderText("Search commands, lists, items…");
+    fireEvent.change(search, { target: { value: "theme" } });
+    const commands = () => within(screen.getByRole("group", { name: "Commands" })).getAllByRole("option");
+    expect(commands().map((o) => o.textContent)).toEqual(["System theme", "Light theme", "Dark theme"]);
+    // The theme in use is ticked.
+    const ticked = () => commands().filter((o) => o.dataset.checked === "true").map((o) => o.textContent);
+    expect(ticked()).toEqual(["System theme"]);
+    fireEvent.change(search, { target: { value: "dark" } });
+    expect(screen.getByRole("option", { selected: true }).textContent).toBe("Dark theme");
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+    fireEvent.change(screen.getByPlaceholderText("Search commands, lists, items…"), { target: { value: "theme" } });
+    expect(ticked()).toEqual(["Dark theme"]);
+  });
+
+  it("lists settings pages first for \"settings\", ahead of items that mention it", () => {
+    render(board(work, [], { b: [item(1, { title: "Tidy the settings" })] }));
+    fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+    fireEvent.change(screen.getByPlaceholderText("Search commands, lists, items…"), { target: { value: "settings" } });
+    expect(screen.getByRole("option", { selected: true }).textContent).toBe("Profile");
+    expect(screen.getByRole("option", { name: /Tidy the settings/ })).toBeTruthy();
+  });
+
   // A big board offers only the best matches, not every item that matches.
   it("shows the palette's best item matches, even from far down a long list", () => {
     render(board(work, [], { b: Array.from({ length: 100 }, (_, i) => item(i + 1)) }));

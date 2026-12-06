@@ -54,3 +54,20 @@ test("revokes an API key from its right-click menu", async ({ page, user }) => {
   await page.reload();
   await expect(page.getByText("No keys yet.")).toBeVisible();
 });
+
+test("switches to the dark theme from ⌘K, and keeps it", async ({ page, user }) => {
+  void user;
+  await page.goto("/brief");
+  // The server's page shows the Brief before the keys work: press until it
+  // opens, and only while it's closed, as ⌘K also closes it.
+  const search = page.getByPlaceholder("Search commands, lists, items…");
+  await expect(async () => {
+    if (!(await search.isVisible())) await page.keyboard.press("ControlOrMeta+k");
+    await expect(search).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await search.fill("dark");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});

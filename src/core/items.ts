@@ -113,8 +113,8 @@ export function listItemsByList(
 /**
  * Items finished before `before` in the user's lists that aren't archived,
  * newest first: the history the board leaves out (the Done view's older
- * pages, ⌘K's search of them). With `query`, only those whose title has it
- * or whose ref it is ("SID-12"). It returns every one finished from `since`
+ * pages, ⌘K's search of them). With `query`, only those whose title has
+ * each of its words, in any order, or whose ref it is ("SID-12", "sid 12"). It returns every one finished from `since`
  * on: back to the `limit`th newest, and any finished at the same moment as
  * that one, so a parent and the sub-items it closed never split. `since` is
  * 0 when that's all of them, and `more` says older ones remain. Each comes
@@ -129,7 +129,7 @@ export function listDoneBefore(
   const limit = Math.max(Math.floor(opts.limit) || 1, 1);
   const query = opts.query?.trim().toLowerCase();
   // A ref, optionally qualified ("alice/SID-12"), by its list's prefix.
-  const ref = query ? /^(?:.*\/)?([a-z]+)-(\d+)$/.exec(query) : null;
+  const ref = query ? /^(?:.*\/)?([a-z]+)[-\s]+(\d+)$/.exec(query) : null;
   const inLists = and(hasItemAccess(userId), ne(projects.status, "archived"));
   const finished = (...where: SQL[]) =>
     and(
@@ -138,7 +138,7 @@ export function listDoneBefore(
       sql`${items.completedAt} < ${opts.before}`,
       query
         ? or(
-            sql`instr(lower(${items.title}), ${query}) > 0`,
+            and(...query.split(/\s+/).map((word) => sql`instr(lower(${items.title}), ${word}) > 0`)),
             ref
               ? and(
                   sql`lower(${projects.prefix}) = ${ref[1]}`,

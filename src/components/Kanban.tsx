@@ -80,6 +80,7 @@ import { claimDrafts } from "./use-draft";
 import { useStoredState, writeStored } from "./use-stored-state";
 import { useItemDetailDialog } from "./use-item-detail-dialog";
 import { useSameContent } from "./use-same-content";
+import { sameContent } from "@/lib/same-content";
 import { LabelsContext } from "./Labels";
 import { LiveUpdates } from "./LiveUpdates";
 import { ReactScan } from "./ReactScan";
@@ -302,33 +303,53 @@ export function Kanban({
   const [historyTries, setHistoryTries] = useState(0);
   const [, startRead] = useTransition();
 
-  const [search, setSearch] = useState("");
-  const [found, setFound] = useState<{ query: string; items: BoardItem[] } | null>(null);
-  useEffect(() => {
-    const query = search.trim();
-    if (query.length < 2) return;
-    let stale = false;
-    startRead(async () => {
-      // Search is a bonus over the board's own items: a failure leaves those.
-      const page = await listDoneBeforeAction({
-        before: completedSince,
-        limit: 20,
-        query,
-      }).catch((e) => {
-        unstable_rethrow(e);
-        return null;
+  // ⌘K's search isn't kept as state here: the board doesn't show it, and
+  // re-rendering it as each search came in held up the typing. Only the
+  // matches are, and only when they change.
+  const search = useRef("");
+  const searchRead = useRef(0);
+  const [found, setFound] = useState<{ items: BoardItem[] } | null>(null);
+  const readFound = useCallback(
+    (typed: string) => {
+      search.current = typed;
+      const read = ++searchRead.current;
+      const query = typed.trim();
+      // Too short to read: the last search's matches go, so they don't
+      // linger on the board.
+      if (query.length < 2) {
+        setFound(null);
+        return;
+      }
+      startRead(async () => {
+        // Search is a bonus over the board's own items: a failure leaves those.
+        const page = await listDoneBeforeAction({
+          before: completedSince,
+          limit: 20,
+          query,
+        }).catch((e) => {
+          unstable_rethrow(e);
+          return null;
+        });
+        if (!page || read !== searchRead.current) return;
+        // Not in a transition: it would wait for any other read in flight,
+        // such as Rewind's. Kept when the same, so the board doesn't
+        // re-render for matches that didn't change.
+        setFound((had) => (had && sameContent(had.items, page.items, 4) ? had : { items: page.items }));
       });
-      if (page && !stale) setFound({ query: search, items: page.items });
-    });
-    return () => {
-      stale = true;
-    };
-  }, [search, completedSince, serverItemsByProject]);
+    },
+    [completedSince],
+  );
+  // Read again whenever the server's items do (after any change).
+  useEffect(() => {
+    readFound(search.current);
+  }, [readFound, serverItemsByProject]);
 
   const allItemsByProject = useMemo(() => {
     const extra = [
       ...(historyDay?.items ?? []),
-      ...(found?.query === search ? found.items : []),
+      // Kept while the next search's are read; the palette shows only the
+      // ones that match it.
+      ...(found?.items ?? []),
     ];
     if (extra.length === 0) return serverItemsByProject;
     // The server's copy wins: an older item reopened is back on the board.
@@ -347,7 +368,7 @@ export function Kanban({
       merged[item.projectId].push(item);
     }
     return merged;
-  }, [serverItemsByProject, historyDay, found, search]);
+  }, [serverItemsByProject, historyDay, found]);
 
   // Items a notification or ?item= opens can be anywhere the viewer can open:
   // an archived list, or Done from before this week, which is fetched.
@@ -1528,7 +1549,7 @@ export function Kanban({
           onShowShortcuts={() => setShortcutsOpen(true)}
           onOpenList={openList}
           onOpenItem={paletteDetail.openDetail}
-          onSearch={setSearch}
+          onSearch={readFound}
           admin={admin}
           feedbackEnabled={feedbackEnabled}
         />
