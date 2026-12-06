@@ -9,27 +9,24 @@ const THRESHOLD = 72;
  * so a touch that hasn't moved by then is a drag, not a pull. */
 const DRAG_HOLD_MS = 200;
 
-/** The nearest ancestor that scrolls vertically, if any. */
-function verticalScroller(el: Element | null): HTMLElement | null {
+/** Whether anything under `el` that scrolls vertically, a section inside
+ * the page or the page itself, is scrolled down from its top. */
+function scrolledDown(el: Element | null): boolean {
   for (let node = el; node && node !== document.body; node = node.parentElement) {
-    if (!(node instanceof HTMLElement)) continue;
-    const { overflowY } = getComputedStyle(node);
-    if (
-      (overflowY === "auto" || overflowY === "scroll") &&
-      node.scrollHeight > node.clientHeight
-    ) {
-      return node;
+    if (node instanceof HTMLElement && node.scrollTop > 0) {
+      const { overflowY } = getComputedStyle(node);
+      if (overflowY === "auto" || overflowY === "scroll") return true;
     }
   }
-  return null;
+  return (document.scrollingElement?.scrollTop ?? 0) > 0;
 }
 
 /**
- * Pull down from the top of the board (or Today, or No date) to open the
- * command palette, like Things' Quick Find. A pull only starts when whatever
- * is under the finger is already scrolled to the top, so ordinary scrolling
- * and sideways swipes between lists are untouched. Touch-only: touch events
- * never fire for a mouse.
+ * Pull down from the top of any view (the Brief, the board, Check-ins…) to
+ * open the command palette, like Things' Quick Find. A pull only starts when
+ * every section under the finger, and the page, is already scrolled to the
+ * top, so ordinary scrolling and sideways swipes between lists are
+ * untouched. Touch-only: touch events never fire for a mouse.
  *
  * The listeners are passive and the hint is moved by writing its style
  * directly, so the board doesn't re-render on every touchmove. Its fade and
@@ -95,9 +92,7 @@ export function PullToSearch({ onOpen }: { onOpen: () => void }) {
       if (e.touches.length !== 1) return reset();
       // While a dialog, menu or the palette itself is open, pulls are its.
       if (document.querySelector('[role="dialog"], [role="menu"]')) return;
-      const target = e.target instanceof Element ? e.target : null;
-      const scroller = verticalScroller(target);
-      if (scroller && scroller.scrollTop > 0) return;
+      if (scrolledDown(e.target instanceof Element ? e.target : null)) return;
       state = "pending";
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;

@@ -63,13 +63,17 @@ export function RowMenus({ children }: { children: ReactNode }) {
   // theirs. Next hydrates React onto the document itself, so that listener
   // sits on the same node as React's: only stopImmediatePropagation stops
   // it, and it can because React's was added first, at hydration, before
-  // Base UI's effect added its own.
+  // Base UI's effect added its own. A touch's long press has no document
+  // listener to stop, and stopping a touchstart would also stop the board's
+  // own, such as pulling down to search (PullToSearch).
   function pickRow(e: React.SyntheticEvent & { preventBaseUIHandler?: () => void }) {
     const row = e.target instanceof Element ? e.target.closest("[data-item-row], [data-menu]") : null;
     if (!row) {
       e.preventBaseUIHandler?.();
-      e.stopPropagation();
-      e.nativeEvent.stopImmediatePropagation();
+      if (e.type === "contextmenu") {
+        e.stopPropagation();
+        e.nativeEvent.stopImmediatePropagation();
+      }
       return;
     }
     // Held: no menu, nor the browser's, which the trigger still hides.
