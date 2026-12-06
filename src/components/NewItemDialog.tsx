@@ -100,14 +100,28 @@ function AddedToast({
   onOpen: () => void;
 }) {
   const { copied, copy } = useCopy(itemRef);
+  const full = `Added “${title}”`;
+  const titleRef = useRef<HTMLButtonElement>(null);
+  const [text, setText] = useState(full);
+  useLayoutEffect(() => {
+    const row = titleRef.current?.parentElement;
+    if (!row) return;
+    const fit = () => setText(fitTwoLines(row, full));
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [full]);
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex items-start gap-2">
       <button
+        ref={titleRef}
         type="button"
         onClick={onOpen}
-        className="min-w-0 truncate text-left after:absolute after:inset-0 after:cursor-pointer"
+        title={text === full ? undefined : title}
+        className="min-w-0 line-clamp-2 text-left break-words after:absolute after:inset-0 after:cursor-pointer"
       >
-        Added “{title}”
+        {text}
       </button>
       <button
         type="button"
@@ -124,6 +138,55 @@ function AddedToast({
       </button>
     </span>
   );
+}
+
+/**
+ * The toast's text as it fits two lines of the row beside the ref tag: whole
+ * when it fits, else shortened in the middle, keeping the title's last words
+ * (up to about 18 characters), since titles often differ at either end.
+ * Measures a hidden copy of the title's button, so the font and wrapping
+ * match. Its line clamp stays as a fallback.
+ */
+function fitTwoLines(row: HTMLElement, full: string): string {
+  const [title, tag] = row.children as unknown as [HTMLElement, HTMLElement];
+  const probe = title.cloneNode() as HTMLElement;
+  probe.classList.remove("line-clamp-2");
+  const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+  probe.style.cssText = `position:absolute;visibility:hidden;width:${row.clientWidth - tag.offsetWidth - gap}px`;
+  title.after(probe);
+  const max = 2 * parseFloat(getComputedStyle(probe).lineHeight) + 1;
+  const fits = (s: string) => {
+    probe.textContent = s;
+    return probe.scrollHeight <= max;
+  };
+  try {
+    if (fits(full)) return full;
+    const words = full.split(" ");
+    let start = words.length - 1;
+    while (start > 2 && words.slice(start - 1).join(" ").length <= 18) start--;
+    let head = words.slice(0, start).join(" ");
+    let tail = words.slice(start).join(" ");
+    // One long word, like a pasted URL, keeps just its end.
+    if (tail.length > 18) {
+      head = full.slice(0, -14);
+      tail = full.slice(-14);
+    }
+    const space = full.length === head.length + tail.length ? "" : " ";
+    const cut = (n: number) => `${head.slice(0, n).trimEnd()}…${space}${tail}`;
+    let lo = 0;
+    let hi = head.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (fits(cut(mid))) lo = mid;
+      else hi = mid - 1;
+    }
+    // End on a whole word, unless that loses more than a short one.
+    const wordEnd = head.lastIndexOf(" ", lo);
+    if (head[lo] !== " " && wordEnd > 0 && lo - wordEnd <= 10) lo = wordEnd;
+    return cut(lo);
+  } finally {
+    probe.remove();
+  }
 }
 
 const NO_SUB_ITEMS: NewLine[] = [];
@@ -752,7 +815,13 @@ export function NewItemDialog({
                 else onOpenItem?.(item);
               }}
             />,
-            { id: item.id, description: shown ? undefined : "Hidden by your filters" },
+            {
+              id: item.id,
+              description: shown ? undefined : "Hidden by your filters",
+              // A title can wrap to two lines: the tick and ref tag keep to its
+              // first (important: Sonner centres them in CSS loaded after ours).
+              classNames: { toast: "items-start!", icon: "mt-0.5" },
+            },
           );
         }),
         `add “${t}”`,
