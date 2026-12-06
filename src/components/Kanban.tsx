@@ -231,7 +231,7 @@ export function Kanban({
   projects: ProjectView[];
   /**
    * Every list's open items and its items finished at or after this, with
-   * their checklists. Older finished items load on demand (the Done view,
+   * their checklists. Older finished items load on demand (Rewind's day,
    * ⌘K), into the same items.
    */
   itemsByProject: Record<string, BoardItem[]>;
@@ -298,7 +298,7 @@ export function Kanban({
   // Bumped by each save's or live update's rows, which a refresh of the
   // server's items doesn't follow, so the counts read again (below).
   const [historySaves, setHistorySaves] = useState(0);
-  // A failed read of the counts stops until Try again, as Done's paging did.
+  // A failed read of the counts stops until Try again.
   const [historyFailed, setHistoryFailed] = useState(false);
   const [historyTries, setHistoryTries] = useState(0);
   const [, startRead] = useTransition();
@@ -424,7 +424,7 @@ export function Kanban({
     [merge],
   );
   // The fetched items read again whenever the server's items do (after any
-  // change), as the Done view's pages and ⌘K's matches are, so a comment, PR,
+  // change), as Rewind's days and ⌘K's matches are, so a comment, PR,
   // agent or follow on one shows. Not on the first render, which sent them,
   // nor those back on the board, which the page now sends.
   const fetchedNow = useRef(fetchedItems);
@@ -1151,7 +1151,7 @@ export function Kanban({
     return () => document.removeEventListener("pointermove", onMove);
   }, [selection]);
 
-  // On first paint, and on coming back from Agenda or Done (which unmount
+  // On first paint, and on coming back from another view (which unmounts
   // the rail): scroll to the list in view, if there is one.
   useEffect(() => {
     if (view !== "board") return;
@@ -1631,7 +1631,7 @@ export function Kanban({
 /**
  * Whether the header's filters apply to a view: the board's columns, and
  * Archived's, which are the same. The Brief already shows only the viewer's
- * own, grouped by when it's due, and Done is a record of everything finished.
+ * own, grouped by when it's due, and Rewind is a record of everything finished.
  */
 function filtersApply(view: BoardView) {
   return view === "board" || view === "archived";
