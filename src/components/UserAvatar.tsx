@@ -63,6 +63,8 @@ export function AgentAvatar({
       aria-hidden
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center rounded-md bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-300",
+        agent.status === "working" &&
+          "outline-[1.5px] outline-offset-2 outline-solid outline-violet-500/40 motion-safe:animate-[agent-breathe_2.4s_ease-in-out_infinite]",
         className,
       )}
       style={{ width: size, height: size }}

@@ -18,6 +18,7 @@ import {
   ListChecks,
   ListTree,
   MessageSquare,
+  Sparkles,
   TextAlignStart,
   Trash2,
   UserRound,
@@ -304,6 +305,11 @@ function ItemRowView({
   // Agents working on it lead the stack, ahead of the people assigned.
   const agents = useItemAgents(item);
   const { agentOptions, setAgent } = useAgentAssignment(item, start);
+  // The latest progress note of an agent working on it now, so the row shows
+  // how it's going. An idle agent's note is old news: it shows in the detail.
+  const update = agents
+    .filter((a) => a.status === "working" && a.session.note)
+    .sort((a, b) => b.session.lastActiveAt - a.session.lastActiveAt)[0];
 
   // ⌘./Ctrl+. copies the ref while the card is hovered (Linear's shortcut),
   // deferring to an open detail dialog so we don't copy the wrong ref. The
@@ -643,6 +649,15 @@ function ItemRowView({
                 <PrLink key={link.id} url={link.prUrl} state={link.prState} chip />
               ))}
             </div>
+          )}
+          {update && (
+            <p className="flex min-w-0 items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+              <Sparkles aria-hidden className="size-3 shrink-0 text-violet-500 dark:text-violet-400" />
+              <span className="truncate">
+                <span className="text-violet-600 dark:text-violet-300">{update.name}:</span>{" "}
+                {update.session.note}
+              </span>
+            </p>
           )}
         </div>
 

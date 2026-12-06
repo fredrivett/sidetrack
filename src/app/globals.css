@@ -237,6 +237,18 @@ body {
   }
 }
 
+/* A working agent's avatar, breathing slowly in the agents' violet (see
+   AgentAvatar). An outline, past the ring a stack draws as its box-shadow. */
+@keyframes agent-breathe {
+  0%,
+  100% {
+    outline-color: rgb(139 92 246 / 0.15);
+  }
+  50% {
+    outline-color: rgb(139 92 246 / 0.7);
+  }
+}
+
 /* A dragged card rising out of its list (see DraggableItemList's
    DragOverlay): from flat to whatever lift its classes give it. */
 @keyframes lift {
