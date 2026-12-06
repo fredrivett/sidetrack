@@ -24,15 +24,30 @@ const entrySchema = z
       .regex(/^[\w.-]+\.(png|jpe?g|gif|webp|mp4)$/, "media must be a file name in public/changelog/")
       .optional(),
     text: z.string().min(1, "the entry has no text").max(300, "keep the entry to one sentence"),
+    // Who wrote the text, for tuning how agents draft entries: Fred (human),
+    // the agent (ai), or one started and the other edited it (mixed). With
+    // `suggested`, the agent's draft he changed, on one line.
+    written: z.enum(["human", "ai", "mixed"]).optional(),
+    suggested: z.string().min(1).max(300, "keep the suggestion to one sentence").optional(),
   })
-  .strict();
+  .strict()
+  .refine((e) => !(e.written === "ai" && e.suggested), {
+    message: "an ai entry's text is the suggestion; leave suggested out",
+    path: ["suggested"],
+  });
 
-export type ChangelogEntry = z.infer<typeof entrySchema> & { file: string };
+/** An entry as the feed shows it, without who wrote it (kept in the file only). */
+export type ChangelogEntry = Omit<z.infer<typeof entrySchema>, "written" | "suggested"> & {
+  file: string;
+};
 
 /** Parses one entry file. Throws with the file name and what's wrong. */
 export function parseEntry(file: string, source: string): ChangelogEntry {
   const [fields, text] = frontMatter(file, source);
-  return { ...check(file, entrySchema, { ...fields, text }), file };
+  // Checked, then left out: the feed is a client component, sent all it's given.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { written, suggested, ...entry } = check(file, entrySchema, { ...fields, text });
+  return { ...entry, file };
 }
 
 /** A file's front matter fields and the text after them. */

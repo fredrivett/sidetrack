@@ -98,6 +98,19 @@ describe("parseEntry", () => {
     expect(() => parseEntry("bad.md", entry(front))).toThrow(/^bad\.md: /);
   });
 
+  it("checks who wrote it, and keeps that out of the entry", () => {
+    const e = parseEntry(
+      "x.md",
+      entry("date: 2026-11-19\ntype: new\npr: [1]\nwritten: mixed\nsuggested: Repeats can stick to weekdays."),
+    );
+    expect(e).not.toHaveProperty("written");
+    expect(e).not.toHaveProperty("suggested");
+    expect(() => parseEntry("x.md", entry("date: 2026-11-19\ntype: new\npr: [1]\nwritten: bot"))).toThrow(/written/);
+    expect(() =>
+      parseEntry("x.md", entry("date: 2026-11-19\ntype: new\npr: [1]\nwritten: ai\nsuggested: Other words.")),
+    ).toThrow(/suggested/);
+  });
+
   it("rejects an entry with no text", () => {
     expect(() => parseEntry("x.md", entry("date: 2026-11-19\ntype: new\npr: [1]", ""))).toThrow(/no text/);
   });

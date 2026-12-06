@@ -752,6 +752,8 @@ export async function addItemAction(input: {
   dueFrom?: string | null;
   assigneeIds?: string[];
   repeat?: Repeat | null;
+  /** Added done, ticked off as it was made. */
+  completed?: boolean;
   subItems?: SubItemLine[];
   /** A screenshot uploaded with uploadScreenshotAction, kept with the item. */
   screenshotId?: string | null;

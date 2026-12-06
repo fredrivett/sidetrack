@@ -288,6 +288,11 @@ touches no entry, or adds or updates an entry whose `pr` list has its number.
   it, use his text exactly. Never write to the approvals record in `.git`
   yourself. Put the approved entry and mockup in the PR body. Adding
   `no-changelog` needs no sign-off.
+- **Who wrote it.** Record it in the entry's `written`, for tuning how
+  agents draft entries: `ai` when he approves yours unchanged, `human`
+  when the text is all his, `mixed` when one of you started it and the
+  other edited it. When he changed your draft, keep it in `suggested`, on
+  one line. The feed and MCP never show either field.
 
 Writing an entry:
 
