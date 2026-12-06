@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BoardItem } from "@/core/boardItems";
 import { addDays } from "@/lib/time";
@@ -140,6 +140,33 @@ describe("RewindView", () => {
     expect(screen.getByText("Slept badly")).toBeTruthy();
     expect(screen.getByText("Wrapped up at 21:00")).toBeTruthy();
     expect(screen.getByText("Got through it")).toBeTruthy();
+  });
+
+  it("shows a sub-item under its parent, as a muted heading when the parent isn't in the section", () => {
+    const trip = item("Plan trip", { createdAt: at(1, 9) });
+    const bins = item("Tidy", { createdAt: at(1, 9), completedAt: at(14, 8) });
+    show([
+      trip,
+      item("Book hotel", { parentId: trip.id, createdAt: at(10, 9), completedAt: at(14, 9) }),
+      item("Pack", { parentId: trip.id, createdAt: at(14, 10) }),
+      bins,
+      item("Bags", { parentId: bins.id, createdAt: at(10, 9), completedAt: at(14, 9) }),
+    ]);
+    const done = screen.getByRole("region", { name: "Done" });
+    const added = screen.getByRole("region", { name: "Added" });
+    // The parent isn't done that day: its title heads its step in Done, and
+    // its other step in Added, without a row of its own to tick.
+    for (const [section, step] of [[done, "Book hotel"], [added, "Pack"]] as const) {
+      const heading = within(section).getByTitle("Its steps here are part of “Plan trip”");
+      // In the heading's group (ItemGroupView), not a group of its own after it.
+      expect(heading.parentElement?.contains(within(section).getByText(step))).toBe(true);
+    }
+    // A parent done that day too holds its step under it, not beside it.
+    const rows = titles("Done");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatch(/^Tidy.*1\/1/);
+    expect(rows[1]).toMatch(/^Bags/);
+    expect(rows[2]).toMatch(/^Book hotel/);
   });
 
   it("steps to the day before with the left arrow on the chart", () => {

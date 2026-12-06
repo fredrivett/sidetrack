@@ -616,11 +616,14 @@ export function ItemGroupView({
   shown,
   list,
   sortable = false,
+  reason,
   ...row
 }: RowProps & {
   /** Its sub-items drag to reorder. */
   sortable?: boolean;
   group: ItemGroup;
+  /** Why each row is here, on its row (ItemRow's `reason`), as Rewind says when it was added or done. */
+  reason?: (item: BoardItem) => string | undefined;
   /** The list the item is on, shown on its row where lists mix (the Brief's dated sections). */
   list?: Parameters<typeof ItemRow>[0]["list"];
   /** Shown as given rather than as stored, as the drag overlay copies its list. */
@@ -676,6 +679,7 @@ export function ItemGroupView({
     <div ref={groupEl} className="space-y-1.5">
       {rowFor(row, group, {
         list,
+        reason: reason?.(group),
         checklist:
           all.length > 0
             ? {
@@ -692,18 +696,18 @@ export function ItemGroupView({
           <SortableChecklist
             items={children}
             indent="ml-4 pl-5"
-            lifted={(child) => rowFor(row, child, { parentTitle: group.title })}
+            lifted={(child) => rowFor(row, child, { parentTitle: group.title, reason: reason?.(child) })}
           >
             {(child, drag, i) => (
               <SubItem last={i === children.length - 1}>
-                {rowFor(row, child, { parentTitle: group.title, drag })}
+                {rowFor(row, child, { parentTitle: group.title, reason: reason?.(child), drag })}
               </SubItem>
             )}
           </SortableChecklist>
         ) : (
           children.map((child, i) => (
             <SubItem key={child.id} last={i === children.length - 1}>
-              {rowFor(row, child, { parentTitle: group.title })}
+              {rowFor(row, child, { parentTitle: group.title, reason: reason?.(child) })}
             </SubItem>
           ))
         ))}

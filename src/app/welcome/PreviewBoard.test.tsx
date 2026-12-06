@@ -172,10 +172,11 @@ it("keeps every change in the page", async () => {
   );
   // A step back, yesterday: the script, done under its parent, on its list.
   fireEvent.keyDown(screen.getByRole("slider", { name: "Day" }), { key: "ArrowLeft" });
-  const yesterday = within(screen.getByRole("region", { name: "Done" }))
-    .getAllByRole("checkbox")
-    .map((box) => box.closest(".group")?.textContent ?? "");
-  expect(yesterday.some((t) => /Write the script.*Record the demo video.*Launch/.test(t))).toBe(true);
+  const yesterday = within(screen.getByRole("region", { name: "Done" }));
+  const heading = yesterday.getByTitle("Its steps here are part of “Record the demo video”");
+  expect(heading.textContent).toMatch(/Launch/);
+  // In the heading's group (ItemGroupView), not a group of its own after it.
+  expect(heading.parentElement?.contains(yesterday.getByText("Write the script"))).toBe(true);
 
   // Activity logs the visitor's own changes, newest first, over the
   // sample history.
