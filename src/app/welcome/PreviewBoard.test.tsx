@@ -70,6 +70,9 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  // Undo a test's stubs, such as IntersectionObserver, even when it failed.
+  vi.unstubAllGlobals();
+  vi.stubGlobal("fetch", fetched);
 });
 
 /** Checked right after each change, so a leak fails naming its action. */
@@ -91,7 +94,7 @@ it("plays its story once in view, waiting while the visitor uses it, and agents 
         this.cb = cb;
       }
       observe() {
-        this.cb([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+        this.cb([{ isIntersecting: true, intersectionRatio: 1 } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
       }
       disconnect() {
         return undefined;
@@ -111,12 +114,16 @@ it("plays its story once in view, waiting while the visitor uses it, and agents 
   // Claude's report from before the visitor came is under its item already.
   expect(screen.getByText("Two of the three roofers have quoted. Chasing the third, then I'll compare them on the item.")).toBeTruthy();
 
-  // Pressing on the board just before a step holds it back until they stop.
+  // A press on the board just before a step holds it back while it lasts,
+  // however long, and for a moment after.
   await wait(2_500);
   fireEvent.pointerDown(spam());
-  await wait(1_000);
+  await wait(6_000);
   expect(screen.queryByText(/mail host/)).toBeNull();
-  await wait(4_000);
+  fireEvent.pointerUp(window);
+  await wait(2_000);
+  expect(screen.queryByText(/mail host/)).toBeNull();
+  await wait(3_000);
   expect(within(spam()).getByText("Found it: the mail host is missing from the SPF record.")).toBeTruthy();
 
   await wait(7_000);
@@ -146,8 +153,6 @@ it("plays its story once in view, waiting while the visitor uses it, and agents 
     /reported on Email the waitlist: picked it up[\s\S]*asked Claude[\s\S]*completed Fix signup email going to spam.*via Amp[\s\S]*completed Book the boiler service\S*Sam ·[\s\S]*opened a PR/,
   );
   noServerCalls();
-  vi.unstubAllGlobals();
-  vi.stubGlobal("fetch", fetched);
 });
 
 it("keeps every change in the page", async () => {

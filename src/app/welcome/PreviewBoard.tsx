@@ -980,16 +980,19 @@ export function PreviewBoard({
       addSubItem: async () => {},
       startAgent: async (itemId, agentId) => {
         const name = nameOf(agentId);
+        const session = agentSession(itemId, name, Date.now());
         setItems((list) =>
-          list.map((i) =>
-            i.id === itemId ? { ...i, agentSessions: [...i.agentSessions, agentSession(itemId, name, Date.now())] } : i,
-          ),
+          list.map((i) => (i.id === itemId ? { ...i, agentSessions: [...i.agentSessions, session] } : i)),
         );
         const item = itemOf(itemId);
         if (item) {
           record("start", item.projectId, [said("asked "), who(name), said(" to work on "), named(item)]);
           // It answers as one would: a first update under the item.
-          setTimeout(() => report(itemId, name, "On it. I'll post updates here as I go.", "picked it up"), 2_500);
+          // From this session only, not one started again since.
+          setTimeout(
+            () => report(itemId, name, "On it. I'll post updates here as I go.", "picked it up", {}, session.id),
+            2_500,
+          );
         }
       },
       stopAgent: async (itemId, agentId) => {
@@ -1016,8 +1019,16 @@ export function PreviewBoard({
   // An agent's report_work: its update under the item, and in Activity. Not
   // once its work on the item has ended, such as the visitor ticking it.
   // Read from the items as they are now, not as they were when a timer was set.
-  function report(itemId: string, agent: string, note: string, logged: string, change: Partial<BoardItem> = {}) {
-    const working = (s: AgentSession) => s.agentName === agent && s.finishedAt === null;
+  function report(
+    itemId: string,
+    agent: string,
+    note: string,
+    logged: string,
+    change: Partial<BoardItem> = {},
+    sessionId?: string,
+  ) {
+    const working = (s: AgentSession) =>
+      s.agentName === agent && s.finishedAt === null && (sessionId === undefined || s.id === sessionId);
     const item = itemsNow.current.find((i) => i.id === itemId);
     if (!item || item.completedAt !== null || !item.agentSessions.some(working)) return;
     const at = Date.now();
