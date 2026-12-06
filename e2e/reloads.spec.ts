@@ -231,7 +231,7 @@ test("opens each view on its own loading skeleton", async ({ page, user }) => {
     expect(brief).not.toContain("Loading lists…");
   }
   expect(await html("/board")).toContain("Loading lists…");
-  expect(await html("/done")).toContain("Loading what");
+  expect(await html("/rewind")).toContain("Loading your days");
 });
 
 test.describe("on a phone", () => {

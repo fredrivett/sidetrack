@@ -790,6 +790,32 @@ describe("search_done, labels and notifications", () => {
     expect(byRef.map((it) => it.title)).toEqual(["Fix the deck"]);
   });
 
+  it("gets today's history: what was done, with refs, and what was added and is still open", async () => {
+    const fred = createTestUser(db, { username: "fred" });
+    const home = createProject(db, fred, { name: "Home" }, "web");
+    const tap = addItem(db, fred, { projectId: home.id, title: "Fix tap" }, "web");
+    addItem(db, fred, { projectId: home.id, title: "Fix fence" }, "web");
+    completeItem(db, fred, tap.id, "web");
+    const call = await connectAs(fred);
+
+    const counts = (await call("get_history", {})).data;
+    // Fred hasn't opened Sidetrack in a browser, so his days are UTC's, and it says so.
+    expect(counts.timeZone).toBe("UTC");
+    expect(counts.note).toMatch(/days are in UTC/);
+    const days = counts.days as { day: string; done: number; added: number; open: number }[];
+    // From the day Fred joined, today.
+    expect(days).toHaveLength(1);
+    const today = days.at(-1) as (typeof days)[number];
+    expect(today).toMatchObject({ done: 1, added: 2, open: 1 });
+    const day = (await call("get_history", { day: today.day })).data as {
+      done: Record<string, unknown>[];
+      added: Record<string, unknown>[];
+    };
+    // Added and done today, so under done only.
+    expect(day.done.map((it) => [it.ref, it.listName])).toEqual([["HOM-1", "Home"]]);
+    expect(day.added.map((it) => it.title)).toEqual(["Fix fence"]);
+  });
+
   it("counts each label's open and done items only when asked", async () => {
     const fred = createTestUser(db, { username: "fred" });
     const list = createProject(db, fred, { name: "Home" }, "web");

@@ -58,6 +58,8 @@ import { moveItem, previewMoveItem } from "@/core/move";
 import { getDb } from "@/core/db";
 import { addSmartMatch, getSmartDue, removeSmartMatch, setSmartRule } from "@/core/smartDue";
 import { getTimeZone } from "@/core/users";
+import { historyOn, historyWeeks } from "@/core/history";
+import { daySections } from "@/lib/history";
 import { closeDay } from "@/core/dayWrapUps";
 import { joinTagged, splitTagged, WRAP_UP_TAGS } from "@/lib/dayTags";
 import { addFromSource, discardSource, getItemSource, getSource, proposeFromPhoto } from "@/core/sources";
@@ -2195,6 +2197,54 @@ export function registerTools(server: McpServer, ctx: McpContext) {
           listName: names.get(it.projectId) ?? null,
         })),
       });
+    },
+  );
+
+  server.registerTool(
+    "get_history",
+    {
+      title: "Get history",
+      description:
+        "Looking back through the user's days, as Sidetrack's Rewind view does, across their lists that aren't archived (or only list_ids of them), sub-items included: " +
+        "for questions like \"how much did I get done this month?\" or \"what did I do last Tuesday?\". " +
+        "Without day, returns { timeZone, days } (plus a note when the timezone is a UTC fallback) for the last `weeks` weeks (default 4, max 53), oldest first, today last, from the user's first day (when they joined, or their first item if earlier): each { day (YYYY-MM-DD, the user's day, turning over at 4am in their time zone), done, added, open }, " +
+        "where done counts items finished that day (not cancelled ones), added those created that day, and open those still open as it ended. " +
+        "With day (YYYY-MM-DD), returns that day instead: { day, done, added, note, wrapUp }, where done is what was finished that day and added what was added that day and not finished the same day, " +
+        "each with its ref, url and listName; note is the user's morning check-in ({ tags, rest }) and wrapUp how they closed the day ({ note, mood, closedAt }), each null when there isn't one. " +
+        "An item reopened since, or a repeat that came round again, counts as never finished; a deleted one isn't counted at all.",
+      inputSchema: {
+        weeks: z.number().int().min(1).max(53).optional(),
+        day: z.string().refine(isDay, "Expected YYYY-MM-DD").optional(),
+        list_ids: z.array(z.string()).max(1000).optional(),
+      },
+    },
+    async ({ weeks, day, list_ids }) => {
+      const { db } = getDb();
+      if (!day) {
+        const h = historyWeeks(db, userId, weeks ?? 4, { listIds: list_ids });
+        const savedZone = getTimeZone(db, userId);
+        // From the user's first day: the ones before are empty.
+        const days = h.days.map((d, i) => ({ day: d, done: h.done[i], added: h.added[i], open: h.open[i] }));
+        return json({
+          timeZone: savedZone ?? "UTC",
+          ...(savedZone
+            ? {}
+            : { note: "The user's timezone isn't known until they open Sidetrack in a browser, so days are in UTC." }),
+          days: days.slice(h.from),
+        });
+      }
+      const found = historyOn(db, userId, day);
+      const refs = projectRefPrefixes(db, userId);
+      const names = new Map(listProjects(db, userId).map((p) => [p.id, p.name]));
+      const shaped = (it: Item) => ({
+        ...it,
+        ref: formatItemRef(refs[it.projectId] ?? "", it.number),
+        url: ctx.baseUrl + itemPath(it.id),
+        listName: names.get(it.projectId) ?? null,
+      });
+      const inScope = list_ids ? found.items.filter((it) => list_ids.includes(it.projectId)) : found.items;
+      const { done, added } = daySections(inScope, found.start, found.end);
+      return json({ day, done: done.map(shaped), added: added.map(shaped), note: found.note, wrapUp: found.wrapUp });
     },
   );
 

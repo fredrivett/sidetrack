@@ -157,16 +157,11 @@ it("keeps every change in the page", async () => {
     /working/,
   );
 
-  // Done, in the account menu, has what's finished, newest first, including the spam fix just
-  // ticked and a sub-item finished yesterday, under its parent's name, with its list as a chip.
-  const account = screen.getByRole("button", { name: "Account" });
-  fireEvent.pointerDown(account);
-  fireEvent.click(account);
-  fireEvent.click(screen.getByRole("menuitem", { name: "Done items" }));
-  const done = screen.getAllByRole("checkbox").map((box) => box.closest(".group")?.textContent ?? "");
-  expect(done[0]).toMatch(/Fix signup email going to spam/);
-  expect(done.some((t) => /Write the script.*Record the demo video.*Launch/.test(t))).toBe(true);
-  expect(done.some((t) => /Take the bins out/.test(t))).toBe(false);
+  // Rewind opens on today: the spam fix just ticked is under Done.
+  fireEvent.click(screen.getByRole("button", { name: "Rewind" }));
+  const done = within(screen.getByRole("region", { name: "Done" }));
+  expect(done.getByText("Fix signup email going to spam")).toBeTruthy();
+  expect(done.queryByText("Take the bins out")).toBeNull();
 
   // Opening an item asks the visitor to sign up, rather than loading it.
   expect(toast).not.toHaveBeenCalled();
@@ -175,6 +170,12 @@ it("keeps every change in the page", async () => {
     "That needs a board of your own",
     expect.objectContaining({ description: "Sign up to try it out." }),
   );
+  // A step back, yesterday: the script, done under its parent, on its list.
+  fireEvent.keyDown(screen.getByRole("slider", { name: "Day" }), { key: "ArrowLeft" });
+  const yesterday = within(screen.getByRole("region", { name: "Done" }))
+    .getAllByRole("checkbox")
+    .map((box) => box.closest(".group")?.textContent ?? "");
+  expect(yesterday.some((t) => /Write the script.*Record the demo video.*Launch/.test(t))).toBe(true);
 
   // Activity logs the visitor's own changes, newest first, over the
   // sample history.

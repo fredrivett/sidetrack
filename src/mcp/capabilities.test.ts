@@ -81,6 +81,8 @@ const ACTIONS: Record<string, string | Exempt> = {
   cancelItemAction: "cancel_item",
   uncompleteItemAction: "uncomplete_item",
   listDoneBeforeAction: "search_done",
+  historyAction: "get_history",
+  historyDayAction: "get_history",
   getItemWithSubItemsAction: "get_item",
   reorderItemAction: "reorder_item",
   setItemsCollapsedAction: { exempt: "view", note: "folding sub-items on the board" },

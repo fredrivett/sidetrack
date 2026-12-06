@@ -177,8 +177,8 @@ function zoneOffset(ts: number, timeZone: string): number {
   return wall - (ts - (ts % 1000));
 }
 
-/** DAY_START_HOUR on calendar day `day` in `timeZone`. */
-function turnoverIn(day: string, timeZone: string): number {
+/** DAY_START_HOUR on calendar day `day` in `timeZone`: when that day starts there. */
+export function turnoverIn(day: string, timeZone: string): number {
   const wall = Date.parse(`${day}T${String(DAY_START_HOUR).padStart(2, "0")}:00:00Z`);
   // The offset at the first guess can be the other side of a DST change;
   // the offset at the guess itself is the one at the turnover.
