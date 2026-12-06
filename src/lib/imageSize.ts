@@ -17,7 +17,8 @@ export function imageSize(bytes: Uint8Array): { width: number; height: number } 
         return size((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1);
       }
       if (chunk === "VP8X") {
-        const u24 = (at: number) => bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16);
+        // Throws past the end, like the other reads, rather than reading 0.
+        const u24 = (at: number) => view.getUint16(at, true) | (view.getUint8(at + 2) << 16);
         return size(u24(24) + 1, u24(27) + 1);
       }
       return null;
@@ -37,7 +38,13 @@ export function imageSize(bytes: Uint8Array): { width: number; height: number } 
         continue;
       }
       const length = view.getUint16(at + 2);
-      if (marker === 0xe1 && ascii(at + 4, at + 10) === "Exif\0\0") sideways = exifSideways(view, at + 10);
+      if (marker === 0xe1 && ascii(at + 4, at + 10) === "Exif\0\0") {
+        try {
+          sideways = exifSideways(view, at + 10);
+        } catch {
+          // A malformed EXIF block: read the size as it's stored.
+        }
+      }
       // A frame header (SOF0 to SOF15, less DHT, JPG and DAC): the size.
       if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
         const height = view.getUint16(at + 5);

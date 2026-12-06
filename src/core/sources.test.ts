@@ -302,6 +302,26 @@ describe("a screenshot pasted into New item", () => {
     }
   });
 
+  it("shows a photo's item its photo on the board for its owner only, while a list-mate sees the item", () => {
+    const { db, fred, home } = setup();
+    const alice = createTestUser(db, { username: "alice" });
+    inviteMember(db, fred, home.id, "alice", "web");
+    acceptInvite(db, alice, home.id, "web");
+    const { sourceId, uploadToken } = proposeFromPhoto(
+      db,
+      fred,
+      { lines: [{ title: "Buy milk", projectId: home.id, region: { x: 0.1, y: 0.1, w: 0.2, h: 0.05 } }] },
+      "Claude",
+    );
+    receiveSourcePhoto(db, uploadToken, PNG);
+    const [line] = getSource(db, fred, sourceId)?.lines ?? [];
+    addFromSource(db, fred, sourceId, [{ id: line.id, add: true }], "web");
+    const item = listItems(db, fred, home.id).find((i) => i.title === "Buy milk");
+    if (!item) throw new Error("Buy milk wasn't added");
+    expect(toBoardItems(db, fred, [item])[0].source).toMatchObject({ sourceId, kind: "photo", width: 30, height: 20 });
+    expect(toBoardItems(db, alice, [item])[0].source).toBeNull();
+  });
+
   it("gets its size on boot when it was kept before sizes were", () => {
     const { db, fred } = setup();
     const shot = addScreenshot(db, fred, PNG);

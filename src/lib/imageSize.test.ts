@@ -42,6 +42,10 @@ describe("imageSize", () => {
   it("swaps them for a photo its EXIF turns on its side, in either byte order", () => {
     expect(imageSize(withOrientation(6, true))).toEqual({ width: 20, height: 30 });
     expect(imageSize(withOrientation(8, false))).toEqual({ width: 20, height: 30 });
+    // EXIF it can't read leaves the size as stored.
+    const broken = withOrientation(6, true);
+    broken.set([0xff, 0xff, 0xff, 0xff], 14); // the IFD's offset, far past the end
+    expect(imageSize(broken)).toEqual({ width: 30, height: 20 });
     // Upside down keeps its shape.
     expect(imageSize(withOrientation(3, false))).toEqual({ width: 30, height: 20 });
   });
@@ -49,6 +53,7 @@ describe("imageSize", () => {
   it("reads nothing from a cut-off header or another format", () => {
     expect(imageSize(JPEG.subarray(0, 100))).toBeNull();
     expect(imageSize(PNG.subarray(0, 18))).toBeNull();
+    expect(imageSize(WEBP_EXTENDED.subarray(0, 26))).toBeNull();
     expect(imageSize(new TextEncoder().encode("GIF89a"))).toBeNull();
   });
 });
