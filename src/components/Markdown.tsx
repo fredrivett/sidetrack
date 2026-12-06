@@ -1,5 +1,6 @@
 import { type ReactNode, useMemo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
+import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import type { AssigneeView } from "@/core/members";
 import { linkItemRefs } from "@/lib/itemRefLinks";
@@ -127,6 +128,9 @@ export function Markdown({
   const remarkPlugins = useMemo(
     () => [
       remarkGfm,
+      // A newline shows as one, as it does in the textarea it was typed in,
+      // rather than Markdown's soft break that joins the lines.
+      remarkBreaks,
       ...(mentions?.length ? [remarkMentions(mentions)] : []),
       ...(prefixes.length ? [() => (tree: MdNode) => linkItemRefs(tree, prefixes, itemRefPath)] : []),
     ],
