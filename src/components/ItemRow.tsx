@@ -103,10 +103,13 @@ import { runAction } from "./run-action";
  * A row's tag that opens a quick menu to change it: a shade darker (lighter
  * in dark mode) on hover and while its menu is open, so it reads as
  * something to press. The shade is a layer over the tag, so it shows on
- * every tag's own colour, red and amber dates included.
+ * every tag's own colour, red and amber dates included. It fades its colour,
+ * not its opacity: an opacity fade puts the tag on its own layer while it
+ * runs, and on a Mac its text and icon shift a fraction of a pixel, so the
+ * tag wobbles.
  */
 const TAG =
-  "relative inline-flex max-w-full gap-1 rounded outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded after:bg-black/6 after:opacity-0 after:transition hover:after:opacity-100 focus-visible:ring-2 focus-visible:ring-neutral-400 aria-disabled:pointer-events-none data-popup-open:after:opacity-100 dark:after:bg-white/10";
+  "relative inline-flex max-w-full gap-1 rounded outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded after:transition-colors hover:after:bg-black/6 focus-visible:ring-2 focus-visible:ring-neutral-400 aria-disabled:pointer-events-none data-popup-open:after:bg-black/6 dark:hover:after:bg-white/10 dark:data-popup-open:after:bg-white/10";
 
 type TagMenu = "list" | "due" | "repeat" | "labels";
 
