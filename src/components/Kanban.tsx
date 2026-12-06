@@ -294,7 +294,10 @@ export function Kanban({
   // A failed read of the counts stops until Try again.
   const [historyFailed, setHistoryFailed] = useState(false);
   const [historyTries, setHistoryTries] = useState(0);
-  const [, startRead] = useTransition();
+  // Background reads, Rewind's and ⌘K's, aren't transitions: nothing reads
+  // a transition's pending state for them (Rewind's "Loading…" comes from
+  // its counts being unread), and a transition started while one is
+  // pending, such as a save's rows landing, would wait for it to finish.
 
   // ⌘K's search isn't kept as state here: the board doesn't show it, and
   // re-rendering it as each search came in held up the typing. Only the
@@ -313,7 +316,7 @@ export function Kanban({
         setFound(null);
         return;
       }
-      startRead(async () => {
+      void (async () => {
         // Search is a bonus over the board's own items: a failure leaves those.
         const page = await listDoneBeforeAction({
           before: completedSince,
@@ -324,11 +327,10 @@ export function Kanban({
           return null;
         });
         if (!page || read !== searchRead.current) return;
-        // Not in a transition: it would wait for any other read in flight,
-        // such as Rewind's. Kept when the same, so the board doesn't
-        // re-render for matches that didn't change.
+        // Kept when the same, so the board doesn't re-render for matches
+        // that didn't change.
         setFound((had) => (had && sameContent(had.items, page.items, 4) ? had : { items: page.items }));
-      });
+      })();
     },
     [completedSince],
   );
@@ -410,8 +412,8 @@ export function Kanban({
   // A save's rows, in a transition: they then land in the same render that
   // stops showing its change ahead, rather than one of their own first (an
   // update after an await isn't part of the save's transition otherwise).
-  // Only saves: a transition started while another is pending, such as a
-  // ⌘K search's read, waits for it, and a live update shouldn't.
+  // Only saves: a transition started while another is pending waits for
+  // it, and a live update shouldn't wait for a save.
   const mergeSave = useCallback(
     (rows: unknown) => startTransition(() => merge(rows)),
     [merge],
@@ -521,7 +523,7 @@ export function Kanban({
   useEffect(() => {
     if (view !== "rewind" || historyFailed) return;
     let stale = false;
-    startRead(async () => {
+    void (async () => {
       // A signed-out read rejects with Next's redirect to /login; let that
       // through so it navigates.
       const counts = await historyAction(rewindWeeks, historyListIds).catch((e) => {
@@ -531,7 +533,7 @@ export function Kanban({
       if (stale) return;
       if (counts) setHistory(counts);
       else setHistoryFailed(true);
-    });
+    })();
     return () => {
       stale = true;
     };
