@@ -317,7 +317,7 @@ export function Kanban({
       // Too short to read: the last search's matches go, so they don't
       // linger on the board.
       if (query.length < 2) {
-        startTransition(() => setFound(null));
+        setFound(null);
         return;
       }
       startRead(async () => {
@@ -331,11 +331,10 @@ export function Kanban({
           return null;
         });
         if (!page || read !== searchRead.current) return;
-        // In a transition, as an update after an await otherwise isn't: the
-        // board re-renders with them, which the next key shouldn't wait for.
-        startTransition(() =>
-          setFound((had) => (had && sameContent(had.items, page.items, 4) ? had : { items: page.items })),
-        );
+        // Not in a transition: it would wait for any other read in flight,
+        // such as Rewind's. Kept when the same, so the board doesn't
+        // re-render for matches that didn't change.
+        setFound((had) => (had && sameContent(had.items, page.items, 4) ? had : { items: page.items }));
       });
     },
     [completedSince],
