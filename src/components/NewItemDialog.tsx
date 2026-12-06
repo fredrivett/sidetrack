@@ -1337,7 +1337,7 @@ export function NewItemDialog({
             <Field
               label={
                 subItems.length
-                  ? `Checklist · ${subItems.filter((s) => s.done).length}/${subItems.length}`
+                  ? `Checklist · ${done ? subItems.length : subItems.filter((s) => s.done).length}/${subItems.length}`
                   : "Checklist"
               }
             >
@@ -1348,13 +1348,16 @@ export function NewItemDialog({
               <div className="flex flex-col gap-1">
                 {subItems.map((sub) => {
                   const lineAssigned = editors.filter((a) => sub.assigneeIds?.includes(a.userId));
+                  // An item added done adds its steps done too (addItem), so
+                  // they show ticked, and stay so, while it's ticked.
+                  const lineDone = done || sub.done;
                   return (
                   // Opens the line, to set its date, people and the rest, as a
                   // saved sub-item opens from the item's checklist.
                   <ChecklistLine
                     key={sub.id}
                     title={sub.title}
-                    done={sub.done}
+                    done={lineDone}
                     onOpen={() => setLineView({ id: sub.id, direction: "forward" })}
                     disabled={pending}
                     menu={
@@ -1371,17 +1374,22 @@ export function NewItemDialog({
                     }
                     checkbox={
                       <Checkbox
-                        checked={sub.done}
-                        onCheckedChange={(done) => updateLine(sub.id, { done })}
+                        checked={lineDone}
+                        onCheckedChange={(next) => updateLine(sub.id, { done: next })}
                         disabled={pending}
-                        aria-label={`${sub.done ? "Uncomplete" : "Complete"} ${sub.title}`}
+                        readOnly={done}
+                        aria-label={
+                          done
+                            ? `Done with the item: ${sub.title}`
+                            : `${sub.done ? "Uncomplete" : "Complete"} ${sub.title}`
+                        }
                       />
                     }
                     badges={
                       <>
                         {sub.due && (
                           <span className="shrink-0">
-                            <DueBadge due={sub.due.dueDate} from={sub.due.dueFrom} done={sub.done} />
+                            <DueBadge due={sub.due.dueDate} from={sub.due.dueFrom} done={lineDone} />
                           </span>
                         )}
                         {sub.repeat && (

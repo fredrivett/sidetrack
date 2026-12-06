@@ -295,7 +295,12 @@ export function TitleField({
           type="button"
           // Keeps the caret in the line, to type the next one.
           onMouseDown={(e) => e.preventDefault()}
-          onClick={onAdd}
+          onClick={() => {
+            if (disabled) return;
+            onAdd();
+            // From the keyboard, focus was here, and the button goes with the text.
+            inputRef.current?.focus();
+          }}
           aria-disabled={disabled || undefined}
           className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-background px-2.5 text-xs font-medium text-foreground ring-1 ring-border hover:bg-muted aria-disabled:opacity-50 touch:h-8"
         >
