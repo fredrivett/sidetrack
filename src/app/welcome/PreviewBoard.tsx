@@ -2,7 +2,7 @@
 
 import { History } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Greeting } from "@/core/agendaGreeting";
 import type { AuditEntryWithActor } from "@/core/audit";
@@ -43,6 +43,7 @@ import { type ViewTab, ViewTabs } from "@/components/ViewTabs";
 import { type ItemFilters, matchesFilters, NO_FILTERS, shownInGroups } from "@/lib/filters";
 import { nestItems } from "@/lib/itemTree";
 import { countHistory } from "@/lib/history";
+import { useStory } from "./use-story";
 import { addDays, dayOf, localDate, startOfDay, startOfWeek, weekday, weekSpan } from "@/lib/time";
 
 // The landing page's board: the app's own Brief, Board, Check-ins, Done,
@@ -172,6 +173,14 @@ function demo(today: string, now: number) {
     assigneeIds: [VIEWER],
     dueDate: today,
   });
+  // A launch blocker, also today's, which Amp is on and fixes in the story:
+  // high on the Brief and the board, where the visitor sees it happen.
+  add("lch", 12, "Fix signup email going to spam", {
+    createdAt: daysAgo(2, 9),
+    labels: ["Bug", "Infra"],
+    assigneeIds: [VIEWER],
+    dueDate: today,
+  });
   // Tomorrow's, which wants a head start today.
   add("lch", 13, "Email the waitlist", {
     createdAt: daysAgo(3, 16),
@@ -199,11 +208,6 @@ function demo(today: string, now: number) {
   });
   add("lch", 15, "Record the screen", { parentId: demoVideo, createdAt: daysAgo(4, 11) });
   add("lch", 16, "Edit and add captions", { parentId: demoVideo, createdAt: daysAgo(4, 11) });
-  add("lch", 12, "Fix signup email going to spam", {
-    createdAt: daysAgo(2, 9),
-    labels: ["Bug", "Infra"],
-    assigneeIds: [VIEWER],
-  });
   add("lch", 14, "Submit to Product Hunt", { labels: ["Marketing"], createdAt: daysAgo(5, 14), ...thisWeek });
 
   add("cho", 3, "Water the plants", {
@@ -320,7 +324,13 @@ function demo(today: string, now: number) {
     agentSession("lch-12", "Amp", now - 60_000),
     agentSession("lch-14", "Claude", hoursAgo(2)),
     agentSession("fix-11", "Claude", now - 4 * 60_000),
-    agentSession("fix-12", "Claude", now - 4 * 60_000),
+    // Its report, as the card below the board shows it (welcome/page.tsx).
+    agentSession(
+      "fix-12",
+      "Claude",
+      now - 4 * 60_000,
+      "Two of the three roofers have quoted. Chasing the third, then I'll compare them on the item.",
+    ),
   ];
   return { items: items.map((i) => ({ ...i, agentSessions: sessions.filter((s) => s.itemId === i.id) })) };
 }
@@ -603,7 +613,7 @@ function demoDays(items: BoardItem[], today: string, now: number): { myDay: MyDa
 }
 
 /** One of the viewer's agents at work on an item, last heard from then. */
-function agentSession(itemId: string, agentName: string, lastActiveAt: number): AgentSession {
+function agentSession(itemId: string, agentName: string, lastActiveAt: number, note: string | null = null): AgentSession {
   return {
     id: `${agentName}-${itemId}-${lastActiveAt}`,
     itemId,
@@ -613,7 +623,7 @@ function agentSession(itemId: string, agentName: string, lastActiveAt: number): 
     agentName,
     threadUrl: null,
     branch: "",
-    note: null,
+    note,
     startedAt: lastActiveAt,
     lastActiveAt,
     finishedAt: null,
@@ -726,6 +736,10 @@ export function PreviewBoard({
     return { ...board, ...demoLog(board.items, today, now) };
   });
   const [items, setItems] = useState(initial.items);
+  const itemsNow = useRef(items);
+  useEffect(() => {
+    itemsNow.current = items;
+  });
   const [log, setLog] = useState(initial.log);
   const [collapsedTrays, setCollapsedTrays] = useState<ReadonlySet<string>>(new Set());
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -773,9 +787,10 @@ export function PreviewBoard({
     projectId: string,
     parts: LogPart[],
     agent: string | null = null,
+    actor = VIEWER,
   ) =>
     setLog((had) => [
-      { id: `visitor-${had.length}`, ts: Date.now(), actor: VIEWER, agent, action, projectId, parts },
+      { id: `visitor-${had.length}`, ts: Date.now(), actor, agent, action, projectId, parts },
       ...had,
     ]);
   const itemOf = (id: string) => items.find((i) => i.id === id);
@@ -965,14 +980,19 @@ export function PreviewBoard({
       addSubItem: async () => {},
       startAgent: async (itemId, agentId) => {
         const name = nameOf(agentId);
+        const session = agentSession(itemId, name, Date.now());
         setItems((list) =>
-          list.map((i) =>
-            i.id === itemId ? { ...i, agentSessions: [...i.agentSessions, agentSession(itemId, name, Date.now())] } : i,
-          ),
+          list.map((i) => (i.id === itemId ? { ...i, agentSessions: [...i.agentSessions, session] } : i)),
         );
         const item = itemOf(itemId);
         if (item) {
           record("start", item.projectId, [said("asked "), who(name), said(" to work on "), named(item)]);
+          // It answers as one would: a first update under the item.
+          // From this session only, not one started again since.
+          setTimeout(
+            () => report(itemId, name, "On it. I'll post updates here as I go.", "picked it up", {}, session.id),
+            2_500,
+          );
         }
       },
       stopAgent: async (itemId, agentId) => {
@@ -995,6 +1015,71 @@ export function PreviewBoard({
       },
     };
   })();
+
+  // An agent's report_work: its update under the item, and in Activity. Not
+  // once its work on the item has ended, such as the visitor ticking it.
+  // Read from the items as they are now, not as they were when a timer was set.
+  function report(
+    itemId: string,
+    agent: string,
+    note: string,
+    logged: string,
+    change: Partial<BoardItem> = {},
+    sessionId?: string,
+  ) {
+    const working = (s: AgentSession) =>
+      s.agentName === agent && s.finishedAt === null && (sessionId === undefined || s.id === sessionId);
+    const item = itemsNow.current.find((i) => i.id === itemId);
+    if (!item || item.completedAt !== null || !item.agentSessions.some(working)) return;
+    const at = Date.now();
+    setItems((list) =>
+      list.map((i) =>
+        i.id === itemId
+          ? {
+              ...i,
+              ...change,
+              agentSessions: i.agentSessions.map((s) => (working(s) ? { ...s, note, lastActiveAt: at } : s)),
+            }
+          : i,
+      ),
+    );
+    record("report", item.projectId, [said("reported on "), named(item), said(`: ${logged}`)], agent);
+  }
+  // Someone else ticking an item off, unless the visitor got there first.
+  const completeAs = (itemId: string, actor: string, agent: string | null, change: Partial<BoardItem> = {}) => {
+    const item = itemOf(itemId);
+    if (!item || item.completedAt !== null) return;
+    setItems((list) =>
+      applyItemChange(
+        list.map((i) => (i.id === itemId ? { ...i, ...change } : i)),
+        { kind: "complete", item, done: true, at: Date.now() },
+      ),
+    );
+    record("complete", item.projectId, [said("completed "), named(item)], agent, actor);
+  };
+  // The landing page's story, played as the board comes into view (useStory):
+  // what working alongside agents and other people looks like, through the
+  // same rows and Activity as everything else.
+  const pr = (prState: "open" | "merged") => [
+    {
+      id: "demo-pr",
+      itemId: "lch-12",
+      prUrl: "https://github.com/example/launch/pull/42",
+      linkedBySource: "mcp" as const,
+      prState,
+      createdAt: now,
+    },
+  ];
+  // All on the Brief's first screen, where it opens, and high on the board.
+  const story = [
+    () => report("lch-12", "Amp", "Found it: the mail host is missing from the SPF record.", "found the cause"),
+    () =>
+      report("lch-12", "Amp", "Opened a PR with the SPF fix. Waiting on checks.", "opened a PR", { prLinks: pr("open") }),
+    () => completeAs("fix-4", SAM.userId, null),
+    // Its PR merged, which completes the item and ends its work.
+    () => completeAs("lch-12", VIEWER, "Amp", { prLinks: pr("merged") }),
+  ];
+  const frame = useStory(story.length, (step) => story[step]?.());
 
   const agendaSaves = useMemo<AgendaSaves>(
     () => ({
@@ -1070,7 +1155,7 @@ export function PreviewBoard({
               board (SpaceTray's --column-width): the screen less the page's
               40px of padding, the frame's 2px border, the rail's 24px and the
               tray's 16px. */}
-          <div className="flex h-[36rem] flex-col overflow-hidden rounded-2xl [&_section]:[--column-width:calc(100vw-82px)] border border-neutral-200 bg-neutral-50 text-left shadow-xl shadow-neutral-900/5 dark:border-neutral-800 dark:bg-neutral-950 dark:shadow-black/40">
+          <div ref={frame} className="flex h-[36rem] flex-col overflow-hidden rounded-2xl [&_section]:[--column-width:calc(100vw-82px)] border border-neutral-200 bg-neutral-50 text-left shadow-xl shadow-neutral-900/5 dark:border-neutral-800 dark:bg-neutral-950 dark:shadow-black/40">
             <BoardHeader
               titleAs="div"
               nav={
