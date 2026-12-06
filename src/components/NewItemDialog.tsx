@@ -166,24 +166,31 @@ function fitTwoLines(row: HTMLElement, full: string): string {
     while (start > 2 && words.slice(start - 1).join(" ").length <= 18) start--;
     let head = words.slice(0, start).join(" ");
     let tail = words.slice(start).join(" ");
+    // Cut only between characters, so an emoji is never split in two.
+    const ends = [...new Intl.Segmenter().segment(full)].map(
+      (s) => s.index + s.segment.length,
+    );
     // One long word, like a pasted URL, keeps just its end.
     if (tail.length > 18) {
-      head = full.slice(0, -14);
-      tail = full.slice(-14);
+      const at = ends.findLast((e) => e <= full.length - 14) ?? 0;
+      head = full.slice(0, at);
+      tail = full.slice(at);
     }
     const space = full.length === head.length + tail.length ? "" : " ";
     const cut = (n: number) => `${head.slice(0, n).trimEnd()}…${space}${tail}`;
+    const cuts = [0, ...ends.filter((e) => e <= head.length)];
     let lo = 0;
-    let hi = head.length;
+    let hi = cuts.length - 1;
     while (lo < hi) {
       const mid = Math.ceil((lo + hi) / 2);
-      if (fits(cut(mid))) lo = mid;
+      if (fits(cut(cuts[mid]))) lo = mid;
       else hi = mid - 1;
     }
+    let end = cuts[lo];
     // End on a whole word, unless that loses more than a short one.
-    const wordEnd = head.lastIndexOf(" ", lo);
-    if (head[lo] !== " " && wordEnd > 0 && lo - wordEnd <= 10) lo = wordEnd;
-    return cut(lo);
+    const wordEnd = head.lastIndexOf(" ", end);
+    if (head[end] !== " " && wordEnd > 0 && end - wordEnd <= 10) end = wordEnd;
+    return cut(end);
   } finally {
     probe.remove();
   }
