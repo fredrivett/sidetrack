@@ -4,6 +4,7 @@ import { addComment } from "@/core/comments";
 import { addItem, listItems } from "@/core/items";
 import { addLabel } from "@/core/labels";
 import { getProject } from "@/core/projects";
+import { dayOf } from "@/lib/time";
 import { createPerson, expect, test } from "./fixtures";
 
 /** An item's title on the board, which opens it. */
@@ -111,7 +112,8 @@ test("closes New item without asking after Add & create more and a reload", asyn
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   // Added once, with the label.
-  await expect(row(page, "Post parcel errands")).toBeVisible();
+  await expect(row(page, "Post parcel")).toBeVisible();
+  await expect(page.getByText("errands", { exact: true })).toBeVisible();
 });
 
 test("completes an item, and it stays completed", async ({ page, user }) => {
@@ -438,11 +440,12 @@ test("sends an item to Someday, under Later, and a date brings it back", async (
   await expect(row(page, "Water plants")).toBeVisible();
 
   // Saved: still folded under Later after a reload, and there when unfolded,
-  // its name carrying the Someday badge.
+  // carrying the Someday tag.
   await page.reload();
   await later.click();
-  const someday = row(page, "Redo the garden Someday");
+  const someday = row(page, "Redo the garden");
   await expect(someday).toBeVisible();
+  await expect(page.getByText("Someday", { exact: true })).toBeVisible();
 
   await someday.click();
   const dialog = page.getByRole("dialog");
@@ -451,9 +454,42 @@ test("sends an item to Someday, under Later, and a date brings it back", async (
   await page.keyboard.press("Escape");
   await expect(later).toBeHidden();
   await page.reload();
-  // Back in the list, its name now carrying the date.
-  await expect(page.getByRole("button", { name: "Redo the garden Tomorrow", exact: true })).toBeVisible();
+  // Back in the list, now carrying the date.
+  await expect(someday).toBeVisible();
+  await expect(page.getByText("Tomorrow", { exact: true })).toBeVisible();
   await expect(later).toBeHidden();
+});
+
+test("a row's tags change it from quick menus, without opening it", async ({ page, user }) => {
+  const home = user.addList("Home", []);
+  const { db } = getDb();
+  addLabel(db, user.id, home.id, { name: "errands" }, "web");
+  addLabel(db, user.id, home.id, { name: "outside" }, "web");
+  const today = dayOf(Date.now(), "Europe/London");
+  addItem(db, user.id, { projectId: home.id, title: "Water plants", dueDate: today, labels: ["errands"] }, "web");
+  user.addList("Garden", []);
+  await page.goto("/brief");
+  await row(page, "Water plants").hover();
+
+  // A label tag ticks the list's labels on and off, the menu staying open.
+  await page.getByRole("button", { name: "errands", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "outside" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "outside" })).toBeChecked();
+  await page.keyboard.press("Escape");
+
+  // The due tag opens the quick dates under it, and picking one saves it.
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.reload();
+  await row(page, "Water plants").hover();
+  await expect(page.getByRole("button", { name: "Tomorrow", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "outside", exact: true })).toBeVisible();
+
+  // The list tag offers the other lists, through the move sheet.
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Garden" }).click();
+  await expect(page.getByRole("dialog", { name: /Move to Garden/ })).toBeVisible();
 });
 
 test("a link to an item opens it", async ({ page, user }) => {

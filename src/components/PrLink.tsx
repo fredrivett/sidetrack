@@ -21,32 +21,41 @@ const STATE: Record<PrState, { icon: LucideIcon; label: string; className: strin
 
 /**
  * A linked GitHub pull request, as quiet metadata: an icon and `owner/repo#123`
- * in muted text that darkens on hover. The icon shows the PR's state when the
- * webhook has reported it, else the GitHub mark. Opens in a new tab and keeps
- * its pointer events to itself, so clicking it inside a row neither starts a
- * drag nor opens the detail sheet.
+ * in muted text that darkens on hover, or as a `chip` beside an item row's
+ * other tags, just `#123`, since the row already shows its list. The icon
+ * shows the PR's state when the webhook has reported it, else the GitHub
+ * mark. Opens in a new tab and keeps its pointer events to itself, so
+ * clicking it inside a row neither starts a drag nor opens the detail sheet.
  */
 export function PrLink({
   url,
   state,
+  chip = false,
   className,
 }: {
   url: string;
   state?: PrState | null;
+  chip?: boolean;
   className?: string;
 }) {
   const s = state ? STATE[state] : null;
   const Icon = s?.icon;
+  const label = prLabel(url);
+  // A URL that isn't a GitHub PR keeps showing in full.
+  const hash = label === url ? -1 : label.lastIndexOf("#");
   return (
     <a
       href={url}
       target="_blank"
       rel="noreferrer noopener"
-      title={s ? `${s.label} · ${url}` : url}
+      title={`${s ? `${s.label} · ` : ""}${chip ? label : url}`}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       className={cn(
-        "inline-flex min-w-0 items-center gap-1 rounded text-neutral-500 transition hover:text-neutral-900 hover:underline dark:text-neutral-400 dark:hover:text-neutral-100",
+        "inline-flex min-w-0 items-center gap-1 rounded text-neutral-500 transition hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100",
+        chip
+          ? "bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium tabular-nums hover:ring-1 hover:ring-neutral-300 hover:brightness-95 dark:bg-neutral-800 dark:hover:ring-neutral-600 dark:hover:brightness-125"
+          : "hover:underline",
         className,
       )}
     >
@@ -55,7 +64,8 @@ export function PrLink({
       ) : (
         <GitHubMark className="size-3 shrink-0" />
       )}
-      <span className="truncate">{prLabel(url)}</span>
+      {chip && hash >= 0 && <span className="sr-only">Pull request </span>}
+      <span className="truncate">{chip && hash >= 0 ? label.slice(hash) : label}</span>
       {s && <span className="sr-only">({s.label.toLowerCase()})</span>}
     </a>
   );
