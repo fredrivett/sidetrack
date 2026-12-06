@@ -327,7 +327,9 @@ function ReportSearch({ search, onSearch }: { search: string; onSearch: (search:
  */
 function ScrollToTop({ search, list }: { search: string; list: RefObject<HTMLDivElement | null> }) {
   useLayoutEffect(() => {
-    const frame = requestAnimationFrame(() => list.current?.scrollTo({ top: 0 }));
+    const frame = requestAnimationFrame(() => {
+      if (list.current) list.current.scrollTop = 0;
+    });
     return () => cancelAnimationFrame(frame);
   }, [search, list]);
   return null;
