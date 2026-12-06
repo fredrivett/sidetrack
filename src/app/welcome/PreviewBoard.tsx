@@ -652,6 +652,8 @@ const PAST_DAYS: Record<number, Pick<HistoryDay, "note"> & { wrapUp?: SeenWrapUp
  */
 function previewHistory(
   items: BoardItem[],
+  /** Every list's items, whatever the scope: the first day is the user's, as on the server. */
+  all: BoardItem[],
   today: string,
   now: number,
   weeks: number,
@@ -660,7 +662,7 @@ function previewHistory(
   const n = weeks * 7;
   // From the demo's first day: its items are all "added" now, but some
   // were done before, so that's as if the visitor had joined then.
-  const first = dayOf(Math.min(now, ...items.map((i) => Math.min(i.createdAt, i.completedAt ?? now))));
+  const first = dayOf(Math.min(now, ...all.map((i) => Math.min(i.createdAt, i.completedAt ?? now))));
   const valid = picked && picked >= first && picked <= today ? picked : today;
   // The period with the day picked in it, as the server reads it.
   const end = rewindEnd(today, weeks, valid);
@@ -1152,7 +1154,7 @@ export function PreviewBoard({
                   viewerId={VIEWER}
                   weeks={historyWeeks}
                   onWeeks={setHistoryWeeks}
-                  {...previewHistory(scoped(items, historyScope), today, now, historyWeeks ?? 26, historyPicked)}
+                  {...previewHistory(scoped(items, historyScope), items, today, now, historyWeeks ?? 26, historyPicked)}
                   failed={false}
                   onRetry={noop}
                   onDay={setHistoryPicked}

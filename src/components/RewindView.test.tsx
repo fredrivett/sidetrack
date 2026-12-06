@@ -192,8 +192,15 @@ describe("RewindView", () => {
     const onDay = show([], vi.fn(), 0, "2026-10-19", "2026-01-01");
     fireEvent.keyDown(screen.getByRole("slider", { name: "Day" }), { key: "ArrowLeft" });
     expect(onDay).toHaveBeenLastCalledWith("2026-10-18");
+    // The day picked is a prop, still 19 October here: Page Up goes a period back from it.
     fireEvent.keyDown(screen.getByRole("slider", { name: "Day" }), { key: "PageUp" });
     expect(onDay).toHaveBeenLastCalledWith("2026-09-21");
+    cleanup();
+    // Picked before the days shown, while its period loads: the slider says so at its first day, in range.
+    show([], vi.fn(), 0, "2026-10-01", "2026-01-01");
+    const slider = screen.getByRole("slider", { name: "Day" });
+    expect(slider.getAttribute("aria-valuenow")).toBe("0");
+    expect(slider.getAttribute("aria-valuetext")).toMatch(/^(1 October|October 1)$/);
     // The day before is in the period before, which ends there; the first day shown is still in this one.
     expect(rewindEnd("2026-11-15", 4, "2026-10-18")).toBe("2026-10-18");
     expect(rewindEnd("2026-11-15", 4, "2026-10-19")).toBe("2026-11-15");

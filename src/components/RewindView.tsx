@@ -590,12 +590,11 @@ function HistoryChart({
         aria-label="Day"
         aria-valuemin={history.from}
         aria-valuemax={n - 1}
-        aria-valuenow={at}
-        aria-valuetext={
-          at >= 0
-            ? `${localDate(history.days[at]).toLocaleDateString(undefined, { day: "numeric", month: "long" })}: ${history.done[at]} done, ${history.added[at]} added, ${history.open[at]} open`
-            : undefined
-        }
+        // While the period with the day picked loads, the end of this one nearest it, and just its date.
+        aria-valuenow={at >= 0 ? at : day < history.days[0] ? history.from : n - 1}
+        aria-valuetext={`${localDate(day).toLocaleDateString(undefined, { day: "numeric", month: "long" })}${
+          at >= 0 ? `: ${history.done[at]} done, ${history.added[at]} added, ${history.open[at]} open` : ""
+        }`}
         onKeyDown={onKeyDown}
         onPointerDown={(e) => {
           dragging.current = true;
