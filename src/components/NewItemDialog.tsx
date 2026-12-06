@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, ImagePlus, IndentIncrease, List, ListPlus, Pencil, Plus, X } from "lucide-react";
+import { Check, CheckCircle2, Circle, Copy, ImagePlus, IndentIncrease, List, ListPlus, Pencil, Plus, X } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import {
   useCallback,
@@ -147,6 +147,8 @@ type Picked = {
   assigneeIds?: string[];
   due?: Due | null;
   repeat?: Repeat | null;
+  /** Ticked off as it's made, to add it done. */
+  done?: boolean;
   /** Jev's suggestions cleared, for this item. */
   noSuggestions?: boolean;
   /** Title parts (by partKey) kept in the title, and ones that set nothing. */
@@ -573,6 +575,7 @@ export function NewItemDialog({
       [...(p.assigneeIds ?? (mine ? [viewerId] : NO_IDS))].sort(),
       d && [d.dueFrom ?? null, d.dueDate],
       p.repeat ?? null,
+      Boolean(p.done),
     ]);
   };
   const unsaved =
@@ -603,15 +606,19 @@ export function NewItemDialog({
   function dropPart(part: ShownPart) {
     setPicked((cur) => ({ ...cur, titleDropped: [...(cur.titleDropped ?? []), partKey(part)] }));
   }
-  // A, I and D as in the item dialog, A and I once a list is chosen.
+  // A, I, D and X as in the item dialog, A and I once a list is chosen.
   // They're ignored while typing in a field.
   const openPicker = useCallback(() => setAssignOpen(true), []);
   const toggleMe = () => setAssigneeIds(toggleAssignee(assigneeIds, viewerId));
+  const done = Boolean(picked.done);
+  const toggleDone = () => setPicked((cur) => ({ ...cur, done: !cur.done || undefined }));
   useItemShortcuts({
     active: open && !pending && !dueOpen && !shownItem && !openLine && discard !== "asking",
     onOpenPicker: projectId ? openPicker : () => {},
     onAssignToMe: projectId && canAssignSelf ? toggleMe : undefined,
     onDue: () => setDueOpen(true),
+    // X, as in the item dialog.
+    onToggleDone: toggleDone,
   });
 
   // Create a list from the List field. Nobody chose its icon, so it gets
@@ -727,6 +734,7 @@ export function NewItemDialog({
           dueDate: du?.dueDate ?? null,
           dueFrom: du?.dueFrom ?? null,
           repeat: r,
+          completed: was.done,
           subItems: subs,
           screenshotId: shot,
         }).then((item) => {
@@ -766,7 +774,7 @@ export function NewItemDialog({
       // submitted — never text typed for the next item.
       setTitle((cur) => (cur.trim() === raw ? "" : cur));
       setDescription((cur) => ((cur.trim() || null) === d ? "" : cur));
-      // Assignees, a due date, repeat and parent belong to the item just
+      // Assignees, a due date, repeat, done and parent belong to the item just
       // added, like its title, and so does clearing Jev's suggestions: the
       // next item starts from the defaults (the date it opened with) and
       // Jev's suggestions for it. Compared as JSON: each read from storage
@@ -777,6 +785,7 @@ export function NewItemDialog({
         assigneeIds: same(cur.assigneeIds, was.assigneeIds) ? undefined : cur.assigneeIds,
         due: same(cur.due, was.due) ? undefined : cur.due,
         repeat: same(cur.repeat, was.repeat) ? undefined : cur.repeat,
+        done: cur.done === was.done ? undefined : cur.done,
         parent: cur.parent?.item.id === p ? null : cur.parent,
         noSuggestions: undefined,
         titleKept: undefined,
@@ -1009,6 +1018,26 @@ export function NewItemDialog({
               </ResponsiveDialogDescription>
               <ResponsiveDialogCloseButton className="ml-auto" />
             </div>
+            {/* The circle the item dialog has, to add it already done; the
+                rest is a column beside it, so it all lines up with the title. */}
+            <div className="flex items-start gap-2">
+            <button
+              type="button"
+              onClick={toggleDone}
+              disabled={pending}
+              aria-pressed={done}
+              aria-label={done ? "Adds as done" : "Add as done"}
+              title={done ? "Adds as done: add it open (X)" : "Add it done (X)"}
+              className={cn(
+                "shrink-0 rounded-full transition disabled:opacity-50",
+                done
+                  ? "text-green-600 hover:text-green-700 dark:text-green-500"
+                  : "text-neutral-400 hover:text-green-600 dark:text-neutral-500 dark:hover:text-green-500",
+              )}
+            >
+              {done ? <CheckCircle2 className="size-6" /> : <Circle className="size-6" />}
+            </button>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
             <TitleField
               inputRef={titleRef}
               title={title}
@@ -1298,6 +1327,8 @@ export function NewItemDialog({
                 </button>
               )}
             </div>
+            </div>
+            </div>
           </div>
 
           {/* A little less below: the step's row has padding of its own,
@@ -1406,6 +1437,7 @@ export function NewItemDialog({
                       addSubItem();
                     }
                   }}
+                  onAdd={addSubItem}
                   placeholder={subItems.length ? "Add another…" : "Add a step…"}
                   label="Add a sub-item"
                 />

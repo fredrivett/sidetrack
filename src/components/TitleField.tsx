@@ -1,5 +1,6 @@
 "use client";
 
+import { CornerDownLeft } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { AssigneeView } from "@/core/members";
 import {
@@ -153,6 +154,7 @@ export function TitleField({
   placeholder = "Add a task…",
   label = "Title",
   onKeyDown,
+  onAdd,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>;
   title: string;
@@ -173,6 +175,8 @@ export function TitleField({
    * field, and offered phone-number AutoFill for "Change phone plan". */
   label?: string;
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  /** A line's Add button, shown once it has text: what Enter does. */
+  onAdd?: () => void;
 }) {
   const text = TEXT[variant];
   const [scroll, setScroll] = useState(0);
@@ -221,11 +225,19 @@ export function TitleField({
   return (
     <>
       <div
+        data-typed={(variant === "line" && Boolean(title.trim())) || undefined}
         className={cn(
           // Laid out as the checklist's rows are, as the line it's about to
-          // be, with a faint tint while it's being typed in.
+          // be, with a faint tint while it's being typed in. Once it has
+          // text it's boxed, with its Add button, so a line not yet added
+          // can't pass for one that is.
           variant === "line" &&
-            "flex scroll-mb-4 items-center gap-2 rounded-md px-1 py-0.5 transition-colors focus-within:bg-neutral-100/70 touch:py-1.5 dark:focus-within:bg-neutral-800/50",
+            "flex scroll-mb-4 items-center gap-2 rounded-md px-1 py-0.5 ring-inset transition-colors focus-within:bg-neutral-100/70 touch:py-1.5 dark:focus-within:bg-neutral-800/50",
+          // Roomier while boxed, out into the margin so its circle stays in
+          // line with the lines above.
+          variant === "line" &&
+            // The padding takes off the dashed border's 1px.
+            "data-typed:-mx-1.5 data-typed:border data-typed:border-dashed data-typed:border-neutral-300 data-typed:bg-neutral-50 data-typed:py-[5px] data-typed:pr-[5px] data-typed:pl-[9px] dark:data-typed:border-neutral-600 dark:data-typed:bg-neutral-800/50",
         )}
       >
       {/* The circle the line will have, fainter: a stand-in, not a control. */}
@@ -239,7 +251,13 @@ export function TitleField({
       <div className={cn("relative", variant === "line" && "min-w-0 flex-1")}>
         <div
           aria-hidden
-          className={cn("pointer-events-none absolute inset-0 overflow-hidden whitespace-pre", text)}
+          className={cn(
+            "pointer-events-none absolute inset-0 overflow-hidden whitespace-pre",
+            text,
+            // A line not yet added is a shade lighter than the added ones,
+            // still darker than the placeholder.
+            variant === "line" && "text-neutral-600 dark:text-neutral-300",
+          )}
         >
           <div style={{ transform: `translateX(${-scroll}px)` }}>{runs}</div>
         </div>
@@ -272,6 +290,19 @@ export function TitleField({
           )}
         />
       </div>
+      {onAdd && title.trim() && (
+        <button
+          type="button"
+          // Keeps the caret in the line, to type the next one.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onAdd}
+          aria-disabled={disabled || undefined}
+          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-background px-2.5 text-xs font-medium text-foreground ring-1 ring-border hover:bg-muted aria-disabled:opacity-50 touch:h-8"
+        >
+          Add
+          <CornerDownLeft aria-hidden className="size-3 touch:hidden" />
+        </button>
+      )}
       </div>
       {/* One panel: what it adds as, then, while the caret's in a part, that
           part. Always there, as the title's description, so screen readers

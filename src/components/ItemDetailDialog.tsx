@@ -707,6 +707,7 @@ function Checklist({
             add();
           }
         }}
+        onAdd={add}
         placeholder={rows ? "Add another…" : "Add a step…"}
         // Not the task's title (see TitleField's label).
         label="Add a sub-item"
