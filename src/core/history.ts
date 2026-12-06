@@ -76,19 +76,20 @@ export function historyDay(db: Db, userId: string, opts: { start: number; end: n
 const zoneOf = (db: Db, userId: string) => getTimeZone(db, userId) ?? "UTC";
 
 /**
- * The user's last `weeks` weeks (1 to 53), oldest day first, today last:
- * each day's done, added and open counts (historyCounts), in `listIds`
- * when given. The whole period is always there, so a chart of it keeps its
- * scale; `from` is the first of its days anyone can pick, the user's first
- * day: when they signed up, or the first item in their lists if that came
- * before, as in a list someone shared with them.
+ * The user's last `weeks` weeks (1 to 53), oldest day first, today last,
+ * or the weeks up to `end` instead: each day's done, added and open counts
+ * (historyCounts), in `listIds` when given. The whole period is always
+ * there, so a chart of it keeps its scale; `from` is the first of its days
+ * anyone can pick, the user's `first` day: when they signed up, or the
+ * first item in their lists if that came before, as in a list someone
+ * shared with them.
  */
 export function historyWeeks(
   db: Db,
   userId: string,
   weeks: number,
-  opts: { listIds?: readonly string[]; now?: number } = {},
-): HistoryCounts & { days: string[]; from: number } {
+  opts: { listIds?: readonly string[]; now?: number; end?: string } = {},
+): HistoryCounts & { days: string[]; from: number; first: string; today: string } {
   const timeZone = zoneOf(db, userId);
   const today = dayOf(opts.now ?? Date.now(), timeZone);
   const firstItem = db
@@ -100,11 +101,13 @@ export function historyWeeks(
   const signedUp = db.select({ at: users.createdAt }).from(users).where(eq(users.id, userId)).get()?.at.getTime();
   const first = Math.min(firstItem ?? Infinity, signedUp ?? Infinity);
   const n = Math.min(Math.max(Math.floor(weeks) || 1, 1), 53) * 7;
-  const days = Array.from({ length: n }, (_, k) => addDays(today, k - n + 1));
   const firstDay = Number.isFinite(first) ? dayOf(first, timeZone) : today;
+  // Ending on `end`, to look further back, but never after today or before the user's first day.
+  const last = opts.end && opts.end < today ? (opts.end > firstDay ? opts.end : firstDay) : today;
+  const days = Array.from({ length: n }, (_, k) => addDays(last, k - n + 1));
   const from = Math.max(0, days.findIndex((d) => d >= firstDay));
-  const bounds = [...days, addDays(today, 1)].map((d) => turnoverIn(d, timeZone));
-  return { days, from, ...historyCounts(db, userId, bounds, opts.listIds) };
+  const bounds = [...days, addDays(last, 1)].map((d) => turnoverIn(d, timeZone));
+  return { days, from, first: firstDay, today, ...historyCounts(db, userId, bounds, opts.listIds) };
 }
 
 /**

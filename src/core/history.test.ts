@@ -62,5 +62,11 @@ describe("history", () => {
     expect(read(26).from).toBe(122);
     // Never before the period's first day.
     expect(read(4).from).toBe(0);
+    expect(read(4).first).toBe("2026-10-08");
+    // Ending earlier, to look back: the weeks up to then, never past today or before the first day.
+    const back = historyWeeks(db, me, 4, { now, end: "2026-10-20" });
+    expect([back.days[0], back.days.at(-1), back.from]).toEqual(["2026-09-23", "2026-10-20", 15]);
+    expect(historyWeeks(db, me, 4, { now, end: "2027-01-01" }).days.at(-1)).toBe("2026-12-06");
+    expect(historyWeeks(db, me, 4, { now, end: "2026-01-01" }).days.at(-1)).toBe("2026-10-08");
   });
 });

@@ -42,7 +42,7 @@ import { AuditDialog } from "./AuditDialog";
 import { BoardHeader, BoardMain, BoardRail, MenuViewTitle } from "./BoardLayout";
 import { CommandPalette } from "./CommandPalette";
 import { AgendaView } from "./AgendaView";
-import { listsIn, RewindView, rewindDay, type HistoryData } from "./RewindView";
+import { listsIn, RewindView, rewindDay, rewindEnd, type HistoryData } from "./RewindView";
 import { useMediaQuery } from "./ui/use-media-query";
 import { BOARD_VIEWS, type ViewTab, ViewTabs as ViewSwitch } from "./ViewTabs";
 import { FilterMenu } from "./FilterMenu";
@@ -518,6 +518,10 @@ export function Kanban({
       projects.filter((p) => p.status === "active"),
     )?.join(" ") ?? null;
   const historyListIds = useMemo(() => (historyListKey === null ? null : historyListKey.split(" ").filter(Boolean)), [historyListKey]);
+  const historyShown = rewindDay(history, historyPicked);
+  // The period that has the day picked in it, null for the one up to today.
+  const historyEnd = history && historyShown ? rewindEnd(history.today, rewindWeeks, historyShown) : null;
+  const historyEndKey = historyEnd === history?.today ? null : historyEnd;
   // Rewind's reads (see its state, above). The counts read once it's open;
   // the day picked from the days read, or once it has stayed picked a moment.
   useEffect(() => {
@@ -526,7 +530,7 @@ export function Kanban({
     void (async () => {
       // A signed-out read rejects with Next's redirect to /login; let that
       // through so it navigates.
-      const counts = await historyAction(rewindWeeks, historyListIds).catch((e) => {
+      const counts = await historyAction(rewindWeeks, historyListIds, historyEndKey).catch((e) => {
         unstable_rethrow(e);
         return null;
       });
@@ -537,8 +541,7 @@ export function Kanban({
     return () => {
       stale = true;
     };
-  }, [view, rewindWeeks, historyListIds, historyFailed, historyTries, serverItemsByProject, historySaves]);
-  const historyShown = rewindDay(history, historyPicked);
+  }, [view, rewindWeeks, historyListIds, historyEndKey, historyFailed, historyTries, serverItemsByProject, historySaves]);
   // A new cache, so a read still in flight from before lands in the old one.
   useEffect(() => {
     historyDays.current = new Map();
@@ -550,6 +553,7 @@ export function Kanban({
     // The days either side, read quietly: a failure only means reading it when it's picked.
     const readAhead = () => {
       const at = history.days.indexOf(historyShown);
+      if (at < 0) return;
       for (const day of [at > history.from ? history.days[at - 1] : undefined, history.days[at + 1]]) {
         if (!day || cache.has(day)) continue;
         historyDayAction(day)

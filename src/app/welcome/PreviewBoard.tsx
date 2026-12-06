@@ -22,7 +22,7 @@ import { BoardHeader, BoardRail, ColumnCard } from "@/components/BoardLayout";
 import { type CheckIn, CheckInsView, type MyDay } from "@/components/CheckInsView";
 import { repeatLabel, repeatOf } from "@/lib/repeat";
 import { cn } from "@/lib/utils";
-import { type HistoryData, type HistoryDay, listsIn, RewindView, rewindDay } from "@/components/RewindView";
+import { type HistoryData, type HistoryDay, listsIn, RewindView, rewindDay, rewindEnd } from "@/components/RewindView";
 import { FilterMenu } from "@/components/FilterMenu";
 import { type ItemSaves, ItemSavesContext } from "@/components/item-saves";
 import { BoardDrag } from "@/components/BoardDrag";
@@ -652,20 +652,28 @@ const PAST_DAYS: Record<number, Pick<HistoryDay, "note"> & { wrapUp?: SeenWrapUp
  */
 function previewHistory(
   items: BoardItem[],
+  /** Every list's items, whatever the scope: the first day is the user's, as on the server. */
+  all: BoardItem[],
   today: string,
   now: number,
   weeks: number,
   picked: string | null,
 ): { history: HistoryData; day: string; detail: HistoryDay } {
   const n = weeks * 7;
-  const days = Array.from({ length: n }, (_, k) => addDays(today, k - n + 1));
+  // From the demo's first day: its items are all "added" now, but some
+  // were done before, so that's as if the visitor had joined then.
+  const first = dayOf(Math.min(now, ...all.map((i) => Math.min(i.createdAt, i.completedAt ?? now))));
+  const valid = picked && picked >= first && picked <= today ? picked : today;
+  // The period with the day picked in it, as the server reads it.
+  const end = rewindEnd(today, weeks, valid);
+  const days = Array.from({ length: n }, (_, k) => addDays(end, k - n + 1));
   // Each day's start, from midday, after its 4am turnover.
-  const bounds = [...days, addDays(today, 1)].map((d) => startOfDay(localDate(d).getTime() + 12 * 3_600_000));
+  const bounds = [...days, addDays(end, 1)].map((d) => startOfDay(localDate(d).getTime() + 12 * 3_600_000));
   const history: HistoryData = {
     days,
-    // From the demo's first day: its items are all "added" now, but some
-    // were done before, so that's as if the visitor had joined then.
-    from: Math.max(0, days.indexOf(dayOf(Math.min(now, ...items.map((i) => Math.min(i.createdAt, i.completedAt ?? now)))))),
+    from: Math.max(0, days.findIndex((d) => d >= first)),
+    first,
+    today,
     ...countHistory(items, bounds),
   };
   const day = rewindDay(history, picked) ?? today;
@@ -1146,7 +1154,7 @@ export function PreviewBoard({
                   viewerId={VIEWER}
                   weeks={historyWeeks}
                   onWeeks={setHistoryWeeks}
-                  {...previewHistory(scoped(items, historyScope), today, now, historyWeeks ?? 26, historyPicked)}
+                  {...previewHistory(scoped(items, historyScope), items, today, now, historyWeeks ?? 26, historyPicked)}
                   failed={false}
                   onRetry={noop}
                   onDay={setHistoryPicked}

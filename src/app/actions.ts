@@ -930,12 +930,16 @@ export async function listDoneBeforeAction(opts: {
 /**
  * Rewind's counts for the viewer's last `weeks` weeks, oldest day first,
  * today last: what got done and added each day, and how many were open,
- * in `listIds` when given (null for every list).
+ * in `listIds` when given (null for every list); the weeks up to `end`
+ * (YYYY-MM-DD) instead, to look further back.
  */
-export async function historyAction(weeks: number, listIds: string[] | null = null) {
+export async function historyAction(weeks: number, listIds: string[] | null = null, end: string | null = null) {
   const userId = await requireUserId();
   const lists = Array.isArray(listIds) ? listIds.slice(0, 1000).map(String) : undefined;
-  return historyWeeksCore(getDb().db, userId, Number(weeks), { listIds: lists });
+  return historyWeeksCore(getDb().db, userId, Number(weeks), {
+    listIds: lists,
+    end: end !== null && isDay(String(end)) ? String(end) : undefined,
+  });
 }
 
 /**
