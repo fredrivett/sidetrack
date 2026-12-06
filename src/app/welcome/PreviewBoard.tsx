@@ -19,6 +19,7 @@ import { StartableAgentsProvider } from "@/components/agent-sessions";
 import { AuditDialog } from "@/components/AuditDialog";
 import { BoardHeader, BoardRail, ColumnCard, MenuViewTitle } from "@/components/BoardLayout";
 import { type CheckIn, CheckInsView, type MyDay } from "@/components/CheckInsView";
+import { repeatLabel, repeatOf } from "@/lib/repeat";
 import { cn } from "@/lib/utils";
 import { DoneView } from "@/components/DoneView";
 import { FilterMenu } from "@/components/FilterMenu";
@@ -717,6 +718,14 @@ export function PreviewBoard({
         next.dueDate = patch.dueDate ?? null;
         next.dueFrom = patch.dueFrom ?? null;
       }
+      // The row's label and repeat tags change these.
+      if (patch.labels) next.labels = patch.labels;
+      if ("repeat" in patch) {
+        next.repeatEvery = patch.repeat?.every ?? null;
+        next.repeatUnit = patch.repeat?.unit ?? null;
+        next.repeatOn = patch.repeat?.on ?? null;
+        next.repeatDay = patch.repeat?.day ?? null;
+      }
       const add = patch.addAssigneeIds ?? [];
       const remove = patch.removeAssigneeIds ?? [];
       next.assigneeIds = [
@@ -746,6 +755,14 @@ export function PreviewBoard({
                 ]
               : [said("due date cleared")],
           );
+        }
+        if (after.labels.join() !== before.labels.join()) {
+          changed.push([said(after.labels.length ? `labels ${after.labels.join(", ")}` : "labels cleared")]);
+        }
+        const rule = repeatOf(after);
+        const was = repeatOf(before);
+        if ((rule && repeatLabel(rule)) !== (was && repeatLabel(was))) {
+          changed.push([said(rule ? `repeats ${repeatLabel(rule).toLowerCase()}` : "repeat cleared")]);
         }
         if (added.length) changed.push([said("assigned "), ...people(added)]);
         if (removed.length) changed.push([said("unassigned "), ...people(removed)]);
