@@ -211,6 +211,8 @@ import {
   updateDayShare as updateDayShareCore,
 } from "@/core/dayShares";
 import { keepDayTags, removeDayTag as removeDayTagCore, setDayNote as setDayNoteCore } from "@/core/dayNotes";
+import { setDayPart as setDayPartCore } from "@/core/dayPlans";
+import { type DayPart, isDayPart } from "@/lib/dayParts";
 import { closeDay as closeDayCore } from "@/core/dayWrapUps";
 import { historyOn as historyOnCore, historyWeeks as historyWeeksCore } from "@/core/history";
 import {
@@ -1272,6 +1274,21 @@ export async function setDayNoteAction(text: string, added: string[] = []) {
   const note = setDayNoteCore(db, userId, dayOf(Date.now(), timeZone), String(text));
   refresh();
   return { note, dayTags };
+}
+
+/**
+ * Put an item in a part of the signed-in user's today, in their time zone,
+ * or with null back in whichever part it is (dayPlans.ts). Refreshes, so the
+ * Brief shows it there.
+ */
+export async function setDayPartAction(itemId: string, part: DayPart | null) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  const timeZone = getTimeZoneCore(db, userId);
+  if (!timeZone) throw new Error("time zone not known yet");
+  if (part !== null && !isDayPart(part)) throw new Error(`not a part of the day: ${String(part)}`);
+  setDayPartCore(db, userId, dayOf(Date.now(), timeZone), String(itemId), part);
+  refresh();
 }
 
 /** Take one of the signed-in user's own day tags off. Returns their own tags as kept. No refresh: only a tag the note doesn't use comes off, so nothing shown changes. */

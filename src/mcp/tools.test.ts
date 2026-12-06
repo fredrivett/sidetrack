@@ -1405,3 +1405,22 @@ describe("Someday", () => {
     expect((await call("update_item", { id: "HOM-1", someday: true, due_date: "2026-12-01" })).error).toMatch(/Someday/);
   });
 });
+
+describe("parts of the day", () => {
+  it("puts an item in a part of the user's today, which list_today reports, and refuses an unknown ref", async () => {
+    const fred = createTestUser(db, { username: "fred" });
+    setTimeZone(db, fred, "Europe/London");
+    const list = createProject(db, fred, { name: "Life" }, "web");
+    const today = dayOf(Date.now(), "Europe/London");
+    const dinner = addItem(db, fred, { projectId: list.id, title: "Prep dinner", dueDate: today }, "web");
+    const call = await connectAs(fred);
+
+    const set = await call("set_day_part", { id: "LIF-1", part: "evening" });
+    expect(set.data).toEqual({ today, plan: { [dinner.id]: "evening" } });
+    const listed = await call("list_today");
+    expect(listed.data.items).toEqual([expect.objectContaining({ ref: "LIF-1", dayPart: "evening" })]);
+
+    expect((await call("set_day_part", { id: "LIF-9", part: "morning" })).error).toBeTruthy();
+    expect((await call("set_day_part", { id: "LIF-1", part: null })).data).toEqual({ today, plan: {} });
+  });
+});

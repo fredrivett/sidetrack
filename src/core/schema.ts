@@ -10,6 +10,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import type { DayPart } from "../lib/dayParts";
 import type { Repeat, RepeatOn, RepeatUnit } from "../lib/repeat";
 import type { StoredGreeting } from "./agendaGreeting";
 import { users } from "./auth-schema";
@@ -1039,6 +1040,26 @@ export const dayNotes = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
+// The part of someone's day they've put an item in (dayPlans.ts): morning,
+// afternoon or evening, never a time. One row per person, day and item; an
+// item with none sits in whichever part of the day it is. Their own plan,
+// like a day note, so not audited; the item's order is the shared one.
+export const dayPlans = sqliteTable(
+  "day_plans",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // YYYY-MM-DD, the planner's day.
+    day: text("day").notNull(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    part: text("part").$type<DayPart>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day, t.itemId] }), index("day_plans_item").on(t.itemId)],
 );
 
 // The tokens each person's AI calls used (aiUsage.ts): one row per person,

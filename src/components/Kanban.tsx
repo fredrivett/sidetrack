@@ -1,5 +1,6 @@
 "use client";
 
+import type { DayPart } from "@/lib/dayParts";
 import { toast } from "sonner";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import {
@@ -156,6 +157,7 @@ export function Kanban({
   overdueCollapsed,
   noDateCollapsed,
   noDateFoldedLists,
+  dayPlan,
   getStarted,
   posts = [],
   projects: serverProjects,
@@ -214,6 +216,8 @@ export function Kanban({
   noDateCollapsed: boolean;
   /** The lists whose cards the viewer keeps folded in the Agenda's No date. */
   noDateFoldedLists: string[];
+  /** Which part of the viewer's today each item is in (dayPlans.ts). */
+  dayPlan?: Record<string, DayPart>;
   /** Where the viewer is with the Agenda's Get started steps. */
   getStarted: GetStarted;
   /**
@@ -1340,6 +1344,7 @@ export function Kanban({
             overdueCollapsed={overdueCollapsed}
             noDateCollapsed={noDateCollapsed}
             noDateFoldedLists={noDateFoldedLists}
+            dayPlan={dayPlan}
             getStarted={{
               state: getStarted,
               shareable: active.filter((p) => p.isOwner).map(({ id, name }) => ({ id, name })),

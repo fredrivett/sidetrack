@@ -26,7 +26,9 @@ import { PostStack } from "./PostCard";
 import type { GetStarted } from "@/lib/getStarted";
 import type { FeedbackAbout } from "./FeedbackDialog";
 import { ItemDetailDialog, ItemDetailView } from "./ItemDetailDialog";
-import { ChecklistDragContext, ItemGroupView, SortableChecklist, useVirtualRows, VIRTUAL_FROM, withContextParents } from "./ItemList";
+import { ChecklistDragContext, ItemGroupView, useVirtualRows, VIRTUAL_FROM, withContextParents } from "./ItemList";
+import { DayTimeline } from "./DayTimeline";
+import type { DayPart } from "@/lib/dayParts";
 import { ItemRow, type RowDrag } from "./ItemRow";
 import { MoveToTomorrowDialog } from "./MoveToTomorrowDialog";
 import type { ProjectView } from "./Kanban";
@@ -174,6 +176,7 @@ export function AgendaView({
   overdueCollapsed: savedCollapsed,
   noDateCollapsed: savedNoDateCollapsed,
   noDateFoldedLists: savedFoldedLists,
+  dayPlan = {},
   getStarted,
   greet,
   firstName,
@@ -192,6 +195,8 @@ export function AgendaView({
   noDateCollapsed: boolean;
   /** The lists whose cards in No date the viewer keeps folded, as saved on their account. */
   noDateFoldedLists: string[];
+  /** Which part of today the viewer put each item in (dayPlans.ts). */
+  dayPlan?: Record<string, DayPart>;
   /** Where the viewer is with the Get started steps, shown above the sections. */
   /**
    * The Get started stack above the sections, with the lists the viewer can
@@ -475,20 +480,16 @@ export function AgendaView({
           );
         })
       : label === "Today" && rows.length < VIRTUAL_FROM ? (
-          // Today's rows drag up and down, each directly below the row above
-          // it in the one order, which moves it on its list too. A step shown
-          // without its parent stays where its parent is. A Today long enough
-          // to need rendering only near the view (BriefRows) doesn't drag.
+          // Today as the viewer's day, in parts (DayTimeline): its rows drag
+          // across parts and up and down in the one order. A Today long
+          // enough to need rendering only near the view (BriefRows) doesn't.
           // A sub-item whose parent is in another section, or not the
           // viewer's, shows under it, as its heading (withContextParents).
-          <SortableChecklist
+          <DayTimeline
             items={nestItems(withContextParents(rows, byId))}
-            canDrag={(item) => item.parentId === null}
-            noun="item"
-            lifted={(item) => datedRow(item, undefined, true)}
-          >
-            {(item, drag) => lightable(item, datedRow(item, drag)).node}
-          </SortableChecklist>
+            plan={dayPlan}
+            row={(item, drag) => lightable(item, datedRow(item, drag, !drag)).node}
+          />
         ) : (
           <BriefRows entries={nestItems(withContextParents(rows, byId)).map((item) => lightable(item, datedRow(item)))} />
         );
