@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BoardItem } from "@/core/boardItems";
 import { addDays } from "@/lib/time";
-import { RewindView } from "./RewindView";
+import { RewindView, rewindEnd } from "./RewindView";
 import type { ProjectView } from "./Kanban";
 
 // The server actions pull in server-only modules (next/cache, the DB).
@@ -80,7 +80,7 @@ const at = (day: number, h: number) => new Date(2026, 10, day, h).getTime();
 const days = Array.from({ length: 28 }, (_, k) => addDays("2026-11-15", k - 27));
 const zeros = days.map(() => 0);
 
-function show(items: BoardItem[], onDay = vi.fn(), from = 0, day = "2026-11-14") {
+function show(items: BoardItem[], onDay = vi.fn(), from = 0, day = "2026-11-14", first = days[from]) {
   render(
     <RewindView
       projects={[project]}
@@ -92,7 +92,7 @@ function show(items: BoardItem[], onDay = vi.fn(), from = 0, day = "2026-11-14")
       viewerId="me"
       weeks={4}
       onWeeks={() => {}}
-      history={{ days, from, done: zeros, added: zeros, open: zeros }}
+      history={{ days, from, first, today: "2026-11-15", done: zeros, added: zeros, open: zeros }}
       failed={false}
       onRetry={() => {}}
       day={day}
@@ -185,5 +185,17 @@ describe("RewindView", () => {
     const onFirst = show([], vi.fn(), 24, "2026-11-12");
     fireEvent.keyDown(screen.getByRole("slider", { name: "Day" }), { key: "ArrowLeft" });
     expect(onFirst).not.toHaveBeenCalled();
+  });
+
+  it("looks back past the chart's first day when there's more before it", () => {
+    // Joined long before the four weeks shown, which start on 19 October.
+    const onDay = show([], vi.fn(), 0, "2026-10-19", "2026-01-01");
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Day" }), { key: "ArrowLeft" });
+    expect(onDay).toHaveBeenLastCalledWith("2026-10-18");
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Day" }), { key: "PageUp" });
+    expect(onDay).toHaveBeenLastCalledWith("2026-09-21");
+    // The day before is in the period before, which ends there; the first day shown is still in this one.
+    expect(rewindEnd("2026-11-15", 4, "2026-10-18")).toBe("2026-10-18");
+    expect(rewindEnd("2026-11-15", 4, "2026-10-19")).toBe("2026-11-15");
   });
 });
