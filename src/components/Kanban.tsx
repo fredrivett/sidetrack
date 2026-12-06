@@ -1631,7 +1631,8 @@ export function Kanban({
 /**
  * Whether the header's filters apply to a view: the board's columns, and
  * Archived's, which are the same. The Brief already shows only the viewer's
- * own, grouped by when it's due, and Rewind is a record of everything finished.
+ * own, grouped by when it's due, and Rewind looks back over what was
+ * finished in the period it shows.
  */
 function filtersApply(view: BoardView) {
   return view === "board" || view === "archived";

@@ -460,6 +460,8 @@ describe("Kanban, re-rendering rows", () => {
       more: false,
     });
     render(board(work, [], { b: [item(2)] }));
+    // Mocks aren't cleared between tests: only this one's read counts.
+    vi.mocked(historyAction).mockClear();
     fireEvent.keyDown(document, { key: "4" });
     await waitFor(() => expect(historyAction).toHaveBeenCalled());
     fireEvent.keyDown(document, { key: "k", ctrlKey: true });
