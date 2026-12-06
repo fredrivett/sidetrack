@@ -11,6 +11,9 @@ function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />
 }
 
+/** Lets triggers outside a menu's root open it: pass it to both as `handle`. */
+const createDropdownMenuHandle = MenuPrimitive.createHandle
+
 function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
   return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
 }
@@ -259,6 +262,7 @@ function DropdownMenuShortcut({
 
 export {
   DropdownMenu,
+  createDropdownMenuHandle,
   DropdownMenuPortal,
   DropdownMenuTrigger,
   DropdownMenuContent,

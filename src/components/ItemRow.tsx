@@ -23,12 +23,14 @@ import {
   UserRound,
 } from "lucide-react";
 import {
+  Fragment,
   useCallback,
   useContext,
   memo,
   useEffect,
   useLayoutEffect,
   useMemo,
+  useOptimistic,
   useRef,
   useState,
   useTransition,
@@ -49,12 +51,15 @@ import {
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
 import {
+  createDropdownMenuHandle,
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { createPopoverHandle, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CancelItemDialog, CancelledChip } from "./CancelItem";
 import { NewParentDialog } from "./NewParentDialog";
@@ -66,12 +71,13 @@ import { sameContent } from "@/lib/same-content";
 import { repeatOf } from "@/lib/repeat";
 import { AssigneeOptions } from "./AssigneeOptions";
 import { LabelBadge, useListLabels } from "./Labels";
-import { MoveToListContextMenu } from "./MoveItem";
+import { MoveToListContextMenu, MoveToListItems, useMoveItem } from "./MoveItem";
 import { useRowMenu } from "./RowMenu";
 import { DueBadge, SomedayBadge, WaitingBadge } from "./DueBadge";
 import { PrLink } from "./PrLink";
 import { ProjectIcon } from "./ProjectIcon";
 import { RepeatBadge } from "./RepeatBadge";
+import { RepeatPicker } from "./RepeatPicker";
 import { useToday } from "./use-day-start";
 import { LingeringContext, useHold } from "./use-lingering";
 import { toast } from "sonner";
@@ -92,6 +98,15 @@ import { useAgentAssignment, useItemAgents } from "./agent-sessions";
 import { useItemSaves } from "./item-saves";
 import { useListAccess } from "./list-access";
 import { runAction } from "./run-action";
+
+/**
+ * A row's tag that opens a quick menu to change it: outlined and brighter on
+ * hover and while its menu is open, so it reads as something to press.
+ */
+const TAG =
+  "inline-flex max-w-full gap-1 rounded outline-none transition hover:ring-1 hover:ring-neutral-300 hover:brightness-95 focus-visible:ring-2 focus-visible:ring-neutral-400 aria-disabled:pointer-events-none data-popup-open:ring-1 data-popup-open:ring-neutral-300 dark:hover:ring-neutral-600 dark:hover:brightness-125 dark:data-popup-open:ring-neutral-600";
+
+type TagMenu = "list" | "due" | "repeat" | "labels";
 
 /** Drag wiring from the sortable wrapper that owns this row (see DraggableItemList). */
 export type RowDrag = {
@@ -193,6 +208,22 @@ function ItemRowView({
   const assignMenu = menusWanted || assignOpen;
   const [dueMenu, setDueMenu] = useState(false);
   const dueAnchor = useRef<HTMLDivElement>(null);
+  // The D menu opens by the avatar from the shortcut, or under the due tag.
+  const [dueVia, setDueVia] = useState<"key" | "tag">("key");
+  // Each tag opens a quick menu to change it (the due tag, the D menu):
+  // one menu per kind, its triggers the tags, mounted with the row's others.
+  const [handles] = useState(() => ({
+    list: createDropdownMenuHandle(),
+    due: createDropdownMenuHandle(),
+    labels: createDropdownMenuHandle(),
+    repeat: createPopoverHandle(),
+  }));
+  const [listOpen, setListOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  const [repeatOpen, setRepeatOpen] = useState(false);
+  const move = useMoveItem();
+  // Not for an item in an archived list, which isn't a move target.
+  const canMove = !!move?.groups.some((g) => g.lists.some((l) => l.id === item.projectId));
   // The item the arrow keys selected owns the shortcuts while there is one;
   // otherwise the hovered item does.
   const selection = useContext(SelectedItemContext);
@@ -220,7 +251,16 @@ function ItemRowView({
   const [newParentOpen, setNewParentOpen] = useState(false);
   useHold(
     [item.id],
-    hovered || selected || assignOpen || dueOpen || !!menu?.open || cancelOpen || newParentOpen,
+    hovered ||
+      selected ||
+      assignOpen ||
+      dueOpen ||
+      listOpen ||
+      labelsOpen ||
+      repeatOpen ||
+      !!menu?.open ||
+      cancelOpen ||
+      newParentOpen,
   );
   const lingering = useContext(LingeringContext).has(item.id);
 
@@ -238,6 +278,11 @@ function ItemRowView({
   const canAddParent = onOpenItem !== undefined && item.parentId === null && !checklist;
   const repeat = repeatOf(item);
   const listLabels = useListLabels(item.projectId);
+  // Its labels ahead of the server, as the dialog's (rule 3).
+  const [labels, showLabels] = useOptimistic(item.labels);
+  const [, startLabels] = useTransition();
+  // The labels menu offers the list's labels, archived ones only while on it.
+  const labelOptions = listLabels.filter((l) => l.archivedAt === null || labels.includes(l.name));
   const { commentCount, prLinks } = item;
   const ref = formatItemRef(prefix, item.number);
   // Shown in the list's member order, so joint items line up across rows.
@@ -291,6 +336,18 @@ function ItemRowView({
       );
     });
   }
+  function setLabels(names: string[]) {
+    startLabels(async () => {
+      showLabels(names);
+      await runAction(saves.updateItem(item.id, { labels: names }), `change the labels of “${item.title}”`);
+    });
+  }
+  // Held, as from the dialog's Repeat chip.
+  function setRepeat(next: ReturnType<typeof repeatOf>) {
+    start(async () => {
+      await runAction(saves.updateItem(item.id, { repeat: next }), `change how “${item.title}” repeats`);
+    });
+  }
   // Held like a date, since it is one: an answer to "when".
   function setSomeday() {
     start(async () => {
@@ -306,6 +363,7 @@ function ItemRowView({
   }, [assign, assigneeIds, viewerId]);
 
   const openDue = useCallback(() => {
+    setDueVia("key");
     setDueMenu(true);
     setDueOpen(true);
   }, []);
@@ -378,6 +436,31 @@ function ItemRowView({
       <UserRound className="size-4" />
     );
 
+  // A tag, pressed to change it in a quick menu once the row's menus can
+  // mount; until then, and for someone who can't change it, just the tag.
+  const tagMenus = canEdit && menusWanted;
+  function tag(menu: TagMenu, title: string, badge: React.ReactNode) {
+    if (!tagMenus || (menu === "list" && !canMove) || (menu === "due" && !today)) return badge;
+    const props = {
+      title,
+      className: TAG,
+      // Labels save optimistically; the rest hold the row while they save.
+      "aria-disabled": (menu !== "labels" && pending) || undefined,
+      onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
+      onClick: (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (menu === "due") setDueVia("tag");
+      },
+      onKeyDown: leaveArrowsToBoard,
+      children: badge,
+    };
+    return menu === "repeat" ? (
+      <PopoverTrigger handle={handles.repeat} {...props} />
+    ) : (
+      <DropdownMenuTrigger handle={handles[menu]} {...props} />
+    );
+  }
+
   return (
     // Item actions live in a right-click menu rather than a ⋯ button, so the
     // row stays checkbox, title, avatar with nothing reserving space beside
@@ -400,6 +483,8 @@ function ItemRowView({
           setMenusWanted(true);
         }}
         onPointerLeave={() => setHovered(false)}
+        // Tabbing in reaches the tags, which need their menus.
+        onFocusCapture={() => setMenusWanted(true)}
         onClick={openDetail}
         // Pointer everywhere, like the title button and controls inside it:
         // a click opens the item, and the lifted card shows grabbing once a
@@ -490,10 +575,16 @@ function ItemRowView({
                 <span className="truncate">{context}</span>
               </span>
             )}
-            {(cancelled || list || item.labels.length > 0 || item.dueDate || item.smartRule || item.somedayAt !== null || repeat) && (
-              <span className="flex flex-wrap items-center gap-1">
-                {cancelled && <CancelledChip item={item} />}
-                {list && (
+          </button>
+          {/* Tags press to change them, so they sit outside the title's
+              button; the gaps between them still open the item. */}
+          {(cancelled || list || labels.length > 0 || item.dueDate || item.smartRule || item.somedayAt !== null || repeat || prLinks.length > 0) && (
+            <div className="flex flex-wrap items-center gap-1">
+              {cancelled && <CancelledChip item={item} />}
+              {list &&
+                tag(
+                  "list",
+                  "Move to another list",
                   <span className="inline-flex max-w-full items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] text-neutral-500 dark:bg-neutral-800">
                     <ProjectIcon
                       icon={list.icon}
@@ -502,31 +593,41 @@ function ItemRowView({
                       size={12}
                     />
                     <span className="truncate">{list.name}</span>
-                  </span>
+                  </span>,
                 )}
-                {item.dueDate ? (
-                  <DueBadge due={item.dueDate} from={item.dueFrom} done={completed} smart={item.smartRule} />
-                ) : (
-                  item.smartRule && <WaitingBadge rule={item.smartRule} />
+              {(item.dueDate || item.smartRule || item.somedayAt !== null) &&
+                tag(
+                  "due",
+                  "Change due date",
+                  <>
+                    {item.dueDate ? (
+                      <DueBadge due={item.dueDate} from={item.dueFrom} done={completed} smart={item.smartRule} />
+                    ) : (
+                      item.smartRule && <WaitingBadge rule={item.smartRule} />
+                    )}
+                    {item.somedayAt !== null && <SomedayBadge />}
+                  </>,
                 )}
-                {item.somedayAt !== null && <SomedayBadge />}
-                {repeat && (
-                  <RepeatBadge repeat={repeat} completedAt={item.completedAt} />
+              {repeat &&
+                tag(
+                  "repeat",
+                  "Change how it repeats",
+                  <RepeatBadge repeat={repeat} completedAt={item.completedAt} />,
                 )}
-                {item.labels.map((name) => (
-                  <LabelBadge
-                    key={name}
-                    name={name}
-                    emoji={listLabels.find((l) => l.name === name)?.emoji ?? null}
-                  />
-                ))}
-              </span>
-            )}
-          </button>
-          {prLinks.length > 0 && (
-            <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 pt-0.5">
+              {labels.map((name) => (
+                <Fragment key={name}>
+                  {tag(
+                    "labels",
+                    "Change labels",
+                    <LabelBadge
+                      name={name}
+                      emoji={listLabels.find((l) => l.name === name)?.emoji ?? null}
+                    />,
+                  )}
+                </Fragment>
+              ))}
               {prLinks.map((link) => (
-                <PrLink key={link.id} url={link.prUrl} state={link.prState} className="text-[11px]" />
+                <PrLink key={link.id} url={link.prUrl} state={link.prState} chip />
               ))}
             </div>
           )}
@@ -625,13 +726,17 @@ function ItemRowView({
           )
           )}
           {/* D's quick dates, the same as the right-click menu's Due date;
-              any other day is in the dialog. No trigger: it opens from the
-              shortcut, by the row's avatar. */}
-          {canEdit && today && dueMenu && (
-            <DropdownMenu open={dueOpen} onOpenChange={setDueOpen}>
+              any other day is in the dialog. It opens from the shortcut, by
+              the row's avatar, or from the due tag, under it. */}
+          {canEdit && today && (dueMenu || tagMenus) && (
+            <DropdownMenu
+              handle={handles.due}
+              open={dueOpen}
+              onOpenChange={(open) => setDueOpen(open && !pending)}
+            >
               <DropdownMenuContent
-                anchor={dueAnchor}
-                align="end"
+                anchor={dueVia === "key" ? dueAnchor : undefined}
+                align={dueVia === "key" ? "end" : "start"}
                 className="w-52"
                 onClick={(e) => e.stopPropagation()}
               >
@@ -792,6 +897,58 @@ function ItemRowView({
         )}
       </ContextMenuContent>
       )}
+    {/* The tags' quick menus, siblings of the row like its context menu,
+        so typing or pressing in them neither drags nor opens the item. */}
+    {tagMenus && (
+      <>
+        {canMove && (
+          <DropdownMenu
+            handle={handles.list}
+            open={listOpen}
+            onOpenChange={(open) => setListOpen(open && !pending)}
+          >
+            <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
+              <MoveToListItems item={item} onPick={(projectId) => move?.open(item, projectId)} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        <Popover
+          handle={handles.repeat}
+          open={repeatOpen}
+          onOpenChange={(open) => setRepeatOpen(open && !pending)}
+        >
+          <PopoverContent
+            // Repeats to press; Custom's count focuses itself once picked.
+            initialFocus={null}
+            align="start"
+            className="w-80 max-w-[calc(100vw-2rem)] p-2"
+          >
+            <RepeatPicker
+              repeat={repeat}
+              completedAt={item.completedAt}
+              disabled={pending}
+              onChange={setRepeat}
+            />
+          </PopoverContent>
+        </Popover>
+        <DropdownMenu handle={handles.labels} open={labelsOpen} onOpenChange={setLabelsOpen}>
+          <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
+            {labelOptions.map((l) => (
+              <DropdownMenuCheckboxItem
+                key={l.name}
+                checked={labels.includes(l.name)}
+                onCheckedChange={(on) =>
+                  setLabels(on ? [...labels, l.name] : labels.filter((n) => n !== l.name))
+                }
+              >
+                {l.emoji && <span>{l.emoji}</span>}
+                <span className="truncate">{l.name}</span>
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </>
+    )}
     {/* Mounted once asked for: a board has hundreds of rows. */}
     {cancelOpen && <CancelItemDialog item={item} open={cancelOpen} onOpenChange={setCancelOpen} />}
     {newParentOpen && onOpenItem && (

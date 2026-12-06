@@ -149,7 +149,6 @@ export function MoveToListPicker({
     .flatMap((g) => g.lists)
     .find((l) => l.id === item.projectId);
   if (!move || !current) return null;
-  const labelled = move.groups.length > 1;
   return (
     // Held, not disabled, while another change saves, so it keeps focus.
     <DropdownMenu
@@ -173,23 +172,40 @@ export function MoveToListPicker({
         align="start"
         className="max-h-80 w-64 overflow-y-auto"
       >
-        {move.groups.map((g) => (
-          <DropdownMenuGroup key={g.id}>
-            {labelled && <DropdownMenuLabel>{g.name}</DropdownMenuLabel>}
-            {g.lists.map((l) => (
-              <DropdownMenuItem
-                key={l.id}
-                disabled={l.id === item.projectId}
-                onClick={() => onPick(l.id)}
-              >
-                <ListOption list={l} current={l.id === item.projectId} />
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
-        ))}
+        <MoveToListItems item={item} onPick={onPick} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/**
+ * The lists `item` can move to, as dropdown items grouped by tray, its own
+ * ticked: the dialog's List chip and the row's list tag.
+ */
+export function MoveToListItems({
+  item,
+  onPick,
+}: {
+  item: BoardItem;
+  onPick: (projectId: string) => void;
+}) {
+  const move = useMoveItem();
+  if (!move) return null;
+  const labelled = move.groups.length > 1;
+  return move.groups.map((g) => (
+    <DropdownMenuGroup key={g.id}>
+      {labelled && <DropdownMenuLabel>{g.name}</DropdownMenuLabel>}
+      {g.lists.map((l) => (
+        <DropdownMenuItem
+          key={l.id}
+          disabled={l.id === item.projectId}
+          onClick={() => onPick(l.id)}
+        >
+          <ListOption list={l} current={l.id === item.projectId} />
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuGroup>
+  ));
 }
 
 /**

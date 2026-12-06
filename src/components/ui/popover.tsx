@@ -11,6 +11,9 @@ function Popover({ ...props }: PopoverPrimitive.Root.Props) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
 
+/** Lets triggers outside a popover's root open it: pass it to both as `handle`. */
+const createPopoverHandle = PopoverPrimitive.createHandle;
+
 function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
@@ -117,4 +120,4 @@ function keepFieldInView(popup: HTMLDivElement | null) {
   return () => observer.disconnect();
 }
 
-export { Popover, PopoverTrigger, PopoverContent };
+export { Popover, PopoverTrigger, PopoverContent, createPopoverHandle };
