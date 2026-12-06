@@ -135,8 +135,9 @@ const NO_ITEMS: BoardItem[] = [];
 const NO_TITLES: Record<string, string> = {};
 const NO_INVITES: InvitationView[] = [];
 const NO_ASSIGNEES: AssigneeView[] = [];
-/** `copy` with `items`, or `copy` itself when they are its own (applySaved left them). */
 type HistoryDayRead = Awaited<ReturnType<typeof historyDayAction>>;
+
+/** `copy` with `items`, or `copy` itself when they are its own (applySaved left them). */
 
 function keep<T extends { items: BoardItem[] }>(copy: T, items: BoardItem[]): T {
   return items === copy.items ? copy : { ...copy, items };
@@ -293,6 +294,9 @@ export function Kanban({
   // either side of the one picked, read ahead. Emptied whenever the server's
   // items are read again, as any of them may have changed.
   const historyDays = useRef(new Map<string, HistoryDayRead>());
+  // Bumped by each save's or live update's rows, which a refresh of the
+  // server's items doesn't follow, so the counts read again (below).
+  const [historySaves, setHistorySaves] = useState(0);
   // A failed read of the counts stops until Try again, as Done's paging did.
   const [historyFailed, setHistoryFailed] = useState(false);
   const [historyTries, setHistoryTries] = useState(0);
@@ -378,6 +382,8 @@ export function Kanban({
         daysStale.current = true;
       }
       mergeSaved(rows);
+      // Rewind's counts read again: a tick or a reopen changes them.
+      setHistorySaves((n) => n + 1);
       // Each copy is kept as it was when the rows aren't in it, so it
       // doesn't re-render every list for a change it doesn't show.
       setHistoryDay((d) => d && keep(d, applySaved(d.items, rows)));
@@ -515,10 +521,11 @@ export function Kanban({
     return () => {
       stale = true;
     };
-  }, [view, rewindWeeks, historyListIds, historyFailed, historyTries, serverItemsByProject]);
+  }, [view, rewindWeeks, historyListIds, historyFailed, historyTries, serverItemsByProject, historySaves]);
   const historyShown = rewindDay(history, historyPicked);
+  // A new cache, so a read still in flight from before lands in the old one.
   useEffect(() => {
-    historyDays.current.clear();
+    historyDays.current = new Map();
   }, [serverItemsByProject]);
   useEffect(() => {
     if (view !== "rewind" || !historyShown || !history) return;

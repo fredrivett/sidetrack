@@ -6,7 +6,7 @@ import type { AssigneeView } from "@/core/members";
 import type { BoardItem } from "@/core/boardItems";
 import type { SeenWrapUp } from "@/core/dayWrapUps";
 import { daySections, type HistoryCounts } from "@/lib/history";
-import { dayLabel, localDate } from "@/lib/time";
+import { dayLabel, dayOf, localDate } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { ItemDetailDialog } from "./ItemDetailDialog";
 import { ItemRow } from "./ItemRow";
@@ -41,11 +41,13 @@ type ListView = Pick<ProjectView, "id" | "name" | "refPrefix" | "icon" | "homepa
 
 /**
  * The lists `scope` picks out of `lists`: null for "all" (or a list or Space
- * that's gone), a Space's lists for "space:<id>", one list for "list:<id>".
+ * that's gone, or a Space with no lists, which the menu then shows as All
+ * lists), a Space's lists for "space:<id>", one list for "list:<id>".
  */
 export function listsIn(scope: string, lists: readonly Pick<ListView, "id" | "spaceId">[]): string[] | null {
   const [kind, id] = scope.split(":");
-  if (kind === "space") return lists.filter((l) => l.spaceId === id).map((l) => l.id);
+  const inSpace = kind === "space" ? lists.filter((l) => l.spaceId === id).map((l) => l.id) : [];
+  if (inSpace.length > 0) return inSpace;
   if (kind === "list" && lists.some((l) => l.id === id)) return [id];
   return null;
 }
@@ -288,8 +290,9 @@ function DaySections({
     if (item.completedAt === null || item.cancelled) return undefined;
     const label = dayLabel(item.completedAt);
     if (label === "Today" || label === "Yesterday") return `Done ${label.toLowerCase()}`;
-    // Without the year when it's this year's.
-    const date = new Date(item.completedAt);
+    // Without the year when it's this year's. The day it counts on, after the
+    // 4am turnover, as dayLabel's: 1am on the 15th is the 14th.
+    const date = localDate(dayOf(item.completedAt));
     return `Done ${date.toLocaleDateString(undefined, {
       day: "numeric",
       month: "short",
@@ -409,7 +412,8 @@ function HistoryChart({ history, at, onPick }: { history: HistoryData; at: numbe
     const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: history.from, End: n - 1 }[e.key];
     if (to === undefined) return;
     e.preventDefault();
-    onPick(Math.min(n - 1, Math.max(history.from, to)));
+    const next = Math.min(n - 1, Math.max(history.from, to));
+    if (next !== at) onPick(next);
   };
 
   const bw = width / n;

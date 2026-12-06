@@ -170,6 +170,12 @@ it("keeps every change in the page", async () => {
     "That needs a board of your own",
     expect.objectContaining({ description: "Sign up to try it out." }),
   );
+  // A step back, yesterday: the script, done under its parent, on its list.
+  fireEvent.keyDown(screen.getByRole("slider", { name: "Day" }), { key: "ArrowLeft" });
+  const yesterday = within(screen.getByRole("region", { name: "Done" }))
+    .getAllByRole("checkbox")
+    .map((box) => box.closest(".group")?.textContent ?? "");
+  expect(yesterday.some((t) => /Write the script.*Record the demo video.*Launch/.test(t))).toBe(true);
 
   // Activity logs the visitor's own changes, newest first, over the
   // sample history.

@@ -43,7 +43,7 @@ const THEME_OPTIONS: Record<Theme, { label: string; Icon: typeof Sun }> = {
 /**
  * The avatar's menu: who's signed in, settings and theme, inviting people
  * (to places, or a friend to Sidetrack),
- * Activity, Done and Archived lists, sign out and the build. On phones, where
+ * Activity and Archived lists, sign out and the build. On phones, where
  * the header has no room for their button, it leads with What's new while
  * there are posts the viewer hasn't read, and the avatar carries their dot,
  * then Filter, where the board's filters apply, whose count the avatar

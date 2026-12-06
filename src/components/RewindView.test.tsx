@@ -80,7 +80,7 @@ const at = (day: number, h: number) => new Date(2026, 10, day, h).getTime();
 const days = Array.from({ length: 28 }, (_, k) => addDays("2026-11-15", k - 27));
 const zeros = days.map(() => 0);
 
-function show(items: BoardItem[], onDay = vi.fn(), from = 0) {
+function show(items: BoardItem[], onDay = vi.fn(), from = 0, day = "2026-11-14") {
   render(
     <RewindView
       projects={[project]}
@@ -95,10 +95,10 @@ function show(items: BoardItem[], onDay = vi.fn(), from = 0) {
       history={{ days, from, done: zeros, added: zeros, open: zeros }}
       failed={false}
       onRetry={() => {}}
-      day="2026-11-14"
+      day={day}
       onDay={onDay}
       detail={{
-        day: "2026-11-14",
+        day,
         start: at(14, 4),
         end: at(15, 4),
         note: { tags: ["Tired"], rest: "Slept badly" },
@@ -149,14 +149,14 @@ describe("RewindView", () => {
   });
 
   it("goes back no further than the user's first day", () => {
-    // Joined on the 12th, two days before the day shown.
+    // Joined on the 12th, two days before the day shown: Home goes there.
     const onDay = show([], vi.fn(), 24);
-    const chart = screen.getByRole("slider", { name: "Day" });
-    fireEvent.keyDown(chart, { key: "Home" });
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Day" }), { key: "Home" });
     expect(onDay).toHaveBeenLastCalledWith("2026-11-12");
-    fireEvent.keyDown(chart, { key: "ArrowLeft" });
-    fireEvent.keyDown(chart, { key: "ArrowLeft" });
-    fireEvent.keyDown(chart, { key: "ArrowLeft" });
-    expect(onDay).not.toHaveBeenCalledWith("2026-11-11");
+    cleanup();
+    // On the 12th itself, the left arrow stays there.
+    const onFirst = show([], vi.fn(), 24, "2026-11-12");
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Day" }), { key: "ArrowLeft" });
+    expect(onFirst).not.toHaveBeenCalled();
   });
 });

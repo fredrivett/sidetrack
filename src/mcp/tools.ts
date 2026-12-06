@@ -2207,7 +2207,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       description:
         "Looking back through the user's days, as Sidetrack's Rewind view does, across their lists that aren't archived (or only list_ids of them), sub-items included: " +
         "for questions like \"how much did I get done this month?\" or \"what did I do last Tuesday?\". " +
-        "Without day, returns { days } for the last `weeks` weeks (default 4, max 53), oldest first, today last, from the user's first day (when they joined, or their first item if earlier): each { day (YYYY-MM-DD, the user's day, turning over at 4am in their time zone), done, added, open }, " +
+        "Without day, returns { timeZone, days } (plus a note when the timezone is a UTC fallback) for the last `weeks` weeks (default 4, max 53), oldest first, today last, from the user's first day (when they joined, or their first item if earlier): each { day (YYYY-MM-DD, the user's day, turning over at 4am in their time zone), done, added, open }, " +
         "where done counts items finished that day (not cancelled ones), added those created that day, and open those still open as it ended. " +
         "With day (YYYY-MM-DD), returns that day instead: { day, done, added, note, wrapUp }, where done is what was finished that day and added what was added that day and not finished the same day, " +
         "each with its ref, url and listName; note is the user's morning check-in ({ tags, rest }) and wrapUp how they closed the day ({ note, mood, closedAt }), each null when there isn't one. " +
@@ -2222,9 +2222,16 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const { db } = getDb();
       if (!day) {
         const h = historyWeeks(db, userId, weeks ?? 4, { listIds: list_ids });
+        const savedZone = getTimeZone(db, userId);
         // From the user's first day: the ones before are empty.
         const days = h.days.map((d, i) => ({ day: d, done: h.done[i], added: h.added[i], open: h.open[i] }));
-        return json({ days: days.slice(h.from) });
+        return json({
+          timeZone: savedZone ?? "UTC",
+          ...(savedZone
+            ? {}
+            : { note: "The user's timezone isn't known until they open Sidetrack in a browser, so days are in UTC." }),
+          days: days.slice(h.from),
+        });
       }
       const found = historyOn(db, userId, day);
       const refs = projectRefPrefixes(db, userId);

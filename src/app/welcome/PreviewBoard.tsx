@@ -564,8 +564,9 @@ function previewHistory(
   const bounds = [...days, addDays(today, 1)].map((d) => startOfDay(localDate(d).getTime() + 12 * 3_600_000));
   const history: HistoryData = {
     days,
-    // From the demo's first item, as if the visitor had joined then.
-    from: Math.max(0, days.indexOf(dayOf(Math.min(now, ...items.map((i) => i.createdAt))))),
+    // From the demo's first day: its items are all "added" now, but some
+    // were done before, so that's as if the visitor had joined then.
+    from: Math.max(0, days.indexOf(dayOf(Math.min(now, ...items.map((i) => Math.min(i.createdAt, i.completedAt ?? now)))))),
     ...countHistory(items, bounds),
   };
   const day = rewindDay(history, picked) ?? today;
