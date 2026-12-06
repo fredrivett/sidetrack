@@ -62,6 +62,28 @@ describe("useLingering", () => {
     expect(result.current.displayed.has("a")).toBe(false);
   });
 
+  it("keeps a held item's old place when it moves, and moves it once let go", () => {
+    vi.useFakeTimers();
+    const holds = createHolds();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <HoldsContext value={holds}>{children}</HoldsContext>
+    );
+    const { result, rerender } = renderHook(
+      ({ at }: { at: Record<string, string> }) => useLingering(new Map(Object.entries(at)), () => undefined),
+      { wrapper, initialProps: { at: { a: "Today", b: "Today" } } },
+    );
+    const letGo = holds.hold("a");
+    rerender({ at: { a: "Next week", b: "Later" } });
+    expect(result.current.displayed.get("a")).toBe("Today");
+    expect([...result.current.lingering]).toEqual(["a"]);
+    expect(result.current.displayed.get("b")).toBe("Later");
+
+    act(() => letGo());
+    act(() => vi.advanceTimersByTime(LINGER_MS));
+    expect(result.current.displayed.get("a")).toBe("Next week");
+    expect(result.current.lingering.size).toBe(0);
+  });
+
   it("drops an item nobody holds at once, and never brings back one that wasn't shown", () => {
     const holds = createHolds();
     holds.hold("c");

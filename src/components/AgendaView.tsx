@@ -318,8 +318,8 @@ export function AgendaView({
       yours.set(i.id, `${dueOf(i)} ${s}`);
     }
   }
-  // One the viewer just gave away, or put off to Someday, stays where it
-  // was, in its old place in the section, until they move on from it.
+  // An item the viewer just gave away or gave a new date stays where it
+  // was, in its old place in its old section, until they move on from it.
   const { displayed, lingering } = useLingering(yours, (id) => byId.get(id)?.parentId);
   const place = (id: string) => {
     const at = displayed.get(id) ?? "";

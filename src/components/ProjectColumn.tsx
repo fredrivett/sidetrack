@@ -101,6 +101,16 @@ export const ProjectColumn = memo(function ProjectColumn({
     (i) =>
       i.completedAt === null || (filters.doneToday && i.completedAt >= doneBefore),
   );
+  // What's not for now folds away under Later at the foot of the list:
+  // Someday, and anything due to start after next week (isLaterGroup), the
+  // soonest first, then Someday in list order. It rises back into the list
+  // by itself as its day comes near. Before the browser knows its day, the
+  // split uses the server's guess (useLabelDay), so rows don't jump on load.
+  const { today: splitDay } = useLabelDay();
+  const laterKey = (g: (typeof groups)[number]) =>
+    g.completedAt === null && (splitDay ? isLaterGroup(g, splitDay) : g.somedayAt !== null)
+      ? `later ${g.dueFrom ?? g.dueDate ?? "\uffff"}`
+      : "list";
   // The rows the filters leave, kept as ids so the list still knows every
   // item's real place and checklist: a drag lands among the rows on view, and
   // an item with hidden sub-items still can't become one.
@@ -110,26 +120,25 @@ export const ProjectColumn = memo(function ProjectColumn({
       (filters.doneToday || i.completedAt === null) &&
       !isHiddenParent(i) && matchesFilters(i, parent, filters, today),
   );
-  // An item the viewer's change took out of the filters stays until they
-  // move on from it.
+  // Where each shown row goes: in the list, or where in Later. An item the
+  // viewer's change moves there, or takes out of the filters, stays where
+  // it was until they move on from it.
+  // A sub-item goes where its group does, so changing it holds the group.
+  const groupOf = new Map(inList.flatMap((g) => [g, ...g.children].map((i) => [i.id, g])));
   const { displayed, lingering } = useLingering(
-    new Map([...matching].map((id) => [id, true])),
+    new Map(
+      [...matching].map((id) => {
+        const g = groupOf.get(id);
+        return [id, g ? laterKey(g) : "list"];
+      }),
+    ),
     (id) => items.find((i) => i.id === id)?.parentId,
   );
   const shownInList = new Set(displayed.keys());
-  // What's not for now folds away under Later at the foot of the list:
-  // Someday, and anything due to start after next week (isLaterGroup), the
-  // soonest first, then Someday in list order. It rises back into the list
-  // by itself as its day comes near. Before the browser knows its day, the
-  // split uses the server's guess (useLabelDay), so rows don't jump on load.
-  const { today: splitDay } = useLabelDay();
-  // A lingering item keeps its place in the list, though put off to Someday.
-  const isLaterNow = (g: (typeof groups)[number]) =>
-    !lingering.has(g.id) &&
-    g.completedAt === null && (splitDay ? isLaterGroup(g, splitDay) : g.somedayAt !== null);
+  const placeOf = (g: (typeof groups)[number]) => displayed.get(g.id) ?? laterKey(g);
   const later = inList
-    .filter(isLaterNow)
-    .sort((a, b) => (a.dueFrom ?? a.dueDate ?? "\uffff").localeCompare(b.dueFrom ?? b.dueDate ?? "\uffff"));
+    .filter((g) => placeOf(g) !== "list")
+    .sort((a, b) => placeOf(a).localeCompare(placeOf(b)));
   const listed = later.length ? inList.filter((g) => !later.includes(g)) : inList;
   const [laterOpen, setLaterOpen] = useStoredState(`later-open:${project.id}`, false);
   const done = filters.doneThisWeek

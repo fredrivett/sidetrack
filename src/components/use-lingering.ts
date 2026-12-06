@@ -69,13 +69,13 @@ export const LingeringContext = createContext<ReadonlySet<string>>(new Set());
 const noHolds = () => () => {};
 
 /**
- * What a view shows: `shown`, its items by where they go, and any it showed
- * last time that have left it while the viewer is busy with them (held), in
- * the place they had, so a change that takes an item out of the view, such
- * as giving it to someone else, doesn't snatch it away mid-edit. A
- * lingering item takes its parent and sub-items that left with it, so it
- * keeps its place under or over them. Items that leave while nobody holds
- * them, such as another person's change, go at once.
+ * What a view shows: `shown`, its items by where they go, except that one
+ * the viewer is busy with (held) keeps the place it had, so a change that
+ * moves it, such as a new due date, or takes it out of the view, such as
+ * giving it to someone else, doesn't snatch it away mid-edit. A lingering
+ * item takes its parent and sub-items that moved or left with it, so it
+ * keeps its place under or over them. Items that move while nobody holds
+ * them go at once.
  */
 export function useLingering<T>(
   shown: ReadonlyMap<string, T>,
@@ -83,7 +83,8 @@ export function useLingering<T>(
 ): { displayed: ReadonlyMap<string, T>; lingering: ReadonlySet<string> } {
   const holds = useContext(HoldsContext);
   const [before, setBefore] = useState<ReadonlyMap<string, T>>(shown);
-  const left = [...before.keys()].filter((id) => !shown.has(id));
+  // Moved or gone: no longer where it was shown.
+  const left = [...before.keys()].filter((id) => shown.get(id) !== before.get(id));
   const heldKey = useSyncExternalStore(
     holds?.subscribe ?? noHolds,
     () => (holds ? left.filter((id) => holds.isHeld(id)).join(" ") : ""),
