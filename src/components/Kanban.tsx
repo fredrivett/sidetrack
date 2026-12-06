@@ -294,9 +294,10 @@ export function Kanban({
   // A failed read of the counts stops until Try again.
   const [historyFailed, setHistoryFailed] = useState(false);
   const [historyTries, setHistoryTries] = useState(0);
-  // Background reads, Rewind's and ⌘K's, aren't transitions: nothing shows
-  // them pending, and a transition started while one is pending, such as a
-  // save's rows landing, would wait for it to finish.
+  // Background reads, Rewind's and ⌘K's, aren't transitions: nothing reads
+  // a transition's pending state for them (Rewind's "Loading…" comes from
+  // its counts being unread), and a transition started while one is
+  // pending, such as a save's rows landing, would wait for it to finish.
 
   // ⌘K's search isn't kept as state here: the board doesn't show it, and
   // re-rendering it as each search came in held up the typing. Only the

@@ -446,6 +446,7 @@ describe("Kanban, re-rendering rows", () => {
       await waitFor(() => expect(historyAction).toHaveBeenCalled());
       const search = () => screen.getByPlaceholderText("Search commands, lists, items…");
       fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+      vi.mocked(listDoneBeforeAction).mockResolvedValue({ items: [], since: 0, more: false });
       fireEvent.change(search(), { target: { value: "Water" } });
       fireEvent.keyDown(search(), { key: "Enter" });
       const dialog = await screen.findByRole("dialog", { name: /Water plants/ });
