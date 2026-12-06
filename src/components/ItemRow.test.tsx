@@ -237,6 +237,10 @@ describe("ItemRow agents", () => {
     // Quiet for 20 minutes, so idle: its note is old news.
     row([session("Amp", "Found the bug", now - 20 * 60_000)]);
     expect(screen.queryByText("Found the bug")).toBeNull();
+    cleanup();
+    // Finished a moment ago: the line goes with it.
+    row([{ ...session("Amp", "Merged the fix", now), finishedAt: now }]);
+    expect(screen.queryByText("Merged the fix")).toBeNull();
   });
 });
 

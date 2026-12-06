@@ -242,10 +242,10 @@ body {
 @keyframes agent-breathe {
   0%,
   100% {
-    outline-color: rgb(139 92 246 / 0.15);
+    outline-color: color-mix(in oklab, var(--color-violet-500) 15%, transparent);
   }
   50% {
-    outline-color: rgb(139 92 246 / 0.7);
+    outline-color: color-mix(in oklab, var(--color-violet-500) 70%, transparent);
   }
 }
 
