@@ -432,6 +432,34 @@ describe("Kanban, re-rendering rows", () => {
       expect(new Set(rowRenders.mock.calls.map(([, id]) => id))).toEqual(new Set(["i4"]));
     });
 
+    // Rewind reads its counts (never finishing here) while it's open; a
+    // save's rows mustn't wait for that read.
+    it("lands a save's rows while Rewind is reading", async () => {
+      // The open item and the view outlive the test otherwise.
+      onTestFinished(() => {
+        sessionStorage.clear();
+        history.replaceState(null, "", "/");
+      });
+      render(board(lists, [], { a: [home], b: [item(2)] }));
+      vi.mocked(historyAction).mockClear();
+      fireEvent.keyDown(document, { key: "4" });
+      await waitFor(() => expect(historyAction).toHaveBeenCalled());
+      const search = () => screen.getByPlaceholderText("Search commands, lists, items…");
+      fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+      fireEvent.change(search(), { target: { value: "Water" } });
+      fireEvent.keyDown(search(), { key: "Enter" });
+      const dialog = await screen.findByRole("dialog", { name: /Water plants/ });
+      // The server's row says what the change shown ahead can't: a new title.
+      vi.mocked(completeItemAction).mockResolvedValueOnce({
+        seq: 2,
+        items: [{ ...ticked, title: "Water the plants" }],
+        gone: [],
+        from: 1,
+      });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Complete" }));
+      await waitFor(() => expect(screen.getAllByText("Water the plants").length).toBeGreaterThan(0));
+    });
+
     // ⌘K's matches from older Done are a copy the saved rows go into too.
     it("re-renders only the ticked item's list while ⌘K shows older matches", async () => {
       vi.mocked(listDoneBeforeAction).mockResolvedValue({
