@@ -467,10 +467,16 @@ describe("Kanban, re-rendering rows", () => {
     fireEvent.change(search, { target: { value: "theme" } });
     const commands = () => within(screen.getByRole("group", { name: "Commands" })).getAllByRole("option");
     expect(commands().map((o) => o.textContent)).toEqual(["System theme", "Light theme", "Dark theme"]);
+    // The theme in use is ticked.
+    const ticked = () => commands().filter((o) => o.dataset.checked === "true").map((o) => o.textContent);
+    expect(ticked()).toEqual(["System theme"]);
     fireEvent.change(search, { target: { value: "dark" } });
     expect(screen.getByRole("option", { selected: true }).textContent).toBe("Dark theme");
     fireEvent.keyDown(search, { key: "Enter" });
     expect(document.documentElement.dataset.theme).toBe("dark");
+    fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+    fireEvent.change(screen.getByPlaceholderText("Search commands, lists, items…"), { target: { value: "theme" } });
+    expect(ticked()).toEqual(["Dark theme"]);
   });
 
   it("lists settings pages first for \"settings\", ahead of items that mention it", () => {

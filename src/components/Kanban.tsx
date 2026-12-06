@@ -314,7 +314,12 @@ export function Kanban({
       search.current = typed;
       const read = ++searchRead.current;
       const query = typed.trim();
-      if (query.length < 2) return;
+      // Too short to read: the last search's matches go, so they don't
+      // linger on the board.
+      if (query.length < 2) {
+        startTransition(() => setFound(null));
+        return;
+      }
       startRead(async () => {
         // Search is a bonus over the board's own items: a failure leaves those.
         const page = await listDoneBeforeAction({

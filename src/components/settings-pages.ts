@@ -52,7 +52,6 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
         label: "Devices",
         Icon: Laptop,
         about: "Where you use the Mac app",
-        keywords: ["macos", "desktop"],
         onlyWithDevices: true,
       },
     ],

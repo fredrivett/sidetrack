@@ -654,9 +654,12 @@ describe("checklists (sub-items)", () => {
     const search = listDoneBefore(db, userId, { before, limit: 10, query: " TRAIN" });
     expect(titles(search)[0]).toBe("Book trains");
     expect(titles(search).slice(1).sort()).toEqual(["Pack", "Trip"]);
+    // Its words in any order, but every one of them.
+    expect(titles(listDoneBefore(db, userId, { before, limit: 10, query: "trains book" }))[0]).toBe("Book trains");
+    expect(titles(listDoneBefore(db, userId, { before, limit: 10, query: "book planes" }))).toEqual([]);
     // So does its ref, bare or qualified, in any case.
     const prefix = getProject(db, userId, projectId)?.prefix ?? "";
-    for (const ref of [`${prefix}-${trains.number}`, `fred/${prefix.toLowerCase()}-${trains.number}`]) {
+    for (const ref of [`${prefix}-${trains.number}`, `fred/${prefix.toLowerCase()}-${trains.number}`, `${prefix.toLowerCase()} ${trains.number}`]) {
       expect(titles(listDoneBefore(db, userId, { before, limit: 10, query: ref }))[0]).toBe(
         "Book trains",
       );

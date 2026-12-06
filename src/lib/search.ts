@@ -5,9 +5,10 @@
 // must start, or be found in, one of the text's words, in any order. Words
 // found in a text's keywords count for less than words in its name.
 
-/** Lower case, accents dropped, so "Café" is found by "cafe". */
+/** Lower case, accents and other marks dropped, so "Café" is found by
+ * "cafe". Letters that don't decompose, such as "ø", stay as they are. */
 function normalize(text: string): string {
-  return text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
 function wordsOf(text: string): string[] {

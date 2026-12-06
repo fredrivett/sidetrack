@@ -367,12 +367,13 @@ function best<T>(search: string, entries: { entry: T; match: Searchable }[], lim
 }
 
 /** Each item as prepared for matching, kept while it and its list's name stay
- * the same: preparing every item on a big board took longer than matching
+ * the same (a save normally hands over a new item, but a rename must never
+ * keep matching the old title): preparing every item on a big board took longer than matching
  * them, and the board hands over new lists whenever it re-renders. */
 const itemMatches = new WeakMap<BoardItem, { key: string; match: Searchable }>();
 
 function itemMatch(item: BoardItem, ref: string, listName: string): Searchable {
-  const key = `${ref} ${listName}`;
+  const key = `${item.title}\n${ref}\n${listName}`;
   const had = itemMatches.get(item);
   if (had?.key === key) return had.match;
   // The ref lets "SID-12" find its item.

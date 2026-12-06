@@ -57,6 +57,8 @@ describe("matcher", () => {
 
   it("ignores case and accents", () => {
     expect(score("CAFE", ["Book the café"])).toBeGreaterThan(0);
+    // Marks outside Latin's combining block too: Hebrew points.
+    expect(score("שלום", ["שָׁלוֹם"])).toBeGreaterThan(0);
   });
 
   it("matches nothing for an empty search", () => {
