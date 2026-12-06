@@ -123,7 +123,8 @@ export const ProjectColumn = memo(function ProjectColumn({
   // Where each shown row goes: in the list, or where in Later. An item the
   // viewer's change moves there, or takes out of the filters, stays where
   // it was until they move on from it.
-  const groupOf = new Map(inList.map((g) => [g.id, g]));
+  // A sub-item goes where its group does, so changing it holds the group.
+  const groupOf = new Map(inList.flatMap((g) => [g, ...g.children].map((i) => [i.id, g])));
   const { displayed, lingering } = useLingering(
     new Map(
       [...matching].map((id) => {
