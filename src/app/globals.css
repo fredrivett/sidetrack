@@ -237,6 +237,18 @@ body {
   }
 }
 
+/* A working agent's avatar, breathing slowly in the agents' violet (see
+   AgentAvatar). An outline, past the ring a stack draws as its box-shadow. */
+@keyframes agent-breathe {
+  0%,
+  100% {
+    outline-color: color-mix(in oklab, var(--color-violet-500) 15%, transparent);
+  }
+  50% {
+    outline-color: color-mix(in oklab, var(--color-violet-500) 70%, transparent);
+  }
+}
+
 /* A dragged card rising out of its list (see DraggableItemList's
    DragOverlay): from flat to whatever lift its classes give it. */
 @keyframes lift {

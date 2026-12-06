@@ -205,6 +205,43 @@ describe("ItemRow agents", () => {
     );
     expect(screen.getByRole("button", { name: "Amp (agent, working) on it. Assign" })).toBeTruthy();
   });
+
+  it("shows the newest note of an agent working on it, and none from an idle one", () => {
+    const now = Date.now();
+    const session = (agentName: string, note: string | null, lastActiveAt: number): AgentSession => ({
+      id: agentName,
+      itemId: item.id,
+      userId: agentName,
+      agentKeyId: agentName,
+      agentName,
+      threadUrl: null,
+      branch: "eng-42-write-docs",
+      note,
+      startedAt: now - 3_600_000,
+      lastActiveAt,
+      finishedAt: null,
+    });
+    const row = (agentSessions: AgentSession[]) =>
+      render(
+        <ItemRow item={{ ...item, agentSessions }} prefix="ENG" assignees={[viewer]} viewerId="u1" onOpenDetail={() => {}} />,
+      );
+    // Claude reported last, and Codex is working with nothing to say yet.
+    row([
+      session("Amp", "Found the bug", now - 120_000),
+      session("Claude", "Opened the PR", now - 60_000),
+      session("Codex", null, now),
+    ]);
+    expect(screen.getByText("Opened the PR")).toBeTruthy();
+    expect(screen.queryByText("Found the bug")).toBeNull();
+    cleanup();
+    // Quiet for 20 minutes, so idle: its note is old news.
+    row([session("Amp", "Found the bug", now - 20 * 60_000)]);
+    expect(screen.queryByText("Found the bug")).toBeNull();
+    cleanup();
+    // Finished a moment ago: the line goes with it.
+    row([{ ...session("Amp", "Merged the fix", now), finishedAt: now }]);
+    expect(screen.queryByText("Merged the fix")).toBeNull();
+  });
 });
 
 describe("ItemRow checklist", () => {

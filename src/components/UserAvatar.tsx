@@ -44,7 +44,8 @@ export function agentLabel(a: AgentAvatarView): string {
  * An agent's avatar: a violet rounded square, unlike a person's circle, with
  * its status as a dot on the bottom-left corner, which stays clear of the
  * avatars it overlaps at the front of a stack. `ringClassName` rings the dot
- * in the surface colour behind it.
+ * in the surface colour behind it. A working agent also has a violet outline
+ * that breathes slowly (agent-breathe, globals.css), still with reduced motion.
  */
 export function AgentAvatar({
   agent,
@@ -63,6 +64,8 @@ export function AgentAvatar({
       aria-hidden
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center rounded-md bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-300",
+        agent.status === "working" &&
+          "outline-[1.5px] outline-offset-2 outline-solid outline-violet-500/40 motion-safe:animate-[agent-breathe_2.4s_ease-in-out_infinite]",
         className,
       )}
       style={{ width: size, height: size }}
