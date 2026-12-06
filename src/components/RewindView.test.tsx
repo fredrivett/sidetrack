@@ -158,8 +158,8 @@ describe("RewindView", () => {
     // its other step in Added, without a row of its own to tick.
     for (const [section, step] of [[done, "Book hotel"], [added, "Pack"]] as const) {
       const heading = within(section).getByTitle("Its steps here are part of “Plan trip”");
-      const row = within(section).getByText(step).closest("[data-item-row]") as Element;
-      expect(heading.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // In the heading's group (ItemGroupView), not a group of its own after it.
+      expect(heading.parentElement?.contains(within(section).getByText(step))).toBe(true);
     }
     // A parent done that day too holds its step under it, not beside it.
     const rows = titles("Done");

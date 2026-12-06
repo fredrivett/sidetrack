@@ -175,9 +175,8 @@ it("keeps every change in the page", async () => {
   const yesterday = within(screen.getByRole("region", { name: "Done" }));
   const heading = yesterday.getByTitle("Its steps here are part of “Record the demo video”");
   expect(heading.textContent).toMatch(/Launch/);
-  expect(
-    heading.compareDocumentPosition(yesterday.getByText("Write the script")) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
+  // In the heading's group (ItemGroupView), not a group of its own after it.
+  expect(heading.parentElement?.contains(yesterday.getByText("Write the script"))).toBe(true);
 
   // Activity logs the visitor's own changes, newest first, over the
   // sample history.
