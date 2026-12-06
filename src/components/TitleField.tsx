@@ -233,12 +233,12 @@ export function TitleField({
           // can't pass for one that is.
           variant === "line" &&
             "flex scroll-mb-4 items-center gap-2 rounded-md px-1 py-0.5 ring-inset transition-colors focus-within:bg-neutral-100/70 touch:py-1.5 dark:focus-within:bg-neutral-800/50",
-          // Boxed out into the margin so its circle stays in line with the
-          // lines above, and as tall as they are, so typing and adding don't
-          // shift what's below: a 1px border and 1px padding around the Add
-          // button (24px, 32px on touch) make the row's 28px (36px).
+          // Boxed in the same space it takes while empty, so typing and
+          // adding move nothing: the 1px border comes off its padding (its
+          // circle stays put), and 1px around the Add button (24px, 32px on
+          // touch) keeps the row's 28px (36px).
           variant === "line" &&
-            "data-typed:-mx-1.5 data-typed:border data-typed:border-dashed data-typed:border-neutral-300 data-typed:bg-neutral-50 data-typed:py-px data-typed:pr-px data-typed:pl-[9px] data-typed:touch:py-px dark:data-typed:border-neutral-600 dark:data-typed:bg-neutral-800/50",
+            "data-typed:border data-typed:border-dashed data-typed:border-neutral-300 data-typed:bg-neutral-50 data-typed:py-px data-typed:pr-px data-typed:pl-[3px] data-typed:touch:py-px dark:data-typed:border-neutral-600 dark:data-typed:bg-neutral-800/50",
         )}
       >
       {/* The circle the line will have, fainter: a stand-in, not a control. */}
