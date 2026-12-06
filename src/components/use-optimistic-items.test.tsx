@@ -56,6 +56,7 @@ const base: BoardItem = {
   commentCount: 0,
   agentSessions: [],
   followed: false,
+  source: null,
 };
 const parent = { ...base, id: "parent", title: "Parent" };
 const open = { ...base, id: "open", title: "Open child", parentId: "parent" };

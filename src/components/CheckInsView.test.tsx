@@ -53,6 +53,7 @@ const item = (title: string, more: Partial<BoardItem> = {}): BoardItem => ({
   commentCount: 0,
   agentSessions: [],
   followed: false,
+  source: null,
   ...more,
 });
 const doneOn = (day: number) => ({ completedAt: new Date(2026, 10, day, 9).getTime() });

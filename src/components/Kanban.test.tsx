@@ -27,7 +27,6 @@ vi.mock("@/app/actions", () => ({
   setTimeZoneAction: vi.fn(() => Promise.resolve()),
   // What an item's dialog loads as it opens.
   listCommentsAction: vi.fn(async () => ({ comments: [], mentionable: [] })),
-  getItemSourceAction: vi.fn(async () => null),
   listAuditAction: vi.fn(async () => []),
 }));
 // The Agenda's greeting; it never arrives here.
@@ -268,6 +267,7 @@ describe("Kanban, re-rendering rows", () => {
     commentCount: 0,
     agentSessions: [],
     followed: false,
+    source: null,
     ...more,
   });
   const work = [list("b", "Work", "active", null)];

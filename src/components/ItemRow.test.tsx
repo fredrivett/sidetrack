@@ -100,6 +100,7 @@ const item: BoardItem = {
   commentCount: 0,
   agentSessions: [],
   followed: false,
+  source: null,
 };
 
 const viewer = {

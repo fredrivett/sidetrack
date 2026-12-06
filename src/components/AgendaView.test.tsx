@@ -31,7 +31,6 @@ vi.mock("@/app/actions", () => ({
   setAgendaReadAction: vi.fn(),
   // The item dialog reads its comments when it opens, and its history when expanded.
   listCommentsAction: vi.fn(async () => ({ comments: [], mentionable: [] })),
-  getItemSourceAction: vi.fn(async () => null),
   listAuditAction: vi.fn(async () => []),
 }));
 // The greeting is the only AI read here.
@@ -100,6 +99,7 @@ const item = (title: string, dueDate: string | null, more: Partial<BoardItem> = 
   commentCount: 0,
   agentSessions: [],
   followed: false,
+  source: null,
   ...more,
 });
 const doneOn = (day: number) => ({ completedAt: new Date(2026, 10, day, 9).getTime() });

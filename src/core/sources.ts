@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, isNotNull, isNull, lt, notExists } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, notExists } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { sniffImageType } from "../lib/favicon";
+import { imageSize } from "../lib/imageSize";
 import { type Repeat, repeatOf } from "../lib/repeat";
 import { isDay } from "../lib/time";
 import { listAccess } from "./access";
@@ -201,7 +202,7 @@ export function receiveSourcePhoto(
     };
   }
   db.update(sources)
-    .set({ data: Buffer.from(bytes), contentType, uploadTokenHash: null, uploadExpiresAt: null })
+    .set({ data: Buffer.from(bytes), contentType, ...imageSize(bytes), uploadTokenHash: null, uploadExpiresAt: null })
     .where(eq(sources.id, source.id))
     .run();
   return { ok: true, sourceId: source.id };
@@ -214,6 +215,9 @@ export type SourceView = {
   createdAt: number;
   reviewedAt: number | null;
   hasPhoto: boolean;
+  /** The photo's size, so the review screen makes room for it before it loads; null when unknown. */
+  width: number | null;
+  height: number | null;
   lines: Array<typeof sourceLines.$inferSelect>;
 };
 
@@ -227,6 +231,8 @@ export function getSource(db: Db, userId: string, id: string): SourceView | null
       createdAt: sources.createdAt,
       reviewedAt: sources.reviewedAt,
       contentType: sources.contentType,
+      width: sources.width,
+      height: sources.height,
     })
     .from(sources)
     .where(and(eq(sources.id, id), eq(sources.userId, userId), eq(sources.kind, "photo")))
@@ -311,7 +317,7 @@ export function addScreenshot(db: Db, userId: string, bytes: Uint8Array, now = D
   }
   const id = nanoid(12);
   db.insert(sources)
-    .values({ id, userId, kind: "screenshot", contentType, data: Buffer.from(bytes), createdAt: now })
+    .values({ id, userId, kind: "screenshot", contentType, data: Buffer.from(bytes), ...imageSize(bytes), createdAt: now })
     .run();
   db.delete(sources)
     .where(
@@ -342,6 +348,68 @@ export function listPendingSources(db: Db, userId: string) {
     )
     .orderBy(desc(sources.createdAt))
     .all();
+}
+
+/**
+ * Read the size of each photo and screenshot kept before sizes were (0086).
+ * Idempotent: only rows with an image and no size yet are read, one at a
+ * time, so a boot never holds them all. Called from runMigrations().
+ */
+export function backfillSourceSizes(db: Db): void {
+  const pending = db
+    .select({ id: sources.id })
+    .from(sources)
+    .where(and(isNotNull(sources.data), isNull(sources.width)))
+    .all();
+  for (const { id } of pending) {
+    const row = db.select({ data: sources.data }).from(sources).where(eq(sources.id, id)).get();
+    const size = row?.data && imageSize(row.data);
+    if (!size) continue;
+    // audit-exempt: boot-time backfill of legacy rows, not a user action.
+    db.update(sources).set(size).where(eq(sources.id, id)).run();
+  }
+}
+
+/** Where an item came from, as the board shows it (`listItemSources`). */
+export type ItemSource = {
+  sourceId: string;
+  kind: SourceKind;
+  region: SourceRegion | null;
+  createdAt: number;
+  /** The image's size, so the item makes room for it before it loads; null when unknown. */
+  width: number | null;
+  height: number | null;
+};
+
+/**
+ * Where each of `itemIds`, items `userId` can see, came from, as
+ * getItemSource says, read at once for the board. Items without one are
+ * left out.
+ */
+export function listItemSources(db: Db, userId: string, itemIds: string[]): Map<string, ItemSource> {
+  const rows = db
+    .select({
+      itemId: sourceLines.itemId,
+      sourceId: sources.id,
+      owner: sources.userId,
+      kind: sources.kind,
+      region: sourceLines.region,
+      createdAt: sources.createdAt,
+      width: sources.width,
+      height: sources.height,
+    })
+    .from(sourceLines)
+    .innerJoin(sources, eq(sources.id, sourceLines.sourceId))
+    .where(and(inArray(sourceLines.itemId, itemIds), eq(sourceLines.status, "added")))
+    .orderBy(asc(sources.createdAt))
+    .all();
+  const found = new Map<string, ItemSource>();
+  for (const { itemId, owner, ...source } of rows) {
+    // The first this viewer may see: they see these items, so any screenshot.
+    if (!itemId || found.has(itemId) || (owner !== userId && source.kind !== "screenshot")) continue;
+    found.set(itemId, source);
+  }
+  return found;
 }
 
 /**

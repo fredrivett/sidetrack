@@ -32,6 +32,7 @@ const item = (id: string, more: Partial<BoardItem> = {}): BoardItem => ({
   commentCount: 0,
   agentSessions: [],
   followed: false,
+  source: null,
   ...more,
 });
 

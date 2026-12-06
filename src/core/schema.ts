@@ -670,6 +670,10 @@ export const sources = sqliteTable(
     kind: text("kind").$type<SourceKind>().notNull(),
     contentType: text("content_type"),
     data: blob("data", { mode: "buffer" }),
+    // Its size as shown, turned upright, so an item can make room for it
+    // before it loads. Null without a photo, or one whose size can't be read.
+    width: integer("width"),
+    height: integer("height"),
     uploadTokenHash: text("upload_token_hash"),
     uploadExpiresAt: integer("upload_expires_at"),
     // What the agent wants the reviewer to know, e.g. a line it couldn't read.

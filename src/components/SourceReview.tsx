@@ -288,6 +288,8 @@ export function SourceReview({
         <div className="sticky top-[env(titlebar-area-height,0px)] z-10 -mx-4 bg-neutral-50 px-4 pb-2 sm:-mx-6 sm:px-6 md:top-[calc(1rem+env(titlebar-area-height,0px))] md:mx-0 md:self-start md:px-0 md:pb-0 dark:bg-neutral-950">
           <SourcePhoto
             sourceId={source.id}
+            width={source.width}
+            height={source.height}
             highlight={region}
             regions={regions}
             onPick={pick}
