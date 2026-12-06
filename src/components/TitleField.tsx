@@ -303,7 +303,7 @@ export function TitleField({
             inputRef.current?.focus();
           }}
           aria-disabled={disabled || undefined}
-          className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[5px] bg-background px-2 text-xs font-medium text-foreground ring-1 ring-border hover:bg-muted aria-disabled:opacity-50 touch:h-8"
+          className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[6px] bg-background px-2 text-xs font-medium text-foreground ring-1 ring-border hover:bg-muted aria-disabled:opacity-50 touch:h-8"
         >
           Add
           <CornerDownLeft aria-hidden className="size-3 touch:hidden" />
