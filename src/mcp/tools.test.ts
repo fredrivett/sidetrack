@@ -7,7 +7,7 @@ import { apiKeys } from "@/core/auth-schema";
 import { eq } from "drizzle-orm";
 import { listAudit } from "@/core/audit";
 import { addComment, listComments } from "@/core/comments";
-import { addItem, completeItem, getItem, listItems } from "@/core/items";
+import { addItem, completeItem, getItem, listItems, uncompleteItem } from "@/core/items";
 import { listLabels } from "@/core/labels";
 import { acceptInvite, inviteMember } from "@/core/members";
 import { createProject, getProject, listProjects, updateProject } from "@/core/projects";
@@ -1422,7 +1422,12 @@ describe("parts of the day", () => {
     const chop = addItem(db, fred, { projectId: list.id, parentId: dinner.id, title: "Chop veg", dueDate: today }, "web");
     // Ticked off at 10am, it stays in the morning once the morning's passed.
     vi.setSystemTime(new Date("2026-12-07T10:00:00Z"));
-    completeItem(db, fred, addItem(db, fred, { projectId: list.id, title: "Buy stamps", dueDate: today }, "web").id, "web");
+    const stamps = addItem(db, fred, { projectId: list.id, title: "Buy stamps", dueDate: today }, "web");
+    completeItem(db, fred, stamps.id, "web");
+    // A sub-item with no part of its own, ticked off then, stays in its parent's part.
+    const weigh = addItem(db, fred, { projectId: list.id, parentId: post.id, title: "Weigh parcel", dueDate: today }, "web");
+    addItem(db, fred, { projectId: list.id, parentId: post.id, title: "Buy a box", dueDate: today }, "web");
+    completeItem(db, fred, weigh.id, "web");
     vi.setSystemTime(new Date("2026-12-07T14:00:00Z"));
     const call = await connectAs(fred);
 
@@ -1443,7 +1448,13 @@ describe("parts of the day", () => {
       "Buy veg": "evening",
       "Chop veg": "afternoon",
       "Buy stamps": "morning",
+      "Weigh parcel": "morning",
+      "Buy a box": "afternoon",
     });
+    // Unticked, it's left to do, so it's back in the part it is now.
+    uncompleteItem(db, fred, stamps.id, "web");
+    const after = (await call("list_today")).data.items as { title: string; dayPart?: string }[];
+    expect(after.find((i) => i.title === "Buy stamps")?.dayPart).toBe("afternoon");
 
     expect((await call("set_day_part", { id: "LIF-9", part: "morning" })).error).toBeTruthy();
     expect((await call("set_day_part", { id: "LIF-1", part: null })).data).toEqual({

@@ -214,7 +214,9 @@ export function DayTimeline({
     // repeating item keeps the part it comes round in.
     const partChanged = part !== partOf(id, true);
     // In the part it is now with nothing chosen is where it'd be anyway.
-    const newPart = part === now ? null : part;
+    // A ticked-off item keeps the part it's dropped in: with none, it'd go
+    // back to the part it was ticked off in.
+    const newPart = part === now && !moved.completedAt ? null : part;
     if (unchanged && !partChanged) return;
     save(id, moved.title, part, partChanged ? newPart : undefined, unchanged ? null : ref);
   }
@@ -228,7 +230,7 @@ export function DayTimeline({
     const withParent = partOf(parent.id);
     // Dropped in its parent's part, it follows its parent again: any part of
     // its own goes, even one that's passed or the same as its parent's.
-    const newPart = part === withParent ? null : part;
+    const newPart = part === withParent && !step.completedAt ? null : part;
     const partChanged = (shownPlan[id] ?? null) !== newPart;
     let ref: string | null = null;
     const sibs = parent.children.filter((c) => partOf(c.id) === part).map((c) => c.id);
