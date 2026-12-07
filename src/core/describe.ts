@@ -392,6 +392,8 @@ export function describeEvent(event: ChangeEvent, names: Names): Part[] {
       else if (event.reason) parts.push(t(`: ${event.reason}`));
       return parts;
     }
+    case "item.completion-moved":
+      return [t("changed when "), item(event), t(event.at < event.was ? " was done, to earlier" : " was done, to later")];
     case "item.reopened": {
       const parts: Part[] = [t("reopened "), item(event)];
       if (event.forSubItem) parts.push(t(" for an open sub-item"));

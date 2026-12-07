@@ -17,15 +17,20 @@ import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
  * (RowMenus), and only the row or card it's for renders its items
  * (useRowMenu, useCardMenu).
  */
+/** What of the row was right-clicked: the row, or its done dot, which has a menu of its own. */
+export type RowMenuPart = "row" | "check";
+
 function createRowMenuStore() {
   let row: Element | null = null;
+  let part: RowMenuPart = "row";
   let open = false;
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((l) => l());
   return {
-    get: () => ({ row, open }),
-    forRow(el: Element | null) {
+    get: () => ({ row, part, open }),
+    forRow(el: Element | null, on: RowMenuPart = "row") {
       row = el;
+      part = on;
       emit();
     },
     setOpen(next: boolean) {
@@ -78,11 +83,14 @@ export function RowMenus({ children }: { children: ReactNode }) {
     }
     // Held: no menu, nor the browser's, which the trigger still hides.
     if (row.matches("[data-menu][aria-busy=true]")) return e.preventBaseUIHandler?.();
-    store.forRow(row);
+    // The done dot (data-check-menu) has its own menu, for when it was done.
+    const dot = e.target instanceof Element && e.target.closest("[data-check-menu]");
+    store.forRow(row, dot && row.contains(dot) ? "check" : "row");
   }
+  const open = useSyncExternalStore(store.subscribe, () => store.get().open, () => false);
   return (
     <RowMenuContext value={store}>
-      <ContextMenu onOpenChange={(open) => store.setOpen(open)}>
+      <ContextMenu open={open} onOpenChange={(next) => store.setOpen(next)}>
         <ContextMenuTrigger
           render={<div className="contents" />}
           onContextMenu={pickRow}
@@ -102,8 +110,14 @@ export function RowMenus({ children }: { children: ReactNode }) {
  * Whether the board's right-click menu is this row's: null if not, else
  * whether it's open. The row renders the menu's items while it's its own.
  */
-export function useRowMenu(row: RefObject<Element | null>): { open: boolean } | null {
+export function useRowMenu(row: RefObject<Element | null>): { open: boolean; part: RowMenuPart } | null {
   return useMenuFor((el) => el === row.current);
+}
+
+/** Closes the board's right-click menu, for a pick it can't close itself, such as a calendar's day. */
+export function useCloseRowMenu(): () => void {
+  const store = useContext(RowMenuContext);
+  return () => store?.setOpen(false);
 }
 
 /**
@@ -115,15 +129,16 @@ export function useCardMenu(key: string): { open: boolean } | null {
   return useMenuFor((el) => el.getAttribute("data-menu") === key);
 }
 
-function useMenuFor(isMine: (el: Element) => boolean): { open: boolean } | null {
+function useMenuFor(isMine: (el: Element) => boolean): { open: boolean; part: RowMenuPart } | null {
   const store = useContext(RowMenuContext);
   const state = useSyncExternalStore(
     store?.subscribe ?? noRowMenu,
     () => {
       const s = store?.get();
-      return !s?.row || !isMine(s.row) ? 0 : s.open ? 2 : 1;
+      if (!s?.row || !isMine(s.row)) return 0;
+      return (s.open ? 2 : 1) + (s.part === "check" ? 2 : 0);
     },
     () => 0,
   );
-  return state === 0 ? null : { open: state === 2 };
+  return state === 0 ? null : { open: state % 2 === 0, part: state > 2 ? "check" : "row" };
 }

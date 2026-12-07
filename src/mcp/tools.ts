@@ -94,6 +94,7 @@ import {
   reorderItem,
   setItemParent,
   sortItems,
+  setCompletedOn,
   uncompleteItem,
   updateItem,
 } from "@/core/items";
@@ -510,7 +511,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       description:
         "What's due now on the user's Brief view: items across their active lists (not archived) that are due today or overdue, " +
         "items due in a span that has started (dueFrom on or before today, e.g. due this week from Monday), " +
-        "plus items finished today, which the user sees crossed out. Overdue items come first, then by board order. " +
+        "plus items finished today, whenever they were due or with no due date, which the user sees crossed out under Today. Overdue items come first, then by board order. " +
         "The user sees them under Overdue (dueDate before today), Today (due today alone) and This week (a span under way); " +
         "their Brief also shows what's due later, under Tomorrow, This week, Next week and Later, which this tool leaves out. " +
         "Returns { today, timeZone, items }, plus a note when the timezone is a UTC fallback. today is the user's current day (YYYY-MM-DD) in timeZone, which their browser reports; " +
@@ -558,7 +559,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
           listName: names.get(it.projectId) ?? null,
           ...(it.parentId ? { parentTitle: titles.get(it.parentId) } : {}),
           // A sub-item without a part of its own goes with its parent.
-          ...(it.dueDate === today
+          ...(it.dueDate === today || it.completedAt !== null
             ? {
                 dayPart: shownPart(
                   plan[it.id] ?? (it.parentId ? plan[it.parentId] : undefined),
@@ -637,7 +638,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "The No date section of the user's Brief view: tasks with no due date across their active lists (not archived), " +
         "for planning when to do them. Sub-items of a dated parent are left out, since they are planned with their parent, " +
         "and so are Someday items (somedayAt set: not now) and their sub-items. " +
-        "Items finished today are included, which the user sees crossed out. " +
+        "Items finished today are left out: they're under Today (list_today). " +
         "Returns { today, timeZone, lists }, plus a note when the timezone is a UTC fallback; today works as in list_today. " +
         "lists is in board order, each { list, items } with items in list order and an undated parent's undated sub-items nested in children; " +
         "lists with nothing undated are left out. A sub-item whose parent isn't shown carries parentTitle. " +
@@ -1532,16 +1533,30 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "Completing an item with sub-items also completes its open sub-items; completing a parent's last open sub-item completes the parent too. " +
         "A repeating item (one with a repeat rule) reopens by itself on its next due date: `every` units after the day it was completed (then its rule's next weekday or weekend, if it has `on`), or, with `day`, the next of that day of the month. " +
         "The result then carries `comesBack`, that day (YYYY-MM-DD); tell the user when it'll be back. " +
+        "on (YYYY-MM-DD, today or earlier in the user's time zone) says which day it was done, when the user says they did it another day (\"I did it yesterday\"); " +
+        "it also moves the day of an item already completed. Not for a cancelled item. Leave it out for today. " +
         "id accepts the item's short ref (e.g. \"ENG-42\") or its internal id.",
-      inputSchema: { id: z.string() },
+      inputSchema: { id: z.string(), on: z.string().optional() },
     },
-    async ({ id }) => {
+    async ({ id, on }) => {
       const { db } = getDb();
       const { item, error } = resolveItemArg(db, userId, id);
       if (error) return error;
-      return json(
-        withItemRef(db, userId, completeItem(db, userId, item.id, SOURCE), ctx.baseUrl),
-      );
+      let done = completeItem(db, userId, item.id, SOURCE);
+      if (on !== undefined) {
+        const timeZone = getTimeZone(db, userId);
+        if (!timeZone) {
+          return errorText(
+            "The user's timezone isn't known until they open Sidetrack in a browser, so the day it was done can't be set yet. It's marked done today.",
+          );
+        }
+        try {
+          done = setCompletedOn(db, userId, item.id, on, timeZone, SOURCE);
+        } catch (e) {
+          return errorText(`${e instanceof Error ? e.message : String(e)}. It's marked done as it was.`);
+        }
+      }
+      return json(withItemRef(db, userId, done, ctx.baseUrl));
     },
   );
 
@@ -1553,6 +1568,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "Close an item without it being done: work that won't happen, or that another item did instead. " +
         "It leaves the board like a completed item but never counts as finished (the greeting, Done) and never repeats again. " +
         "Cancelling a parent cancels its open sub-items. Cancelling a parent's last open sub-item completes the parent if at least one sub-item was done, and leaves it open if all were cancelled. " +
+        "An item already completed can be cancelled too, when it turns out it wasn't done: it keeps when it was closed, and its sub-items and parent stay as they are. " +
         "reason is the user's words for why (e.g. \"won't do\"). replaced_by is the item that did the work instead, by ref or id; use it, not complete_item, when a replanned item supersedes this one. " +
         "uncomplete_item reopens it and clears both. id and replaced_by accept the item's short ref (e.g. \"ENG-42\") or its internal id.",
       inputSchema: {

@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 import {
   addSubItemAction,
   reorderItemAction,
+  setCompletedOnAction,
   setItemParentAction,
   setItemsCollapsedAction,
   startAgentAction,
@@ -28,6 +29,8 @@ export interface ItemSaves {
   addSubItem: (parentId: string, line: Parameters<typeof addSubItemAction>[1]) => Promise<unknown>;
   startAgent: (itemId: string, agentId: string) => Promise<unknown>;
   stopAgent: (itemId: string, agentId: string) => Promise<unknown>;
+  /** Which day (YYYY-MM-DD) a finished item was done. */
+  setCompletedOn: (id: string, day: string) => Promise<unknown>;
 }
 
 // Each action is looked up when it's called, not when this loads, so a test
@@ -40,6 +43,7 @@ export const defaultItemSaves: ItemSaves = {
   addSubItem: (parentId, line) => addSubItemAction(parentId, line),
   startAgent: (itemId, agentId) => startAgentAction(itemId, agentId),
   stopAgent: (itemId, agentId) => stopAgentAction(itemId, agentId),
+  setCompletedOn: (id, day) => setCompletedOnAction(id, day),
 };
 export const ItemSavesContext = createContext<ItemSaves>(defaultItemSaves);
 export const useItemSaves = () => useContext(ItemSavesContext);

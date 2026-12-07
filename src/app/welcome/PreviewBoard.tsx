@@ -1014,6 +1014,18 @@ export function PreviewBoard({
           record("finish", item.projectId, [said("stopped "), who(nameOf(agentId)), said(" on "), named(item)]);
         }
       },
+      // As setCompletedOn: now for today, another day's noon.
+      setCompletedOn: async (id, day) => {
+        const at = day === dayOf(Date.now()) ? Date.now() : new Date(`${day}T12:00`).getTime();
+        // Open, it's ticked off then, as the server does.
+        const item = itemOf(id);
+        if (!item || item.cancelled) return;
+        setItems((list) =>
+          item.completedAt === null
+            ? applyItemChange(list, { kind: "complete", item, done: true, at })
+            : list.map((i) => (i.id === id ? { ...i, completedAt: at } : i)),
+        );
+      },
     };
   })();
 

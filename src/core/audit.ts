@@ -158,6 +158,7 @@ function rowsShowAll(event: ChangeEvent): boolean {
       return !event.changes.labels && !event.changes.assignees;
     case "item.completed":
     case "item.cancelled":
+    case "item.completion-moved":
     case "item.reopened":
     case "item.reordered":
     case "item.deleted":

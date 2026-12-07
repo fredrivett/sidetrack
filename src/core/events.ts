@@ -159,6 +159,14 @@ export type ChangeEvent =
       with?: ItemAt;
     } & ItemAt)
   | ({
+      // When a finished item was finished, changed: it was done another day.
+      type: "item.completion-moved";
+      projectId: string;
+      /** When it's now finished, and when it was, in ms. */
+      at: number;
+      was: number;
+    } & ItemAt)
+  | ({
       type: "item.reopened";
       projectId: string;
       /** Reopened because a sub-item opened under it. */
@@ -557,6 +565,8 @@ export function auditColumns(event: ChangeEvent): {
       return { action: "complete", entityType: "item", entityId: event.itemId, projectId: event.projectId };
     case "item.cancelled":
       return { action: "cancel", entityType: "item", entityId: event.itemId, projectId: event.projectId };
+    case "item.completion-moved":
+      return { action: "update", entityType: "item", entityId: event.itemId, projectId: event.projectId };
     case "item.reopened":
       return { action: "uncomplete", entityType: "item", entityId: event.itemId, projectId: event.projectId };
     case "item.reordered":

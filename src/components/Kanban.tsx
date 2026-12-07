@@ -475,6 +475,7 @@ export function Kanban({
       setItemParent: merged(defaultItemSaves.setItemParent),
       setItemsCollapsed: merged(defaultItemSaves.setItemsCollapsed),
       addSubItem: merged(defaultItemSaves.addSubItem),
+      setCompletedOn: merged(defaultItemSaves.setCompletedOn),
     };
   }, [mergeSave]);
   const { lists: projects, removeList, moveList, moving: movingLists } = useOptimisticLists(serverProjects);

@@ -17,7 +17,7 @@ import {
   REPEAT_UNITS,
   repeatOf,
 } from "../lib/repeat";
-import { dayOf, isDay, sameDue } from "../lib/time";
+import { dayOf, isDay, sameDue, turnoverIn } from "../lib/time";
 import { ITEM_SORTS, type ItemSort } from "../lib/itemSorts";
 import { parseRef, resolvePosition } from "./fracidx";
 import { placeTopLevel, reslot } from "./order";
@@ -954,7 +954,9 @@ export function completeItem(
  * would, but never counts as finished. Cancelling a parent cancels its open
  * sub-items. Cancelling a parent's last open sub-item completes the parent
  * when at least one of its sub-items was done; when every one was cancelled
- * it stays open, since cancelling every step doesn't finish the job.
+ * it stays open, since cancelling every step doesn't finish the job. A
+ * finished item can be cancelled too, as if it hadn't been done: it keeps
+ * when it was closed, and its sub-items and parent stay as they are.
  */
 export function cancelItem(
   db: Db,
@@ -966,18 +968,21 @@ export function cancelItem(
   const existing = getItem(db, userId, id);
   if (!existing) throw new Error(`item not found: ${id}`);
   requireListAccess(db, userId, existing.projectId, "edit");
-  if (existing.completedAt !== null) return existing;
+  if (existing.cancelled) return existing;
   const reason = opts.reason?.trim() || null;
   const replacement = opts.replacedById ? getItem(db, userId, opts.replacedById) : undefined;
   if (opts.replacedById && !replacement) throw new Error(`replacement not found: ${opts.replacedById}`);
   if (replacement?.id === id) throw new Error("an item can't replace itself");
 
-  const now = Date.now();
+  // Ticked off already, it was closed then: it's cancelled instead of done,
+  // on its own, its sub-items and parent as they are.
+  const done = existing.completedAt !== null;
+  const now = existing.completedAt ?? Date.now();
   db.transaction((tx) => {
-    const parent = existing.parentId
+    const parent = existing.parentId && !done
       ? getItem(tx as unknown as Db, userId, existing.parentId)
       : undefined;
-    const openChildren = childrenOf(tx as unknown as Db, id).filter((c) => c.completedAt === null);
+    const openChildren = done ? [] : childrenOf(tx as unknown as Db, id).filter((c) => c.completedAt === null);
     const siblings = parent ? childrenOf(tx as unknown as Db, parent.id).filter((c) => c.id !== id) : [];
     const parentDone =
       parent &&
@@ -1037,6 +1042,55 @@ export function cancelItem(
       ...openChildren.map((c) => c.id),
       ...(parentDone ? [parent.id] : []),
     ]);
+  });
+  return getItemOrThrow(db, userId, id);
+}
+
+/**
+ * Change which day a finished item was finished, `day` (YYYY-MM-DD) in
+ * `timeZone`: it was done another day, such as yesterday, and shows as done
+ * then (Done, Check-ins, a repeat coming round from it). Today is now;
+ * another day, its noon, well inside it either side of the 4am turnover.
+ * An open item is ticked off first (completeItem, with its checklist), then
+ * moved, so it can be marked done yesterday in one go. Only the item itself
+ * moves; not to a day to come. Not a cancelled item, whose time is when it
+ * was closed.
+ */
+export function setCompletedOn(
+  db: Db,
+  userId: string,
+  id: string,
+  day: string,
+  timeZone: string,
+  source: AuditOrigin,
+): Item {
+  const found = getItem(db, userId, id);
+  if (!found) throw new Error(`item not found: ${id}`);
+  requireListAccess(db, userId, found.projectId, "edit");
+  if (found.cancelled) throw new Error("a cancelled item wasn't done");
+  const now = Date.now();
+  const today = dayOf(now, timeZone);
+  if (!isDay(day) || day > today) throw new Error(`not a day it could have been done: ${day}`);
+  const existing = found.completedAt === null ? completeItem(db, userId, id, source) : found;
+  if (existing.completedAt === null) throw new Error(`item not done: ${id}`);
+  // Already done that day, it stays as it is.
+  if (dayOf(existing.completedAt, timeZone) === day) return existing;
+  const at = day === today ? now : turnoverIn(day, timeZone) + 8 * 3_600_000;
+  const was = existing.completedAt;
+  db.transaction((tx) => {
+    tx.update(items).set({ completedAt: at }).where(eq(items.id, id)).run();
+    recordAudit(tx as unknown as Db, {
+      actor: userId,
+      source,
+      event: {
+        type: "item.completion-moved",
+        itemId: id,
+        title: existing.title,
+        projectId: existing.projectId,
+        at,
+        was,
+      },
+    });
   });
   return getItemOrThrow(db, userId, id);
 }
