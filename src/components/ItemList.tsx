@@ -461,6 +461,13 @@ export function SortableStep({
 export const ChecklistDragContext = createContext<((id: string | null) => void) | null>(null);
 
 /**
+ * Inside the Brief's day timeline (DayTimeline), a checklist's steps drag in
+ * its drag, not one of their own, so each can go to another part of the day.
+ * Its value is the timeline's guard against the click that follows a drop.
+ */
+export const TimelineSteps = createContext<{ current: boolean } | null>(null);
+
+/**
  * One checklist's sub-items, dragged up and down to reorder them: the Brief's
  * checklists and the item's dialog, which show a checklist on its own rather
  * than the board's whole list. Only within the checklist; nesting and moving
@@ -649,6 +656,7 @@ export function ItemGroupView({
   shown?: ReadonlySet<string>;
 }) {
   const { collapsed, setCollapsed } = useCollapsedItems([group]);
+  const timeline = useContext(TimelineSteps);
   const expanded = !(given ?? collapsed.has(group.id));
   const all = group.children;
   const children = shown ? all.filter((c) => shown.has(c.id)) : all;
@@ -707,7 +715,19 @@ export function ItemGroupView({
       {(expanded || closing) &&
         // A checklist to reorder only once there's one: a drag context
         // each costs more to mount than the rows, and the Brief has hundreds.
-        (sortable && children.length > 0 ? (
+        (sortable && children.length > 0 && timeline ? (
+          <SortableContext items={children.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+            {children.map((child, i) => (
+              <SortableStep key={child.id} id={child.id} disabled={false} justDraggedRef={timeline}>
+                {(drag) => (
+                  <SubItem last={i === children.length - 1}>
+                    {rowFor(row, child, { parentTitle: group.title, reason: reason?.(child), drag })}
+                  </SubItem>
+                )}
+              </SortableStep>
+            ))}
+          </SortableContext>
+        ) : sortable && children.length > 0 ? (
           <SortableChecklist
             items={children}
             indent="ml-4 pl-5"

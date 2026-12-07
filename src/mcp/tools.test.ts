@@ -1418,22 +1418,32 @@ describe("parts of the day", () => {
     const dinner = addItem(db, fred, { projectId: list.id, title: "Prep dinner", dueDate: today }, "web");
     const post = addItem(db, fred, { projectId: list.id, title: "Post parcel", dueDate: today }, "web");
     addItem(db, fred, { projectId: list.id, title: "Tidy flat", dueDate: "2026-12-01" }, "web");
+    addItem(db, fred, { projectId: list.id, parentId: dinner.id, title: "Buy veg", dueDate: today }, "web");
+    const chop = addItem(db, fred, { projectId: list.id, parentId: dinner.id, title: "Chop veg", dueDate: today }, "web");
     const call = await connectAs(fred);
 
     const set = await call("set_day_part", { id: "LIF-1", part: "evening" });
     expect(set.data).toEqual({ today, plan: { [dinner.id]: "evening" } });
     await call("set_day_part", { id: "LIF-2", part: "morning" });
+    await call("set_day_part", { id: "LIF-5", part: "afternoon" });
     const listed = await call("list_today");
     const parts = Object.fromEntries(
       (listed.data.items as { title: string; dayPart?: string }[]).map((i) => [i.title, i.dayPart]),
     );
     // A passed part shows in the part it is now; an overdue item isn't in a part.
-    expect(parts).toEqual({ "Tidy flat": undefined, "Prep dinner": "evening", "Post parcel": "afternoon" });
+    // A sub-item goes with its parent until it has a part of its own.
+    expect(parts).toEqual({
+      "Tidy flat": undefined,
+      "Prep dinner": "evening",
+      "Post parcel": "afternoon",
+      "Buy veg": "evening",
+      "Chop veg": "afternoon",
+    });
 
     expect((await call("set_day_part", { id: "LIF-9", part: "morning" })).error).toBeTruthy();
     expect((await call("set_day_part", { id: "LIF-1", part: null })).data).toEqual({
       today,
-      plan: { [post.id]: "morning" },
+      plan: { [post.id]: "morning", [chop.id]: "afternoon" },
     });
   });
 });
