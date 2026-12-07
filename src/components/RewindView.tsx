@@ -50,7 +50,7 @@ export interface HistoryDay {
   wrapUp: SeenWrapUp | null;
 }
 
-export const HISTORY_WEEKS = [4, 12, 26] as const;
+export const HISTORY_WEEKS = [4, 12, 26, 52] as const;
 
 type ListView = Pick<ProjectView, "id" | "name" | "refPrefix" | "icon" | "homepageUrl" | "spaceId">;
 
@@ -184,7 +184,7 @@ export function RewindView({
               <MenuSelect
                 label="Period"
                 value={String(weeks)}
-                options={HISTORY_WEEKS.map((w) => [String(w), `Last ${w} weeks`])}
+                options={HISTORY_WEEKS.map((w) => [String(w), w === 52 ? "Last year" : `Last ${w} weeks`])}
                 disabled={false}
                 onChange={(w) => onWeeks(Number(w))}
               />
@@ -207,9 +207,9 @@ export function RewindView({
           <p className="py-6 text-center text-sm text-neutral-400">Loading…</p>
         ) : (
           <>
-            <section aria-label="The day picked" className="space-y-4">
-              {/* In the Brief's voice; the day's numbers are on the chart, over the day. */}
-              <h2 className="px-1 font-display text-[32px] leading-tight sm:text-[38px] font-normal tracking-[-0.01em] text-neutral-900 italic dark:text-neutral-100">
+            <section aria-label="The day picked" className="space-y-4 pt-6 sm:pt-10">
+              {/* In the Brief's voice, at its size; the day's numbers are on the chart, over the day. */}
+              <h2 className="px-1 font-display text-[36px] leading-[1.1] sm:text-[46px] font-normal tracking-[-0.01em] text-neutral-900 italic dark:text-neutral-100">
                 {longDay(shown ?? picked, today)}
               </h2>
 
