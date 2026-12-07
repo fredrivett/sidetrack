@@ -53,5 +53,6 @@ test("signs up from scratch, and starts a first list and item", async ({ page })
   await page.getByRole("button", { name: "Add item", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "New item" })).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("button", { name: /^Call the plumber/ })).toBeVisible();
+  // Its row, not the greeting, which can name it too.
+  await expect(page.locator("[data-item-row]").getByRole("button", { name: /^Call the plumber/ })).toBeVisible();
 });

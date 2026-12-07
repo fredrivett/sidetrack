@@ -94,12 +94,25 @@ const dateLine = (day: string) =>
     timeZone: "UTC",
   });
 
+/** How the items `ids` stand on the board, as the server stamps them, and whether each is put off to Someday, to compare. */
+function standingOf(ids: string[], itemsById: Map<string, BoardItem>): string {
+  return JSON.stringify(
+    ids.map((id) => {
+      const i = itemsById.get(id);
+      return i
+        ? [id, i.title, i.dueDate, i.dueFrom, i.completedAt !== null, i.somedayAt !== null, [...i.assigneeIds].sort()]
+        : null;
+    }),
+  );
+}
+
 /**
  * The Agenda's greeting: the date, a large opening line, then a few calm
  * sentences, beside the sections on a wide screen and above them on a
  * narrow one. Its text is fetched as the Agenda opens (Claude's, or the
- * template's) and again only when an item it names changes, not on every
- * board reload: one written after a read stamp drops the look-back. Until
+ * template's) and again only when an item it names changes (any item, for
+ * the template's, which costs nothing to work out), not on every board
+ * reload: one written after a read stamp drops the look-back. Until
  * it arrives, faint lines hold its place, so nothing below moves.
  *
  * Items it names are chips that open them, and light up their row while
@@ -300,15 +313,26 @@ export function AgendaGreeting({
     };
   }, [typed]);
 
+  // How every item stood, as a built-in greeting's `standing` reads them
+  // (below), when the greeting was last asked for: one added while the ask
+  // was out still has it asked for again once it arrives.
+  const board = standingOf([...itemsById.keys()].sort(), itemsById);
+  const boardNow = useRef(board);
+  const askedWith = useRef(board);
+  useEffect(() => {
+    boardNow.current = board;
+  });
   useEffect(() => {
     if (isFixed) return;
     let live = true;
+    const asked = boardNow.current;
     // Background read: it never holds anything up, and a failure just
     // leaves the opening line on its own. Asking again keeps the greeting
     // shown until the new one arrives.
     aiRead("greeting", { now: askedNow.current }).then(
       (g) => {
         if (!live) return;
+        askedWith.current = asked;
         setGreeting(g);
         setWrapUp(g?.wrapUp ?? null);
         // Not over a change of the viewer's still being saved.
@@ -338,19 +362,21 @@ export function AgendaGreeting({
   // How the items it names stand now, on the board, as the server stamps
   // them: a change (ticked off, renamed, moved, reassigned, gone) asks for
   // it again, which the server rewrites when it may.
-  const named = greeting?.text ? Object.keys(greeting.titles) : [];
-  const standing = JSON.stringify(
-    named.map((id) => {
-      const i = itemsById.get(id);
-      return i
-        ? [i.title, i.dueDate, i.dueFrom, i.completedAt !== null, [...i.assigneeIds].sort()]
-        : null;
-    }),
-  );
+  // A built-in one costs no AI to work out again, so it follows every item
+  // (one added for today, say), not just those it names: a first day's
+  // welcome or "a quiet day" mustn't stay once there's something on.
+  const named = !greeting?.text
+    ? []
+    : greeting.written
+      ? Object.keys(greeting.titles)
+      : [...itemsById.keys()].sort();
+  const standing = standingOf(named, itemsById);
   const shownWith = useRef<string | null>(null);
   // Declared first, so it notes how things stood before the check below runs.
   useEffect(() => {
-    shownWith.current = greeting?.text ? standing : null;
+    // A built-in one against the board as it was asked for, so a change
+    // that landed while it was on its way still asks again.
+    shownWith.current = !greeting?.text ? null : greeting.written ? standing : askedWith.current;
     // Only when a greeting arrives, not as things change under it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [greeting]);
