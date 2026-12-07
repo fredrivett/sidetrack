@@ -314,10 +314,24 @@ test("reorders a checklist from the Brief and from the item's dialog", async ({ 
   await page.keyboard.press("Space");
   await expect(lines).toHaveText(["Garage", "Oven", "Windows"]);
 
+  // With the mouse, Windows goes back to the top. A click in the dialog after
+  // the drop is one inside it: the drop once left it closing on any click.
+  const from = (await dialog.getByRole("button", { name: "Reorder Windows" }).boundingBox())!;
+  const to = (await dialog.getByRole("button", { name: "Reorder Garage" }).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 - 10, { steps: 2 });
+  await page.mouse.move(to.x + to.width / 2, to.y, { steps: 15 });
+  await page.mouse.up();
+  await expect(lines).toHaveText(["Windows", "Garage", "Oven"]);
+  await dialog.getByText(/^Checklist/).click();
+  // Not toBeVisible, which a dialog still is as it animates out.
+  await expect(dialog).toHaveAttribute("data-open");
+
   // Saved, not only shown.
   await page.keyboard.press("Escape");
   await page.reload();
-  await expect(steps).toHaveText(["Garage", "Oven", "Windows"]);
+  await expect(steps).toHaveText(["Windows", "Garage", "Oven"]);
 });
 
 test("gives an item a new parent from its right-click menu, then adds a sibling", async ({ page, user }) => {

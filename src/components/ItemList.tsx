@@ -401,6 +401,20 @@ const progress = (children: BoardItem[]) => ({
   total: children.length,
 });
 
+/**
+ * Stops the click a mouse drop makes, at the window, before anything else
+ * sees it. dnd-kit stops it at the document instead, by which time the item
+ * dialog's outside-press check has seen it and waits for it to reach the
+ * body (where it lands, the dragged copy being there). It never does, so the
+ * next click anywhere set that check off and closed the dialog. Gone after
+ * the 50ms dnd-kit gives the same click.
+ */
+function swallowDropClick() {
+  const stop = (e: MouseEvent) => e.stopPropagation();
+  window.addEventListener("click", stop, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 50);
+}
+
 export const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates };
 export const lockToColumn: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
@@ -550,6 +564,7 @@ export function SortableChecklist<T extends BoardItem>({
   function onDragEnd({ active, over }: DragEndEvent) {
     setActiveId(null);
     justDraggedRef.current = true;
+    swallowDropClick();
     const from = order.findIndex((i) => i.id === active.id);
     const to = over ? order.findIndex((i) => i.id === over.id) : -1;
     if (from === -1 || to === -1 || from === to) return;
@@ -586,6 +601,7 @@ export function SortableChecklist<T extends BoardItem>({
       onDragCancel={() => {
         setActiveId(null);
         justDraggedRef.current = true;
+        swallowDropClick();
       }}
     >
       <SortableContext
