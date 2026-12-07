@@ -80,6 +80,8 @@ const ACTIONS: Record<string, string | Exempt> = {
   completeItemAction: "complete_item",
   cancelItemAction: "cancel_item",
   uncompleteItemAction: "uncomplete_item",
+  // complete_item's `on`: the day it was done.
+  setCompletedOnAction: "complete_item",
   listDoneBeforeAction: "search_done",
   historyAction: "get_history",
   historyDayAction: "get_history",

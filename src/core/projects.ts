@@ -236,13 +236,16 @@ export function listToday(
       .filter((p) => p.status === "active")
       .map((p, i) => [p.id, i]),
   );
+  // Open and started (a span, "this week", from its first day), or finished
+  // today, whenever it was due.
   const due = activeItemsForDay(
     db,
     userId,
     today,
-    isNotNull(items.dueDate),
-    // Started: a span ("this week") is on Today from its first day.
-    lte(sql`coalesce(${items.dueFrom}, ${items.dueDate})`, today),
+    or(
+      isNotNull(items.completedAt),
+      and(isNotNull(items.dueDate), lte(sql`coalesce(${items.dueFrom}, ${items.dueDate})`, today)),
+    ) as SQL,
   ).filter((it) => isOnToday(it, today, opts.timeZone));
   // Stable sort: due date, then the list's place on the board; ties keep list order.
   due.sort(
@@ -255,7 +258,7 @@ export function listToday(
 
 /**
  * The Agenda view's No date section, across every active list the user can see: tasks with no
- * due date that are open or were finished today (see isOnNoDate), grouped by
+ * due date that are open (see isOnNoDate; finished today, they're on Today), grouped by
  * list in board order, each list's items in list order (a parent, then its
  * sub-items). Lists with nothing undated are left out, as are archived lists. A sub-item
  * of a dated parent is planned with its parent, so stays out. `timeZone` and
@@ -271,12 +274,7 @@ export function listNoDate(
   const rows = activeItemsForDay(db, userId, today);
   const byId = new Map(rows.map((it) => [it.id, it]));
   const undated = rows.filter((it) =>
-    isOnNoDate(
-      it,
-      it.parentId ? byId.get(it.parentId) : undefined,
-      today,
-      opts.timeZone,
-    ),
+    isOnNoDate(it, it.parentId ? byId.get(it.parentId) : undefined),
   );
   const lists = listProjects(db, userId)
     .filter((p) => p.status === "active")

@@ -15,6 +15,7 @@ import {
   readItems,
   reopenDueRepeats,
   reorderItem,
+  setCompletedOn,
   setItemOrder,
   setItemParent,
   setItemsCollapsed,
@@ -1310,8 +1311,10 @@ describe("due dates and Today", () => {
     // undated and archived lists go.
     expect(r.lists.map((l) => [l.project.name, l.items.map((i) => i.title)])).toEqual([
       ["Buy", ["slippers"]],
-      ["Home", ["tiling", "tidy flat", "lounge", "done today"]],
+      ["Home", ["tiling", "tidy flat", "lounge"]],
     ]);
+    // Finished today, it's under Today instead, though it had no date.
+    expect(listToday(db, userId, { timeZone: tz, now }).items.map((i) => i.title)).toContain("done today");
   });
 });
 
@@ -1811,6 +1814,17 @@ describe("cancelItem", () => {
     expect(getItem(db, userId, parent.id)?.completedAt).toBeNull();
   });
 
+  it("cancels a finished item on its own, keeping when it was closed", () => {
+    const { db, userId, parent, ids } = withSteps(["a", "b"]);
+    completeItem(db, userId, parent.id, "web");
+    const at = getItem(db, userId, ids[0])?.completedAt;
+    cancelItem(db, userId, ids[0], { reason: "didn't happen" }, "web");
+    expect(getItem(db, userId, ids[0])).toMatchObject({ cancelled: true, cancelReason: "didn't happen", completedAt: at });
+    // Its parent and sibling stay done.
+    expect(getItem(db, userId, parent.id)).toMatchObject({ cancelled: false, completedAt: at });
+    expect(getItem(db, userId, ids[1])).toMatchObject({ cancelled: false, completedAt: at });
+  });
+
   it("cancels a parent's open steps with it, leaving done ones done", () => {
     const { db, userId, parent, ids } = withSteps(["a", "b"]);
     completeItem(db, userId, ids[0], "web");
@@ -1920,5 +1934,38 @@ describe("Someday", () => {
     updateItem(db, userId, garden.id, { someday: true }, "web");
     const { lists } = listNoDate(db, userId, { timeZone: "UTC" });
     expect(lists.flatMap((l) => l.items.map((i) => i.title))).toEqual(["tidy flat"]);
+  });
+});
+
+describe("setCompletedOn", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("moves when a finished item was done to another day, audited, never to a day to come", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 3pm on 7 December in London.
+    vi.setSystemTime(new Date("2026-12-07T15:00:00Z"));
+    const { db, userId, projectId } = seedProject();
+    const tz = "Europe/London";
+    const it = addItem(db, userId, { projectId, title: "Post parcel", dueDate: "2026-12-09" }, "web");
+    // Open, it's ticked off and moved in one go. Yesterday: its noon there,
+    // so it's off today's Brief.
+    const moved = setCompletedOn(db, userId, it.id, "2026-12-06", tz, "web");
+    expect(moved.completedAt).toBe(Date.UTC(2026, 11, 6, 12));
+    expect(listToday(db, userId, { timeZone: tz }).items.map((i) => i.title)).toEqual([]);
+    // Back to today: now, and on today's Brief again, though it's due later.
+    expect(setCompletedOn(db, userId, it.id, "2026-12-07", tz, "web").completedAt).toBe(Date.now());
+    expect(listToday(db, userId, { timeZone: tz }).items.map((i) => i.title)).toEqual(["Post parcel"]);
+
+    expect(() => setCompletedOn(db, userId, it.id, "2026-12-08", tz, "web")).toThrow(/not a day/);
+    expect(listAudit(db, userId, { itemId: it.id }).filter((r) => r.action === "complete")).toHaveLength(1);
+    const rows = listAudit(db, userId, { itemId: it.id }).filter((r) => r.action === "update");
+    // Both at the same frozen time, so in either order.
+    expect(rows.map((r) => r.detail).sort()).toEqual([
+      'changed when "Post parcel" was done, from 2026-12-06 to 2026-12-07',
+      'changed when "Post parcel" was done, from 2026-12-07 to 2026-12-06',
+    ].sort());
+    // The same day again changes nothing.
+    setCompletedOn(db, userId, it.id, "2026-12-07", tz, "web");
+    expect(listAudit(db, userId, { itemId: it.id }).filter((r) => r.action === "update")).toHaveLength(2);
   });
 });

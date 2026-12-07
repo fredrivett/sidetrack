@@ -145,7 +145,7 @@ describe("AgendaView", () => {
       item("Monday standup", "2026-11-16"),
       item("Plan trip", "2026-11-22", { dueFrom: "2026-11-16" }),
       item("Sort garage", null),
-      // Finished early today: crossed out where it was, not gone.
+      // Finished early today: crossed out under Today, what was done today.
       item("Pay rent", "2026-11-20", doneOn(14)),
       // Finished before today: off the agenda, dated or not.
       item("Old chore", "2026-11-14", doneOn(13)),
@@ -158,13 +158,13 @@ describe("AgendaView", () => {
     ).toEqual(["Overdue", "Today", "This weekend", "Tomorrow", "Next week", "Later", "No date"]);
     const rows: Array<[RegExp, string[]]> = [
       [/^Overdue/, ["Call the bank"]],
-      [/^Today/, ["Bins"]],
+      [/^Today/, ["Bins", "Pay rent"]],
       // Due tomorrow alone; a span ending tomorrow isn't.
       [/^Tomorrow/, ["Sunday walk"]],
       // Sunday ends this week; a span under way stays here to its last day.
       // It's Saturday, so what's left of the week is the weekend.
       [/^This weekend/, ["Book boiler service", "Clean car"]],
-      [/^Next week/, ["Monday standup", "Pay rent", "Plan trip"]],
+      [/^Next week/, ["Monday standup", "Plan trip"]],
       [/^Later/, ["Dentist"]],
       [/^No date/, ["Sort garage"]],
     ];
@@ -173,7 +173,10 @@ describe("AgendaView", () => {
       for (const t of titles) expect(s.getByText(t)).toBeTruthy();
       expect(s.getAllByRole("checkbox")).toHaveLength(titles.length);
     }
-    // Next week's count is what's left: Pay rent is done.
+    // Crossed out there, as it's done.
+    expect(within(section(/^Today/)).getByText("Pay rent").className).toContain("line-through");
+    expect(within(section(/^Today/)).getByText("Bins").className).not.toContain("line-through");
+    // Next week's count: Pay rent, done today, isn't in it.
     expect(screen.getByRole("heading", { level: 2, name: /^Next week/ }).textContent).toBe(
       "Next week2",
     );

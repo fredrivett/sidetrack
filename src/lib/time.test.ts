@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addDays,
+  agendaSection,
   agendaSections,
   dayLabel,
   dayOf,
@@ -290,6 +291,17 @@ describe("calendar days", () => {
     expect(isOnToday({ dueDate: null, completedAt: null }, today, tz)).toBe(false);
     expect(isOnToday({ dueDate: "2026-11-10", completedAt: doneToday }, today, tz)).toBe(true);
     expect(isOnToday({ dueDate: "2026-11-10", completedAt: doneYesterday }, today, tz)).toBe(false);
+    // Finished today, it's today's, whenever it was due: later, or never.
+    expect(isOnToday({ dueDate: "2026-11-20", completedAt: doneToday }, today, tz)).toBe(true);
+    expect(isOnToday({ dueDate: null, completedAt: doneToday }, today, tz)).toBe(true);
+    expect(isOnToday({ dueDate: null, completedAt: doneYesterday }, today, tz)).toBe(false);
+    // And on the Brief it shows under Today, not where it was due.
+    for (const dueDate of ["2026-11-10", "2026-11-15", "2026-11-30", null]) {
+      expect(agendaSection({ dueDate, completedAt: doneToday }, undefined, today, tz)).toBe("Today");
+      expect(agendaSection({ dueDate, completedAt: doneYesterday }, undefined, today, tz)).toBe(null);
+    }
+    expect(agendaSection({ dueDate: null, completedAt: null }, undefined, today, tz)).toBe("No date");
+    expect(agendaSection({ dueDate: "2026-11-15", completedAt: null }, undefined, today, tz)).toBe("Tomorrow");
     // A span is on Today from its first day, not only once it's overdue.
     const span = (dueFrom: string, dueDate: string) => ({ dueFrom, dueDate, completedAt: null });
     expect(isOnToday(span("2026-11-09", "2026-11-15"), today, tz)).toBe(true);
@@ -324,9 +336,9 @@ describe("Later at the foot of a list", () => {
   it("folds Someday away, and keeps it off the Agenda with its sub-items", () => {
     const someday = { ...item(null, { somedayAt: 1 }), completedAt: null };
     expect(isLater(someday, "2026-11-24")).toBe(true);
-    expect(isOnNoDate(someday, undefined, "2026-11-24")).toBe(false);
-    expect(isOnNoDate({ dueDate: null, completedAt: null }, someday, "2026-11-24")).toBe(false);
-    expect(isOnNoDate({ dueDate: null, completedAt: null }, item(null), "2026-11-24")).toBe(true);
+    expect(isOnNoDate(someday, undefined)).toBe(false);
+    expect(isOnNoDate({ dueDate: null, completedAt: null }, someday)).toBe(false);
+    expect(isOnNoDate({ dueDate: null, completedAt: null }, item(null))).toBe(true);
   });
 
   it("keeps a checklist in the list while an open line is due sooner", () => {

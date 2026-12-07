@@ -4,6 +4,7 @@ import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/
 import {
   Bell,
   BellOff,
+  CalendarCheck,
   CalendarDays,
   CalendarX,
   Check,
@@ -13,6 +14,7 @@ import {
   Copy,
   Eye,
   Link2,
+  History,
   IndentDecrease,
   IndentIncrease,
   ListChecks,
@@ -39,12 +41,15 @@ import {
 import type { AssigneeView } from "@/core/members";
 import type { BoardItem } from "@/core/boardItems";
 import { modifierSymbol } from "@/lib/keyboard";
-import { type Due, quickDues, sameDue, spanDates } from "@/lib/time";
+import { addDays, dayOf, type Due, localDate, localDay, quickDues, sameDue, spanDates } from "@/lib/time";
+import { Calendar } from "@/components/ui/calendar";
 import {
   ContextMenuContent,
   ContextMenuGroup,
   ContextMenuItem,
   ContextMenuLabel,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
   ContextMenuSub,
@@ -73,7 +78,7 @@ import { repeatOf } from "@/lib/repeat";
 import { AssigneeOptions } from "./AssigneeOptions";
 import { LabelBadge, useListLabels } from "./Labels";
 import { MoveToListContextMenu, MoveToListItems, useMoveItem } from "./MoveItem";
-import { useRowMenu } from "./RowMenu";
+import { useCloseRowMenu, useRowMenu } from "./RowMenu";
 import { DueBadge, SomedayBadge, WaitingBadge } from "./DueBadge";
 import { PrLink } from "./PrLink";
 import { ProjectIcon } from "./ProjectIcon";
@@ -253,6 +258,7 @@ function ItemRowView({
     [setActivator],
   );
   const menu = useRowMenu(rowRef);
+  const closeMenu = useCloseRowMenu();
   if (confirmingDelete && !menu?.open) setConfirmingDelete(false);
   // While the viewer is on the row or one of its menus, a change that takes
   // it out of the view leaves it in place until they move on (useLingering).
@@ -283,6 +289,9 @@ function ItemRowView({
   const completed = item.completedAt !== null;
   // Closed without being done: an ✕, a dashed strike and a Cancelled chip.
   const cancelled = completed && item.cancelled;
+  // A right-click on its dot opens the dot's own menu, for someone who can
+  // change it; a cancelled item's dot, like a row, has the row's.
+  const dotMenu = menu?.part === "check" && canEdit && !cancelled;
   // Sub-items go one level deep, so only a plain top-level task can get one.
   const canAddParent = onOpenItem !== undefined && item.parentId === null && !checklist;
   const repeat = repeatOf(item);
@@ -360,6 +369,14 @@ function ItemRowView({
   function setRepeat(next: ReturnType<typeof repeatOf>) {
     start(async () => {
       await runAction(saves.updateItem(item.id, { repeat: next }), `change how “${item.title}” repeats`);
+    });
+  }
+  // Which day it was done (ticking it off first when it's open): held, like
+  // a date. Moved off today, it leaves the Brief once it lands.
+  function setDoneOn(day: string) {
+    closeMenu();
+    start(async () => {
+      await runAction(saves.setCompletedOn(item.id, day), `change when “${item.title}” was done`);
     });
   }
   // Held like a date, since it is one: an answer to "when".
@@ -526,7 +543,7 @@ function ItemRowView({
             to a hidden sibling <input>, whose click would also bubble to the
             row and open the detail dialog. mt-0.5 centres the 16px circle on
             the title's 20px first line. */}
-        <span className="mt-0.5 flex" onClick={(e) => e.stopPropagation()}>
+        <span className="mt-0.5 flex" data-check-menu onClick={(e) => e.stopPropagation()}>
           <Checkbox
             checked={completed}
             cancelled={cancelled}
@@ -788,7 +805,25 @@ function ItemRowView({
       </div>
       {/* A sibling of the row, not a child, so clicks in the (portaled) menu
           don't bubble through the React tree to the row's open-detail onClick. */}
-      {menu && (
+      {/* Right-clicked on its dot: when it was done, and cancelling it. */}
+      {menu && dotMenu && today && (
+        <ContextMenuContent className="w-52">
+          <ContextMenuGroup>
+            <ContextMenuLabel>Done</ContextMenuLabel>
+            <DoneOnItems
+              done={item.completedAt !== null ? dayOf(item.completedAt) : null}
+              today={today}
+              onPick={(day) => (!completed && day === today ? toggleDone() : setDoneOn(day))}
+            />
+          </ContextMenuGroup>
+          <ContextMenuSeparator />
+          <ContextMenuItem data-replay-safe onClick={() => setCancelOpen(true)}>
+            <CircleX />
+            Cancel item…
+          </ContextMenuItem>
+        </ContextMenuContent>
+      )}
+      {menu && !dotMenu && (
       <ContextMenuContent className="w-56">
         <ContextMenuItem data-replay-safe onClick={onOpenDetail}>
           <Eye />
@@ -871,8 +906,20 @@ function ItemRowView({
             </ContextMenuSubContent>
           </ContextMenuSub>
         )}
+        {/* Done another day: the day it was done, or an earlier one. */}
+        {completed && !cancelled && today && item.completedAt !== null && (
+          <ContextMenuSub>
+            <ContextMenuSubTrigger data-replay-safe>
+              <CalendarCheck />
+              Completed
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent className="w-52">
+              <DoneOnItems done={dayOf(item.completedAt)} today={today} onPick={setDoneOn} />
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        )}
         <MoveToListContextMenu item={item} />
-        {!completed && (
+        {!cancelled && (
           <ContextMenuItem data-replay-safe onClick={() => setCancelOpen(true)}>
             <CircleX />
             Cancel item…
@@ -1056,3 +1103,58 @@ const MemoItemRow = memo(ItemRowView, (prev, next) =>
     sameContent(prev[k], next[k], 3),
   ),
 );
+
+/**
+ * Which day an item was done, in a right-click menu: today, yesterday, or a
+ * date picked from a calendar, which can't go past today. `done` is the day
+ * it was done, ticked; null while it's open.
+ */
+function DoneOnItems({
+  done,
+  today,
+  onPick,
+}: {
+  done: string | null;
+  today: string;
+  onPick: (day: string) => void;
+}) {
+  const yesterday = addDays(today, -1);
+  const earlier = done !== null && done < yesterday ? done : null;
+  return (
+    <>
+      <ContextMenuRadioGroup value={done ?? ""} onValueChange={(day: string) => onPick(day)}>
+        <ContextMenuRadioItem data-replay-safe value={today}>
+          <CalendarCheck />
+          Today
+        </ContextMenuRadioItem>
+        <ContextMenuRadioItem data-replay-safe value={yesterday}>
+          <History />
+          Yesterday
+        </ContextMenuRadioItem>
+      </ContextMenuRadioGroup>
+      <ContextMenuSub>
+        <ContextMenuSubTrigger data-replay-safe>
+          <CalendarDays />
+          Pick a date
+          {earlier && (
+            <ContextMenuShortcut>
+              {localDate(earlier).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+            </ContextMenuShortcut>
+          )}
+        </ContextMenuSubTrigger>
+        <ContextMenuSubContent className="w-auto p-0">
+          <Calendar
+            mode="single"
+            required
+            selected={done ? localDate(done) : undefined}
+            defaultMonth={localDate(done ?? today)}
+            today={localDate(today)}
+            weekStartsOn={1}
+            disabled={{ after: localDate(today) }}
+            onSelect={(date) => onPick(localDay(date))}
+          />
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+    </>
+  );
+}

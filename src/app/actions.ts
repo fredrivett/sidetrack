@@ -114,6 +114,7 @@ import {
   setItemsCollapsed as setItemsCollapsedCore,
   sortItems as sortItemsCore,
   uncompleteItem as uncompleteItemCore,
+  setCompletedOn as setCompletedOnCore,
   updateItem as updateItemCore,
 } from "@/core/items";
 import { type BoardSaved, toBoardItems, toBoardSaved } from "@/core/boardItems";
@@ -916,6 +917,18 @@ export async function uncompleteItemAction(id: string) {
   const from = changeSeq();
   uncompleteItemCore(db, userId, id, await origin(userId));
   return savedRows(db, userId, from, groupIdsCore(db, userId, id));
+}
+
+/** Change which day, in the user's time zone, a finished item was done (setCompletedOn). */
+export async function setCompletedOnAction(id: string, day: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  const timeZone = getTimeZoneCore(db, userId);
+  if (!timeZone) throw new Error("time zone not known yet");
+  const from = changeSeq();
+  setCompletedOnCore(db, userId, String(id), String(day), timeZone, await origin(userId));
+  // Ticking an open item off ticks its checklist, and maybe its parent.
+  return savedRows(db, userId, from, groupIdsCore(db, userId, String(id)));
 }
 
 export async function listDoneBeforeAction(opts: {

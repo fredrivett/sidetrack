@@ -439,21 +439,21 @@ export function dueLabel(
 /**
  * Whether an item is due now on `today` (list_today): it's due on or before
  * today, or in a span that has started ("this week" from Monday), and it's
- * either still open or was finished today (shown crossed out, like the
- * lists). `timeZone` decides which day a completion fell on.
+ * still open; or it was finished today, whenever it was due, shown crossed
+ * out under Today. `timeZone` decides which day a completion fell on.
  */
 export function isOnToday(
   item: { dueDate: string | null; dueFrom?: string | null; completedAt: number | null },
   today: string,
   timeZone?: string,
 ): boolean {
-  if (!item.dueDate || (item.dueFrom ?? item.dueDate) > today) return false;
-  return item.completedAt === null || dayOf(item.completedAt, timeZone) === today;
+  if (item.completedAt !== null) return dayOf(item.completedAt, timeZone) === today;
+  return !!item.dueDate && (item.dueFrom ?? item.dueDate) <= today;
 }
 
 /**
- * Whether an item belongs in the Agenda's No date section on `today`: an item
- * with no due date that's open or was finished today (crossed out). A
+ * Whether an item belongs in the Agenda's No date section on `today`: an open
+ * item with no due date (finished today, it's under Today). A
  * sub-item of a dated parent stays out, since it's planned with its parent,
  * and so does Someday: not now, so not on the Agenda, nor its sub-items.
  */
@@ -464,12 +464,10 @@ export function isOnNoDate(
     somedayAt?: number | null;
   },
   parent: { dueDate: string | null; somedayAt?: number | null } | undefined,
-  today: string,
-  timeZone?: string,
 ): boolean {
   if (item.dueDate || parent?.dueDate) return false;
   if (item.somedayAt != null || parent?.somedayAt != null) return false;
-  return item.completedAt === null || dayOf(item.completedAt, timeZone) === today;
+  return item.completedAt === null;
 }
 
 /** The Agenda view's sections, in the order it shows them. */
@@ -497,7 +495,7 @@ export function agendaSections(today: string | null | undefined): readonly Agend
 /**
  * Which section of the Agenda view an item shows in on `today`, or null when
  * it's off it. Every open item is on it, and so is one finished today, crossed
- * out in place. A dated item goes under Overdue once its last day has passed;
+ * out under Today, whenever it was due: it's what was done today. A dated item goes under Overdue once its last day has passed;
  * one due today alone under Today, tomorrow alone under Tomorrow; otherwise by
  * the week it starts in, so a span under way ("this week") is under This week to its last day. An
  * undated item goes under No date, except a sub-item of a dated parent, which
@@ -514,8 +512,8 @@ export function agendaSection(
   today: string,
   timeZone?: string,
 ): AgendaSection | null {
-  if (!item.dueDate) return isOnNoDate(item, parent, today, timeZone) ? "No date" : null;
-  if (item.completedAt !== null && dayOf(item.completedAt, timeZone) !== today) return null;
+  if (item.completedAt !== null) return dayOf(item.completedAt, timeZone) === today ? "Today" : null;
+  if (!item.dueDate) return isOnNoDate(item, parent) ? "No date" : null;
   if (item.dueDate < today) return "Overdue";
   if (!item.dueFrom && item.dueDate === today) return "Today";
   if (!item.dueFrom && item.dueDate === addDays(today, 1)) return "Tomorrow";

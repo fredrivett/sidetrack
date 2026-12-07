@@ -1463,3 +1463,27 @@ describe("parts of the day", () => {
     });
   });
 });
+
+describe("complete_item on another day", () => {
+  it("marks an item done the day the user says, and moves an already done one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-07T15:00:00Z"));
+    const fred = createTestUser(db, { username: "fred" });
+    setTimeZone(db, fred, "Europe/London");
+    const list = createProject(db, fred, { name: "Life" }, "web");
+    const post = addItem(db, fred, { projectId: list.id, title: "Post parcel", dueDate: "2026-12-09" }, "web");
+    const call = await connectAs(fred);
+
+    await call("complete_item", { id: "LIF-1", on: "2026-12-06" });
+    expect(getItem(db, fred, post.id)?.completedAt).toBe(Date.UTC(2026, 11, 6, 12));
+    // Off today's list; moved back to today, it's on it, though it's due later.
+    expect((await call("list_today")).data.items).toEqual([]);
+    await call("complete_item", { id: "LIF-1", on: "2026-12-07" });
+    expect((await call("list_today")).data.items).toEqual([expect.objectContaining({ title: "Post parcel" })]);
+    expect((await call("complete_item", { id: "LIF-1", on: "2026-12-08" })).error).toMatch(/not a day/);
+    // A day it can't have been leaves an open item open.
+    const open = addItem(db, fred, { projectId: list.id, title: "Pay rent" }, "web");
+    expect((await call("complete_item", { id: "LIF-2", on: "not-a-date" })).error).toMatch(/not a day/);
+    expect(getItem(db, fred, open.id)?.completedAt).toBeNull();
+  });
+});
