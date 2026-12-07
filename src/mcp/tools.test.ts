@@ -1420,6 +1420,10 @@ describe("parts of the day", () => {
     addItem(db, fred, { projectId: list.id, title: "Tidy flat", dueDate: "2026-12-01" }, "web");
     addItem(db, fred, { projectId: list.id, parentId: dinner.id, title: "Buy veg", dueDate: today }, "web");
     const chop = addItem(db, fred, { projectId: list.id, parentId: dinner.id, title: "Chop veg", dueDate: today }, "web");
+    // Ticked off at 10am, it stays in the morning once the morning's passed.
+    vi.setSystemTime(new Date("2026-12-07T10:00:00Z"));
+    completeItem(db, fred, addItem(db, fred, { projectId: list.id, title: "Buy stamps", dueDate: today }, "web").id, "web");
+    vi.setSystemTime(new Date("2026-12-07T14:00:00Z"));
     const call = await connectAs(fred);
 
     const set = await call("set_day_part", { id: "LIF-1", part: "evening" });
@@ -1438,6 +1442,7 @@ describe("parts of the day", () => {
       "Post parcel": "afternoon",
       "Buy veg": "evening",
       "Chop veg": "afternoon",
+      "Buy stamps": "morning",
     });
 
     expect((await call("set_day_part", { id: "LIF-9", part: "morning" })).error).toBeTruthy();

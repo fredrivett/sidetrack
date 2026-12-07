@@ -2,7 +2,8 @@
 // (DAY_START_HOUR), afternoon from noon, evening from 6pm to the next
 // turnover, in the viewer's own time. Someone puts an item in a part
 // (core/dayPlans.ts); one they haven't sits in the part it is now, and so
-// does one put in a part that's passed: it's still to do.
+// does one put in a part that's passed: it's still to do. One ticked off
+// stays where it was when it was ticked (DayTimeline).
 
 import { DAY_START_HOUR } from "./time";
 
