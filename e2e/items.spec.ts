@@ -322,8 +322,11 @@ test("reorders a checklist from the Brief and from the item's dialog", async ({ 
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 - 10, { steps: 2 });
   await page.mouse.move(to.x + to.width / 2, to.y, { steps: 15 });
+  // The reload below checks it saved, so it waits for the save first.
+  const saved = page.waitForResponse((r) => r.request().method() === "POST");
   await page.mouse.up();
   await expect(lines).toHaveText(["Windows", "Garage", "Oven"]);
+  await saved;
   await dialog.getByText(/^Checklist/).click();
   // Not toBeVisible, which a dialog still is as it animates out.
   await expect(dialog).toHaveAttribute("data-open");

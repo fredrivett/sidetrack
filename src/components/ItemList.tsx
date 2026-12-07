@@ -410,7 +410,10 @@ const progress = (children: BoardItem[]) => ({
  * the 50ms dnd-kit gives the same click.
  */
 function swallowDropClick() {
-  const stop = (e: MouseEvent) => e.stopPropagation();
+  const stop = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
   window.addEventListener("click", stop, { capture: true, once: true });
   setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 50);
 }
@@ -601,7 +604,6 @@ export function SortableChecklist<T extends BoardItem>({
       onDragCancel={() => {
         setActiveId(null);
         justDraggedRef.current = true;
-        swallowDropClick();
       }}
     >
       <SortableContext
