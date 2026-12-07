@@ -1018,7 +1018,9 @@ export function Kanban({
         if (++tries < 20) setTimeout(ring, 100);
         return;
       }
-      el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      // The ring only fades, so it stays with reduced motion; the scroll jumps.
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ behavior: reduce ? "instant" : "smooth", inline: "center", block: "nearest" });
       const color = "color-mix(in oklab, var(--color-blue-500) 70%, transparent)";
       el.animate(
         [

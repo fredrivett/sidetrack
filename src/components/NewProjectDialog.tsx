@@ -29,6 +29,7 @@ import { MentionTextarea } from "./MentionTextarea";
 import { IconPicker } from "./ProjectIconPicker";
 import { runAction } from "./run-action";
 import { useDraft } from "./use-draft";
+import { useStoredState } from "./use-stored-state";
 import { type EmojiChoice, UNCHOSEN, useTitleEmoji } from "./use-emoji-choice";
 import { aiRead } from "./ai-read";
 
@@ -73,8 +74,9 @@ export function NewProjectDialog({
   const [spaceId, setSpaceId] = useState("");
   // The icon the user chose in the picker, if any (null for none).
   const [picked, setPicked] = useState<EmojiChoice>(UNCHOSEN);
-  // The prefix the user typed, or "" to derive it from the name.
-  const [chosenPrefix, setChosenPrefix] = useState("");
+  // The prefix the user typed, or "" to derive it from the name. Part of the
+  // draft, like New item's Picked.
+  const [chosenPrefix, setChosenPrefix] = useStoredState("draft:new-list:prefix", "");
   const [pending, start] = useTransition();
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -87,7 +89,6 @@ export function NewProjectDialog({
       setHomepage("");
       setSpaceId(defaultSpaceId);
       setPicked(UNCHOSEN);
-      setChosenPrefix("");
     }
   }
 
@@ -138,6 +139,7 @@ export function NewProjectDialog({
   function close() {
     nameDraft.clear();
     summaryDraft.clear();
+    setChosenPrefix("");
     onOpenChange(false);
   }
 
