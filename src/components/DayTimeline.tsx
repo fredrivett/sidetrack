@@ -135,6 +135,7 @@ export function DayTimeline({
   const now = nowPart ?? "morning";
   const parentOf = new Map(order.flatMap((g) => g.children.map((c) => [c.id, g] as const)));
   const steps = order.flatMap((g) => g.children);
+  const doneAt = new Map([...order, ...steps].map((i) => [i.id, i.completedAt] as const));
   // The part an item is in as it's dragged, or, `resting`, where it sits. A
   // dragged step stays put until it's dropped, its band outlined: moving it
   // live would bring its parent's heading too, and the layout shifting under
@@ -142,6 +143,10 @@ export function DayTimeline({
   const partOf = (id: string, resting = false): DayPart => {
     if (!resting && id === activeId && overPart && !parentOf.has(id)) return overPart;
     const parent = parentOf.get(id);
+    // Ticked off, it stays in the part it was in then: only what's left
+    // moves on with the day. Once the browser knows the time, as for now.
+    const done = nowPart && doneAt.get(id);
+    if (done) return shownPart(shownPlan[id] ?? (parent && shownPlan[parent.id]), partOfDay(new Date(done)));
     return parent && !shownPlan[id] ? partOf(parent.id, resting) : shownPart(shownPlan[id], now);
   };
   const heads = (part: DayPart) => order.filter((g) => partOf(g.id) === part);
@@ -209,7 +214,9 @@ export function DayTimeline({
     // repeating item keeps the part it comes round in.
     const partChanged = part !== partOf(id, true);
     // In the part it is now with nothing chosen is where it'd be anyway.
-    const newPart = part === now ? null : part;
+    // A ticked-off item keeps the part it's dropped in: with none, it'd go
+    // back to the part it was ticked off in.
+    const newPart = part === now && !moved.completedAt ? null : part;
     if (unchanged && !partChanged) return;
     save(id, moved.title, part, partChanged ? newPart : undefined, unchanged ? null : ref);
   }
@@ -223,7 +230,7 @@ export function DayTimeline({
     const withParent = partOf(parent.id);
     // Dropped in its parent's part, it follows its parent again: any part of
     // its own goes, even one that's passed or the same as its parent's.
-    const newPart = part === withParent ? null : part;
+    const newPart = part === withParent && !step.completedAt ? null : part;
     const partChanged = (shownPlan[id] ?? null) !== newPart;
     let ref: string | null = null;
     const sibs = parent.children.filter((c) => partOf(c.id) === part).map((c) => c.id);
