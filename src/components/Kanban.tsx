@@ -285,7 +285,9 @@ export function Kanban({
   const rewindWeeks =
     historyWeeks !== null && (HISTORY_WEEKS as readonly number[]).includes(historyWeeks) ? historyWeeks : phone ? 12 : 26;
   // Which lists it counts: every one ("all"), a Space's, or one list (RewindView's listsIn).
-  const [historyScope, setHistoryScope] = useState("all");
+  // Kept on this device; one that's gone, or another user's, counts as "all" (listsIn).
+  const [storedScope, setHistoryScope] = useStoredState("rewind:scope", "all");
+  const historyScope = typeof storedScope === "string" ? storedScope : "all";
   const [history, setHistory] = useState<HistoryData | null>(null);
   const [historyPicked, setHistoryPicked] = useState<string | null>(null);
   const [historyDay, setHistoryDay] = useState<HistoryDayRead | null>(null);
