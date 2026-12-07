@@ -557,7 +557,10 @@ export function registerTools(server: McpServer, ctx: McpContext) {
           url: ctx.baseUrl + itemPath(it.id),
           listName: names.get(it.projectId) ?? null,
           ...(it.parentId ? { parentTitle: titles.get(it.parentId) } : {}),
-          ...(it.dueDate === today ? { dayPart: shownPart(plan[it.id], nowPart) } : {}),
+          // A sub-item without a part of its own goes with its parent.
+          ...(it.dueDate === today
+            ? { dayPart: shownPart(plan[it.id] ?? (it.parentId ? plan[it.parentId] : undefined), nowPart) }
+            : {}),
         })),
       });
     },
@@ -569,7 +572,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       title: "Set the part of the day",
       description:
         "Put one of the user's items in a part of their today, as they do by dragging it on their Brief: morning (from the 4am turnover), afternoon (from noon) or evening (from 6pm). " +
-        "null puts it back in whichever part of the day it is. It's the user's own plan, not the item's: other people on the list plan their own day. " +
+        "null puts it back in whichever part of the day it is, or, for a sub-item, back with its parent: a sub-item goes with its parent until it's given a part of its own, and keeps that part when the parent moves. It's the user's own plan, not the item's: other people on the list plan their own day. " +
         "It lasts the day, except for a repeating item, which keeps its part each time it comes round. " +
         "list_today shows the part each of today's items is in. The order within a part is the items' shared order, which reorder_item changes. " +
         "Change it only when the user asks you to plan or move something in their day. id accepts a ref (e.g. \"LIF-12\") or an id. Returns { today, plan }, each planned item's part by id.",
