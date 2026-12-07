@@ -379,7 +379,12 @@ export function AgendaView({
   // A row of a dated section: an item, with its checklist when it has one.
   // `drag` is the row's drag wiring; `still` for the lifted copy, whose
   // checklist needn't be sortable.
-  const datedRow = (item: BoardItem & { children: BoardItem[] }, drag?: RowDrag, still = false) => {
+  const datedRow = (
+    item: BoardItem & { children: BoardItem[] },
+    drag?: RowDrag,
+    still = false,
+    shown?: ReadonlySet<string>,
+  ) => {
     const project = projectOf.get(item.projectId);
     return item.children.length > 0 ? (
       <ItemGroupView
@@ -389,6 +394,7 @@ export function AgendaView({
         // Sorted by day here: only steps due the same day show in
         // their checklist's order, so only they can be reordered.
         sortable={!still && new Set(item.children.map(dueOf)).size === 1}
+        shown={shown}
         {...rowProps(project)}
       />
     ) : (
@@ -488,7 +494,7 @@ export function AgendaView({
           <DayTimeline
             items={nestItems(withContextParents(rows, byId))}
             plan={dayPlan}
-            row={(item, drag) => lightable(item, datedRow(item, drag, !drag)).node}
+            row={(item, drag, lifted, shown) => lightable(item, datedRow(item, drag, lifted, shown)).node}
           />
         ) : (
           <BriefRows entries={nestItems(withContextParents(rows, byId)).map((item) => lightable(item, datedRow(item)))} />

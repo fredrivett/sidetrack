@@ -29,7 +29,7 @@ import { runAction } from "./run-action";
 
 type Group = BoardItem & { children: BoardItem[] };
 /** A band's row: an item with the sub-items in that part, or, `head` false, its parent as their heading where it's in another part. */
-type Entry = { group: Group; head: boolean };
+type Entry = { group: Group; head: boolean; shown: ReadonlySet<string> };
 
 const NAME: Record<DayPart, string> = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" };
 const ICON: Record<DayPart, LucideIcon> = { morning: Sunrise, afternoon: Sun, evening: Moon };
@@ -87,8 +87,12 @@ export function DayTimeline({
   items: Group[];
   /** Which part of today the viewer put each item in. */
   plan: Record<string, DayPart>;
-  /** An item's row, with its drag wiring, or none for the lifted copy. */
-  row: (item: Group, drag: RowDrag | undefined) => ReactNode;
+  /**
+   * An item's row, with its drag wiring when it drags; `lifted` for the copy
+   * that follows the pointer, whose steps needn't be sortable. `shown` is
+   * the steps in the row's part, where its checklist is split across parts.
+   */
+  row: (item: Group, drag: RowDrag | undefined, lifted?: boolean, shown?: ReadonlySet<string>) => ReactNode;
 }) {
   const nowPart = useNowPart();
   const itemSaves = useItemSaves();
@@ -143,12 +147,13 @@ export function DayTimeline({
   const heads = (part: DayPart) => order.filter((g) => partOf(g.id) === part);
   const inPart = (part: DayPart): Entry[] =>
     order.flatMap((g): Entry[] => {
-      const children = g.children.filter((c) => partOf(c.id) === part);
+      // Its steps in this part show here; its checklist still counts them all.
+      const shown = new Set(g.children.filter((c) => partOf(c.id) === part).map((c) => c.id));
       if (partOf(g.id) === part) {
         // A heading with none of its steps here has nothing to head.
-        return isContextParent(g) && children.length === 0 && g.children.length > 0 ? [] : [{ group: { ...g, children }, head: true }];
+        return isContextParent(g) && shown.size === 0 && g.children.length > 0 ? [] : [{ group: g, head: true, shown }];
       }
-      return children.length > 0 ? [{ group: { ...asContextParent(g, children), children }, head: false }] : [];
+      return shown.size > 0 ? [{ group: { ...asContextParent(g, g.children), children: g.children }, head: false, shown }] : [];
     });
   const partFor = (id: string | number | undefined): DayPart | null => {
     if (id === undefined) return null;
@@ -216,7 +221,10 @@ export function DayTimeline({
     const step = parent.children.find((c) => c.id === id);
     if (!step) return;
     const withParent = partOf(parent.id);
-    const partChanged = part !== partOf(id, true);
+    // Dropped in its parent's part, it follows its parent again: any part of
+    // its own goes, even one that's passed or the same as its parent's.
+    const newPart = part === withParent ? null : part;
+    const partChanged = (shownPlan[id] ?? null) !== newPart;
     let ref: string | null = null;
     const sibs = parent.children.filter((c) => partOf(c.id) === part).map((c) => c.id);
     const from = sibs.indexOf(id);
@@ -227,7 +235,7 @@ export function DayTimeline({
       ref = k > 0 ? `after:${placed[k - 1]}` : `before:${placed[1]}`;
     }
     if (!ref && !partChanged) return;
-    save(id, step.title, part, partChanged ? (part === withParent ? null : part) : undefined, ref);
+    save(id, step.title, part, partChanged ? newPart : undefined, ref);
   }
 
   /** Saves a drop: its part when given (null clears it), its place when there's a ref. */
@@ -280,14 +288,14 @@ export function DayTimeline({
             part={part}
             target={!!activeId && parentOf.has(activeId) && overPart === part && part !== partOf(activeId)}
             isNow={nowPart === part} past={DAY_PARTS.indexOf(part) < DAY_PARTS.indexOf(now)} entries={inPart(part)}>
-            {({ group, head }) =>
+            {({ group, head, shown }) =>
               head ? (
                 <SortableStep key={group.id} id={group.id} disabled={false} justDraggedRef={justDraggedRef}>
-                  {(drag) => row(group, drag)}
+                  {(drag) => row(group, drag, false, shown)}
                 </SortableStep>
               ) : (
                 // Its parent heads its steps here; the parent itself is in another part.
-                <div key={`${group.id}:${part}`}>{row(group, undefined)}</div>
+                <div key={`${group.id}:${part}`}>{row(group, undefined, false, shown)}</div>
               )
             }
           </Band>
@@ -299,7 +307,7 @@ export function DayTimeline({
           <DragOverlay dropAnimation={dropAnimation}>
             {active && (
               <div className="cursor-grabbing rounded-lg **:cursor-grabbing! bg-white shadow-xl transition-[scale,box-shadow] duration-200 ease-out in-[.dnd-dropping]:scale-100! in-[.dnd-dropping]:shadow-none motion-safe:scale-[1.03] motion-safe:animate-[lift_150ms_ease-out] dark:bg-neutral-900">
-                {row(active, undefined)}
+                {row(active, undefined, true)}
               </div>
             )}
           </DragOverlay>,
@@ -327,7 +335,7 @@ function Band({
   children: (entry: Entry) => ReactNode;
 }) {
   const items = entries.filter((e) => e.head).map((e) => e.group);
-  const { setNodeRef, isOver } = useDroppable({ id: partId(part), disabled: entries.length > 0 || past });
+  const { setNodeRef, isOver } = useDroppable({ id: partId(part), disabled: items.length > 0 || past });
   // A part gone by stays empty: what's left moves on with the day.
   const bare = entries.length === 0 && past;
   const Icon = ICON[part];

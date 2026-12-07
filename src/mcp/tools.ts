@@ -516,7 +516,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "Returns { today, timeZone, items }, plus a note when the timezone is a UTC fallback. today is the user's current day (YYYY-MM-DD) in timeZone, which their browser reports; " +
         "the day turns over at 4am, so at 1am it's still the day before. Use today to work out dates like tomorrow for due_date. " +
         "Each item carries its ref, listName and, for a sub-item, parentTitle. " +
-        "Items due today carry dayPart, the part of the user's day (morning, afternoon or evening) they show in on the Brief: the part the user put them in (set_day_part), or the part it is now when they haven't or that part has passed. " +
+        "Items due today carry dayPart, the part of the user's day (morning, afternoon or evening) they show in on the Brief: the part the user put them in (set_day_part); for a sub-item without a part of its own, its parent's; or the part it is now when there's none or it has passed. " +
         "Items carry assigneeIds, everyone they're assigned to; a joint item has several. " +
         "filter narrows to items assigned to the user, alone or jointly with others (mine), " +
         "assigned only to other people (theirs), or to nobody (unassigned). Every item falls under exactly one of the three.\n" +
