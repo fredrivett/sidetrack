@@ -43,7 +43,7 @@ import { AuditDialog } from "./AuditDialog";
 import { BoardHeader, BoardMain, BoardRail, MenuViewTitle } from "./BoardLayout";
 import { CommandPalette } from "./CommandPalette";
 import { AgendaView } from "./AgendaView";
-import { listsIn, RewindView, rewindDay, rewindEnd, type HistoryData } from "./RewindView";
+import { HISTORY_WEEKS, listsIn, RewindView, rewindDay, rewindEnd, type HistoryData } from "./RewindView";
 import { useMediaQuery } from "./ui/use-media-query";
 import { BOARD_VIEWS, type ViewTab, ViewTabs as ViewSwitch } from "./ViewTabs";
 import { FilterMenu } from "./FilterMenu";
@@ -279,10 +279,11 @@ export function Kanban({
   // as anywhere. Read while Rewind is open (below, after the view), and
   // again whenever the server's items are (after any change), so an edit,
   // reopen or delete shows in them too.
-  // The period picked; until then 26 weeks, or 12 on a phone.
-  const [historyWeeks, setHistoryWeeks] = useState<number | null>(null);
+  // The period last picked on this device; until then 26 weeks, or 12 on a phone.
+  const [historyWeeks, setHistoryWeeks] = useStoredState<number | null>("rewind:weeks", null);
   const phone = useMediaQuery("(max-width: 639px)");
-  const rewindWeeks = historyWeeks ?? (phone ? 12 : 26);
+  const rewindWeeks =
+    historyWeeks !== null && (HISTORY_WEEKS as readonly number[]).includes(historyWeeks) ? historyWeeks : phone ? 12 : 26;
   // Which lists it counts: every one ("all"), a Space's, or one list (RewindView's listsIn).
   const [historyScope, setHistoryScope] = useState("all");
   const [history, setHistory] = useState<HistoryData | null>(null);
