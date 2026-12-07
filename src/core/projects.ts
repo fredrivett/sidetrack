@@ -306,6 +306,14 @@ function assertName(name: string): string {
   return trimmed;
 }
 
+/** A prefix someone chose, uppercased, or an error saying what's wrong. */
+function checkedPrefix(prefix: string): string {
+  const normalized = prefix.trim().toUpperCase();
+  const err = validatePrefix(normalized);
+  if (err) throw new Error(`invalid prefix: ${err}`);
+  return normalized;
+}
+
 /**
  * Resolve a base prefix to one unique within the owner's namespace, auto-
  * suffixing on collision (`ENG` → `ENG2`). Scoped to the owner's *own* projects
@@ -369,6 +377,8 @@ export function createProject(
     iconChosen?: boolean;
     /** A Space the creator has joined, to share the new list with. */
     spaceId?: string | null;
+    /** The item-ID prefix; derived from the name when blank. */
+    prefix?: string;
   },
   source: AuditOrigin,
 ): Project {
@@ -381,7 +391,13 @@ export function createProject(
   const id = nanoid(12);
   const now = Date.now();
   const name = assertName(input.name);
-  const prefix = ensureUniquePrefix(db, userId, derivePrefix(name));
+  // A chosen prefix is validated as updateProject validates one, and
+  // auto-suffixed on collision like a derived one.
+  const prefix = ensureUniquePrefix(
+    db,
+    userId,
+    input.prefix?.trim() ? checkedPrefix(input.prefix) : derivePrefix(name),
+  );
   // Optional details, validated the same way updateProject validates them;
   // blank means unset.
   const summary = input.summary?.trim() ?? "";
@@ -460,9 +476,7 @@ export function updateProject(
     }
   }
   if (patch.prefix !== undefined) {
-    const normalized = patch.prefix.trim().toUpperCase();
-    const err = validatePrefix(normalized);
-    if (err) throw new Error(`invalid prefix: ${err}`);
+    const normalized = checkedPrefix(patch.prefix);
     if (normalized !== existing.prefix) {
       // The prefix is the owner's item-ID namespace — owner-only. Reject a
       // member's change loudly rather than letting the write silently no-op.

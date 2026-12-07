@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Boxes, Globe, Plus } from "lucide-react";
+import { Boxes, Globe, Hash, Plus } from "lucide-react";
 import { createProjectAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
@@ -22,13 +22,14 @@ import {
 } from "@/components/ui/responsive-dialog";
 import type { AssigneeView } from "@/core/members";
 import type { SpaceView } from "@/core/spaces";
-import { dedupePrefix, derivePrefix } from "@/lib/itemRef";
+import { dedupePrefix, derivePrefix, validatePrefix } from "@/lib/itemRef";
 import { normalizeHomepageUrl } from "@/lib/url";
 import { CHIP, EMPTY_CHIP, TextChip } from "./DialogFields";
 import { MentionTextarea } from "./MentionTextarea";
 import { IconPicker } from "./ProjectIconPicker";
 import { runAction } from "./run-action";
 import { useDraft } from "./use-draft";
+import { useStoredState } from "./use-stored-state";
 import { type EmojiChoice, UNCHOSEN, useTitleEmoji } from "./use-emoji-choice";
 import { aiRead } from "./ai-read";
 
@@ -73,6 +74,9 @@ export function NewProjectDialog({
   const [spaceId, setSpaceId] = useState("");
   // The icon the user chose in the picker, if any (null for none).
   const [picked, setPicked] = useState<EmojiChoice>(UNCHOSEN);
+  // The prefix the user typed, or "" to derive it from the name. Part of the
+  // draft, like New item's Picked.
+  const [chosenPrefix, setChosenPrefix] = useStoredState("draft:new-list:prefix", "");
   const [pending, start] = useTransition();
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -101,7 +105,10 @@ export function NewProjectDialog({
     none: Boolean(homepageUrl),
   });
   const space = spaces.find((s) => s.id === spaceId);
-  const prefix = dedupePrefix(derivePrefix(trimmedName), new Set(takenPrefixes));
+  const prefix = dedupePrefix(
+    chosenPrefix || derivePrefix(trimmedName),
+    new Set(takenPrefixes),
+  );
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -117,6 +124,7 @@ export function NewProjectDialog({
           icon: icon.emoji,
           iconChosen: icon.chosen,
           spaceId: spaceId || null,
+          prefix: chosenPrefix,
         }).then((p) => (list = p)),
         "create the list",
       );
@@ -131,6 +139,7 @@ export function NewProjectDialog({
   function close() {
     nameDraft.clear();
     summaryDraft.clear();
+    setChosenPrefix("");
     onOpenChange(false);
   }
 
@@ -215,6 +224,20 @@ export function NewProjectDialog({
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              {/* Empty until one's typed, with the name's prefix shown below;
+                  clearing it goes back to that. */}
+              <TextChip
+                icon={<Hash />}
+                label="ID prefix"
+                value={chosenPrefix}
+                placeholder={derivePrefix(trimmedName || "Home")}
+                validate={(next) => validatePrefix(next.toUpperCase())}
+                onSave={(next) => setChosenPrefix(next.toUpperCase())}
+                disabled={pending}
+                inputClassName="font-mono uppercase"
+              >
+                <span className="font-mono text-xs tracking-wide">{prefix}</span>
+              </TextChip>
               <TextChip
                 icon={<Globe />}
                 label="Homepage"

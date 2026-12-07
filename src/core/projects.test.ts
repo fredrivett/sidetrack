@@ -184,6 +184,19 @@ describe("projects", () => {
     expect(b.prefix).toBe("SID2");
   });
 
+  it("takes a chosen prefix on create, uppercased and auto-suffixed", () => {
+    const { db } = createTestDb();
+    const u = createTestUser(db);
+    const a = createProject(db, u, { name: "Sidetrack", prefix: " plat " }, "web");
+    const b = createProject(db, u, { name: "Other", prefix: "PLAT" }, "web");
+    const c = createProject(db, u, { name: "Home", prefix: "" }, "web");
+    expect([a.prefix, b.prefix, c.prefix]).toEqual(["PLAT", "PLAT2", "HOM"]);
+    expect(() => createProject(db, u, { name: "X", prefix: "a1" }, "web")).toThrow(
+      /invalid prefix/,
+    );
+    expect(listProjects(db, u).map((p) => p.name)).not.toContain("X");
+  });
+
   it("lets different owners share a prefix", () => {
     const { db } = createTestDb();
     const alice = createTestUser(db, { email: "alice@test.local" });

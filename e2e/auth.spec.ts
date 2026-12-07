@@ -45,6 +45,9 @@ test("signs up from scratch, and starts a first list and item", async ({ page })
   await page.getByRole("button", { name: "Add a list" }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Home");
   await page.getByRole("button", { name: "Create" }).click();
+  // Making it shows it on the board; back to the Brief to add for today.
+  await expect(page).toHaveURL(/\/board/);
+  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Brief" }).click();
 
   // With one list, New item adds to it without asking which.
   await page.getByRole("button", { name: "Add something for today" }).click();

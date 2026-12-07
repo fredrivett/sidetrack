@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/core/db";
 import { listItems } from "@/core/items";
-import { updateProject } from "@/core/projects";
+import { getProject, updateProject } from "@/core/projects";
 import { items } from "@/core/schema";
 import { expect, test } from "./fixtures";
 
@@ -19,20 +19,24 @@ test("creates a list", async ({ page, user }) => {
 });
 
 // `user` signs in a brand-new user, with no lists.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-test("a list made from the Brief says where it went, and Open goes there", async ({ page, user }) => {
+test("a list made from the Brief, with its own prefix, opens the board at it", async ({ page, user }) => {
   await page.goto("/brief");
   await page.getByRole("button", { name: "Add a list" }).click();
   const dialog = page.getByRole("dialog", { name: "New list" });
   await dialog.getByPlaceholder("List name, e.g. Home or Buy").fill("Garden");
+  await dialog.getByRole("button", { name: "ID prefix" }).click();
+  await page.getByRole("textbox", { name: "ID prefix" }).fill("plot");
+  await page.getByRole("textbox", { name: "ID prefix" }).press("Enter");
+  await expect(dialog.getByText("Items will be numbered PLOT-1")).toBeVisible();
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(page.getByText("Created “Garden”")).toBeVisible();
-  await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(/\/board/);
   await expect(page.getByRole("button", { name: "Add item to Garden" })).toBeInViewport();
-  // Open aimed at Garden, not just the Board, where a sole list shows anyway.
+  // It aimed at Garden, not just the Board, where a sole list shows anyway.
   const garden = await page.locator("[data-project-id]", { hasText: "Garden" }).first().getAttribute("data-project-id");
   expect(await page.evaluate(() => sessionStorage.getItem("sidetrack:list-in-view"))).toBe(JSON.stringify(garden));
+  // Saved with the prefix picked.
+  expect(getProject(getDb().db, user.id, garden!)?.prefix).toBe("PLOT");
 });
 
 // `user` signs in a brand-new user, with no lists.
