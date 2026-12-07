@@ -94,12 +94,14 @@ const dateLine = (day: string) =>
     timeZone: "UTC",
   });
 
-/** How the items `ids` stand on the board, as the server stamps them, to compare. */
+/** How the items `ids` stand on the board, as the server stamps them, and whether each is put off to Someday, to compare. */
 function standingOf(ids: string[], itemsById: Map<string, BoardItem>): string {
   return JSON.stringify(
     ids.map((id) => {
       const i = itemsById.get(id);
-      return i ? [i.title, i.dueDate, i.dueFrom, i.completedAt !== null, [...i.assigneeIds].sort()] : null;
+      return i
+        ? [id, i.title, i.dueDate, i.dueFrom, i.completedAt !== null, i.somedayAt !== null, [...i.assigneeIds].sort()]
+        : null;
     }),
   );
 }
