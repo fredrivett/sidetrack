@@ -15,6 +15,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { type LucideIcon, Moon, Sun, Sunrise } from "lucide-react";
 import { type ReactNode, useEffect, useId, useOptimistic, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import type { BoardItem } from "@/core/boardItems";
@@ -29,6 +30,7 @@ import { runAction } from "./run-action";
 type Group = BoardItem & { children: BoardItem[] };
 
 const NAME: Record<DayPart, string> = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" };
+const ICON: Record<DayPart, LucideIcon> = { morning: Sunrise, afternoon: Sun, evening: Moon };
 const ENDS: Record<DayPart, number> = { morning: PART_STARTS.afternoon, afternoon: PART_STARTS.evening, evening: 4 };
 const hour = (h: number) => `${h}:00`;
 
@@ -246,29 +248,39 @@ function Band({
   items: Group[];
   children: (item: Group) => ReactNode;
 }) {
-  const { setNodeRef } = useDroppable({ id: partId(part), disabled: items.length > 0 });
+  const { setNodeRef, isOver } = useDroppable({ id: partId(part), disabled: items.length > 0 });
+  // A part gone by stays empty: what's left moves on with the day.
+  const bare = items.length === 0 && past;
+  const Icon = ICON[part];
   return (
     <section
       ref={setNodeRef}
       aria-label={NAME[part]}
       data-part={part}
       data-now={isNow || undefined}
-      className={`${BAND[part]} rounded-xl bg-[color-mix(in_oklab,var(--hue)_7%,transparent)] px-1.5 pb-1.5 data-now:bg-[color-mix(in_oklab,var(--hue)_18%,transparent)]`}
+      className={`${bare ? "pb-0.5" : "pb-1.5"} ${BAND[part]} rounded-xl bg-[color-mix(in_oklab,var(--hue)_7%,transparent)] px-1.5 data-now:bg-[color-mix(in_oklab,var(--hue)_20%,transparent)] data-now:ring-1 data-now:ring-[color-mix(in_oklab,var(--hue)_60%,transparent)] data-now:ring-inset`}
     >
-      <h3 className="flex items-baseline gap-2 px-1 pt-2 pb-1 text-xs font-medium text-neutral-700 dark:text-neutral-200">
-        {NAME[part]}
+      <h3 className="flex items-center gap-2 px-1 pt-2 pb-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200">
+        <span className="flex items-center gap-1.5">
+          <Icon
+            aria-hidden
+            className="size-3.5 text-[color-mix(in_oklab,var(--hue)_65%,black)] dark:text-(--hue)"
+          />
+          {NAME[part]}
+        </span>
         <span className="font-normal tabular-nums text-neutral-500 dark:text-neutral-400">
           {hour(PART_STARTS[part])}–{hour(ENDS[part])}
         </span>
-        {isNow && (
-          <span className="rounded-full bg-neutral-900 px-1.5 text-[11px] leading-4 font-medium text-white dark:bg-neutral-100 dark:text-neutral-900">
-            Now
-          </span>
-        )}
+        {isNow && <span className="sr-only">(now)</span>}
       </h3>
-      {/* A part gone by stays empty: what's left moves on with the day. */}
+      {/* An empty part is a slot the size of a row, inset like one, so the band stays balanced. */}
       {items.length === 0 && !past && (
-        <p className="px-1 pb-1.5 text-xs text-neutral-500 dark:text-neutral-400">Drag items here for the {part}</p>
+        <p
+          data-over={isOver || undefined}
+          className="flex min-h-11 items-center rounded-lg border border-dashed border-[color-mix(in_oklab,var(--hue)_45%,transparent)] px-3 text-xs text-neutral-500 italic transition-colors data-over:border-solid data-over:bg-white/70 dark:text-neutral-400 dark:data-over:bg-neutral-900/50"
+        >
+          Drag items here for the {part}
+        </p>
       )}
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <div className="space-y-1.5">{items.map(children)}</div>
