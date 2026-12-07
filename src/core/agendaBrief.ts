@@ -5,6 +5,7 @@
 // later) only ever states what's here.
 
 import { and, eq, gte, inArray, isNull, max, or } from "drizzle-orm";
+import { type DayPart, partOfDay as partAt } from "../lib/dayParts";
 import { splitTagged, WRAP_UP_TAGS } from "../lib/dayTags";
 import { isYours } from "../lib/filters";
 import { formatItemRef } from "../lib/itemRef";
@@ -43,7 +44,7 @@ const WEEKDAYS = [
   "Saturday",
 ] as const;
 
-export type PartOfDay = "morning" | "afternoon" | "evening";
+export type PartOfDay = DayPart;
 
 export interface BriefItem {
   id: string;
@@ -123,14 +124,9 @@ function wentAs(db: Db, userId: string, day: string): DayWentAs | null {
   return { mood: tags, words: rest || null };
 }
 
-/** Morning until noon, afternoon until 6pm, then evening until the 4am turnover. */
+/** The part of the day, as the Brief's bands have it (lib/dayParts.ts). */
 function partOfDay(now: number, timeZone: string): PartOfDay {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(now),
-  );
-  if (hour >= 4 && hour < 12) return "morning";
-  if (hour >= 12 && hour < 18) return "afternoon";
-  return "evening";
+  return partAt(new Date(now), timeZone);
 }
 
 /**

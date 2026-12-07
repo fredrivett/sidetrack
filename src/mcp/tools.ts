@@ -568,7 +568,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     {
       title: "Set the part of the day",
       description:
-        "Put one of the user's items in a part of their today, as they do by dragging it on their Brief: morning (from the 4am turnover), afternoon (from noon) or evening (from 5pm). " +
+        "Put one of the user's items in a part of their today, as they do by dragging it on their Brief: morning (from the 4am turnover), afternoon (from noon) or evening (from 6pm). " +
         "null puts it back in whichever part of the day it is. It's the user's own plan, not the item's: other people on the list plan their own day. " +
         "It lasts the day, except for a repeating item, which keeps its part each time it comes round. " +
         "list_today shows the part each of today's items is in. The order within a part is the items' shared order, which reorder_item changes. " +
