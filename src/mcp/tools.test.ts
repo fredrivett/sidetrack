@@ -1405,3 +1405,35 @@ describe("Someday", () => {
     expect((await call("update_item", { id: "HOM-1", someday: true, due_date: "2026-12-01" })).error).toMatch(/Someday/);
   });
 });
+
+describe("parts of the day", () => {
+  it("puts an item in a part of the user's today, which list_today reports where it shows, and refuses an unknown ref", async () => {
+    // 2pm in London: the afternoon, the morning passed.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-07T14:00:00Z"));
+    const fred = createTestUser(db, { username: "fred" });
+    setTimeZone(db, fred, "Europe/London");
+    const list = createProject(db, fred, { name: "Life" }, "web");
+    const today = "2026-12-07";
+    const dinner = addItem(db, fred, { projectId: list.id, title: "Prep dinner", dueDate: today }, "web");
+    const post = addItem(db, fred, { projectId: list.id, title: "Post parcel", dueDate: today }, "web");
+    addItem(db, fred, { projectId: list.id, title: "Tidy flat", dueDate: "2026-12-01" }, "web");
+    const call = await connectAs(fred);
+
+    const set = await call("set_day_part", { id: "LIF-1", part: "evening" });
+    expect(set.data).toEqual({ today, plan: { [dinner.id]: "evening" } });
+    await call("set_day_part", { id: "LIF-2", part: "morning" });
+    const listed = await call("list_today");
+    const parts = Object.fromEntries(
+      (listed.data.items as { title: string; dayPart?: string }[]).map((i) => [i.title, i.dayPart]),
+    );
+    // A passed part shows in the part it is now; an overdue item isn't in a part.
+    expect(parts).toEqual({ "Tidy flat": undefined, "Prep dinner": "evening", "Post parcel": "afternoon" });
+
+    expect((await call("set_day_part", { id: "LIF-9", part: "morning" })).error).toBeTruthy();
+    expect((await call("set_day_part", { id: "LIF-1", part: null })).data).toEqual({
+      today,
+      plan: { [post.id]: "morning" },
+    });
+  });
+});

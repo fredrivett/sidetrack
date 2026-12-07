@@ -1,3 +1,5 @@
+import { getDayPlan, setDayPart } from "@/core/dayPlans";
+import { DAY_PARTS, partOfDay, shownPart } from "@/lib/dayParts";
 import { acceptDayShare, alreadyShared, declineDayShare, leaveDayShare, listDayShares, pendingDayShares, shareDay, stopDayShare, updateDayShare } from "@/core/dayShares";
 import { listAccessById } from "@/core/access";
 import { z } from "zod";
@@ -514,6 +516,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "Returns { today, timeZone, items }, plus a note when the timezone is a UTC fallback. today is the user's current day (YYYY-MM-DD) in timeZone, which their browser reports; " +
         "the day turns over at 4am, so at 1am it's still the day before. Use today to work out dates like tomorrow for due_date. " +
         "Each item carries its ref, listName and, for a sub-item, parentTitle. " +
+        "Items due today carry dayPart, the part of the user's day (morning, afternoon or evening) they show in on the Brief: the part the user put them in (set_day_part), or the part it is now when they haven't or that part has passed. " +
         "Items carry assigneeIds, everyone they're assigned to; a joint item has several. " +
         "filter narrows to items assigned to the user, alone or jointly with others (mine), " +
         "assigned only to other people (theirs), or to nobody (unassigned). Every item falls under exactly one of the three.\n" +
@@ -528,6 +531,10 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const timeZone = savedZone ?? "UTC";
       const { today, items } = listToday(db, userId, { timeZone });
       const keep = items.filter((it) => matchesWhose(it, filter ?? "all", userId));
+      const plan = getDayPlan(db, userId, today);
+      // The part each of today's items shows in on the Brief, as DayTimeline
+      // works it out: its planned part, unless that's passed, then now's.
+      const nowPart = partOfDay(new Date(), timeZone);
       const refs = projectRefPrefixes(db, userId);
       const names = new Map(listProjects(db, userId).map((p) => [p.id, p.name]));
       const titles = new Map<string, string>();
@@ -550,8 +557,36 @@ export function registerTools(server: McpServer, ctx: McpContext) {
           url: ctx.baseUrl + itemPath(it.id),
           listName: names.get(it.projectId) ?? null,
           ...(it.parentId ? { parentTitle: titles.get(it.parentId) } : {}),
+          ...(it.dueDate === today ? { dayPart: shownPart(plan[it.id], nowPart) } : {}),
         })),
       });
+    },
+  );
+
+  server.registerTool(
+    "set_day_part",
+    {
+      title: "Set the part of the day",
+      description:
+        "Put one of the user's items in a part of their today, as they do by dragging it on their Brief: morning (from the 4am turnover), afternoon (from noon) or evening (from 6pm). " +
+        "null puts it back in whichever part of the day it is. It's the user's own plan, not the item's: other people on the list plan their own day. " +
+        "It lasts the day, except for a repeating item, which keeps its part each time it comes round. " +
+        "list_today shows the part each of today's items is in. The order within a part is the items' shared order, which reorder_item changes. " +
+        "Change it only when the user asks you to plan or move something in their day. id accepts a ref (e.g. \"LIF-12\") or an id. Returns { today, plan }, each planned item's part by id.",
+      inputSchema: { id: z.string().min(1), part: z.enum(DAY_PARTS).nullable() },
+    },
+    async ({ id, part }) => {
+      const { db } = getDb();
+      const { item, error } = resolveItemArg(db, userId, id);
+      if (error) return error;
+      const timeZone = getTimeZone(db, userId);
+      if (!timeZone) {
+        return errorText(
+          "The user's timezone isn't known until they open Sidetrack in a browser, so their day can't be planned yet. Nothing was changed.",
+        );
+      }
+      const today = dayOf(Date.now(), timeZone);
+      return json({ today, plan: setDayPart(db, userId, today, item.id, part) });
     },
   );
 

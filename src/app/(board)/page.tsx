@@ -8,6 +8,7 @@ import { listStartableAgents, listStartableLists } from "@/core/agentSessions";
 import { toBoardItems } from "@/core/boardItems";
 import { changeSeq } from "@/core/changes";
 import { sharedDayNote } from "@/core/dayNotes";
+import { getDayPlan } from "@/core/dayPlans";
 import { daysSharedWhole, dayOnWholeLists, myDayView, pendingDayShares } from "@/core/dayShares";
 import { listInvitations } from "@/core/invitations";
 import { listLabelsByList } from "@/core/labels";
@@ -192,6 +193,7 @@ export default async function Home({
           overdueCollapsed={getOverdueCollapsed(db, userId)}
           noDateCollapsed={getNoDateCollapsed(db, userId)}
           noDateFoldedLists={getNoDateFoldedLists(db, userId)}
+          dayPlan={serverToday ? getDayPlan(db, userId, serverToday) : {}}
           getStarted={getGetStarted(db, userId, { push: Boolean(getEnv().VAPID) })}
           posts={postsToShow(
             loadPosts(),

@@ -388,7 +388,7 @@ function SubItem({ last, children }: { last: boolean; children: ReactNode }) {
 // under it until it lands (`dnd-landing`). Only the row's card hides, so its
 // tree line stays put, and by visibility, not dnd-kit's default opacity, which
 // the rows' fade would turn into a blink.
-const dropAnimation: DropAnimation = {
+export const dropAnimation: DropAnimation = {
   duration: 200,
   easing: "cubic-bezier(0.25, 1, 0.5, 1)",
   sideEffects: defaultDropAnimationSideEffects({
@@ -401,10 +401,10 @@ const progress = (children: BoardItem[]) => ({
   total: children.length,
 });
 
-const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates };
-const lockToColumn: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+export const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates };
+export const lockToColumn: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
-function SortableStep({
+export function SortableStep({
   id,
   disabled,
   justDraggedRef,

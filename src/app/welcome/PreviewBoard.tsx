@@ -1,5 +1,6 @@
 "use client";
 
+import type { DayPart } from "@/lib/dayParts";
 import { History } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1081,8 +1082,16 @@ export function PreviewBoard({
   ];
   const frame = useStory(story.length, (step) => story[step]?.());
 
+  const [dayPlan, setDayPlan] = useState<Record<string, DayPart>>({});
   const agendaSaves = useMemo<AgendaSaves>(
     () => ({
+      setDayPart: async (id, part) =>
+        setDayPlan((plan) => {
+          const next = { ...plan };
+          if (part) next[id] = part;
+          else delete next[id];
+          return next;
+        }),
       setOverdueCollapsed: async (overdue) => setFolds((f) => ({ ...f, overdue })),
       setNoDateCollapsed: async (noDate) => setFolds((f) => ({ ...f, noDate })),
       setNoDateListFolded: async (id, folded) =>
@@ -1208,6 +1217,7 @@ export function PreviewBoard({
                   overdueCollapsed={folds.overdue}
                   noDateCollapsed={folds.noDate}
                   noDateFoldedLists={folds.lists}
+                  dayPlan={dayPlan}
                   greet
                   firstName="Fred"
                   preview={{
