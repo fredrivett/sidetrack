@@ -13,7 +13,7 @@ import { nanoid } from "nanoid";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { splitDayNote } from "../lib/dayTags";
 import { dayOf, nextDayStartIn, startOfDayIn, startOfWeekIn } from "../lib/time";
-import { hasProjectAccess, hasWholeListAccess, inDayOf } from "./access";
+import { hasProjectAccess, hasWholeListAccess } from "./access";
 import { assertPerson } from "./agents";
 import { getDayNote, getDayTags } from "./dayNotes";
 import { getWrapUp, seenWrapUp } from "./dayWrapUps";
@@ -23,7 +23,7 @@ import { type AuditOrigin, recordAudit } from "./audit";
 import { users } from "./auth-schema";
 import type { Db } from "./db";
 import { acceptInvite, declineInvite, findUserByHandle, getUserById, personAt, removeMember, setMemberRole } from "./members";
-import { dayShares, items, type ListRole, type OnlyWithin, projectMembers, projects, type SpaceRole, spaceMembers, spaces } from "./schema";
+import { dayShares, type ListRole, type OnlyWithin, projectMembers, projects, type SpaceRole, spaceMembers, spaces } from "./schema";
 import { acceptSpaceInvite, declineSpaceInvite, removeSpaceMember, setSpaceMemberRole } from "./spaces";
 
 /** Someone the user shares their day with, as Check-ins lists them. */
@@ -467,9 +467,10 @@ export function daysSharedWhole(db: Db, viewerId: string, now = Date.now()) {
  * What the user's partners see of their day, at most: those who've accepted
  * (anyone's, before anyone has, since a pending share shows nothing yet), by
  * the widest window, with the note's words or mood when any of them sees
- * those, and the ids of the user's own items in it, on the places shared and
- * the lists a partner sees whole (dayOnWholeLists). Null when they share
- * their day with nobody.
+ * those, and the lists their items in it are on: the places shared and the
+ * lists a partner sees whole (dayOnWholeLists). Which of those items are in
+ * it the browser works out (inDayOf, lib/sharedDay.ts), so it keeps up as
+ * they change. Null when they share their day with nobody.
  */
 export function mySharedDay(db: Db, userId: string, shares = listDayShares(db, userId)) {
   if (shares.length === 0) return null;
@@ -478,10 +479,9 @@ export function mySharedDay(db: Db, userId: string, shares = listDayShares(db, u
   // Where they've accepted, likewise: a pending place shows nothing yet.
   const placesOf = (s: DayShare) => (s.pending ? s.places : s.places.filter((p) => !p.pending));
   const shared = db
-    .select({ id: items.id })
-    .from(items)
-    .innerJoin(projects, eq(projects.id, items.projectId))
-    .where(and(inPlaces(counted.flatMap(placesOf)), inDayOf(userId, within)))
+    .select({ id: projects.id })
+    .from(projects)
+    .where(inPlaces(counted.flatMap(placesOf)))
     .all()
     .map((r) => r.id);
   // And on the lists each of them sees whole anyway, for those it gives a
@@ -495,8 +495,8 @@ export function mySharedDay(db: Db, userId: string, shares = listDayShares(db, u
         .where(and(inPlaces(placesOf(s)), eq(projects.status, "active"), sql`not (${hasWholeListAccess(s.personId)})`))
         .get(),
   );
-  const itemIds = [...new Set([...shared, ...carded.flatMap((s) => dayOnWholeLists(db, s.personId, userId, within))])];
-  return { within, note: counted.some((s) => s.note), mood: counted.some((s) => s.mood), itemIds };
+  const listIds = [...new Set([...shared, ...carded.flatMap((s) => dayOnWholeLists(db, s.personId, userId))])];
+  return { within, note: counted.some((s) => s.note), mood: counted.some((s) => s.mood), listIds };
 }
 
 /** Lists in any of these places (`projects` in scope). */
@@ -507,17 +507,17 @@ function inPlaces(places: DayShare["places"]) {
 }
 
 /**
- * Ids of `personId`'s items in their `within` on the active lists `viewerId`
- * sees whole, which their day shared with the viewer shows too, without
- * picking those lists: the viewer sees those items anyway, so leaving them
- * off would hide nothing, only make the day look emptier than it is.
+ * Ids of the active lists `viewerId` sees whole that `personId` is on,
+ * where their day shared with the viewer shows too, without picking those
+ * lists: the viewer sees their items anyway, so leaving them off would hide
+ * nothing, only make the day look emptier than it is. Which items are in it
+ * the browser works out (inDayOf, lib/sharedDay.ts).
  */
-export function dayOnWholeLists(db: Db, viewerId: string, personId: string, within: OnlyWithin): string[] {
+export function dayOnWholeLists(db: Db, viewerId: string, personId: string): string[] {
   return db
-    .select({ id: items.id })
-    .from(items)
-    .innerJoin(projects, eq(projects.id, items.projectId))
-    .where(and(eq(projects.status, "active"), hasWholeListAccess(viewerId), hasProjectAccess(personId), inDayOf(personId, within)))
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.status, "active"), hasWholeListAccess(viewerId), hasProjectAccess(personId)))
     .all()
     .map((r) => r.id);
 }
@@ -525,7 +525,7 @@ export function dayOnWholeLists(db: Db, viewerId: string, personId: string, with
 /**
  * The user's own shared day, as Check-ins shows it to them, the way their
  * partners see it (mySharedDay): today, or the week's Monday; their note and
- * mood today, if shared; the items in it; who sees it, and who's invited
+ * mood today, if shared; the lists its items are on; who sees it, and who's invited
  * to by email but hasn't joined yet.
  */
 export function myDayView(db: Db, userId: string, now = Date.now()) {
@@ -546,7 +546,7 @@ export function myDayView(db: Db, userId: string, now = Date.now()) {
     mood: seen?.mood ? tags : [],
     // How it went, as they see it, once it's closed.
     wrapUp: seen ? seenWrapUp(getWrapUp(db, userId, today), seen.note, seen.mood) : null,
-    itemIds: seen?.itemIds ?? [],
+    listIds: seen?.listIds ?? [],
     shares,
     // People invited by email who haven't joined yet: it's theirs once they do.
     invited: listInvitations(db, userId, now).filter((i) => i.within),

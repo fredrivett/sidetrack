@@ -140,10 +140,12 @@ function limitedSees(person: SQL, within: SQL) {
 /**
  * Whether nobody but `person` can be assigned on the list (`projects` in
  * scope): no one else edits it, directly or through its Space, as
- * listAssignees counts them. Unassigned items there are theirs.
+ * listAssignees counts them, agents left out. Unassigned items there are
+ * theirs.
  */
 function aloneOn(person: SQL) {
-  return sql`(not exists (select 1 from ${projectMembers} m where m.project_id = ${projects.id} and m.user_id != ${person} and m.status = 'accepted' and m.role in (${inList(LIST_ROLES_FOR.edit)})) and not exists (select 1 from ${spaceMembers} m where m.space_id = ${projects.spaceId} and m.user_id != ${person} and m.status = 'accepted' and m.role in (${inList(SPACE_ROLES_FOR.edit)})))`;
+  const other = sql`m.user_id != ${person} and m.status = 'accepted' and not exists (select 1 from ${users} u where u.id = m.user_id and u.is_agent)`;
+  return sql`(not exists (select 1 from ${projectMembers} m where m.project_id = ${projects.id} and ${other} and m.role in (${inList(LIST_ROLES_FOR.edit)})) and not exists (select 1 from ${spaceMembers} m where m.space_id = ${projects.spaceId} and ${other} and m.role in (${inList(SPACE_ROLES_FOR.edit)})))`;
 }
 
 /**

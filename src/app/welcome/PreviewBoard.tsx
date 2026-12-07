@@ -539,14 +539,7 @@ const JO_REACTIONS = { note: [], wrapUp: [samReacted("❤️")] };
  * so ticking one there or on the board shows on both. Shown only once the
  * visitor opens Check-ins, so its clock is the browser's.
  */
-function demoDays(items: BoardItem[], today: string, now: number): { myDay: MyDay; checkIns: CheckIn[] } {
-  // Someone's items, with their whole checklists, as the server sends them.
-  const itemsOf = (userId: string, lists: string[]) => {
-    const theirs = new Set(
-      items.filter((i) => lists.includes(i.projectId) && i.assigneeIds.includes(userId)).map((i) => i.id),
-    );
-    return items.filter((i) => theirs.has(i.id) || (i.parentId !== null && theirs.has(i.parentId))).map((i) => i.id);
-  };
+function demoDays(today: string, now: number): { myDay: MyDay; checkIns: CheckIn[] } {
   const dayStart = startOfDay(now);
   const day = (p: AssigneeView, within: "today" | "week", extra: Partial<CheckIn>): CheckIn => ({
     personId: p.userId,
@@ -561,7 +554,8 @@ function demoDays(items: BoardItem[], today: string, now: number): { myDay: MyDa
     mood: [],
     wrapUp: null,
     lists: [],
-    alsoItemIds: itemsOf(p.userId, ["cho", "fix"]),
+    // Which of their items there are in it, Check-ins works out (inDayOf).
+    alsoListIds: ["cho", "fix"],
     ...extra,
   });
   return {
@@ -574,7 +568,7 @@ function demoDays(items: BoardItem[], today: string, now: number): { myDay: MyDa
       mood: ["Focused"],
       wrapUp: null,
       reactions: FRED_REACTIONS,
-      itemIds: itemsOf(VIEWER, ALL_LISTS),
+      listIds: ALL_LISTS,
       shares: [
         {
           personId: SAM.userId,
@@ -689,7 +683,7 @@ function previewHistory(
   };
   const day = rewindDay(history, picked) ?? today;
   const at = days.indexOf(day);
-  const { myDay } = demoDays(items, today, now);
+  const { myDay } = demoDays(today, now);
   const ago = Math.round((localDate(today).getTime() - localDate(day).getTime()) / 86_400_000);
   const past = PAST_DAYS[ago];
   return {
@@ -1228,7 +1222,7 @@ export function PreviewBoard({
               </AgendaSavesContext>
             ) : view === "check-ins" ? (
               <CheckInsView
-                {...demoDays(items, today, now)}
+                {...demoDays(today, now)}
                 viewer={{ name: FRED.name ?? "", username: FRED.displayUsername, image: FRED.image }}
                 projectsById={new Map(LISTS.map((l) => [l.id, l]))}
                 itemsByProject={itemsByProject}

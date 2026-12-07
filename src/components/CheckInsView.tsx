@@ -19,6 +19,7 @@ import type { OnlyWithin } from "@/core/schema";
 import type { BoardItem } from "@/core/boardItems";
 import type { SeenWrapUp } from "@/core/dayWrapUps";
 import { nestItems } from "@/lib/itemTree";
+import { inDayOf } from "@/lib/sharedDay";
 import { addDays, agendaSection, agendaSections, type AgendaSection, weekday } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,8 +66,8 @@ export type CheckIn = {
   reactions?: DayReactions;
   /** The lists shared just for their day: only their items in it show. */
   lists: ProjectView[];
-  /** Their items in it on lists the viewer sees whole (dayOnWholeLists). */
-  alsoItemIds: string[];
+  /** The lists the viewer sees whole that their day shows on too (dayOnWholeLists). */
+  alsoListIds: string[];
 };
 
 /** The reactions on a day's note and on its wrap-up. */
@@ -85,8 +86,8 @@ export type MyDay = {
   wrapUp: SeenWrapUp | null;
   /** What people reacted to their note and wrap-up with. */
   reactions?: DayReactions;
-  /** Their items in the day they share (mySharedDay). */
-  itemIds: string[];
+  /** The lists their items in the day they share are on (mySharedDay). */
+  listIds: string[];
   shares: DayShare[];
   /** Invited by email, not joined yet. */
   invited: InvitationView[];
@@ -94,7 +95,7 @@ export type MyDay = {
 
 const NO_REACTIONS: DayReactions = { note: [], wrapUp: [] };
 
-const NO_ONE: MyDay = { within: "today", day: "", startsAt: 0, today: "", note: null, mood: [], wrapUp: null, itemIds: [], shares: [], invited: [] };
+const NO_ONE: MyDay = { within: "today", day: "", startsAt: 0, today: "", note: null, mood: [], wrapUp: null, listIds: [], shares: [], invited: [] };
 
 const dayName = (day: string) =>
   day ? new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) : "";
@@ -103,8 +104,8 @@ const dayName = (day: string) =>
  * What of a day's items is in it, by the sharer's clock: open and due by
  * its last day (overdue too; a span from its first day), or finished since
  * it began. An undated sub-item is due when its item is. On the sharer's
- * own lists the server sends an item's whole checklist once any of it is in
- * the day; a step due another day, or finished before it, stays off the card. Its item still
+ * own lists an item's whole checklist comes once any of it is in the day
+ * (inDayOf); a step due another day, or finished before it, stays off the card. Its item still
  * shows, as the heading of the steps that are in it, and counts only when
  * it's in the day itself.
  */
@@ -169,13 +170,16 @@ export function CheckInsView({
   preview?: { onOpenItem: (item: BoardItem) => void; onNeedsAccount: () => void };
 }) {
   const every = Object.values(itemsByProject).flat();
-  const byIds = (ids: string[]) => {
-    const wanted = new Set(ids);
-    return every.filter((i) => wanted.has(i.id));
-  };
-  // Theirs on the lists shared for it, then on the lists the viewer sees whole.
-  const itemsOf = (c: CheckIn) => [...c.lists.flatMap((l) => itemsByProject[l.id] ?? []), ...byIds(c.alsoItemIds)];
-  const mine = dayItems(byIds(myDay.itemIds), myDay);
+  const on = (listIds: string[]) => [...new Set(listIds)].flatMap((id) => itemsByProject[id] ?? []);
+  const members = (projectId: string) => assigneesByProject[projectId] ?? [];
+  // Theirs on the lists shared for it, which the server sends only as much
+  // of as is in it, then on the lists the viewer sees whole, worked out here
+  // from the same rows every view shows, so the day keeps up as they change.
+  const itemsOf = (c: CheckIn) => [
+    ...c.lists.flatMap((l) => itemsByProject[l.id] ?? []),
+    ...inDayOf(on(c.alsoListIds), c.personId, c, members),
+  ];
+  const mine = dayItems(inDayOf(on(myDay.listIds), viewerId, myDay, members), myDay);
   const projectOf = new Map<string, Pick<ProjectView, "name" | "icon" | "homepageUrl" | "refPrefix">>([
     ...projectsById,
     ...checkIns.flatMap((c) => c.lists.map((l) => [l.id, l] as const)),

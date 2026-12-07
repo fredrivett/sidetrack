@@ -18,6 +18,8 @@ import {
   updateDayShare,
 } from "./dayShares";
 import { nanoid } from "nanoid";
+import { inDayOf } from "../lib/sharedDay";
+import { createAgent, joinList } from "./agents";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listAudit } from "./audit";
 import { addLabel, listLabels, listLabelsByList, updateLabel } from "./labels";
@@ -36,7 +38,8 @@ import {
   getProjectWithItems,
   listProjects,
 } from "./projects";
-import { itemFollows, type ListRole, notifications, projectMembers, projectPositions } from "./schema";
+import { itemFollows, items, type ListRole, notifications, projectMembers, projectPositions } from "./schema";
+import { nextDayStartIn } from "../lib/time";
 import { limitedListsById, listAccess, listAccessById } from "./access";
 import { addComment, mentionNotice } from "./comments";
 import { plainText } from "./describe";
@@ -524,6 +527,135 @@ describe("a membership shown only someone's today or week", () => {
     return { db, lorna, fred, jo, list, seen };
   }
 
+  // Her day as Check-ins works it out in the browser (inDayOf), from the
+  // rows on the lists the server says it's on, read as `reader` reads them:
+  // it must match what the server lets the people she shares it with see.
+  function dayOn(db: Db, lorna: string, listIds: string[], reader = lorna) {
+    const rows = listIds.flatMap((id) => listItems(db, reader, id, { includeCompleted: true }));
+    return inDayOf(rows, lorna, myDayView(db, lorna), (id) => listAssignees(db, reader, id)).map((i) => i.title).sort();
+  }
+
+  it("works out her day in the browser as the server shows it, unassigned items included where only she edits", () => {
+    const { db, lorna, fred, jo, list, seen } = setup("today");
+    // On Week, which Fred edits too, an unassigned item isn't hers.
+    addItem(db, lorna, { projectId: list.id, title: "Anyone's today", dueDate: "2026-11-19" }, "web");
+    expect(seen()).not.toContain("Anyone's today");
+    expect(dayOn(db, lorna, [list.id])).toEqual(seen());
+    // On Gym only she edits: Jo views it, and her agent there can't be assigned.
+    const gym = createProject(db, lorna, { name: "Gym" }, "web");
+    const { agent } = createAgent(db, lorna, { name: "Amp", handle: "amp", url: "https://hooks.example.com/amp" }, "web");
+    joinList(db, lorna, agent.id, gym.id, "editor", "web");
+    inviteMember(db, lorna, gym.id, "jo", "web", "viewer", { onlyMine: true, within: "today" });
+    acceptInvite(db, jo, gym.id, "web");
+    addItem(db, lorna, { projectId: gym.id, title: "Run", dueDate: "2026-11-19", subItems: ["Stretch"] }, "web");
+    const swim = addItem(db, lorna, { projectId: gym.id, title: "Swim", dueDate: "2026-11-25" }, "web");
+    const onGym = () => listItems(db, jo, gym.id, { includeCompleted: true }).map((i) => i.title).sort();
+    expect(onGym()).toEqual(["Run", "Stretch"]);
+    expect(dayOn(db, lorna, [gym.id])).toEqual(onGym());
+    // Brought into today, it joins both, as the Brief would move it.
+    updateItem(db, lorna, swim.id, { dueDate: "2026-11-19" }, "web");
+    expect(onGym()).toEqual(["Run", "Stretch", "Swim"]);
+    expect(dayOn(db, lorna, [gym.id])).toEqual(onGym());
+    // Once Fred edits there too, nobody's item isn't hers on either side.
+    inviteMember(db, lorna, gym.id, "fred", "web", "editor");
+    acceptInvite(db, fred, gym.id, "web");
+    expect(onGym()).toEqual([]);
+    expect(dayOn(db, lorna, [gym.id])).toEqual([]);
+  });
+
+  // Random boards, from a fixed seed so a failure repeats: whatever the
+  // lists, people and items, the browser's day (inDayOf) is exactly what the
+  // server lets Jo see of it (limitedSees), either side of her 4am.
+  it("works out her day in the browser as the server shows it, on random boards", () => {
+    let seed = 20261207;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = <T,>(xs: readonly T[]) => xs[Math.floor(random() * xs.length)];
+    const chance = (p: number) => random() < p;
+    const day = (at: number, n: number) => new Date(at + n * 86_400_000).toISOString().slice(0, 10);
+
+    for (let board = 0; board < 15; board++) {
+      const startSeed = seed;
+      const zone = pick(["Europe/London", "America/New_York", "Asia/Tokyo"]);
+      const within = pick(["today", "week"] as const);
+      // Any hour of any day of some week, so both windows cross their edges.
+      const base = Date.parse("2026-11-16T00:00:00Z") + Math.floor(random() * 7 * 24) * 3_600_000;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(base);
+      const { db } = createTestDb();
+      const lorna = createTestUser(db, { username: "lorna", name: "Lorna" });
+      const fred = createTestUser(db, { username: "fred", name: "Fred" });
+      const jo = createTestUser(db, { username: "jo", name: "Jo" });
+      db.update(users).set({ timeZone: zone }).where(eq(users.id, lorna)).run();
+
+      // Hers alone or with Fred editing; one in a Space Fred edits or only
+      // views; and Fred's, where she edits. Her agent sometimes edits hers.
+      const own = createProject(db, lorna, { name: "Own" }, "web");
+      if (chance(0.5)) {
+        inviteMember(db, lorna, own.id, "fred", "web", pick(["editor", "viewer"] as const));
+        acceptInvite(db, fred, own.id, "web");
+      }
+      if (chance(0.4)) {
+        const { agent } = createAgent(db, lorna, { name: "Amp", handle: "amp", url: "https://hooks.example.com/amp" }, "web");
+        joinList(db, lorna, agent.id, own.id, "editor", "web");
+      }
+      const space = createSpace(db, lorna, { name: "Fam" }, "web");
+      inviteSpaceMember(db, lorna, space.id, "fred", "web", pick(["member", "viewer"] as const));
+      acceptSpaceInvite(db, fred, space.id, "web");
+      const inSpace = createProject(db, lorna, { name: "Home", spaceId: space.id }, "web");
+      const his = createProject(db, fred, { name: "His" }, "web");
+      inviteMember(db, fred, his.id, "lorna", "web", "editor");
+      acceptInvite(db, lorna, his.id, "web");
+
+      for (const list of [own, inSpace, his]) {
+        const owner = list.userId;
+        const editors = listAssignees(db, owner, list.id).filter((a) => a.canEdit).map((a) => a.userId);
+        const tops: string[] = [];
+        for (let i = 0; i < 4 + Math.floor(random() * 6); i++) {
+          const parentId = tops.length && chance(0.4) ? pick(tops) : undefined;
+          const dueDate = chance(0.3) ? undefined : day(base, Math.floor(random() * 14) - 5);
+          const dueFrom = dueDate && chance(0.2) ? day(Date.parse(dueDate), -1 - Math.floor(random() * 4)) : undefined;
+          const added = addItem(
+            db,
+            owner,
+            { projectId: list.id, title: `${list.name} ${i}`, parentId, dueDate, dueFrom, assigneeIds: editors.filter(() => chance(0.4)) },
+            "web",
+          );
+          if (!parentId) tops.push(added.id);
+          // Finished any time in the last ten days, up to now.
+          if (chance(0.3)) {
+            db.update(items).set({ completedAt: base - Math.floor(random() * 10 * 86_400_000) }).where(eq(items.id, added.id)).run();
+          }
+        }
+      }
+
+      // Her day, shared with Jo from each place.
+      inviteMember(db, lorna, own.id, "jo", "web", "viewer", { onlyMine: true, within });
+      acceptInvite(db, jo, own.id, "web");
+      inviteSpaceMember(db, lorna, space.id, "jo", "web", "viewer", { onlyMine: true, within });
+      acceptSpaceInvite(db, jo, space.id, "web");
+      inviteMember(db, lorna, his.id, "jo", "web", "viewer", { onlyMine: true, within });
+      acceptInvite(db, jo, his.id, "web");
+
+      const turnover = nextDayStartIn(zone, base);
+      for (const at of [base, turnover - 60_000, turnover]) {
+        vi.setSystemTime(at);
+        const listIds = myDayView(db, lorna).listIds;
+        expect(listIds.sort(), `board ${board}, seed ${startSeed}`).toEqual([own.id, inSpace.id, his.id].sort());
+        for (const list of [own, inSpace, his]) {
+          const seen = listItems(db, jo, list.id, { includeCompleted: true }).map((i) => i.title).sort();
+          expect(dayOn(db, lorna, [list.id]), `board ${board}, seed ${startSeed}, ${list.name} at ${new Date(at).toISOString()} (${zone}, ${within})`).toEqual(seen);
+        }
+      }
+      vi.useRealTimers();
+    }
+    // A fresh database a board, with its migrations, takes a while.
+  }, 30_000);
+
   it("shows today's: due, overdue, a span that's begun, and done today, by her clock", () => {
     const { seen } = setup("today");
     expect(seen()).toEqual(["Done early", "Due today", "Kitchen", "Overdue", "This week span", "Tidy"]);
@@ -655,7 +787,6 @@ describe("a membership shown only someone's today or week", () => {
     createTestUser(db, { username: "kim", name: "Kim" });
     const space = createSpace(db, lorna, { name: "Fam" }, "web");
     inviteSpaceMember(db, lorna, space.id, "kim", "web", "commenter", { onlyMine: true, within: "week", shareMood: true });
-    const title = (id: string) => getItem(db, lorna, id)?.title;
     expect(listDayShares(db, lorna).map((s) => [s.name, s.within, s.note, s.mood, s.pending, s.places.map((p) => p.name)])).toEqual([
       ["Jo", "today", false, false, false, ["Week"]],
       ["Kim", "week", false, true, true, ["Fam"]],
@@ -669,12 +800,12 @@ describe("a membership shown only someone's today or week", () => {
     setDayNote(db, lorna, "2026-11-19", "Tired — words");
     const mine = myDayView(db, lorna);
     expect([mine.within, mine.note, mine.mood]).toEqual(["today", null, []]);
-    expect(mine.itemIds.map(title).sort()).toEqual(seen());
+    expect(dayOn(db, lorna, mine.listIds)).toEqual(seen());
 
     updateDayShare(db, lorna, jo, { within: "week", note: true }, "web");
     expect(seen()).toContain("Tomorrow");
     expect(myDayView(db, lorna).within).toBe("week");
-    expect(myDayView(db, lorna).itemIds.map(title).sort()).toEqual(seen());
+    expect(dayOn(db, lorna, myDayView(db, lorna).listIds)).toEqual(seen());
     expect(sharedDayNote(db, jo, lorna)).toEqual({ note: "words", mood: [], wrapUp: null });
     expect(listAudit(db, lorna, { projectId: list.id }).map((r) => plainText(r.parts ?? []))).toContainEqual(expect.stringContaining("with the day note"));
     updateDayShare(db, lorna, jo, { note: false }, "web");
@@ -742,8 +873,7 @@ describe("a membership shown only someone's today or week", () => {
     expect(seen()).toEqual(["Lorna's bit", "Lorna's errand", "Lorna's task"]);
     expect(hiddenParentTitles(db, jo)[chores.id]).toBe("Fred's chores");
     expect(() => addComment(db, jo, chores.id, "hi", "web")).toThrow();
-    const title = (id: string) => getItem(db, lorna, id)?.title;
-    expect(myDayView(db, lorna).itemIds.map(title).sort()).toEqual([...onWeek(), ...seen()].sort());
+    expect(dayOn(db, lorna, myDayView(db, lorna).listIds)).toEqual([...onWeek(), ...seen()].sort());
 
     // Nor through the item's own view, or its history.
     expect(getItemWithSubItems(db, jo, chores.id)).toEqual([]);
@@ -763,7 +893,7 @@ describe("a membership shown only someone's today or week", () => {
     addItem(db, fred, { projectId: home.id, title: "Fred's loose step", parentId: chores.id, dueDate: today }, "web");
     expect(seen()).toEqual(expect.arrayContaining(["Sort the hall", "List what to store"]));
     expect(seen()).not.toContain("Fred's loose step");
-    expect(myDayView(db, lorna).itemIds.map(title)).toEqual(expect.arrayContaining(["Sort the hall", "List what to store"]));
+    expect(dayOn(db, lorna, myDayView(db, lorna).listIds)).toEqual(expect.arrayContaining(["Sort the hall", "List what to store"]));
 
     // She manages it like any day share of hers; Fred can still remove Jo.
     expect(listDayShares(db, lorna).find((s) => s.name === "Jo")?.places.map((p) => p.name)).toEqual(["Week", "Home"]);
@@ -800,8 +930,7 @@ describe("a membership shown only someone's today or week", () => {
     acceptInvite(db, lorna, home.id, "web");
     addItem(db, fred, { projectId: home.id, title: "Lorna's errand", assigneeIds: [lorna], dueDate: "2026-11-19" }, "web");
     addItem(db, fred, { projectId: home.id, title: "Fred's errand", assigneeIds: [fred], dueDate: "2026-11-19" }, "web");
-    const title = (id: string) => getItem(db, lorna, id)?.title;
-    const onWhole = (viewer: string) => dayOnWholeLists(db, viewer, lorna, "today").map(title).sort();
+    const onWhole = (viewer: string) => dayOn(db, lorna, dayOnWholeLists(db, viewer, lorna), viewer);
 
     // Her today on Week and Home, as Jo's limited share sees it on Week: not
     // Fred's items, nor hers due later.
@@ -809,7 +938,7 @@ describe("a membership shown only someone's today or week", () => {
     // Jo sees no list whole: nothing more than what's shared with her.
     expect(onWhole(jo)).toEqual([]);
     // Her own Check-ins show her what each of them sees.
-    expect(myDayView(db, lorna).itemIds.map(title).sort()).toEqual([...seen(), "Gym today", "Lorna's errand"].sort());
+    expect(dayOn(db, lorna, myDayView(db, lorna).listIds)).toEqual([...seen(), "Gym today", "Lorna's errand"].sort());
     // An archived list isn't on anyone's day.
     updateProject(db, lorna, list.id, { status: "archived" }, "web");
     expect(onWhole(fred)).toEqual(["Lorna's errand"]);
@@ -817,14 +946,13 @@ describe("a membership shown only someone's today or week", () => {
     // so her own Check-ins don't claim he sees her errand.
     updateProject(db, lorna, list.id, { status: "active" }, "web");
     updateProject(db, lorna, gym.id, { status: "archived" }, "web");
-    expect(myDayView(db, lorna).itemIds.map(title).sort()).toEqual([...seen(), "Gym today"].sort());
+    expect(dayOn(db, lorna, myDayView(db, lorna).listIds)).toEqual([...seen(), "Gym today"].sort());
   });
 
   it("shares her day with Fred, on the list he already sees whole, with nothing picked, once he accepts", () => {
     const { db, lorna, fred, jo, list, seen } = setup("today");
     const kim = createTestUser(db, { username: "kim" });
     setDayNote(db, lorna, "2026-11-19", "Tired — private words");
-    const title = (id: string) => getItem(db, lorna, id)?.title;
     const said = (userId: string) => listAudit(db, userId).map((r) => plainText(r.parts ?? []));
     // Nothing to show Kim without picking a place, nor anyone twice.
     expect(listsSharedWhole(db, lorna, kim)).toEqual([]);
@@ -850,7 +978,7 @@ describe("a membership shown only someone's today or week", () => {
     ]);
     expect(sharedDayNote(db, fred, lorna)).toEqual({ note: null, mood: ["Tired"], wrapUp: null });
     // Her own Check-ins show what he sees: her today on Week, as Jo's share does.
-    expect(myDayView(db, lorna).itemIds.map(title).sort()).toEqual(seen());
+    expect(dayOn(db, lorna, myDayView(db, lorna).listIds)).toEqual(seen());
     expect(listNotifications(db, lorna).map((n) => plainText(n.parts))).toContainEqual("Fred accepted your shared day");
 
     updateDayShare(db, lorna, fred, { within: "week", note: true }, "web");

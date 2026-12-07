@@ -105,7 +105,7 @@ export default async function Home({
       today: l.today ?? "",
       ...sharedDayNote(db, userId, l.personId),
       lists: [],
-      alsoItemIds: dayOnWholeLists(db, userId, l.personId, l.within),
+      alsoListIds: dayOnWholeLists(db, userId, l.personId),
     };
     c.lists.push(p);
     checkIns.set(l.personId, c);
@@ -125,7 +125,7 @@ export default async function Home({
       today: d.today,
       ...sharedDayNote(db, userId, d.personId),
       lists: [],
-      alsoItemIds: dayOnWholeLists(db, userId, d.personId, d.within),
+      alsoListIds: dayOnWholeLists(db, userId, d.personId),
     });
   }
   // The viewer's own day, as the people they share it with see it.
