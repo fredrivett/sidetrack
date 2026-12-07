@@ -38,24 +38,62 @@ export function ViewTabs({
   // in width and the header's height depends on what's beside them.
   const viewTabs = useRef<HTMLDivElement>(null);
   const [underline, setUnderline] = useState<{ left: number; width: number; top: number } | null>(null);
+  // Whether the view has changed since the tabs came up: only then does the
+  // current name fade in, not as the page loads.
+  const [shownFirst, setShownFirst] = useState(view);
+  const [switched, setSwitched] = useState(false);
+  if (shownFirst !== view) {
+    setShownFirst(view);
+    setSwitched(true);
+  }
+  // Each tab's left edge in the group as last laid out (offsetLeft, so not
+  // where a slide has it), to slide it from there.
+  const lefts = useRef<number[]>([]);
   useLayoutEffect(() => {
     const group = viewTabs.current;
     const header = group?.closest("[data-header]");
     if (!group || !header) return;
+    // On phones only the current tab is named, so switching moves the tabs
+    // between. They take their new places at once and slide there from the
+    // old ones by transform (FLIP), which the compositor runs: the view
+    // renders in one long task right after, which would freeze a width or
+    // left transition and then jump it to its end.
+    const tabs = [...group.querySelectorAll<HTMLElement>("button")];
+    const now = tabs.map((t) => t.offsetLeft);
+    const before = lefts.current;
+    lefts.current = now;
+    if (before.length === now.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      tabs.forEach((t, i) => {
+        const dx = before[i] - now[i];
+        if (Math.abs(dx) < 0.5) return;
+        t.style.transition = "none";
+        t.style.transform = `translateX(${dx}px)`;
+        t.getBoundingClientRect();
+        t.style.transition = "transform 300ms ease-out";
+        t.style.transform = "";
+      });
+    }
     const place = () => {
       const tab = group.querySelector<HTMLElement>('[aria-pressed="true"]');
       if (!tab) return setUnderline(null);
       const g = group.getBoundingClientRect();
-      const t = tab.getBoundingClientRect();
       const h = header.getBoundingClientRect();
-      setUnderline({ left: t.left - g.left, width: t.width, top: h.bottom - g.top - 2 });
+      // Where the tab is laid out (offset*, in the group, which is relative),
+      // not where its slide has it on screen right now.
+      setUnderline({ left: tab.offsetLeft, width: tab.offsetWidth, top: h.bottom - g.top - 2 });
     };
     place();
     // Again once the fonts are in (the Brief's serif changes its width), and
     // whenever the header or the tabs change size: the header wrapping or the
     // window resizing. (No ResizeObserver in jsdom.)
     void document.fonts?.ready.then(place);
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    const ro =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(() => {
+            lefts.current = tabs.map((t) => t.offsetLeft);
+            place();
+          });
     ro?.observe(header);
     ro?.observe(group);
     window.addEventListener("resize", place);
@@ -97,7 +135,7 @@ export function ViewTabs({
             <Icon aria-hidden />
             {/* The Brief's name in the greeting's italic serif. */}
             <span
-              className={`${view === v ? "" : "max-sm:sr-only"} ${
+              className={`${view !== v ? "max-sm:sr-only" : switched ? "max-sm:motion-safe:animate-[fade-in_200ms_ease-out_150ms_backwards]" : ""} ${
                 v === "brief" ? "font-display text-[18px] leading-none font-normal tracking-[-0.01em] italic" : ""
               }`}
             >
@@ -119,8 +157,10 @@ export function ViewTabs({
       {underline && (
         <span
           aria-hidden
-          className="pointer-events-none absolute h-0.5 rounded-full bg-neutral-900 transition-[left,width] duration-300 ease-out motion-reduce:transition-none dark:bg-neutral-100"
-          style={underline}
+          // By transform, not left and width, so it slides on the
+          // compositor while the view renders (see the tabs' slide above).
+          className="pointer-events-none absolute left-0 h-0.5 w-px origin-left rounded-full bg-neutral-900 transition-transform duration-300 ease-out motion-reduce:transition-none dark:bg-neutral-100"
+          style={{ top: underline.top, transform: `translateX(${underline.left}px) scaleX(${underline.width})` }}
         />
       )}
     </div>
