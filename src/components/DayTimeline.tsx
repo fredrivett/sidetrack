@@ -248,7 +248,7 @@ function Band({
   items: Group[];
   children: (item: Group) => ReactNode;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: partId(part), disabled: items.length > 0 });
+  const { setNodeRef, isOver } = useDroppable({ id: partId(part), disabled: items.length > 0 || past });
   // A part gone by stays empty: what's left moves on with the day.
   const bare = items.length === 0 && past;
   const Icon = ICON[part];

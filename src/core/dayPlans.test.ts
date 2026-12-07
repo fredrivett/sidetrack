@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getDayPlan, setDayPart } from "./dayPlans";
 import { addItem } from "./items";
-import { acceptInvite, inviteMember } from "./members";
+import { acceptInvite, inviteMember, removeMember } from "./members";
 import { createProject } from "./projects";
 import { createTestDb, createTestUser } from "./test-helpers";
 
@@ -41,5 +41,8 @@ describe("day plans", () => {
     expect(getDayPlan(db, fred, "2026-12-04")).toEqual({});
     expect(setDayPart(db, fred, "2026-12-04", jas.id, "evening")).toEqual({ [jas.id]: "evening" });
     expect(getDayPlan(db, lorna, "2026-12-04")).toEqual({ [jas.id]: "morning" });
+    // Taken off the list, his plan for it goes from what he sees.
+    removeMember(db, lorna, projectId, fred, "web");
+    expect(getDayPlan(db, fred, "2026-12-04")).toEqual({});
   });
 });

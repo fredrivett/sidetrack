@@ -6,30 +6,33 @@
 // keeps each time it comes round until it's put somewhere else.
 
 import { and, desc, eq, isNotNull, lt } from "drizzle-orm";
+import { hasItemAccess } from "./access";
 import type { DayPart } from "../lib/dayParts";
 import { announceChange } from "./changes";
 import type { Db } from "./db";
 import { getItem } from "./items";
-import { dayPlans, items } from "./schema";
+import { dayPlans, items, projects } from "./schema";
 
-/** The part of `day` (YYYY-MM-DD) each item is in, by item id, for `userId`. */
+/**
+ * The part of `day` (YYYY-MM-DD) each item is in, by item id, for `userId`:
+ * only items they can still see.
+ */
 export function getDayPlan(db: Db, userId: string, day: string): Record<string, DayPart> {
   const plan: Record<string, DayPart> = {};
+  const seen = (...where: Parameters<typeof and>) =>
+    db
+      .select({ itemId: dayPlans.itemId, part: dayPlans.part })
+      .from(dayPlans)
+      .innerJoin(items, eq(items.id, dayPlans.itemId))
+      .innerJoin(projects, eq(projects.id, items.projectId))
+      .where(and(eq(dayPlans.userId, userId), hasItemAccess(userId), ...where));
   // A repeating item's latest part, from an earlier day; today's wins below.
-  for (const r of db
-    .select({ itemId: dayPlans.itemId, part: dayPlans.part })
-    .from(dayPlans)
-    .innerJoin(items, eq(items.id, dayPlans.itemId))
-    .where(and(eq(dayPlans.userId, userId), lt(dayPlans.day, day), isNotNull(items.repeatEvery)))
+  for (const r of seen(lt(dayPlans.day, day), isNotNull(items.repeatEvery))
     .orderBy(desc(dayPlans.day))
     .all()) {
     plan[r.itemId] ??= r.part;
   }
-  for (const r of db
-    .select({ itemId: dayPlans.itemId, part: dayPlans.part })
-    .from(dayPlans)
-    .where(and(eq(dayPlans.userId, userId), eq(dayPlans.day, day)))
-    .all()) {
+  for (const r of seen(eq(dayPlans.day, day)).all()) {
     plan[r.itemId] = r.part;
   }
   return plan;
@@ -59,6 +62,9 @@ export function setDayPart(
       .where(item.repeatEvery === null ? and(mine, eq(dayPlans.day, day)) : mine)
       .run();
   } else {
+    // audit-exempt: as above. A repeating item only needs its latest part,
+    // so the ones it kept from earlier days go, and its history stays short.
+    if (item.repeatEvery !== null) db.delete(dayPlans).where(and(mine, lt(dayPlans.day, day))).run();
     // audit-exempt: as above.
     db.insert(dayPlans)
       .values({ userId, day, itemId, part })

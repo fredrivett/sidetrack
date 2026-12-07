@@ -14,9 +14,11 @@ export const isDayPart = (v: unknown): v is DayPart => DAY_PARTS.includes(v as D
 /** The hour each part starts, local time; evening runs past midnight to the turnover. */
 export const PART_STARTS: Record<DayPart, number> = { morning: DAY_START_HOUR, afternoon: 12, evening: 17 };
 
-/** The part of the day it is at `now`, in the viewer's time zone. */
-export function partOfDay(now: Date): DayPart {
-  const h = now.getHours();
+/** The part of the day it is at `now`, in `timeZone`, or the viewer's own. */
+export function partOfDay(now: Date, timeZone?: string): DayPart {
+  const h = timeZone
+    ? Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(now))
+    : now.getHours();
   return h >= PART_STARTS.evening || h < DAY_START_HOUR ? "evening" : h >= PART_STARTS.afternoon ? "afternoon" : "morning";
 }
 
