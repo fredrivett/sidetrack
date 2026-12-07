@@ -86,8 +86,8 @@ export function ViewTabs({
             aria-pressed={view === v}
             aria-keyshortcuts={shortcuts ? String(i + 1) : undefined}
             onClick={() => onSwitch(v)}
-            // Icon and name; just the icon on phones, where the
-            // header is full.
+            // Icon and name; on phones, where the header is full, the
+            // name of the current one only, so it still says where you are.
             className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-300 sm:px-2.5 dark:focus-visible:ring-neutral-600 [&_svg]:size-3.5 touch:[&_svg]:size-4 touch:max-sm:[&_svg]:size-5 ${
               view === v
                 ? "text-neutral-900 dark:text-neutral-100"
@@ -97,7 +97,7 @@ export function ViewTabs({
             <Icon aria-hidden />
             {/* The Brief's name in the greeting's italic serif. */}
             <span
-              className={`max-sm:sr-only ${
+              className={`${view === v ? "" : "max-sm:sr-only"} ${
                 v === "brief" ? "font-display text-[18px] leading-none font-normal tracking-[-0.01em] italic" : ""
               }`}
             >

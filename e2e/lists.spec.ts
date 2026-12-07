@@ -339,3 +339,26 @@ test("Rewind shows a day's done and added, and steps back to the day before", as
   await expect(done.getByRole("button", { name: /Water plants/ })).toBeVisible();
   await expect(done.getByRole("button", { name: /Fix tap/ })).toHaveCount(0);
 });
+
+test.describe("on a small phone", () => {
+  test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
+
+  test("the header names the view you're on, and still fits", async ({ page, user }) => {
+    user.addList("Home");
+    await page.goto("/board");
+    const views = page.getByRole("group", { name: "View" });
+    // The name shows beside the current view's icon; the others' are for
+    // screen readers only (sr-only, a 1px box, which toBeVisible counts).
+    const shown = async (name: string) =>
+      ((await views.getByText(name, { exact: true }).boundingBox())?.width ?? 0) > 10;
+    await expect.poll(() => shown("Board")).toBe(true);
+    expect(await shown("Check-ins")).toBe(false);
+    await views.getByRole("button", { name: "Check-ins" }).click();
+    await expect.poll(() => shown("Check-ins")).toBe(true);
+    expect(await shown("Board")).toBe(false);
+    // Its longest name still leaves the header on one line, nothing cut off.
+    const header = page.locator("[data-header]");
+    expect(await header.evaluate((h) => h.scrollWidth <= h.clientWidth)).toBe(true);
+    await expect(page.getByRole("button", { name: "Account" })).toBeInViewport();
+  });
+});
