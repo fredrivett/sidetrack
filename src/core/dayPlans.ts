@@ -50,6 +50,8 @@ export function setDayPart(
   const item = getItem(db, userId, itemId);
   if (!item) throw new Error(`item not found: ${itemId}`);
   const mine = and(eq(dayPlans.userId, userId), eq(dayPlans.itemId, itemId));
+  const before = getDayPlan(db, userId, day);
+  if (before[itemId] === (part ?? undefined)) return before;
   if (part === null) {
     // audit-exempt: one person's own plan for their day, like a day note.
     // A repeating item forgets the part it kept from earlier days too.

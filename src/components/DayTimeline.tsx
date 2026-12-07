@@ -19,7 +19,7 @@ import { type LucideIcon, Moon, Sun, Sunrise } from "lucide-react";
 import { type ReactNode, useEffect, useId, useOptimistic, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import type { BoardItem } from "@/core/boardItems";
-import { DAY_PARTS, type DayPart, PART_STARTS, partOfDay, shownPart } from "@/lib/dayParts";
+import { DAY_PARTS, type DayPart, partOfDay, shownPart } from "@/lib/dayParts";
 import { useAgendaSaves } from "./agenda-saves";
 import { MOUSE, TOUCH } from "./BoardDrag";
 import { useItemSaves } from "./item-saves";
@@ -31,8 +31,6 @@ type Group = BoardItem & { children: BoardItem[] };
 
 const NAME: Record<DayPart, string> = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" };
 const ICON: Record<DayPart, LucideIcon> = { morning: Sunrise, afternoon: Sun, evening: Moon };
-const ENDS: Record<DayPart, number> = { morning: PART_STARTS.afternoon, afternoon: PART_STARTS.evening, evening: 4 };
-const hour = (h: number) => `${h}:00`;
 
 // Each part's colour, from the time of day: yellow morning, blue afternoon,
 // grey-blue evening. The part it is now takes a stronger wash of it.
@@ -166,9 +164,11 @@ export function DayTimeline({
     const unchanged =
       !ref ||
       (ref.startsWith("after:") ? rest.indexOf(ref.slice(6)) === was - 1 : rest.indexOf(ref.slice(7)) === was);
+    // Reordered within the band it was in, its plan stays as it is: a
+    // repeating item keeps the part it comes round in.
+    const partChanged = part !== shownPart(shownPlan[id], now);
     // In the part it is now with nothing chosen is where it'd be anyway.
     const newPart = part === now ? null : part;
-    const partChanged = (shownPlan[id] ?? null) !== newPart;
     if (unchanged && !partChanged) return;
     navigator.vibrate?.(15);
     start(async () => {
@@ -267,9 +267,6 @@ function Band({
             className="size-3.5 text-[color-mix(in_oklab,var(--hue)_65%,black)] dark:text-(--hue)"
           />
           {NAME[part]}
-        </span>
-        <span className="font-normal tabular-nums text-neutral-500 dark:text-neutral-400">
-          {hour(PART_STARTS[part])}–{hour(ENDS[part])}
         </span>
         {isNow && <span className="sr-only">(now)</span>}
       </h3>

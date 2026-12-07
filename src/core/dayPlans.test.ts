@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getDayPlan, setDayPart } from "./dayPlans";
 import { addItem } from "./items";
+import { acceptInvite, inviteMember } from "./members";
 import { createProject } from "./projects";
 import { createTestDb, createTestUser } from "./test-helpers";
 
@@ -33,7 +34,12 @@ describe("day plans", () => {
     const projectId = createProject(db, lorna, { name: "Life" }, "web").id;
     const jas = addItem(db, lorna, { projectId, title: "Move jasmine" }, "web");
     setDayPart(db, lorna, "2026-12-04", jas.id, "morning");
-    expect(getDayPlan(db, fred, "2026-12-04")).toEqual({});
     expect(() => setDayPart(db, fred, "2026-12-04", jas.id, "evening")).toThrow(/item not found/);
+    // Shared with him, he plans it for his own evening; hers stays the morning.
+    inviteMember(db, lorna, projectId, "fred@example.com", "web");
+    acceptInvite(db, fred, projectId, "web");
+    expect(getDayPlan(db, fred, "2026-12-04")).toEqual({});
+    expect(setDayPart(db, fred, "2026-12-04", jas.id, "evening")).toEqual({ [jas.id]: "evening" });
+    expect(getDayPlan(db, lorna, "2026-12-04")).toEqual({ [jas.id]: "morning" });
   });
 });

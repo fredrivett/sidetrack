@@ -575,7 +575,12 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const { db } = getDb();
       const { item, error } = resolveItemArg(db, userId, id);
       if (error) return error;
-      const timeZone = getTimeZone(db, userId) ?? "UTC";
+      const timeZone = getTimeZone(db, userId);
+      if (!timeZone) {
+        return errorText(
+          "The user's timezone isn't known until they open Sidetrack in a browser, so their day can't be planned yet. Nothing was changed.",
+        );
+      }
       const today = dayOf(Date.now(), timeZone);
       return json({ today, plan: setDayPart(db, userId, today, item.id, part) });
     },
