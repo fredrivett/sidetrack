@@ -62,7 +62,13 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { createPopoverHandle, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -427,7 +433,7 @@ function ItemRowView({
     onAssignToMe: canEdit && canAssignSelf ? toggleMe : undefined,
     onDue: canEdit && today ? openDue : undefined,
     onToggleDone: canEdit ? toggleDone : undefined,
-    onCancel: canEdit && !completed ? openCancel : undefined,
+    onCancel: canEdit && !cancelled ? openCancel : undefined,
     onDelete: canEdit ? keyDel : undefined,
     // ↵ only on the selected item, not one the pointer happens to rest on.
     onOpen: selected ? onOpenDetail : undefined,
@@ -547,8 +553,8 @@ function ItemRowView({
           <Checkbox
             checked={completed}
             cancelled={cancelled}
-            onShiftClick={canEdit && !completed ? openCancel : undefined}
-            title={canEdit && !completed ? "Complete (X) · Shift-click to cancel (⇧X)" : undefined}
+            onShiftClick={canEdit && !cancelled ? openCancel : undefined}
+            title={canEdit && !cancelled ? `${completed ? "Mark as not done" : "Complete"} (X) · Shift-click to cancel (⇧X)` : undefined}
             onCheckedChange={toggle}
             readOnly={!canEdit}
             aria-label={
@@ -811,6 +817,7 @@ function ItemRowView({
           <ContextMenuGroup>
             <ContextMenuLabel>Done</ContextMenuLabel>
             <DoneOnItems
+              menu="context"
               done={item.completedAt !== null ? dayOf(item.completedAt) : null}
               today={today}
               onPick={(day) => (!completed && day === today ? toggleDone() : setDoneOn(day))}
@@ -914,7 +921,7 @@ function ItemRowView({
               Completed
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="w-52">
-              <DoneOnItems done={dayOf(item.completedAt)} today={today} onPick={setDoneOn} />
+              <DoneOnItems menu="context" done={dayOf(item.completedAt)} today={today} onPick={setDoneOn} />
             </ContextMenuSubContent>
           </ContextMenuSub>
         )}
@@ -1105,44 +1112,65 @@ const MemoItemRow = memo(ItemRowView, (prev, next) =>
 );
 
 /**
- * Which day an item was done, in a right-click menu: today, yesterday, or a
- * date picked from a calendar, which can't go past today. `done` is the day
- * it was done, ticked; null while it's open.
+ * Which day an item was done, in a menu: today, yesterday, or a date picked
+ * from a calendar, which can't go past today. `done` is the day it was done,
+ * ticked; null while it's open. A right-click menu (`context`) or, on the item
+ * dialog, which phones open, a dropdown.
  */
-function DoneOnItems({
+export function DoneOnItems({
+  menu,
   done,
   today,
   onPick,
 }: {
+  menu: "dropdown" | "context";
   done: string | null;
   today: string;
   onPick: (day: string) => void;
 }) {
+  const M =
+    menu === "dropdown"
+      ? {
+          RadioGroup: DropdownMenuRadioGroup,
+          RadioItem: DropdownMenuRadioItem,
+          Sub: DropdownMenuSub,
+          SubTrigger: DropdownMenuSubTrigger,
+          SubContent: DropdownMenuSubContent,
+          Shortcut: DropdownMenuShortcut,
+        }
+      : {
+          RadioGroup: ContextMenuRadioGroup,
+          RadioItem: ContextMenuRadioItem,
+          Sub: ContextMenuSub,
+          SubTrigger: ContextMenuSubTrigger,
+          SubContent: ContextMenuSubContent,
+          Shortcut: ContextMenuShortcut,
+        };
   const yesterday = addDays(today, -1);
   const earlier = done !== null && done < yesterday ? done : null;
   return (
     <>
-      <ContextMenuRadioGroup value={done ?? ""} onValueChange={(day: string) => onPick(day)}>
-        <ContextMenuRadioItem data-replay-safe value={today}>
+      <M.RadioGroup value={done ?? ""} onValueChange={(day: string) => onPick(day)}>
+        <M.RadioItem data-replay-safe closeOnClick value={today}>
           <CalendarCheck />
           Today
-        </ContextMenuRadioItem>
-        <ContextMenuRadioItem data-replay-safe value={yesterday}>
+        </M.RadioItem>
+        <M.RadioItem data-replay-safe closeOnClick value={yesterday}>
           <History />
           Yesterday
-        </ContextMenuRadioItem>
-      </ContextMenuRadioGroup>
-      <ContextMenuSub>
-        <ContextMenuSubTrigger data-replay-safe>
+        </M.RadioItem>
+      </M.RadioGroup>
+      <M.Sub>
+        <M.SubTrigger data-replay-safe>
           <CalendarDays />
           Pick a date
           {earlier && (
-            <ContextMenuShortcut>
+            <M.Shortcut>
               {localDate(earlier).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-            </ContextMenuShortcut>
+            </M.Shortcut>
           )}
-        </ContextMenuSubTrigger>
-        <ContextMenuSubContent className="w-auto p-0">
+        </M.SubTrigger>
+        <M.SubContent className="w-auto p-0">
           <Calendar
             mode="single"
             required
@@ -1153,8 +1181,8 @@ function DoneOnItems({
             disabled={{ after: localDate(today) }}
             onSelect={(date) => onPick(localDay(date))}
           />
-        </ContextMenuSubContent>
-      </ContextMenuSub>
+        </M.SubContent>
+      </M.Sub>
     </>
   );
 }

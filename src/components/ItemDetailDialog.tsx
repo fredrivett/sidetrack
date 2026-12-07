@@ -3,10 +3,12 @@
 import {
   Bell,
   BellOff,
+  CalendarCheck,
   CalendarDays,
   CalendarX,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Circle,
   CircleX,
@@ -48,7 +50,7 @@ import { formatItemRef } from "@/lib/itemRef";
 import { itemPath } from "@/lib/links";
 import { modifierSymbol } from "@/lib/keyboard";
 import { repeatOf } from "@/lib/repeat";
-import { type Due, dayLabel, formatRelative } from "@/lib/time";
+import { type Due, dayLabel, dayOf, formatRelative } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -58,7 +60,9 @@ import { Kbd } from "@/components/ui/kbd";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -96,8 +100,9 @@ import { RepeatBadge } from "./RepeatBadge";
 import { SmartDuePanel } from "./SmartDuePanel";
 import { useListAccess } from "./list-access";
 import { SortableChecklist } from "./ItemList";
-import { QuickDueItems, type RowDrag } from "./ItemRow";
+import { DoneOnItems, QuickDueItems, type RowDrag } from "./ItemRow";
 import { useToday } from "./use-day-start";
+import { useCloseRowMenu } from "./RowMenu";
 import { MoveToListPicker, useMoveItem } from "./MoveItem";
 import { AssigneeChip, CHIP, DueChip, EMPTY_CHIP, Field, RepeatChip } from "./DialogFields";
 import { CloseOnOpenItemRef } from "./item-refs";
@@ -335,6 +340,7 @@ function StepMenu({
   onOpen,
   onAssign,
   onDue,
+  onDoneOn,
   onCancel,
 }: {
   child: BoardItem;
@@ -347,12 +353,14 @@ function StepMenu({
   onOpen: () => void;
   onAssign: (assigneeIds: string[]) => void;
   onDue: (due: Due | null) => void;
+  onDoneOn: (day: string) => void;
   onCancel: () => void;
 }) {
   const changes = useItemChanges();
   const follows = useFollowing(child);
   const following = follows?.following ?? false;
   const today = useToday();
+  const closeMenu = useCloseRowMenu();
   const { copied, copy } = useCopyItemRef(itemRef, { active: false });
   const { copied: linkCopied, copy: copyLink } = useCopyLink(itemPath(child.id));
   const tap = useTapToConfirm();
@@ -427,7 +435,27 @@ function StepMenu({
               </ContextMenuSubContent>
             </ContextMenuSub>
           )}
-          {child.completedAt === null && (
+          {/* Done another day, as on its card. */}
+          {today && child.completedAt !== null && !child.cancelled && (
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>
+                <CalendarCheck />
+                Completed
+              </ContextMenuSubTrigger>
+              <ContextMenuSubContent className="w-52">
+                <DoneOnItems
+                  menu="context"
+                  done={dayOf(child.completedAt)}
+                  today={today}
+                  onPick={(day) => {
+                    closeMenu();
+                    onDoneOn(day);
+                  }}
+                />
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+          )}
+          {!(child.completedAt !== null && child.cancelled) && (
             <ContextMenuItem onClick={onCancel}>
               <CircleX />
               Cancel item…
@@ -547,6 +575,12 @@ function Checklist({
       );
     });
   }
+  function setDoneOn(child: BoardItem, day: string) {
+    startTransition(async () => {
+      markDating(child.id);
+      await runAction(saves.setCompletedOn(child.id, day), `change when “${child.title}” was done`);
+    });
+  }
   const [cancelling, setCancelling] = useState<BoardItem | null>(null);
   function add() {
     const typed = draft.trim();
@@ -601,6 +635,7 @@ function Checklist({
               onOpen={() => onOpenItem(child)}
               onAssign={(ids) => onAssign(child.id, ids)}
               onDue={(due) => setDue(child, due)}
+              onDoneOn={(day) => setDoneOn(child, day)}
               onCancel={() => setCancelling(child)}
             />
           )
@@ -885,6 +920,16 @@ export function ItemDetailView({
   // Closed without being done: an ✕ and a dashed strike, never the green tick.
   const cancelled = completed && item.cancelled;
   const [cancelOpen, setCancelOpen] = useState(false);
+  const today = useToday();
+  // Which day it was done: held, like a date. Picked from the calendar too,
+  // which isn't a menu item, so the menu is closed here.
+  const [doneOnOpen, setDoneOnOpen] = useState(false);
+  function setDoneOn(day: string) {
+    setDoneOnOpen(false);
+    start(async () => {
+      await runAction(saves.setCompletedOn(item.id, day), `change when “${item.title}” was done`);
+    });
+  }
   const [newParentOpen, setNewParentOpen] = useState(false);
   // The item's fields, when they aren't pinned, are scrolled under the top
   // row. The row then gets a line, like the footer's.
@@ -984,7 +1029,7 @@ export function ItemDetailView({
     onAssignToMe: canAssignSelf ? toggleMe : undefined,
     onDue: () => !pending && setDueOpen(true),
     onToggleDone: () => toggle(),
-    onCancel: completed ? undefined : () => !pending && setCancelOpen(true),
+    onCancel: cancelled ? undefined : () => !pending && setCancelOpen(true),
     onDelete: () => del(),
   });
   useItemShortcuts({
@@ -1089,11 +1134,11 @@ export function ItemDetailView({
         <button
           type="button"
           // Shift-click cancels instead, as on the board's circle.
-          onClick={(e) => (e.shiftKey && !completed ? setCancelOpen(true) : toggle())}
+          onClick={(e) => (e.shiftKey && !cancelled ? setCancelOpen(true) : toggle())}
           disabled={pending}
           aria-pressed={completed}
           aria-label={cancelled ? "Cancelled" : completed ? "Completed" : "Complete"}
-          title={cancelled ? "Reopen (X)" : completed ? "Mark as not done (X)" : "Complete (X) · Shift-click to cancel (⇧X)"}
+          title={cancelled ? "Reopen (X)" : `${completed ? "Mark as not done" : "Complete"} (X) · Shift-click to cancel (⇧X)`}
           className={`mt-px shrink-0 rounded-full transition disabled:opacity-50 ${
             cancelled
               ? "text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
@@ -1383,6 +1428,24 @@ export function ItemDetailView({
             </span>
             <CancelledChip item={item} />
           </>
+        ) : completed && item.completedAt && canEdit && today ? (
+          // Phones have no right-click, so the day it was done changes here.
+          <DropdownMenu open={doneOnOpen} onOpenChange={(next) => setDoneOnOpen(next && !pending)}>
+            <DropdownMenuTrigger
+              aria-disabled={pending || undefined}
+              title="Change when it was done"
+              className="-mx-1.5 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 transition hover:bg-neutral-100 hover:text-neutral-600 aria-disabled:opacity-50 dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
+            >
+              Completed {dayLabel(item.completedAt)}
+              <ChevronDown className="size-3" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-52">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Done</DropdownMenuLabel>
+                <DoneOnItems menu="dropdown" done={dayOf(item.completedAt)} today={today} onPick={setDoneOn} />
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : completed && item.completedAt ? (
           `Completed ${dayLabel(item.completedAt)}`
         ) : (
@@ -1391,7 +1454,7 @@ export function ItemDetailView({
       </span>
       {canEdit ? (
         <span className="flex shrink-0 items-center gap-1">
-        {!completed && (
+        {!cancelled && (
           <Button
             variant="ghost"
             size="sm"

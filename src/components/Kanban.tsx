@@ -418,9 +418,19 @@ export function Kanban({
   // update after an await isn't part of the save's transition otherwise).
   // Only saves: a transition started while another is pending waits for
   // it, and a live update shouldn't wait for a save.
+  // A save that dates an item's done day before the board's (Completed ›
+  // Pick a date) takes it off the board, so it's kept with the fetched
+  // items, which its open dialog also reads, rather than closing it.
   const mergeSave = useCallback(
-    (rows: unknown) => startTransition(() => merge(rows)),
-    [merge],
+    (rows: unknown) =>
+      startTransition(() => {
+        merge(rows);
+        if (!isSaved(rows)) return;
+        const older = rows.items.filter((i) => i.completedAt !== null && i.completedAt < completedSince);
+        if (older.length === 0) return;
+        setFetchedItems((had) => [...had, ...older.filter((i) => !had.some((f) => f.id === i.id))]);
+      }),
+    [merge, completedSince],
   );
   // The fetched items read again whenever the server's items do (after any
   // change), as Rewind's days and ⌘K's matches are, so a comment, PR,
