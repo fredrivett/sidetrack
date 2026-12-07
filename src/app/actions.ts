@@ -262,11 +262,12 @@ export async function createProjectAction(input: {
   icon?: string | null;
   iconChosen?: boolean;
   spaceId?: string | null;
+  prefix?: string;
 }) {
   const userId = await requireUserId();
   const { db } = getDb();
   // Pick the fields, so a crafted call can't pass others (e.g. status).
-  const { name, summary, homepageUrl, iconChosen, spaceId } = input;
+  const { name, summary, homepageUrl, iconChosen, spaceId, prefix } = input;
   let icon = input.icon;
   // Jev hadn't answered when the form was sent: ask now.
   if (iconChosen === false && !icon) {
@@ -275,7 +276,7 @@ export async function createProjectAction(input: {
   const p = createProjectCore(
     db,
     userId,
-    { name, summary, homepageUrl, icon, iconChosen, spaceId },
+    { name, summary, homepageUrl, icon, iconChosen, spaceId, prefix },
     await origin(userId),
   );
   refresh();

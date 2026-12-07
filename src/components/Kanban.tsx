@@ -997,6 +997,42 @@ export function Kanban({
     latestOpenList.current = openList;
   });
 
+  // A list just made in New list: once the board has it, show it in place,
+  // centred and briefly ringed, so the user sees where it went.
+  // Checked after every render, as the refresh bringing it can land before
+  // or after the dialog closes.
+  const revealing = useRef<string | null>(null);
+  useEffect(() => {
+    const id = revealing.current;
+    if (!id || !active.some((p) => p.id === id)) return;
+    revealing.current = null;
+    latestOpenList.current(id);
+    // The column may not be there yet: the board is mounting, or its tray
+    // is opening. No cleanup: the next render mustn't cancel it.
+    let tries = 0;
+    const ring = () => {
+      const el = railRef.current?.querySelector<HTMLElement>(
+        `[data-project-id="${CSS.escape(id)}"]`,
+      );
+      if (!el) {
+        if (++tries < 20) setTimeout(ring, 100);
+        return;
+      }
+      el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      const color = "color-mix(in oklab, var(--color-blue-500) 70%, transparent)";
+      el.animate(
+        [
+          { boxShadow: `0 0 0 0 ${color}` },
+          { boxShadow: `0 0 0 4px ${color}`, offset: 0.15 },
+          { boxShadow: `0 0 0 4px ${color}`, offset: 0.7 },
+          { boxShadow: "0 0 0 4px transparent" },
+        ],
+        { duration: 2400, easing: "ease-out" },
+      );
+    };
+    setTimeout(ring, 350);
+  });
+
   const showListActivity = useCallback(
     (projectId: string) => setAudit({ open: true, projectId }),
     [],
@@ -1526,12 +1562,9 @@ export function Kanban({
           spaces={spaces.filter((s) => s.role === "admin" || s.role === "member")}
           defaultSpaceId={newList.spaceId}
           onCreated={(list) => {
-            // Says where it went, as adding an item does: from the Brief a
-            // new list is nowhere in sight.
-            toast.success(`Created “${list.name}”`, {
-              id: `list:${list.id}`,
-              action: { label: "Open", onClick: () => latestOpenList.current(list.id) },
-            });
+            // Shows it where it went, from any view.
+            revealing.current = list.id;
+            toast.success(`Created “${list.name}”`, { id: `list:${list.id}` });
             if (newList.thenItem) setNewItem({ open: true, projectId: list.id, dueToday: newList.thenItem.dueToday });
           }}
         />
