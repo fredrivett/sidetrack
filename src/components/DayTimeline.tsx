@@ -355,11 +355,13 @@ function Band({
       data-target={target || undefined}
       className={`${bare ? "pb-0.5" : "pb-1.5"} ${BAND[part]} rounded-xl bg-[color-mix(in_oklab,var(--hue)_7%,transparent)] px-1.5 data-now:bg-[color-mix(in_oklab,var(--hue)_20%,transparent)] data-now:ring-1 data-now:ring-[color-mix(in_oklab,var(--hue)_60%,transparent)] data-now:ring-inset data-target:ring-2 data-target:ring-[color-mix(in_oklab,var(--hue)_80%,black)] data-target:ring-inset dark:data-target:ring-(--hue)`}
     >
-      <h3 className="flex items-center gap-2 px-1 pt-2 pb-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200">
-        <span className="flex items-center gap-1.5">
+      {/* Inset like a row (1px border + p-2) with the icon the checkbox's size, so the icon centres on the
+          checkboxes below and the name lines up with the item titles. */}
+      <h3 className="flex items-center gap-2 px-[9px] pt-2 pb-1.5 text-sm font-medium text-neutral-700 dark:text-neutral-200">
+        <span className="flex items-center gap-2">
           <Icon
             aria-hidden
-            className="size-3.5 text-[color-mix(in_oklab,var(--hue)_65%,black)] dark:text-(--hue)"
+            className="size-4 text-[color-mix(in_oklab,var(--hue)_65%,black)] dark:text-(--hue)"
           />
           {NAME[part]}
         </span>
