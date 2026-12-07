@@ -114,7 +114,11 @@ export function useRowMenu(row: RefObject<Element | null>): { open: boolean; par
   return useMenuFor((el) => el === row.current);
 }
 
-/** Closes the board's right-click menu, for a pick it can't close itself, such as a calendar's day. */
+/**
+ * Closes the nearest right-click menu, the board's or a checklist step's
+ * (CloseMenuContext), for a pick it can't close itself, such as a
+ * calendar's day.
+ */
 export function useCloseRowMenu(): () => void {
   const own = useContext(CloseMenuContext);
   const store = useContext(RowMenuContext);
