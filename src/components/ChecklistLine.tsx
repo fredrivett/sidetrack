@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback, useRef } from "react";
+import type { MenuRoot } from "@base-ui/react/menu";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { CloseMenuContext } from "./RowMenu";
 import { cn } from "@/lib/utils";
 import type { RowDrag } from "./ItemRow";
 
@@ -45,6 +47,8 @@ export function ChecklistLine({
    * `disabled`. */
   menu?: ReactNode;
 }) {
+  const menuActions = useRef<MenuRoot.Actions | null>(null);
+  const closeMenu = useCallback(() => menuActions.current?.close(), []);
   const line = (
     <div
       {...drag?.attributes}
@@ -84,9 +88,11 @@ export function ChecklistLine({
   );
   if (!menu) return line;
   return (
-    <ContextMenu disabled={disabled || busy}>
+    <ContextMenu disabled={disabled || busy} actionsRef={menuActions}>
       <ContextMenuTrigger render={line} />
-      <ContextMenuContent className="w-52">{menu}</ContextMenuContent>
+      <ContextMenuContent className="w-52">
+        <CloseMenuContext.Provider value={closeMenu}>{menu}</CloseMenuContext.Provider>
+      </ContextMenuContent>
     </ContextMenu>
   );
 }

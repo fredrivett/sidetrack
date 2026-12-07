@@ -102,6 +102,7 @@ import { useListAccess } from "./list-access";
 import { SortableChecklist } from "./ItemList";
 import { DoneOnItems, QuickDueItems, type RowDrag } from "./ItemRow";
 import { useToday } from "./use-day-start";
+import { useCloseRowMenu } from "./RowMenu";
 import { MoveToListPicker, useMoveItem } from "./MoveItem";
 import { AssigneeChip, CHIP, DueChip, EMPTY_CHIP, Field, RepeatChip } from "./DialogFields";
 import { CloseOnOpenItemRef } from "./item-refs";
@@ -359,6 +360,7 @@ function StepMenu({
   const follows = useFollowing(child);
   const following = follows?.following ?? false;
   const today = useToday();
+  const closeMenu = useCloseRowMenu();
   const { copied, copy } = useCopyItemRef(itemRef, { active: false });
   const { copied: linkCopied, copy: copyLink } = useCopyLink(itemPath(child.id));
   const tap = useTapToConfirm();
@@ -441,7 +443,15 @@ function StepMenu({
                 Completed
               </ContextMenuSubTrigger>
               <ContextMenuSubContent className="w-52">
-                <DoneOnItems menu="context" done={dayOf(child.completedAt)} today={today} onPick={onDoneOn} />
+                <DoneOnItems
+                  menu="context"
+                  done={dayOf(child.completedAt)}
+                  today={today}
+                  onPick={(day) => {
+                    closeMenu();
+                    onDoneOn(day);
+                  }}
+                />
               </ContextMenuSubContent>
             </ContextMenuSub>
           )}
@@ -1128,7 +1138,7 @@ export function ItemDetailView({
           disabled={pending}
           aria-pressed={completed}
           aria-label={cancelled ? "Cancelled" : completed ? "Completed" : "Complete"}
-          title={cancelled ? "Reopen (X)" : completed ? "Mark as not done (X)" : "Complete (X) · Shift-click to cancel (⇧X)"}
+          title={cancelled ? "Reopen (X)" : `${completed ? "Mark as not done" : "Complete"} (X) · Shift-click to cancel (⇧X)`}
           className={`mt-px shrink-0 rounded-full transition disabled:opacity-50 ${
             cancelled
               ? "text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"

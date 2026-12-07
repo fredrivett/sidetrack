@@ -554,7 +554,7 @@ function ItemRowView({
             checked={completed}
             cancelled={cancelled}
             onShiftClick={canEdit && !cancelled ? openCancel : undefined}
-            title={canEdit && !completed ? "Complete (X) · Shift-click to cancel (⇧X)" : undefined}
+            title={canEdit && !cancelled ? `${completed ? "Mark as not done" : "Complete"} (X) · Shift-click to cancel (⇧X)` : undefined}
             onCheckedChange={toggle}
             readOnly={!canEdit}
             aria-label={
