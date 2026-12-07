@@ -584,3 +584,18 @@ test("a ref in a comment in Activity opens the item in place of Activity", async
   await expect(dialog.getByRole("button", { name: "Water plants", exact: true })).toBeVisible();
   await expect(dialog).toHaveCount(1);
 });
+
+test("the Brief's built-in greeting keeps up as items are added", async ({ page, user }) => {
+  user.addList("Home");
+  await page.goto("/brief");
+  // A first, empty day: the welcome (the template here, with no AI).
+  await expect(page.getByText(/Welcome to Sidetrack\. This is your Brief/)).toBeVisible();
+  await page.getByRole("button", { name: "Add for today" }).click();
+  const dialog = page.getByRole("dialog", { name: "New item" });
+  await dialog.getByPlaceholder("Add a task…").fill("Call the plumber");
+  await dialog.getByPlaceholder("Add a task…").press("Enter");
+  // Without a reload, the welcome gives way to a greeting about the day as
+  // it is now (its words depend on the time of day).
+  await expect(page.getByText(/Welcome to Sidetrack/)).toBeHidden();
+  await expect(page.getByRole("heading", { level: 2, name: /E2E\./ })).toBeVisible();
+});

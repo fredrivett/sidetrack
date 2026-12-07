@@ -98,8 +98,9 @@ const dateLine = (day: string) =>
  * The Agenda's greeting: the date, a large opening line, then a few calm
  * sentences, beside the sections on a wide screen and above them on a
  * narrow one. Its text is fetched as the Agenda opens (Claude's, or the
- * template's) and again only when an item it names changes, not on every
- * board reload: one written after a read stamp drops the look-back. Until
+ * template's) and again only when an item it names changes (any item, for
+ * the template's, which costs nothing to work out), not on every board
+ * reload: one written after a read stamp drops the look-back. Until
  * it arrives, faint lines hold its place, so nothing below moves.
  *
  * Items it names are chips that open them, and light up their row while
@@ -338,7 +339,14 @@ export function AgendaGreeting({
   // How the items it names stand now, on the board, as the server stamps
   // them: a change (ticked off, renamed, moved, reassigned, gone) asks for
   // it again, which the server rewrites when it may.
-  const named = greeting?.text ? Object.keys(greeting.titles) : [];
+  // A built-in one costs no AI to work out again, so it follows every item
+  // (one added for today, say), not just those it names: a first day's
+  // welcome or "a quiet day" mustn't stay once there's something on.
+  const named = !greeting?.text
+    ? []
+    : greeting.written
+      ? Object.keys(greeting.titles)
+      : [...itemsById.keys()].sort();
   const standing = JSON.stringify(
     named.map((id) => {
       const i = itemsById.get(id);
