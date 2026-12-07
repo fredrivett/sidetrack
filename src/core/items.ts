@@ -1089,6 +1089,8 @@ export function setCompletedOn(
         projectId: existing.projectId,
         at,
         was,
+        day,
+        wasDay: dayOf(was, timeZone),
       },
     });
   });

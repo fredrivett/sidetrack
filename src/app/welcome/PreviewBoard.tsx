@@ -1020,6 +1020,10 @@ export function PreviewBoard({
         // Open, it's ticked off then, as the server does.
         const item = itemOf(id);
         if (!item || item.cancelled) return;
+        // Already done that day, it stays as it was.
+        if (item.completedAt !== null && dayOf(item.completedAt) === day) return;
+        if (item.completedAt === null) record("complete", item.projectId, [said("completed "), named(item)]);
+        record("update", item.projectId, [said("changed when "), named(item), said(` was done, to ${day}`)]);
         setItems((list) =>
           item.completedAt === null
             ? applyItemChange(list, { kind: "complete", item, done: true, at })

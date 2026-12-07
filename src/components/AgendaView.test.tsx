@@ -173,6 +173,9 @@ describe("AgendaView", () => {
       for (const t of titles) expect(s.getByText(t)).toBeTruthy();
       expect(s.getAllByRole("checkbox")).toHaveLength(titles.length);
     }
+    // Crossed out there, as it's done.
+    expect(within(section(/^Today/)).getByText("Pay rent").className).toContain("line-through");
+    expect(within(section(/^Today/)).getByText("Bins").className).not.toContain("line-through");
     // Next week's count: Pay rent, done today, isn't in it.
     expect(screen.getByRole("heading", { level: 2, name: /^Next week/ }).textContent).toBe(
       "Next week2",

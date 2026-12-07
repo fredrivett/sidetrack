@@ -1481,5 +1481,9 @@ describe("complete_item on another day", () => {
     await call("complete_item", { id: "LIF-1", on: "2026-12-07" });
     expect((await call("list_today")).data.items).toEqual([expect.objectContaining({ title: "Post parcel" })]);
     expect((await call("complete_item", { id: "LIF-1", on: "2026-12-08" })).error).toMatch(/not a day/);
+    // A day it can't have been leaves an open item open.
+    const open = addItem(db, fred, { projectId: list.id, title: "Pay rent" }, "web");
+    expect((await call("complete_item", { id: "LIF-2", on: "not-a-date" })).error).toMatch(/not a day/);
+    expect(getItem(db, fred, open.id)?.completedAt).toBeNull();
   });
 });

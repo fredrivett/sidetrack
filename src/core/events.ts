@@ -165,6 +165,9 @@ export type ChangeEvent =
       /** When it's now finished, and when it was, in ms. */
       at: number;
       was: number;
+      /** The days those fell on (YYYY-MM-DD), in the person's time zone. */
+      day: string;
+      wasDay: string;
     } & ItemAt)
   | ({
       type: "item.reopened";

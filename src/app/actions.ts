@@ -927,7 +927,8 @@ export async function setCompletedOnAction(id: string, day: string) {
   if (!timeZone) throw new Error("time zone not known yet");
   const from = changeSeq();
   setCompletedOnCore(db, userId, String(id), String(day), timeZone, await origin(userId));
-  return savedRows(db, userId, from, [String(id)]);
+  // Ticking an open item off ticks its checklist, and maybe its parent.
+  return savedRows(db, userId, from, groupIdsCore(db, userId, String(id)));
 }
 
 export async function listDoneBeforeAction(opts: {

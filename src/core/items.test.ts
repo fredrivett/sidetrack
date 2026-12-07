@@ -1822,7 +1822,7 @@ describe("cancelItem", () => {
     expect(getItem(db, userId, ids[0])).toMatchObject({ cancelled: true, cancelReason: "didn't happen", completedAt: at });
     // Its parent and sibling stay done.
     expect(getItem(db, userId, parent.id)).toMatchObject({ cancelled: false, completedAt: at });
-    expect(getItem(db, userId, ids[1])?.cancelled).toBe(false);
+    expect(getItem(db, userId, ids[1])).toMatchObject({ cancelled: false, completedAt: at });
   });
 
   it("cancels a parent's open steps with it, leaving done ones done", () => {
@@ -1959,7 +1959,11 @@ describe("setCompletedOn", () => {
     expect(() => setCompletedOn(db, userId, it.id, "2026-12-08", tz, "web")).toThrow(/not a day/);
     expect(listAudit(db, userId, { itemId: it.id }).filter((r) => r.action === "complete")).toHaveLength(1);
     const rows = listAudit(db, userId, { itemId: it.id }).filter((r) => r.action === "update");
-    expect(rows).toHaveLength(2);
+    // Both at the same frozen time, so in either order.
+    expect(rows.map((r) => r.detail).sort()).toEqual([
+      'changed when "Post parcel" was done, from 2026-12-06 to 2026-12-07',
+      'changed when "Post parcel" was done, from 2026-12-07 to 2026-12-06',
+    ].sort());
     // The same day again changes nothing.
     setCompletedOn(db, userId, it.id, "2026-12-07", tz, "web");
     expect(listAudit(db, userId, { itemId: it.id }).filter((r) => r.action === "update")).toHaveLength(2);

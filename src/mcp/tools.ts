@@ -1542,21 +1542,19 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const { db } = getDb();
       const { item, error } = resolveItemArg(db, userId, id);
       if (error) return error;
-      let done = completeItem(db, userId, item.id, SOURCE);
-      if (on !== undefined) {
-        const timeZone = getTimeZone(db, userId);
-        if (!timeZone) {
-          return errorText(
-            "The user's timezone isn't known until they open Sidetrack in a browser, so the day it was done can't be set yet. It's marked done today.",
-          );
-        }
-        try {
-          done = setCompletedOn(db, userId, item.id, on, timeZone, SOURCE);
-        } catch (e) {
-          return errorText(`${e instanceof Error ? e.message : String(e)}. It's marked done as it was.`);
-        }
+      if (on === undefined) return json(withItemRef(db, userId, completeItem(db, userId, item.id, SOURCE), ctx.baseUrl));
+      // setCompletedOn checks the day before it ticks anything off.
+      const timeZone = getTimeZone(db, userId);
+      if (!timeZone) {
+        return errorText(
+          "The user's timezone isn't known until they open Sidetrack in a browser, so the day it was done can't be set yet. Nothing was changed.",
+        );
       }
-      return json(withItemRef(db, userId, done, ctx.baseUrl));
+      try {
+        return json(withItemRef(db, userId, setCompletedOn(db, userId, item.id, on, timeZone, SOURCE), ctx.baseUrl));
+      } catch (e) {
+        return errorText(`${e instanceof Error ? e.message : String(e)}. Nothing was changed.`);
+      }
     },
   );
 
