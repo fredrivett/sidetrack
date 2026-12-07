@@ -49,7 +49,7 @@ import {
 import type { AssigneeView } from "@/core/members";
 import type { BoardItem } from "@/core/boardItems";
 import { modifierSymbol } from "@/lib/keyboard";
-import { addDays, dayOf, type Due, localDate, localDay, quickDues, sameDue, spanDates } from "@/lib/time";
+import { addDays, dayOf, type Due, localDate, localDay, type QuickDueLabel, quickDues, sameDue, spanDates } from "@/lib/time";
 import { Calendar } from "@/components/ui/calendar";
 import {
   ContextMenuContent,
@@ -1078,8 +1078,8 @@ function leaveArrowsToBoard(
   e.currentTarget.blur();
 }
 
-/** Each quick date's icon, by its name in quickDues. */
-const QUICK_DUE_ICONS: Record<string, LucideIcon> = {
+/** Each quick date's icon, by its name in quickDues (every one has one). */
+const QUICK_DUE_ICONS: Record<QuickDueLabel, LucideIcon> = {
   Today: Calendar1,
   Tomorrow: CalendarPlus,
   "This week": CalendarRange,
@@ -1136,7 +1136,7 @@ export function QuickDueItems({
         const Icon = QUICK_DUE_ICONS[label];
         return (
           <M.Item data-replay-safe key={label} onClick={() => onPick(due)}>
-            {Icon && <Icon />}
+            <Icon />
             {label}
             {sameDue(item, due) ? (
               <Check className="ml-auto" />
