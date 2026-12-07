@@ -243,8 +243,11 @@ export function weekSpan(today: string, weeks: number, part: "week" | "weekend")
  * weekend. On a Sunday, the last day of both, This week and This weekend
  * would only mean today, so they drop out.
  */
-export function quickDues(today: string): Array<[label: string, due: Due]> {
-  const all: Array<[string, Due]> = [
+/** The quick dates' names, in the order quickDues gives them. */
+export type QuickDueLabel = "Today" | "Tomorrow" | "This week" | "This weekend" | "Next week" | "Next weekend";
+
+export function quickDues(today: string): Array<[label: QuickDueLabel, due: Due]> {
+  const all: Array<[QuickDueLabel, Due]> = [
     ["Today", onDay(today)],
     ["Tomorrow", onDay(addDays(today, 1))],
     ["This week", weekSpan(today, 0, "week")],

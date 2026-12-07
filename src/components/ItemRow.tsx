@@ -2,10 +2,15 @@
 
 import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
 import {
+  Armchair,
   Bell,
   BellOff,
   CalendarCheck,
+  Calendar1,
   CalendarDays,
+  CalendarFold,
+  CalendarPlus,
+  CalendarRange,
   CalendarX,
   Check,
   ChevronRight,
@@ -19,7 +24,10 @@ import {
   IndentIncrease,
   ListChecks,
   ListTree,
+  type LucideIcon,
   MessageSquare,
+  Rainbow,
+  Sofa,
   Sparkles,
   TextAlignStart,
   Trash2,
@@ -41,7 +49,7 @@ import {
 import type { AssigneeView } from "@/core/members";
 import type { BoardItem } from "@/core/boardItems";
 import { modifierSymbol } from "@/lib/keyboard";
-import { addDays, dayOf, type Due, localDate, localDay, quickDues, sameDue, spanDates } from "@/lib/time";
+import { addDays, dayOf, type Due, localDate, localDay, type QuickDueLabel, quickDues, sameDue, spanDates } from "@/lib/time";
 import { Calendar } from "@/components/ui/calendar";
 import {
   ContextMenuContent,
@@ -777,7 +785,7 @@ function ItemRowView({
           )
           )}
           {/* D's quick dates, the same as the right-click menu's Due date;
-              any other day is in the dialog. It opens from the shortcut, by
+              any other day from a calendar. It opens from the shortcut, by
               the row's avatar, or from the due tag, under it. */}
           {canEdit && today && (dueMenu || tagMenus) && (
             <DropdownMenu
@@ -788,13 +796,20 @@ function ItemRowView({
               <DropdownMenuContent
                 anchor={dueVia === "key" ? dueAnchor : undefined}
                 align={dueVia === "key" ? "end" : "start"}
-                className="w-52"
+                className="w-60"
                 onClick={(e) => e.stopPropagation()}
               >
-                <QuickDueItems menu="dropdown" item={item} today={today} onPick={setDue} onSomeday={setSomeday} />
-                <DropdownMenuItem data-replay-safe onClick={onOpenDetail}>
-                  Pick a date…
-                </DropdownMenuItem>
+                <QuickDueItems
+                  menu="dropdown"
+                  item={item}
+                  today={today}
+                  // A day from the calendar isn't a menu item, so it closes the menu here.
+                  onPick={(due) => {
+                    setDueOpen(false);
+                    setDue(due);
+                  }}
+                  onSomeday={setSomeday}
+                />
                 {(item.dueDate || item.somedayAt !== null) && (
                   <>
                     <DropdownMenuSeparator />
@@ -888,7 +903,7 @@ function ItemRowView({
           </ContextMenuSubContent>
         </ContextMenuSub>
         {/* The dialog's quick dates, for planning from the Agenda
-            without opening each item; any other day is in the dialog. */}
+            without opening each item. */}
         {today && (
           <ContextMenuSub>
             <ContextMenuSubTrigger data-replay-safe>
@@ -898,9 +913,17 @@ function ItemRowView({
                 <Kbd>D</Kbd>
               </ContextMenuShortcut>
             </ContextMenuSubTrigger>
-            <ContextMenuSubContent className="w-52">
-              <QuickDueItems menu="context" item={item} today={today} onPick={setDue} onSomeday={setSomeday} />
-              <ContextMenuItem data-replay-safe onClick={onOpenDetail}>Pick a date…</ContextMenuItem>
+            <ContextMenuSubContent className="w-60">
+              <QuickDueItems
+                menu="context"
+                item={item}
+                today={today}
+                onPick={(due) => {
+                  closeMenu();
+                  setDue(due);
+                }}
+                onSomeday={setSomeday}
+              />
               {(item.dueDate || item.somedayAt !== null) && (
                 <>
                   <ContextMenuSeparator />
@@ -1055,11 +1078,23 @@ function leaveArrowsToBoard(
   e.currentTarget.blur();
 }
 
+/** Each quick date's icon, by its name in quickDues (every one has one). */
+const QUICK_DUE_ICONS: Record<QuickDueLabel, LucideIcon> = {
+  Today: Calendar1,
+  Tomorrow: CalendarPlus,
+  "This week": CalendarRange,
+  "This weekend": Armchair,
+  "Next week": CalendarFold,
+  "Next weekend": Sofa,
+};
+
 /**
- * The quick dates in the row's D menu and right-click Due date (and a
- * checklist line's, in the item dialog), with each
- * span's days. Its own component so a row only works them out when one of
- * those menus opens, not on every render of every row.
+ * The due dates in the row's D menu and right-click Due date (and a
+ * checklist line's, in the item dialog): the quick dates, with each span's
+ * days, Someday, and any other day from a calendar, which starts at today.
+ * Spans and smart dates of other kinds are in the item's dialog. Its own
+ * component so a row only works them out when one of those menus opens, not
+ * on every render of every row.
  */
 export function QuickDueItems({
   menu,
@@ -1074,35 +1109,77 @@ export function QuickDueItems({
   onPick: (due: Due) => void;
   onSomeday: () => void;
 }) {
-  const MenuItem = menu === "dropdown" ? DropdownMenuItem : ContextMenuItem;
+  const M =
+    menu === "dropdown"
+      ? {
+          Item: DropdownMenuItem,
+          Sub: DropdownMenuSub,
+          SubTrigger: DropdownMenuSubTrigger,
+          SubContent: DropdownMenuSubContent,
+          Shortcut: DropdownMenuShortcut,
+        }
+      : {
+          Item: ContextMenuItem,
+          Sub: ContextMenuSub,
+          SubTrigger: ContextMenuSubTrigger,
+          SubContent: ContextMenuSubContent,
+          Shortcut: ContextMenuShortcut,
+        };
   const someday = item.somedayAt !== null;
-  return [
-    ...quickDues(today).map(([label, due]) => (
-      <MenuItem data-replay-safe key={label} onClick={() => onPick(due)}>
-        {label}
-        {sameDue(item, due) ? (
-          <Check className="ml-auto" />
-        ) : (
-          // A span's dates; Today and Tomorrow say their day already.
-          due.dueFrom &&
-          (menu === "dropdown" ? (
-            <span className="ml-auto text-xs text-muted-foreground">
-              {spanDates(due.dueFrom, due.dueDate, today)}
-            </span>
-          ) : (
-            <ContextMenuShortcut>{spanDates(due.dueFrom, due.dueDate, today)}</ContextMenuShortcut>
-          ))
-        )}
-      </MenuItem>
-    )),
-    // A sub-item goes with its parent, so only a top-level item can wait for Someday.
-    item.parentId === null && (
-      <MenuItem data-replay-safe key="someday" onClick={() => !someday && onSomeday()}>
-        Someday
-        {someday && <Check className="ml-auto" />}
-      </MenuItem>
-    ),
-  ];
+  const quick = quickDues(today);
+  // A single day none of the quick dates is, shown by Pick a date.
+  const picked =
+    item.dueDate !== null && !item.dueFrom && !quick.some(([, due]) => sameDue(item, due)) ? item.dueDate : null;
+  return (
+    <>
+      {quick.map(([label, due]) => {
+        const Icon = QUICK_DUE_ICONS[label];
+        return (
+          <M.Item data-replay-safe key={label} onClick={() => onPick(due)}>
+            <Icon />
+            {label}
+            {sameDue(item, due) ? (
+              <Check className="ml-auto" />
+            ) : (
+              // A span's dates; Today and Tomorrow say their day already.
+              due.dueFrom && <M.Shortcut>{spanDates(due.dueFrom, due.dueDate, today)}</M.Shortcut>
+            )}
+          </M.Item>
+        );
+      })}
+      {/* A sub-item goes with its parent, so only a top-level item can wait for Someday. */}
+      {item.parentId === null && (
+        <M.Item data-replay-safe onClick={() => !someday && onSomeday()}>
+          <Rainbow />
+          Someday
+          {someday && <Check className="ml-auto" />}
+        </M.Item>
+      )}
+      <M.Sub>
+        <M.SubTrigger data-replay-safe>
+          <CalendarDays />
+          Pick a date
+          {picked && (
+            <M.Shortcut>
+              {localDate(picked).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+            </M.Shortcut>
+          )}
+        </M.SubTrigger>
+        <M.SubContent className="w-auto p-0">
+          <Calendar
+            mode="single"
+            required
+            selected={picked ? localDate(picked) : undefined}
+            defaultMonth={localDate(picked && picked > today ? picked : today)}
+            today={localDate(today)}
+            weekStartsOn={1}
+            disabled={{ before: localDate(today) }}
+            onSelect={(date) => onPick({ dueFrom: null, dueDate: localDay(date) })}
+          />
+        </M.SubContent>
+      </M.Sub>
+    </>
+  );
 }
 
 const MemoItemRow = memo(ItemRowView, (prev, next) =>

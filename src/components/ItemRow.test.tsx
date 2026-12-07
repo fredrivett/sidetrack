@@ -541,10 +541,10 @@ describe("ItemRow D, X and ⌫ shortcuts", () => {
   it("opens the quick due dates on 'd' while hovered", () => {
     const { container } = renderRow();
     fireEvent.keyDown(document, { key: "d" });
-    expect(screen.queryByText("Pick a date…")).toBeNull();
+    expect(screen.queryByText("Pick a date")).toBeNull();
     fireEvent.pointerEnter(container.querySelector(".group") as HTMLElement);
     fireEvent.keyDown(document, { key: "d" });
-    expect(screen.getByText("Pick a date…")).toBeTruthy();
+    expect(screen.getByText("Pick a date")).toBeTruthy();
     expect(screen.getByText("Tomorrow")).toBeTruthy();
   });
 });

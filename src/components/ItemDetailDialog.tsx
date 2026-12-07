@@ -412,17 +412,25 @@ function StepMenu({
               />
             </ContextMenuSubContent>
           </ContextMenuSub>
-          {/* Its card's quick dates; any other day is in its own view. */}
+          {/* Its card's due dates. */}
           {today && (
             <ContextMenuSub>
               <ContextMenuSubTrigger>
                 <CalendarDays />
                 Due date
               </ContextMenuSubTrigger>
-              <ContextMenuSubContent className="w-52">
+              <ContextMenuSubContent className="w-60">
                 {/* No Someday: a sub-item goes with its parent. */}
-                <QuickDueItems menu="context" item={child} today={today} onPick={onDue} onSomeday={() => {}} />
-                <ContextMenuItem onClick={onOpen}>Pick a date…</ContextMenuItem>
+                <QuickDueItems
+                  menu="context"
+                  item={child}
+                  today={today}
+                  onPick={(due) => {
+                    closeMenu();
+                    onDue(due);
+                  }}
+                  onSomeday={() => {}}
+                />
                 {child.dueDate && (
                   <>
                     <ContextMenuSeparator />
