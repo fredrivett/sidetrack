@@ -43,14 +43,14 @@ export function ViewTabs({
   // current name fade in, not as the page loads.
   const [shownFirst, setShownFirst] = useState(view);
   const [switched, setSwitched] = useState(false);
-  // The view just left, whose name folds away as the new one opens out,
-  // until its fold ends (onAnimationEnd: the view renders first, which can
-  // hold the animation's start back).
-  const [leaving, setLeaving] = useState<ViewTab | "archived" | null>(null);
+  // The views just left, whose names fold away as the new one opens out,
+  // each until its fold ends (onAnimationEnd: the view renders first, which
+  // can hold the animation's start back). Several, after quick switches.
+  const [leaving, setLeaving] = useState<(ViewTab | "archived")[]>([]);
   if (shownFirst !== view) {
     setShownFirst(view);
     setSwitched(true);
-    setLeaving(shownFirst);
+    setLeaving((had) => [...had.filter((v) => v !== view), shownFirst]);
   }
   // Each tab's left edge in the group as last laid out (offsetLeft, so not
   // where a slide has it), to slide it from there.
@@ -142,6 +142,9 @@ export function ViewTabs({
       role="group"
       aria-label="View"
       aria-busy={busy || undefined}
+      // In the loading skeleton, which has nothing to switch to yet, they
+      // aren't buttons: not focused, pressed or read out.
+      inert={!onSwitch}
       // Tabs that fill the header top to bottom, through its padding
       // (-my-2 against its py-2), so they click anywhere above the
       // underline: at least the header's buttons beside them (28px, 36px
@@ -182,12 +185,12 @@ export function ViewTabs({
                     ? switched
                       ? "max-[50rem]:motion-safe:animate-[name-in_300ms_ease-out_backwards]"
                       : ""
-                    : leaving === v
+                    : leaving.includes(v)
                       ? "max-[50rem]:pointer-events-none max-[50rem]:absolute max-[50rem]:left-[calc(100%+0.375rem)] max-[50rem]:motion-safe:animate-[name-out_300ms_ease-out_forwards] max-[50rem]:motion-reduce:sr-only"
                       : "max-[50rem]:sr-only"
                 } ${v === "brief" ? "font-display text-[18px] leading-none font-normal tracking-[-0.01em] italic" : ""}`}
                 onAnimationEnd={(e) => {
-                  if (e.animationName === "name-out") setLeaving(null);
+                  if (e.animationName === "name-out") setLeaving((had) => had.filter((l) => l !== v));
                 }}
               >
                 {label}
