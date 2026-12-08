@@ -43,6 +43,13 @@ export function useUploading() {
       URL.revokeObjectURL(image.src);
       setUploading((cur) => cur.filter((u) => u.key !== image.key));
     },
+    /** Forgets every one still on its way, as closing the form does. */
+    clear() {
+      setUploading((cur) => {
+        for (const u of cur) URL.revokeObjectURL(u.src);
+        return [];
+      });
+    },
   };
 }
 
@@ -99,10 +106,12 @@ export function useImageDrop(onFiles: ((files: File[]) => void) | null) {
       },
       onDrop: (e: React.DragEvent) => {
         setDragging(false);
-        const files = imageFiles(e.dataTransfer.files);
-        if (!files.length) return;
+        if (!e.dataTransfer.types.includes("Files")) return;
+        // Any file dropped here is ours: one that isn't an image is ignored,
+        // never opened by the browser in place of the page.
         e.preventDefault();
-        onFiles(files);
+        const files = imageFiles(e.dataTransfer.files);
+        if (files.length) onFiles(files);
       },
     },
   };
@@ -157,7 +166,7 @@ export function ImageThumbs({
           {onRemove && (
             <button
               type="button"
-              onClick={() => onRemove(image.id)}
+              onClick={() => !disabled && onRemove(image.id)}
               aria-disabled={disabled || undefined}
               aria-label="Remove image"
               className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-neutral-900 text-white ring-2 ring-popover hover:bg-neutral-700 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300 touch:size-7"

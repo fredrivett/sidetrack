@@ -1334,8 +1334,12 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const { db } = getDb();
       try {
         removeAttachment(db, userId, image_id, SOURCE);
-      } catch {
-        return notFound("image", image_id);
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        // Only a missing or hidden image is "not found"; can't-edit and the rest say why.
+        return message === `image not found: ${image_id}`
+          ? notFound("image", image_id)
+          : errorText(`${message} — no change was made.`);
       }
       return json({ removed: image_id });
     },

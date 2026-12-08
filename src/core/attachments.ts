@@ -142,6 +142,13 @@ export function addAttachmentDraft(db: Db, userId: string, bytes: Uint8Array, no
   const image = readImage(bytes);
   const id = nanoid(12);
   db.insert(attachments).values({ id, userId, ...image, data: Buffer.from(bytes), createdAt: now }).run();
+  purgeStale(db, now);
+  return { id, width: image.width, height: image.height, createdAt: now };
+}
+
+/** Clears out drafts no item took within the week, and agents' upload URLs once expired. */
+// audit-exempt: none of these is on an item; each was only ever a draft or a reservation.
+function purgeStale(db: Db, now: number): void {
   db.delete(attachments)
     .where(
       and(
@@ -153,7 +160,6 @@ export function addAttachmentDraft(db: Db, userId: string, bytes: Uint8Array, no
       ),
     )
     .run();
-  return { id, width: image.width, height: image.height, createdAt: now };
 }
 
 /** Drop a draft taken off New item, or left on it when it's cancelled. */
@@ -201,6 +207,7 @@ export function requestAttachmentUpload(
       createdAt: now,
     })
     .run();
+  purgeStale(db, now);
   return { attachmentId, uploadToken, expiresAt };
 }
 
@@ -274,19 +281,22 @@ export function listAttachments(db: Db, itemIds: string[]): Map<string, Attachme
 }
 
 /** An image's bytes and type, for whoever can see its item, or its draft's uploader; null otherwise. */
-export function getAttachmentImage(db: Db, userId: string, id: string) {
+export function getAttachmentImage(db: Db, userId: string, id: string, now = Date.now()) {
   const row = db
     .select({
       itemId: attachments.itemId,
       userId: attachments.userId,
-      uploadTokenHash: attachments.uploadTokenHash,
       contentType: attachments.contentType,
       data: attachments.data,
+      createdAt: attachments.createdAt,
     })
     .from(attachments)
     .where(eq(attachments.id, id))
     .get();
   if (!row?.data || !row.contentType) return null;
-  const visible = row.itemId ? Boolean(getItem(db, userId, row.itemId)) : row.userId === userId;
+  // A draft only until its week is up, as addItem takes it (ATTACHMENT_DRAFT_TTL_MS).
+  const visible = row.itemId
+    ? Boolean(getItem(db, userId, row.itemId))
+    : row.userId === userId && row.createdAt >= now - ATTACHMENT_DRAFT_TTL_MS;
   return visible ? { contentType: row.contentType, data: row.data } : null;
 }

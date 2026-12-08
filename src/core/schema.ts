@@ -750,13 +750,14 @@ export const attachments = sqliteTable(
     height: integer("height"),
     uploadTokenHash: text("upload_token_hash"),
     uploadExpiresAt: integer("upload_expires_at"),
-    pendingItemId: text("pending_item_id"),
+    pendingItemId: text("pending_item_id").references(() => items.id, { onDelete: "cascade" }),
     origin: text("origin", { mode: "json" }).$type<AuditOrigin>(),
     createdAt: integer("created_at").notNull(),
   },
   (t) => [
     index("attachments_item").on(t.itemId, t.createdAt),
     index("attachments_user_created").on(t.userId, t.createdAt),
+    index("attachments_pending").on(t.pendingItemId, t.uploadExpiresAt),
     uniqueIndex("attachments_upload_token").on(t.uploadTokenHash),
   ],
 );

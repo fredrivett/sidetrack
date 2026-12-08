@@ -1316,6 +1316,15 @@ describe("attach_image and remove_image", () => {
       }),
     ]);
 
+    // Someone who can only view the list is told why, not that it's missing.
+    const viewer = createTestUser(db, { username: "vera" });
+    inviteMember(db, fred, life.id, "vera", "web", "viewer");
+    acceptInvite(db, viewer, life.id, "web");
+    const asViewer = await connectAs(viewer);
+    const refused = await asViewer("remove_image", { image_id: data.attachment_id });
+    expect(refused.error).toMatch(/no change was made/);
+    expect(refused.error).not.toMatch(/not found/);
+
     expect((await call("remove_image", { image_id: data.attachment_id })).error).toBeNull();
     expect((await call("get_item", { id: item.id })).data.images).toEqual([]);
     expect((await call("remove_image", { image_id: data.attachment_id })).error).toMatch(/not found/);

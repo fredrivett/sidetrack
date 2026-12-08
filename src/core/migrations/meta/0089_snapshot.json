@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3ad889ce-1e1e-4db0-be70-7686ba10df2a",
+  "id": "832504e5-70e4-49c6-a11e-2187328bf505",
   "prevId": "faf711cc-ecf0-4b8d-8ef4-1f2063af1009",
   "tables": {
     "agenda_greetings": {
@@ -581,6 +581,14 @@
           ],
           "isUnique": false
         },
+        "attachments_pending": {
+          "name": "attachments_pending",
+          "columns": [
+            "pending_item_id",
+            "upload_expires_at"
+          ],
+          "isUnique": false
+        },
         "attachments_upload_token": {
           "name": "attachments_upload_token",
           "columns": [
@@ -596,6 +604,19 @@
           "tableTo": "items",
           "columnsFrom": [
             "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "attachments_pending_item_id_items_id_fk": {
+          "name": "attachments_pending_item_id_items_id_fk",
+          "tableFrom": "attachments",
+          "tableTo": "items",
+          "columnsFrom": [
+            "pending_item_id"
           ],
           "columnsTo": [
             "id"

@@ -124,6 +124,8 @@ describe("images dropped on New item", () => {
     );
 
     const stale = addAttachmentDraft(db, fred, JPEG, Date.now() - ATTACHMENT_DRAFT_TTL_MS - 1);
+    // Past its week, it's no longer shown to its uploader either.
+    expect(getAttachmentImage(db, fred, stale.id)).toBeNull();
     expect(() => addItem(db, fred, { projectId: home.id, title: "Old", attachmentIds: [stale.id] }, "web")).toThrow(
       /image not found/,
     );
@@ -175,6 +177,7 @@ describe("an agent's upload", () => {
     acceptInvite(db, alice, home.id, "web");
     const alices = requestAttachmentUpload(db, alice, item.id, mcp);
     deleteItem(db, fred, item.id, "web");
-    expect(receiveAttachmentUpload(db, alices.uploadToken, PNG)).toMatchObject({ ok: false });
+    // Deleting the item cancels the upload it was waiting on.
+    expect(receiveAttachmentUpload(db, alices.uploadToken, PNG)).toMatchObject({ ok: false, status: 404 });
   });
 });

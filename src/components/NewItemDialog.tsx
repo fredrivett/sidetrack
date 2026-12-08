@@ -74,6 +74,7 @@ import { aiRead } from "./ai-read";
 import { shrinkScreenshot } from "./screenshot-image";
 import { DropOverlay, ImageChip, ImageThumbs, imageFiles, imageForm, useImageDrop, useUploading } from "./ItemImages";
 import type { AttachmentView } from "@/core/attachments";
+import { ATTACHMENT_DRAFT_TTL_MS } from "@/lib/attachment";
 import { isVagueTitle, type ScreenshotRead } from "@/lib/screenshotRead";
 import { shortLabel } from "./RepeatBadge";
 import { PART_TONE, PartButton, type ShownPart, TitleField, useLineParts } from "./TitleField";
@@ -202,6 +203,8 @@ function fitTwoLines(row: HTMLElement, full: string): string {
 
 const NO_SUB_ITEMS: NewLine[] = [];
 const NO_IMAGES: AttachmentView[] = [];
+/** Most images one item holds (MAX_ATTACHMENTS in core/items.ts). */
+const MAX_IMAGES = 20;
 const newLineId = () => Math.random().toString(36).slice(2, 10);
 // Drafts saved before lines had fields hold just their titles, or no id.
 const asLine = (s: NewLine | string | Omit<NewLine, "id">, i: number): NewLine =>
@@ -442,8 +445,14 @@ export function NewItemDialog({
   // item when it's added. Ones on their way up show dimmed (provisional).
   // In Quick add, a dropped or pasted image is its screenshot instead; the
   // Image chip still attaches more.
-  const [imageDrafts, setImageDrafts] = useStoredState("draft:new-item:images", NO_IMAGES);
-  const { uploading, begin: beginUpload, done: doneUpload } = useUploading();
+  const [storedImages, setImageDrafts] = useStoredState("draft:new-item:images", NO_IMAGES);
+  // One past its week is gone from the server (addAttachmentDraft): left off,
+  // so the item can still be added.
+  // Checked as of when the dialog mounted, which is good enough: an image
+  // older than that still fails the add with its toast, and can be removed.
+  const [mountedAt] = useState(() => Date.now());
+  const imageDrafts = storedImages.filter((i) => i.createdAt >= mountedAt - ATTACHMENT_DRAFT_TTL_MS);
+  const { uploading, begin: beginUpload, done: doneUpload, clear: clearUploading } = useUploading();
   // The images an add in flight, or done, carries: the item's, not the draft's to throw away.
   const keptImages = useRef(new Set<string>());
   // What Claude read off the screenshot, once per screenshot.
@@ -861,6 +870,8 @@ export function NewItemDialog({
       // A failed add keeps the form as it was, to try again.
       if (!added) {
         for (const id of images) keptImages.current.delete(id);
+        // Closed meanwhile, so close() left them for this add: nobody's now.
+        if (session.current !== startedIn) for (const id of images) discardImage(id);
         return;
       }
       // They're the item's now, even if the dialog was closed meanwhile.
@@ -961,7 +972,10 @@ export function NewItemDialog({
   function attachImages(files: File[]) {
     if (pending) return;
     const startedIn = session.current;
-    for (const file of files) {
+    // Only as many as the item has room for: more could never be added with it.
+    const room = Math.max(0, MAX_IMAGES - imageDrafts.length - uploading.length);
+    if (files.length > room) toast.error(`An item holds at most ${MAX_IMAGES} images.`);
+    for (const file of files.slice(0, room)) {
       const image = beginUpload(file);
       void runAction(
         imageForm(file)
@@ -999,6 +1013,8 @@ export function NewItemDialog({
     setPreview(null);
     for (const image of imageDrafts) discardImage(image.id);
     setImageDrafts(NO_IMAGES);
+    // Ones still uploading belong to no draft now (attachImages discards them).
+    clearUploading();
     setUnpicked(NOTHING_PICKED);
     onOpenChange(false);
   }
