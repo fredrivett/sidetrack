@@ -305,6 +305,10 @@ function DaySections({
   const done = rowsIn("done");
   const added = rowsIn("added");
   const sameDay = done.filter((i) => within(i.createdAt)).length;
+  // Each empty section's line, the same each time this day is shown, and
+  // never the same for Done and Added: Added's is a step of 1 to n-1 on.
+  const seed = [...day.day].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const pick = seed % nothing.length;
   const doneWhen = (item: BoardItem) => {
     if (item.completedAt === null || item.cancelled) return undefined;
     const label = dayLabel(item.completedAt);
@@ -320,7 +324,7 @@ function DaySections({
   };
   return (
     <LingeringContext value={lingering}>
-      <Section title="Done" count={done.length}>
+      <Section title="Done" count={done.length} empty={nothing[pick]}>
         {nestItems(withContextParents(done, byId)).map((g) =>
           row(g, (i) => (within(i.createdAt) ? (day.day === today ? "Added today" : "Added that day") : undefined)),
         )}
@@ -328,6 +332,7 @@ function DaySections({
       <Section
         title="Added"
         count={added.length}
+        empty={nothing[(pick + 1 + (seed % (nothing.length - 1))) % nothing.length]}
         note={
           sameDay > 0
             ? `${sameDay} more ${sameDay === 1 ? "was" : "were"} done the same day, so ${sameDay === 1 ? "it's" : "they're"} under Done.`
@@ -385,7 +390,35 @@ function CheckIn({ icon, heading, words, tags }: { icon: ReactNode; heading: str
   );
 }
 
-function Section({ title, count, note, children }: { title: string; count: number; note?: string; children: ReactNode }) {
+/** What an empty Done or Added says. Each reads right for either, on any day. */
+const nothing = [
+  "Nothing here.",
+  "Not a thing.",
+  "All quiet.",
+  "A quiet one.",
+  "Crickets.",
+  "Tumbleweed.",
+  "Nothing doing.",
+  "Nothing to see here.",
+  "Zilch.",
+  "Nada.",
+  "A blank page.",
+  "None at all.",
+];
+
+function Section({
+  title,
+  count,
+  empty,
+  note,
+  children,
+}: {
+  title: string;
+  count: number;
+  empty: string;
+  note?: string;
+  children: ReactNode;
+}) {
   return (
     <section aria-label={title} className="space-y-1.5">
       <h3 className="flex items-center gap-1.5 px-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">
@@ -396,7 +429,7 @@ function Section({ title, count, note, children }: { title: string; count: numbe
       {count === 0 ? (
         // In a card like the check-in's, so it sits where the rows would.
         <p className="rounded-xl border border-stone-200 bg-stone-50/60 px-3.5 py-3 text-sm text-neutral-400 dark:border-stone-800 dark:bg-neutral-900/40">
-          Nothing.
+          {empty}
         </p>
       ) : (
         children
@@ -572,7 +605,9 @@ function HistoryChart({
             aria-label={dir < 0 ? "Earlier days" : "Later days"}
             onClick={() => page(dir, day)}
             style={{ top: mid }}
-            className="absolute left-0 h-12 w-5 -translate-y-1/2 p-0 text-neutral-400 hover:bg-transparent hover:text-neutral-900 touch:h-14 touch:w-7 touch:p-0 dark:text-neutral-500 dark:hover:bg-transparent dark:hover:text-neutral-100"
+            // Centred on the line, and held there when pressed: Button's press nudge
+            // (active:translate-y-px) would replace the centring and drop it half its height.
+            className="absolute left-0 h-12 w-5 -translate-y-1/2 active:not-aria-[haspopup]:-translate-y-1/2 p-0 text-neutral-400 hover:bg-transparent hover:text-neutral-900 touch:h-14 touch:w-7 touch:p-0 dark:text-neutral-500 dark:hover:bg-transparent dark:hover:text-neutral-100"
           >
             {dir < 0 ? <ChevronLeft /> : <ChevronRight />}
           </Button>
