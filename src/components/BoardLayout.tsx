@@ -26,14 +26,14 @@ export function BoardHeader({
   children: ReactNode;
 }) {
   return (
-    // Tighter on phones so the views fit beside the header's buttons down to
-    // 320px; px-3 lines the logo up with the views below.
+    // Tighter gaps on phones so the views fit beside the header's buttons;
+    // the same 16px either side at every width.
     // The header is the app's own text; the avatar's initial is data-private.
     // data-board-header marks the page's own board, the one that becomes the
     // window's title bar in an installed app (globals.css), not a preview
     // inside another page. data-header marks either, for the view switch's
     // underline (ViewTabs).
-    <div data-replay-safe data-header data-board-header={Title === "h1" ? "" : undefined} className="flex items-center justify-between gap-2 max-[360px]:gap-1.5 border-b border-neutral-200 px-3 py-2 sm:gap-3 sm:px-4 dark:border-neutral-800">
+    <div data-replay-safe data-header data-board-header={Title === "h1" ? "" : undefined} className="flex items-center justify-between gap-2 max-[360px]:gap-1.5 border-b border-neutral-200 px-4 py-2 sm:gap-3 dark:border-neutral-800">
       <div className="flex shrink-0 items-center gap-2 self-stretch sm:gap-3">
         <Title className="flex items-center gap-2 text-sm font-semibold tracking-tight">
           <LogoMark />
@@ -44,14 +44,6 @@ export function BoardHeader({
             Sidetrack
           </span>
         </Title>
-        {/* Where the name is hidden, a rule keeps the logo from reading as a
-            third view. */}
-        {nav && (
-          <span
-            aria-hidden
-            className="h-4 w-px bg-neutral-200 sm:hidden dark:bg-neutral-800 titlebar:max-[45rem]:block"
-          />
-        )}
         {nav}
       </div>
       {/* On phones the buttons are bare square icons as large as the views'
@@ -66,10 +58,14 @@ export function BoardHeader({
           puts its focus guards after it) fills its box where the icons
           beside it have padding round them, so it gets that space again as
           margin, to look as far from its neighbour as they are from each
-          other: the padding plus the buttons' 1px border (6px + 1px, 12px +
-          1px on a touch screen's wider header; a touch phone's square
-          36px button centres its 20px icon 8px in). */}
-      <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 max-[360px]:gap-1 sm:gap-0 touch:sm:gap-1 [&>[data-account]]:ml-[7px] touch:[&>[data-account]]:ml-2 touch:sm:[&>[data-account]]:ml-[13px] sm:[&>:is(button,[data-slot=button]):not([data-account])]:px-1.5 touch:sm:[&>:is(button,[data-slot=button]):not([data-account])]:px-3 max-sm:[&_:is(button,[data-slot=button])]:aspect-square max-sm:[&_:is(button,[data-slot=button])]:border-transparent max-sm:[&_:is(button,[data-slot=button])]:px-0 max-sm:[&_:is(button,[data-slot=button]):not(:hover,[aria-expanded=true])]:bg-transparent touch:max-sm:[&_:is(button,[data-slot=button])>svg:not([class*=size-])]:size-5">{children}</div>
+          other: the padding plus the buttons' 1px border (6px + 1px, 8px +
+          1px on a touch screen, whose buttons are 2px apart, so its icons sit
+          20px apart like the views'). On phones its neighbour is
+          only the bell, so it sits as far from the bell's icon as the
+          views' icons are from each other: 12px on touch, whose square
+          36px button centres its 20px icon 8px in (8 + 6 gap - 2), 16px
+          with a mouse, which centres its 14px icon 7px in (7 + 6 + 3). */}
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 max-[360px]:gap-1 sm:gap-0 touch:sm:gap-0.5 [&>[data-account]]:ml-[7px] max-sm:[&>[data-account]]:ml-[3px] touch:[&>[data-account]]:ml-2 touch:max-sm:[&>[data-account]]:-ml-0.5 touch:sm:[&>[data-account]]:ml-[9px] sm:[&>:is(button,[data-slot=button]):not([data-account])]:px-1.5 touch:sm:[&>:is(button,[data-slot=button]):not([data-account])]:px-2 max-sm:[&_:is(button,[data-slot=button])]:aspect-square max-sm:[&_:is(button,[data-slot=button])]:border-transparent max-sm:[&_:is(button,[data-slot=button])]:px-0 max-sm:[&_:is(button,[data-slot=button]):not(:hover,[aria-expanded=true])]:bg-transparent touch:max-sm:[&_:is(button,[data-slot=button])>svg:not([class*=size-])]:size-5">{children}</div>
     </div>
   );
 }
@@ -80,7 +76,7 @@ export function BoardHeader({
  */
 export function MenuViewTitle({ title, onBack }: { title: string; onBack: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-2 px-3 pt-3 sm:px-4">
+    <div className="flex items-center justify-between gap-2 px-4 pt-3">
       <h2 className="text-sm font-semibold">{title}</h2>
       <Button variant="outline" size="sm" onClick={onBack}>
         Back to board

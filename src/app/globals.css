@@ -237,6 +237,14 @@ body {
   }
 }
 
+/* Something appearing in place, such as the phone header's current tab name
+   (ViewTabs). Wrapped in motion-safe: at use. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* A working agent's avatar, breathing slowly in the agents' violet (see
    AgentAvatar). An outline, past the ring a stack draws as its box-shadow. */
 @keyframes agent-breathe {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Bug, ChartColumn, Check, CircleUserRound, History, ListFilter, LogOut, Megaphone, ScanEye, Send, UserPlus } from "lucide-react";
+import { Archive, Bug, ChartColumn, Check, CircleUserRound, History, ListFilter, LogOut, Megaphone, MessageSquarePlus, ScanEye, Send, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
@@ -41,7 +41,7 @@ import { PendingLabel } from "@/components/ui/pending-label";
  * the header has no room for their button, it leads with What's new while
  * there are posts the viewer hasn't read, and the avatar carries their dot,
  * then Filter, where the board's filters apply, whose count the avatar
- * carries while any are on.
+ * carries while any are on, then Send feedback, where it's taken.
  */
 export function UserMenu({
   ref,
@@ -54,6 +54,7 @@ export function UserMenu({
   admin = false,
   feedbackEnabled = false,
   filter,
+  onFeedback,
 }: {
   /** The avatar button, which the filter menu opens beside on phones. */
   ref?: Ref<HTMLButtonElement>;
@@ -77,6 +78,8 @@ export function UserMenu({
   feedbackEnabled?: boolean;
   /** On phones, Filter: how many are on, and opening the filter menu. */
   filter?: { count: number; onOpen: () => void };
+  /** On phones, Send feedback: opens it. */
+  onFeedback?: () => void;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -183,17 +186,25 @@ export function UserMenu({
             <DropdownMenuSeparator />
           </div>
         )}
-        {filter && (
+        {(filter || onFeedback) && (
           <div className="sm:hidden">
-            <DropdownMenuItem onClick={filter.onOpen}>
-              <ListFilter />
-              Filter
-              {filter.count > 0 && (
-                <DropdownMenuShortcut className="tracking-normal">
-                  {filter.count} on
-                </DropdownMenuShortcut>
-              )}
-            </DropdownMenuItem>
+            {filter && (
+              <DropdownMenuItem onClick={filter.onOpen}>
+                <ListFilter />
+                Filter
+                {filter.count > 0 && (
+                  <DropdownMenuShortcut className="tracking-normal">
+                    {filter.count} on
+                  </DropdownMenuShortcut>
+                )}
+              </DropdownMenuItem>
+            )}
+            {onFeedback && (
+              <DropdownMenuItem onClick={onFeedback}>
+                <MessageSquarePlus />
+                Send feedback
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
           </div>
         )}
