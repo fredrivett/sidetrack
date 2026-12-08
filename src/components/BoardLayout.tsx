@@ -76,7 +76,7 @@ export function BoardHeader({
  */
 export function MenuViewTitle({ title, onBack }: { title: string; onBack: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-2 px-3 pt-3 sm:px-4">
+    <div className="flex items-center justify-between gap-2 px-4 pt-3">
       <h2 className="text-sm font-semibold">{title}</h2>
       <Button variant="outline" size="sm" onClick={onBack}>
         Back to board

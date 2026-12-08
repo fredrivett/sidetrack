@@ -117,8 +117,13 @@ export function ViewTabs({
     barWas.current = underline;
     if (!el || !underline || !was || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (was.left === underline.left && was.width === underline.width) return;
+    // From where it is on screen: mid-slide (a second switch), the transform
+    // the transition is at, scaled from the width it had then.
+    const at =
+      typeof DOMMatrixReadOnly === "undefined" ? null : new DOMMatrixReadOnly(getComputedStyle(el).transform);
+    const from = at ? { left: at.e, width: was.width * at.a } : was;
     el.style.transition = "none";
-    el.style.transform = `translateX(${was.left}px) scaleX(${was.width / underline.width})`;
+    el.style.transform = `translateX(${from.left}px) scaleX(${from.width / underline.width})`;
     el.getBoundingClientRect();
     el.style.transition = "";
     el.style.transform = `translateX(${underline.left}px)`;
