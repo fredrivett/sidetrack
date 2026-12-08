@@ -1,8 +1,9 @@
 "use client";
 
+import { User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ProjectIcon } from "./ProjectIcon";
+import { ProjectIcon, SpaceIcon } from "./ProjectIcon";
 
 /** A list the viewer can pick, as a picker shows it; `unavailable` says why it's shown but can't be. */
 export type PlaceList = { id: string; name: string; icon: string | null; homepageUrl: string | null; unavailable?: string };
@@ -85,7 +86,11 @@ export function PlacePicker({
             aria-label={label(place.name)}
             aria-description={place.unavailable}
           />
-          <ProjectIcon icon={place.icon} homepageUrl={place.homepageUrl ?? null} name={place.name} size={16} />
+          {place.kind === "space" ? (
+            <SpaceIcon space={place} />
+          ) : (
+            <ProjectIcon icon={place.icon} homepageUrl={place.homepageUrl ?? null} name={place.name} size={16} />
+          )}
           <span className={`truncate ${place.kind === "space" ? "font-medium" : ""}`}>{place.name}</span>
           {place.kind === "space" && <span className="shrink-0 text-xs text-neutral-500">Whole Space</span>}
         </label>
@@ -113,7 +118,10 @@ export function PlacePicker({
             {flat ? null : g.admin ? (
               <ul>{row({ kind: "space", id: g.id, name: g.name, icon: g.icon }, false)}</ul>
             ) : (
-              <h3 className="px-2 pb-1 text-xs font-medium text-neutral-500">{g.name}</h3>
+              <h3 className="flex items-center gap-1.5 px-2 pb-1 text-xs font-medium text-neutral-500">
+                {g.id === "personal" ? <User aria-hidden className="size-3.5 shrink-0" /> : <SpaceIcon space={g} size={14} />}
+                {g.name}
+              </h3>
             )}
             {g.lists.length > 0 && (
               // A Space's lists hang off it on a tree line, so they read as its.

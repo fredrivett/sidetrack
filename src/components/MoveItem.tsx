@@ -7,6 +7,7 @@ import {
   Check,
   FolderInput,
   TriangleAlert,
+  User,
 } from "lucide-react";
 import {
   createContext,
@@ -47,7 +48,7 @@ import {
 import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
 import type { ProjectView } from "./Kanban";
 import { LabelBadge, useListLabels } from "./Labels";
-import { ProjectIcon } from "./ProjectIcon";
+import { ProjectIcon, SpaceIcon } from "./ProjectIcon";
 import { runAction } from "./run-action";
 
 /** A list an item can move to: what the picker shows of it. */
@@ -55,7 +56,7 @@ type MoveTarget = Pick<ProjectView, "id" | "name" | "icon" | "homepageUrl">;
 
 /** The lists an item can move to, on their trays: Personal and each Space. */
 export interface MoveTargets {
-  groups: { id: string; name: string; lists: MoveTarget[] }[];
+  groups: { id: string; name: string; icon: string | null; lists: MoveTarget[] }[];
   /**
    * Ask to move `item` to list `projectId`: opens the confirmation sheet.
    * `position` is where among its top-level items (see moveItem); the top
@@ -92,6 +93,11 @@ function ListOption({
   );
 }
 
+/** A tray's icon over its lists: the Space's, or a person for Personal (ListDrag's TrayBadge). */
+function GroupIcon({ group }: { group: MoveTargets["groups"][number] }) {
+  return group.id === "personal" ? <User aria-hidden className="size-3.5" /> : <SpaceIcon space={group} size={14} />;
+}
+
 /** "Move to list" in an item row's right-click menu. */
 export function MoveToListContextMenu({ item }: { item: BoardItem }) {
   const move = useMoveItem();
@@ -109,7 +115,12 @@ export function MoveToListContextMenu({ item }: { item: BoardItem }) {
       <ContextMenuSubContent className="max-h-80 w-56 overflow-y-auto">
         {move.groups.map((g) => (
           <ContextMenuGroup key={g.id}>
-            {labelled && <ContextMenuLabel>{g.name}</ContextMenuLabel>}
+            {labelled && (
+              <ContextMenuLabel className="flex items-center gap-1.5">
+                <GroupIcon group={g} />
+                {g.name}
+              </ContextMenuLabel>
+            )}
             {g.lists.map((l) => (
               <ContextMenuItem
                 key={l.id}
@@ -194,7 +205,12 @@ export function MoveToListItems({
   const labelled = move.groups.length > 1;
   return move.groups.map((g) => (
     <DropdownMenuGroup key={g.id}>
-      {labelled && <DropdownMenuLabel>{g.name}</DropdownMenuLabel>}
+      {labelled && (
+        <DropdownMenuLabel className="flex items-center gap-1.5">
+          <GroupIcon group={g} />
+          {g.name}
+        </DropdownMenuLabel>
+      )}
       {g.lists.map((l) => (
         <DropdownMenuItem
           key={l.id}

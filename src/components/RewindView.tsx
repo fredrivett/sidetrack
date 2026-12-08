@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightToLine, ChevronLeft, ChevronRight, Moon, Quote, Sun } from "lucide-react";
+import { ArrowRightToLine, ChevronDown, ChevronLeft, ChevronRight, Minus, Moon, Quote, Sun, User } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { AssigneeView } from "@/core/members";
 import type { BoardItem } from "@/core/boardItems";
@@ -9,6 +9,15 @@ import { daySections, type HistoryCounts } from "@/lib/history";
 import { nestItems } from "@/lib/itemTree";
 import { addDays, dayLabel, dayOf, localDate } from "@/lib/time";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ProjectIcon, SpaceIcon } from "./ProjectIcon";
 import { ItemDetailDialog } from "./ItemDetailDialog";
 import { type ItemGroup, ItemGroupView, withContextParents } from "./ItemList";
 import type { ProjectView } from "./Kanban";
@@ -55,16 +64,48 @@ export const HISTORY_WEEKS = [4, 12, 26, 52] as const;
 type ListView = Pick<ProjectView, "id" | "name" | "refPrefix" | "icon" | "homepageUrl" | "spaceId">;
 
 /**
- * The lists `scope` picks out of `lists`: null for "all" (or a list or Space
- * that's gone, or a Space with no lists, which the menu then shows as All
- * lists), a Space's lists for "space:<id>", one list for "list:<id>".
+ * The lists `scope` picks out of `lists`, null for all of them:
+ * - "all";
+ * - "except:<id> <id>…", every list but those, so a list made later counts;
+ * - "only:<id> <id>…", just those, so one made later doesn't; "only:" is none.
+ *   One naming only lists that are gone (another user's, on this device) counts as all;
+ * - from before it picked several, "space:<id>" (a Space's lists) or "list:<id>".
  */
 export function listsIn(scope: string, lists: readonly Pick<ListView, "id" | "spaceId">[]): string[] | null {
-  const [kind, id] = scope.split(":");
-  const inSpace = kind === "space" ? lists.filter((l) => l.spaceId === id).map((l) => l.id) : [];
+  const [kind, rest = ""] = scope.split(/:(.*)/);
+  const ids = new Set(rest.split(" ").filter(Boolean));
+  if (kind === "except") {
+    const kept = lists.filter((l) => !ids.has(l.id)).map((l) => l.id);
+    return kept.length === lists.length ? null : kept;
+  }
+  if (kind === "only") {
+    const kept = lists.filter((l) => ids.has(l.id)).map((l) => l.id);
+    return kept.length > 0 || ids.size === 0 ? kept : null;
+  }
+  const inSpace = kind === "space" ? lists.filter((l) => l.spaceId === rest).map((l) => l.id) : [];
   if (inSpace.length > 0) return inSpace;
-  if (kind === "list" && lists.some((l) => l.id === id)) return [id];
+  if (kind === "list" && lists.some((l) => l.id === rest)) return [rest];
   return null;
+}
+
+/**
+ * The scope that picks `picked` of `lists`, after a change from `scope`:
+ * every list is "all"; otherwise it keeps what it counts from, so unticking
+ * lists from all of them leaves the rest (and lists made later) counted,
+ * while ticking them from none counts just those.
+ */
+export function scopeOf(scope: string, picked: ReadonlySet<string>, lists: readonly Pick<ListView, "id" | "spaceId">[]): string {
+  const ids = lists.filter((l) => picked.has(l.id)).map((l) => l.id);
+  if (ids.length === lists.length) return "all";
+  if (ids.length === 0) return "only:";
+  // A scope that counts every list, such as one naming only lists that are gone, counts from all.
+  const fromAll = scope.startsWith("except:") || listsIn(scope, lists) === null;
+  return fromAll
+    ? `except:${lists
+        .filter((l) => !picked.has(l.id))
+        .map((l) => l.id)
+        .join(" ")}`
+    : `only:${ids.join(" ")}`;
 }
 
 /**
@@ -95,9 +136,9 @@ export function RewindView({
 }: {
   /** The lists on the board; archived lists stay out. */
   projects: ListView[];
-  /** The viewer's Spaces, to count one's lists. */
-  spaces: { id: string; name: string }[];
-  /** The lists counted and shown: "all", "space:<id>" or "list:<id>" (listsIn). */
+  /** The viewer's Spaces, to pick one's lists together. */
+  spaces: SpaceView[];
+  /** The lists counted and shown (listsIn). */
   scope: string;
   onScope: (scope: string) => void;
   itemsByProject: Record<string, BoardItem[]>;
@@ -169,18 +210,7 @@ export function RewindView({
           </div>
           {weeks !== null && (
             <div className="flex min-w-0 items-center gap-1.5">
-              <MenuSelect
-                label="Lists"
-                value={inScope ? scope : "all"}
-                options={[
-                  ["all", "All lists"],
-                  ...(spaces.length > 0 ? [null, ...spaces.map((s): [string, string] => [`space:${s.id}`, s.name])] : []),
-                  null,
-                  ...allProjects.map((p): [string, string] => [`list:${p.id}`, p.name]),
-                ]}
-                disabled={false}
-                onChange={onScope}
-              />
+              <ListsFilter lists={allProjects} spaces={spaces} scope={scope} onScope={onScope} />
               <MenuSelect
                 label="Period"
                 value={String(weeks)}
@@ -266,6 +296,143 @@ export function RewindView({
         />
       )}
     </div>
+  );
+}
+
+type SpaceView = { id: string; name: string; icon: string | null };
+
+/**
+ * Which lists Rewind counts: every list with a tick, under its Space, each
+ * Space (and Personal) ticking or clearing its lists at once. All are ticked
+ * to start; "All lists" clears them all when they are, to tick just a few.
+ * It stays open while ticking, so several change at once.
+ */
+function ListsFilter({
+  lists,
+  spaces,
+  scope,
+  onScope,
+}: {
+  lists: ListView[];
+  spaces: SpaceView[];
+  scope: string;
+  onScope: (scope: string) => void;
+}) {
+  const picked = new Set(listsIn(scope, lists) ?? lists.map((l) => l.id));
+  const set = (ids: string[], on: boolean) => {
+    const next = new Set(picked);
+    for (const id of ids) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
+    onScope(scopeOf(scope, next, lists));
+  };
+  const ticked = (of: ListView[]) => {
+    const n = of.filter((l) => picked.has(l.id)).length;
+    return n === 0 ? "none" : n === of.length ? "all" : "some";
+  };
+  const inSpaces = spaces
+    .map((space) => ({ space, lists: lists.filter((l) => l.spaceId === space.id) }))
+    .filter((g) => g.lists.length > 0);
+  const personal = lists.filter((l) => !inSpaces.some((g) => g.space.id === l.spaceId));
+  const groups = [...inSpaces, ...(personal.length > 0 ? [{ space: null, lists: personal }] : [])];
+  // Without Spaces, the lists alone, with nothing to head them.
+  const flat = inSpaces.length === 0;
+
+  const only = lists.filter((l) => picked.has(l.id));
+  const wholeSpace = inSpaces.find((g) => g.lists.length === only.length && ticked(g.lists) === "all")?.space;
+  const left = lists.filter((l) => !picked.has(l.id));
+  const label =
+    only.length === lists.length ? (
+      "All lists"
+    ) : only.length === 0 ? (
+      "No lists"
+    ) : only.length === 1 ? (
+      <>
+        <ProjectIcon icon={only[0].icon} homepageUrl={only[0].homepageUrl} name={only[0].name} size={14} />
+        <span className="truncate">{only[0].name}</span>
+      </>
+    ) : wholeSpace ? (
+      <>
+        <SpaceIcon space={wholeSpace} size={14} />
+        <span className="truncate">{wholeSpace.name}</span>
+      </>
+    ) : left.length === 1 ? (
+      <span className="truncate">All but {left[0].name}</span>
+    ) : (
+      `${only.length} lists`
+    );
+
+  // What the button says, for its accessible name, which its icons don't add to.
+  const labelText =
+    only.length === lists.length
+      ? "All lists"
+      : only.length === 0
+        ? "No lists"
+        : only.length === 1
+          ? only[0].name
+          : wholeSpace
+            ? wholeSpace.name
+            : left.length === 1
+              ? `All but ${left[0].name}`
+              : `${only.length} lists`;
+
+  // A row that ticks `of` at once, with a dash while only some of them are.
+  const groupRow = (key: string, of: ListView[], children: ReactNode, className?: string) => {
+    const state = ticked(of);
+    return (
+      <DropdownMenuCheckboxItem
+        key={key}
+        checked={state === "all"}
+        aria-checked={state === "some" ? "mixed" : state === "all"}
+        onCheckedChange={() => set(of.map((l) => l.id), state !== "all")}
+        className={className}
+      >
+        {children}
+        {state === "some" && <Minus className="pointer-events-none absolute right-2" />}
+      </DropdownMenuCheckboxItem>
+    );
+  };
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Lists: ${labelText}`}
+        className="flex h-6 max-w-44 min-w-0 items-center gap-1 rounded-md border border-neutral-200 px-1.5 text-xs transition hover:bg-accent dark:border-neutral-800"
+      >
+        {label}
+        <ChevronDown className="size-3 shrink-0 opacity-50" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-64">
+        {groupRow("all", lists, "All lists")}
+        {groups.map((g) => (
+          <DropdownMenuGroup key={g.space?.id ?? "personal"}>
+            <DropdownMenuSeparator />
+            {!flat &&
+              groupRow(
+                "group",
+                g.lists,
+                <>
+                  {g.space ? <SpaceIcon space={g.space} /> : <User />}
+                  <span className="truncate">{g.space?.name ?? "Personal"}</span>
+                </>,
+                "font-medium",
+              )}
+            {g.lists.map((l) => (
+              <DropdownMenuCheckboxItem
+                key={l.id}
+                inset={!flat || undefined}
+                checked={picked.has(l.id)}
+                onCheckedChange={(on) => set([l.id], on)}
+              >
+                <ProjectIcon icon={l.icon} homepageUrl={l.homepageUrl} name={l.name} size={16} />
+                <span className="truncate">{l.name}</span>
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuGroup>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

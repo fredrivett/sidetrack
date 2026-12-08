@@ -58,6 +58,7 @@ import { runAction } from "./run-action";
 import { useCardMenu } from "./RowMenu";
 import { useCopyLink } from "./useCopyLink";
 import { useListSave, useRemoveList } from "./use-list-saves";
+import { SpaceIcon } from "./ProjectIcon";
 
 // Each sort runs one way: soonest due first, newest first, A to Z, and
 // Jev's highest priority first.
@@ -394,7 +395,7 @@ function ProjectMenuItems({
               >
                 {targets.map((s) => (
                   <DropdownMenuRadioItem key={s.id} value={s.id} closeOnClick>
-                    {s.icon && !s.icon.startsWith("http") && <span>{s.icon}</span>}
+                    <SpaceIcon space={s} />
                     {s.name}
                   </DropdownMenuRadioItem>
                 ))}

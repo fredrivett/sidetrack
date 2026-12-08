@@ -26,6 +26,7 @@ import { dedupePrefix, derivePrefix, validatePrefix } from "@/lib/itemRef";
 import { normalizeHomepageUrl } from "@/lib/url";
 import { CHIP, EMPTY_CHIP, TextChip } from "./DialogFields";
 import { MentionTextarea } from "./MentionTextarea";
+import { SpaceIcon } from "./ProjectIcon";
 import { IconPicker } from "./ProjectIconPicker";
 import { runAction } from "./run-action";
 import { useDraft } from "./use-draft";
@@ -198,11 +199,7 @@ export function NewProjectDialog({
                     title="Space"
                     className={space ? CHIP : EMPTY_CHIP}
                   >
-                    {space?.icon && !space.icon.startsWith("http") ? (
-                      <span className="text-sm leading-none">{space.icon}</span>
-                    ) : (
-                      <Boxes />
-                    )}
+                    {space ? <SpaceIcon space={space} size={14} /> : <Boxes />}
                     <span data-replay-safe className="max-w-48 truncate">
                       {space ? space.name : "Just me"}
                     </span>
@@ -216,7 +213,7 @@ export function NewProjectDialog({
                       <DropdownMenuSeparator />
                       {spaces.map((s) => (
                         <DropdownMenuRadioItem key={s.id} value={s.id} closeOnClick>
-                          {s.icon && !s.icon.startsWith("http") && <span>{s.icon}</span>}
+                          <SpaceIcon space={s} />
                           {s.name}
                         </DropdownMenuRadioItem>
                       ))}

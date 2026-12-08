@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Bot, MoreHorizontal, Plus, X } from "lucide-react";
+import { ProjectIcon } from "./ProjectIcon";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   createAgentAction,
@@ -35,7 +36,14 @@ import { RoleSelect } from "./RoleSelect";
 import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 
 /** A list the viewer can open, for joining an agent to it. */
-export type JoinableList = { id: string; name: string; access: ListAccess; admin: boolean };
+export type JoinableList = {
+  id: string;
+  name: string;
+  icon: string | null;
+  homepageUrl: string | null;
+  access: ListAccess;
+  admin: boolean;
+};
 
 const RANK: Record<ListAccess, number> = { view: 0, comment: 1, edit: 2 };
 const ROLE_ACCESS: Record<ListRole, ListAccess> = { editor: "edit", commenter: "comment", viewer: "view" };
@@ -413,8 +421,9 @@ function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }
                         className="items-start"
                         onClick={() => hold(async () => void (await joinListAction(agent.id, l.id, role)), "Couldn't join the list.")}
                       >
-                        <span className="flex flex-col">
-                          <span>{l.name}</span>
+                        <ProjectIcon icon={l.icon} homepageUrl={l.homepageUrl} name={l.name} size={16} className="mt-0.5" />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate">{l.name}</span>
                           <span className="text-xs text-muted-foreground">
                             {tooMuch
                               ? `You can't ${l.access === "comment" ? "edit" : "change"} it yourself`

@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell, Check, ChevronDown, House, Plus, ShieldCheck } from "lucide-react";
+import { ProjectIcon } from "./ProjectIcon";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { unstable_rethrow } from "next/navigation";
@@ -154,7 +155,7 @@ export function GetStartedStack({
 }: {
   state: GetStarted;
   /** The lists the viewer owns, which they can share. */
-  shareable: { id: string; name: string }[];
+  shareable: { id: string; name: string; icon: string | null; homepageUrl: string | null }[];
   onShare: (projectId: string, projectName: string) => void;
   onAddList: () => void;
   /** Opens New item, due today when `dueToday`. */
@@ -364,7 +365,8 @@ export function GetStartedStack({
                 <DropdownMenuContent align="start">
                   {shareable.map((list) => (
                     <DropdownMenuItem key={list.id} onClick={() => onShare(list.id, list.name)}>
-                      {list.name}
+                      <ProjectIcon icon={list.icon} homepageUrl={list.homepageUrl} name={list.name} size={16} />
+                      <span className="truncate">{list.name}</span>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>

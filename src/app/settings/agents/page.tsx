@@ -23,6 +23,8 @@ export default async function AgentsPage() {
     .map((p) => ({
       id: p.id,
       name: p.name,
+      icon: p.icon,
+      homepageUrl: p.homepageUrl,
       access: access.get(p.id) ?? "view",
       admin: isListAdmin(db, userId, p),
     }));
