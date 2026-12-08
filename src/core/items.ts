@@ -18,7 +18,7 @@ import {
   repeatOf,
 } from "../lib/repeat";
 import { dayOf, isDay, sameDue, turnoverIn } from "../lib/time";
-import { ATTACHMENT_DRAFT_TTL_MS } from "../lib/attachment";
+import { ATTACHMENT_DRAFT_TTL_MS, MAX_ATTACHMENTS } from "../lib/attachment";
 import { ITEM_SORTS, type ItemSort } from "../lib/itemSorts";
 import { parseRef, resolvePosition } from "./fracidx";
 import { placeTopLevel, reslot } from "./order";
@@ -407,9 +407,7 @@ export type SubItemLine = {
  */
 export const SCREENSHOT_DRAFT_TTL_MS = 7 * 24 * 60 * 60_000;
 
-/** Most images one item holds (attachments.ts). */
-export const MAX_ATTACHMENTS = 20;
-export { ATTACHMENT_DRAFT_TTL_MS };
+export { ATTACHMENT_DRAFT_TTL_MS, MAX_ATTACHMENTS };
 
 /** Throws unless each of `ids` is a fresh image draft of `userId`'s (addAttachmentDraft). */
 function assertAttachmentDrafts(db: Db, userId: string, ids: string[], now: number): void {

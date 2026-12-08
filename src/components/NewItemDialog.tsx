@@ -74,7 +74,7 @@ import { aiRead } from "./ai-read";
 import { shrinkScreenshot } from "./screenshot-image";
 import { DropOverlay, ImageChip, ImageThumbs, imageFiles, imageForm, useImageDrop, useUploading } from "./ItemImages";
 import type { AttachmentView } from "@/core/attachments";
-import { ATTACHMENT_DRAFT_TTL_MS } from "@/lib/attachment";
+import { ATTACHMENT_DRAFT_TTL_MS, MAX_ATTACHMENTS } from "@/lib/attachment";
 import { isVagueTitle, type ScreenshotRead } from "@/lib/screenshotRead";
 import { shortLabel } from "./RepeatBadge";
 import { PART_TONE, PartButton, type ShownPart, TitleField, useLineParts } from "./TitleField";
@@ -203,8 +203,6 @@ function fitTwoLines(row: HTMLElement, full: string): string {
 
 const NO_SUB_ITEMS: NewLine[] = [];
 const NO_IMAGES: AttachmentView[] = [];
-/** Most images one item holds (MAX_ATTACHMENTS in core/items.ts). */
-const MAX_IMAGES = 20;
 const newLineId = () => Math.random().toString(36).slice(2, 10);
 // Drafts saved before lines had fields hold just their titles, or no id.
 const asLine = (s: NewLine | string | Omit<NewLine, "id">, i: number): NewLine =>
@@ -973,8 +971,8 @@ export function NewItemDialog({
     if (pending) return;
     const startedIn = session.current;
     // Only as many as the item has room for: more could never be added with it.
-    const room = Math.max(0, MAX_IMAGES - imageDrafts.length - uploading.length);
-    if (files.length > room) toast.error(`An item holds at most ${MAX_IMAGES} images.`);
+    const room = Math.max(0, MAX_ATTACHMENTS - imageDrafts.length - uploading.length);
+    if (files.length > room) toast.error(`An item holds at most ${MAX_ATTACHMENTS} images.`);
     for (const file of files.slice(0, room)) {
       const image = beginUpload(file);
       void runAction(
