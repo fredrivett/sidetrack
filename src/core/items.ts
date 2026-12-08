@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { nanoid } from "nanoid";
 import { hasItemAccess, hasProjectAccess, hasWholeListAccess, listAccess, requireListAccess } from "./access";
@@ -18,10 +18,11 @@ import {
   repeatOf,
 } from "../lib/repeat";
 import { dayOf, isDay, sameDue, turnoverIn } from "../lib/time";
+import { ATTACHMENT_DRAFT_TTL_MS, MAX_ATTACHMENTS } from "../lib/attachment";
 import { ITEM_SORTS, type ItemSort } from "../lib/itemSorts";
 import { parseRef, resolvePosition } from "./fracidx";
 import { placeTopLevel, reslot } from "./order";
-import { agentSessions, type Item, itemSmartMatches, items, projects, sourceLines, sources } from "./schema";
+import { agentSessions, attachments, type Item, itemSmartMatches, items, projects, sourceLines, sources } from "./schema";
 import { recalibrate, smartDependents } from "./smartDue";
 
 // Items are accessed transitively through their project. Every read joins the
@@ -406,6 +407,33 @@ export type SubItemLine = {
  */
 export const SCREENSHOT_DRAFT_TTL_MS = 7 * 24 * 60 * 60_000;
 
+export { ATTACHMENT_DRAFT_TTL_MS, MAX_ATTACHMENTS };
+
+/** Throws unless each of `ids` is a fresh image draft of `userId`'s (addAttachmentDraft). */
+function assertAttachmentDrafts(db: Db, userId: string, ids: string[], now: number): void {
+  if (ids.length > MAX_ATTACHMENTS) throw new Error(`an item holds at most ${MAX_ATTACHMENTS} images`);
+  if (ids.length === 0) return;
+  const fresh = new Set(
+    db
+      .select({ id: attachments.id })
+      .from(attachments)
+      .where(
+        and(
+          inArray(attachments.id, ids),
+          eq(attachments.userId, userId),
+          isNull(attachments.itemId),
+          isNull(attachments.uploadTokenHash),
+          isNotNull(attachments.data),
+          gte(attachments.createdAt, now - ATTACHMENT_DRAFT_TTL_MS),
+        ),
+      )
+      .all()
+      .map((a) => a.id),
+  );
+  const missing = ids.find((id) => !fresh.has(id));
+  if (missing) throw new Error(`image not found: ${missing}`);
+}
+
 export function addItem(
   db: Db,
   userId: string,
@@ -439,6 +467,8 @@ export function addItem(
     from?: SourceAt;
     /** A screenshot of the adder's, uploaded with it (addScreenshot), kept with the item. */
     screenshotId?: string | null;
+    /** Images of the adder's, uploaded as drafts (addAttachmentDraft), attached to the item. */
+    attachmentIds?: string[];
   },
   source: AuditOrigin,
   /** Internal: a line added with its parent, by the parent's addItem. */
@@ -498,6 +528,8 @@ export function addItem(
       throw new Error(`screenshot not found: ${screenshotId}`);
     }
   }
+  const attachmentIds = [...new Set(input.attachmentIds ?? [])];
+  assertAttachmentDrafts(db, userId, attachmentIds, now);
   const from: SourceAt | undefined =
     input.from ?? (screenshotId ? { sourceId: screenshotId, kind: "screenshot" } : undefined);
 
@@ -560,6 +592,15 @@ export function addItem(
         ...(from ? { from } : {}),
       },
     });
+    // Its images are the item's now, each logged as if attached afterwards.
+    for (const attachmentId of attachmentIds) {
+      tx.update(attachments).set({ itemId: id }).where(eq(attachments.id, attachmentId)).run();
+      recordAudit(tx as unknown as Db, {
+        actor: userId,
+        source,
+        event: { type: "item.image.added", itemId: id, title, projectId: input.projectId, attachmentId },
+      });
+    }
     // Created done: log the completion as its own row, as completeItem does,
     // so the item's history reads the same as adding it then ticking it.
     if (input.completed) {

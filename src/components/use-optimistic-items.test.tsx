@@ -57,6 +57,7 @@ const base: BoardItem = {
   agentSessions: [],
   followed: false,
   source: null,
+  attachments: [],
 };
 const parent = { ...base, id: "parent", title: "Parent" };
 const open = { ...base, id: "open", title: "Open child", parentId: "parent" };

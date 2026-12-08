@@ -415,6 +415,8 @@ export type ChangeEvent =
     }
   // Pull requests
   | ({ type: "item.pr.linked" | "item.pr.unlinked"; projectId: string; prUrl: string } & ItemAt)
+  // Images attached to an item (attachments.ts)
+  | ({ type: "item.image.added" | "item.image.removed"; projectId: string; attachmentId: string } & ItemAt)
   | ItemMove
   | AgentWork
   | Reaction
@@ -674,6 +676,9 @@ export function auditColumns(event: ChangeEvent): {
         entityId: event.itemId,
         projectId: event.projectId,
       };
+    case "item.image.added":
+    case "item.image.removed":
+      return { action: "update", entityType: "item", entityId: event.itemId, projectId: event.projectId };
     case "item.moved":
       return {
         action: "update",

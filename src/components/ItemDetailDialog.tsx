@@ -89,6 +89,7 @@ import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 import { AuditEntryRow } from "./AuditDialog";
 import { PrLink } from "./PrLink";
 import { SourcePhoto } from "./SourcePhoto";
+import { DropOverlay, ImageChip, ImageThumbs, imageFiles, imageForm, useImageDrop, useUploading } from "./ItemImages";
 import { runAction } from "./run-action";
 import { EditableText } from "./EditableText";
 import { useDraft } from "./use-draft";
@@ -977,6 +978,28 @@ export function ItemDetailView({
     setNewLabelEmoji({});
   }
   const [, startLabels] = useTransition();
+  // Images on their way up show at once, dimmed, until saved (provisional);
+  // one removed goes at once, back if the save fails (optimistic).
+  const { uploading, begin, done } = useUploading();
+  const uploadingHere = uploading.filter((u) => u.for === item.id);
+  const [removedImages, setRemovedImages] = useState<string[]>([]);
+  const shownImages = item.attachments.filter((a) => !removedImages.includes(a.id));
+  function attachImages(files: File[]) {
+    for (const file of files) {
+      const image = begin(file, item.id);
+      void runAction(
+        imageForm(file).then((form) => saves.addAttachment(item.id, form)),
+        `attach the image to “${item.title}”`,
+      ).finally(() => done(image));
+    }
+  }
+  function removeImage(id: string) {
+    setRemovedImages((cur) => [...cur, id]);
+    void runAction(saves.removeAttachment(item.id, id), `remove the image from “${item.title}”`).finally(() =>
+      setRemovedImages((cur) => cur.filter((r) => r !== id)),
+    );
+  }
+  const { dragging, dropProps } = useImageDrop(canEdit ? attachImages : null);
   function setLabels(names: string[], added?: { name: string; emoji?: LabelEmoji }) {
     const emoji = added?.emoji;
     if (added && emoji) setNewLabelEmoji((cur) => ({ ...cur, [added.name]: emoji }));
@@ -1127,6 +1150,18 @@ export function ItemDetailView({
         fixed fields would take most of what's left of the drawer once the
         keyboard's up, hiding the checklist input. On desktop the fields stay
         put over the rest, as in New item. */}
+    {/* Images dropped or pasted anywhere in it attach to the item. */}
+    <div
+      className="relative flex min-h-0 flex-1 flex-col"
+      {...dropProps}
+      onPaste={(e) => {
+        const files = canEdit ? imageFiles(e.clipboardData.files) : [];
+        if (!files.length) return;
+        e.preventDefault();
+        attachImages(files);
+      }}
+    >
+    {dragging && <DropOverlay label="Drop to attach" />}
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" ref={bodyRef}>
     <div className="flex flex-col gap-2 border-b border-neutral-200 bg-popover px-4 pb-4 md:sticky md:top-0 md:z-10 data-tall:static dark:border-neutral-800">
       <div className="flex items-start gap-2">
@@ -1302,6 +1337,7 @@ export function ItemDetailView({
             draftEmoji={newLabelEmoji}
             chipClassName={labels.length ? `${EMPTY_CHIP} px-2` : EMPTY_CHIP}
           />
+          <ImageChip disabled={pending} onFiles={attachImages} />
           {parent ? (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -1406,6 +1442,16 @@ export function ItemDetailView({
         </Field>
       )}
 
+      {(shownImages.length > 0 || uploadingHere.length > 0) && (
+        <Field label="Images">
+          <ImageThumbs
+            images={shownImages}
+            uploading={uploadingHere}
+            onRemove={canEdit ? removeImage : undefined}
+          />
+        </Field>
+      )}
+
       {item.prLinks.length > 0 && (
         <Field label="Pull requests">
           <div className="flex flex-wrap gap-x-3 gap-y-1">
@@ -1423,6 +1469,7 @@ export function ItemDetailView({
       </Field>
 
       <ItemActivity item={item} viewerId={viewerId} focus={focusActivity} />
+    </div>
     </div>
     </div>
 

@@ -161,6 +161,10 @@ const ACTIONS: Record<string, string | Exempt> = {
   // app until the item is added (add_item; agents' images go by add_from_photo).
   uploadScreenshotAction: { exempt: "view", note: "keeps a screenshot on New item's draft" },
   discardScreenshotAction: { exempt: "view", note: "takes a screenshot off New item's draft" },
+  uploadAttachmentDraftAction: { exempt: "view", note: "keeps an image on New item's draft" },
+  discardAttachmentDraftAction: { exempt: "view", note: "takes an image off New item's draft" },
+  addAttachmentAction: "attach_image",
+  removeAttachmentAction: "remove_image",
   getReplacementAction: "get_item",
 };
 

@@ -154,6 +154,7 @@ function demo(today: string, now: number) {
       agentSessions: [],
       followed: false,
       source: null,
+      attachments: [],
       ...extra,
     };
     items.push(it);
@@ -866,6 +867,7 @@ export function PreviewBoard({
         agentSessions: [],
         followed: false,
         source: null,
+        attachments: [],
       };
       // The list's order is its array's, so the parent goes just before it.
       setItems((list) =>
@@ -1024,6 +1026,9 @@ export function PreviewBoard({
             : list.map((i) => (i.id === id ? { ...i, completedAt: at } : i)),
         );
       },
+      // The preview has no item dialog, the only place images are attached.
+      addAttachment: () => Promise.reject(new Error("images aren't attached in the preview")),
+      removeAttachment: () => Promise.reject(new Error("images aren't attached in the preview")),
     };
   })();
 

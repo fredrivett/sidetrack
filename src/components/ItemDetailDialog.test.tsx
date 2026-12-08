@@ -88,6 +88,7 @@ const item: BoardItem = {
   agentSessions: [],
   followed: false,
   source: null,
+  attachments: [],
 };
 
 const viewer = {

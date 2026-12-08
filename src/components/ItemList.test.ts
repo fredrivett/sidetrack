@@ -33,6 +33,7 @@ const item = (id: string, more: Partial<BoardItem> = {}): BoardItem => ({
   agentSessions: [],
   followed: false,
   source: null,
+  attachments: [],
   ...more,
 });
 

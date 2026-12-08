@@ -64,6 +64,8 @@ import { historyOn, historyWeeks } from "@/core/history";
 import { daySections } from "@/lib/history";
 import { closeDay } from "@/core/dayWrapUps";
 import { joinTagged, splitTagged, WRAP_UP_TAGS } from "@/lib/dayTags";
+import { listAttachments, removeAttachment, requestAttachmentUpload } from "@/core/attachments";
+import { attachmentUrl } from "@/lib/attachment";
 import { addFromSource, discardSource, getItemSource, getSource, proposeFromPhoto } from "@/core/sources";
 import { nestItems } from "@/lib/itemTree";
 import { projectRefPrefixes, resolveItemRef } from "@/core/itemRef";
@@ -844,6 +846,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "check it before starting work so you don't duplicate another agent's. " +
         "`smart` is set when its due date is smart (set_smart_due): its rule, lead and matches, the one its date comes from marked current. " +
         "`fromPhoto` is set when it was added from a photo with add_from_photo: { source_id, created_at }. " +
+        "`images` lists the images attached to it (attach_image), oldest first: { id, url, width, height, created_at }; url opens it in the app for anyone who can see the item. " +
         "A cancelled item (cancel_item) has `cancelled` true, `cancelReason`, and `replacedBy`, the ref of the item that did its work, when there is one. " +
         "`comments` is its discussion, oldest first: each has body (Markdown), author (name, displayUsername), agentName when an agent wrote it for that person, createdAt and editedAt. " +
         "Read them before working on the item: they often hold decisions and context the description doesn't. " +
@@ -863,6 +866,13 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         agents: listOpenAgentSessions(db, userId, item.id),
         comments: listComments(db, userId, item.id),
         fromPhoto: photoOf(fromPhotoOnly(getItemSource(db, userId, item.id))),
+        images: (listAttachments(db, [item.id]).get(item.id) ?? []).map((a) => ({
+          id: a.id,
+          url: ctx.baseUrl + attachmentUrl(a.id),
+          width: a.width,
+          height: a.height,
+          created_at: new Date(a.createdAt).toISOString(),
+        })),
         ...(item.smartRule !== null && { smart: getSmartDue(db, userId, item.id) }),
         ...(() => {
           const by = item.replacedById ? getItem(db, userId, item.replacedById) : undefined;
@@ -1273,6 +1283,65 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         },
         review_url: `${ctx.baseUrl}/sources/${proposal.sourceId}`,
       });
+    },
+  );
+
+  server.registerTool(
+    "attach_image",
+    {
+      title: "Attach an image to an item",
+      description:
+        "Attach an image (a screenshot, photo or diagram the user gives you, or one you made) to an item, shown in its dialog for anyone who can see it. " +
+        "An item holds at most 20. You can't send the image's bytes in a tool call, so this returns a one-time upload: " +
+        "run the command in upload.curl (a PUT of the image file: JPEG, PNG, WebP or GIF, at most 5 MB, within an hour; convert HEIC first). " +
+        "The image is on the item once the upload succeeds; never put its bytes in a tool call. Call this once per image. " +
+        "item_id accepts the item's short ref (e.g. \"ENG-42\") or its internal id. To add an item with images, add_item first, then attach each.",
+      inputSchema: { item_id: z.string() },
+    },
+    async ({ item_id }) => {
+      const { db } = getDb();
+      const { item, error } = resolveItemArg(db, userId, item_id);
+      if (error) return error;
+      let upload: ReturnType<typeof requestAttachmentUpload>;
+      try {
+        upload = requestAttachmentUpload(db, userId, item.id, SOURCE);
+      } catch (e) {
+        return errorText(e instanceof Error ? e.message : String(e));
+      }
+      const url = `${ctx.baseUrl}/api/attachments/upload/${upload.uploadToken}`;
+      return json({
+        attachment_id: upload.attachmentId,
+        item: withItemRef(db, userId, item, ctx.baseUrl).ref,
+        upload: {
+          method: "PUT",
+          url,
+          curl: `curl --fail-with-body -T <path-to-image> '${url}'`,
+          expires_at: new Date(upload.expiresAt).toISOString(),
+        },
+      });
+    },
+  );
+
+  server.registerTool(
+    "remove_image",
+    {
+      title: "Remove an image from an item",
+      description:
+        "Take an image off an item, by its id from get_item's `images`. It's deleted for everyone who can see the item, so only remove one the user asked you to.",
+      inputSchema: { image_id: z.string() },
+    },
+    async ({ image_id }) => {
+      const { db } = getDb();
+      try {
+        removeAttachment(db, userId, image_id, SOURCE);
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        // Only a missing or hidden image is "not found"; can't-edit and the rest say why.
+        return message === `image not found: ${image_id}`
+          ? notFound("image", image_id)
+          : errorText(`${message} — no change was made.`);
+      }
+      return json({ removed: image_id });
     },
   );
 

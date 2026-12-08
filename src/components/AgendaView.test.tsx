@@ -100,6 +100,7 @@ const item = (title: string, dueDate: string | null, more: Partial<BoardItem> = 
   agentSessions: [],
   followed: false,
   source: null,
+  attachments: [],
   ...more,
 });
 const doneOn = (day: number) => ({ completedAt: new Date(2026, 10, day, 9).getTime() });

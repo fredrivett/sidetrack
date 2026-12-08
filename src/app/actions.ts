@@ -217,6 +217,13 @@ import { type DayPart, isDayPart } from "@/lib/dayParts";
 import { closeDay as closeDayCore } from "@/core/dayWrapUps";
 import { historyOn as historyOnCore, historyWeeks as historyWeeksCore } from "@/core/history";
 import {
+  ATTACHMENT_MAX_BYTES,
+  addAttachment as addAttachmentCore,
+  addAttachmentDraft as addAttachmentDraftCore,
+  discardAttachmentDraft as discardAttachmentDraftCore,
+  removeAttachment as removeAttachmentCore,
+} from "@/core/attachments";
+import {
   addFromSource as addFromSourceCore,
   addScreenshot as addScreenshotCore,
   discardSource as discardSourceCore,
@@ -762,6 +769,8 @@ export async function addItemAction(input: {
   subItems?: SubItemLine[];
   /** A screenshot uploaded with uploadScreenshotAction, kept with the item. */
   screenshotId?: string | null;
+  /** Images uploaded with uploadAttachmentDraftAction, attached to the item. */
+  attachmentIds?: string[];
 }) {
   const userId = await requireUserId();
   const { db } = getDb();
@@ -1113,6 +1122,50 @@ export async function discardScreenshotAction(sourceId: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   discardSourceCore(db, userId, sourceId, "screenshot");
+}
+
+/** The image sent as `image` in a form, as bytes, refusing an oversized one before reading it. */
+async function formImage(form: FormData): Promise<Uint8Array> {
+  const file = form.get("image");
+  if (!(file instanceof Blob)) throw new Error("no image");
+  if (file.size > ATTACHMENT_MAX_BYTES) throw new Error("image too large");
+  return new Uint8Array(await file.arrayBuffer());
+}
+
+/**
+ * Keep an image dropped on or picked in New item, sent as `image` in a form,
+ * and return it for the item to be added with. Nothing on the board changes,
+ * so no refresh.
+ */
+export async function uploadAttachmentDraftAction(form: FormData) {
+  const userId = await requireUserId();
+  const bytes = await formImage(form);
+  return addAttachmentDraftCore(getDb().db, userId, bytes);
+}
+
+/** Drop an image taken off New item, or left on it when it's cancelled. */
+export async function discardAttachmentDraftAction(id: string) {
+  const userId = await requireUserId();
+  discardAttachmentDraftCore(getDb().db, userId, id);
+}
+
+/** Attach an image, sent as `image` in a form, to an item; returns its row. */
+export async function addAttachmentAction(itemId: string, form: FormData) {
+  const userId = await requireUserId();
+  const bytes = await formImage(form);
+  const { db } = getDb();
+  const from = changeSeq();
+  addAttachmentCore(db, userId, itemId, bytes, await origin(userId));
+  return savedRows(db, userId, from, [itemId]);
+}
+
+/** Take an image off its item; returns the item's row. */
+export async function removeAttachmentAction(itemId: string, id: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  const from = changeSeq();
+  removeAttachmentCore(db, userId, id, await origin(userId));
+  return savedRows(db, userId, from, [itemId]);
 }
 
 /** Drop a photo that hasn't been added. */

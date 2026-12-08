@@ -2,7 +2,9 @@
 
 import { createContext, useContext } from "react";
 import {
+  addAttachmentAction,
   addSubItemAction,
+  removeAttachmentAction,
   reorderItemAction,
   setCompletedOnAction,
   setItemParentAction,
@@ -31,6 +33,9 @@ export interface ItemSaves {
   stopAgent: (itemId: string, agentId: string) => Promise<unknown>;
   /** Which day (YYYY-MM-DD) a finished item was done. */
   setCompletedOn: (id: string, day: string) => Promise<unknown>;
+  /** Attach an image, sent as `image` in a form. */
+  addAttachment: (itemId: string, form: FormData) => Promise<unknown>;
+  removeAttachment: (itemId: string, id: string) => Promise<unknown>;
 }
 
 // Each action is looked up when it's called, not when this loads, so a test
@@ -44,6 +49,8 @@ export const defaultItemSaves: ItemSaves = {
   startAgent: (itemId, agentId) => startAgentAction(itemId, agentId),
   stopAgent: (itemId, agentId) => stopAgentAction(itemId, agentId),
   setCompletedOn: (id, day) => setCompletedOnAction(id, day),
+  addAttachment: (itemId, form) => addAttachmentAction(itemId, form),
+  removeAttachment: (itemId, id) => removeAttachmentAction(itemId, id),
 };
 export const ItemSavesContext = createContext<ItemSaves>(defaultItemSaves);
 export const useItemSaves = () => useContext(ItemSavesContext);

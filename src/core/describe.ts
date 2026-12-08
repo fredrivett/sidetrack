@@ -620,6 +620,10 @@ export function describeEvent(event: ChangeEvent, names: Names): Part[] {
       return [t("linked PR "), { text: event.prUrl, em: "item" }, t(" to "), item(event)];
     case "item.pr.unlinked":
       return [t("unlinked PR "), { text: event.prUrl, em: "item" }, t(" from "), item(event)];
+    case "item.image.added":
+      return [t("attached an image to "), item(event)];
+    case "item.image.removed":
+      return [t("removed an image from "), item(event)];
     case "item.moved": {
       const what = event.with ? [item(event), t(" with "), item(event.with)] : [item(event)];
       const other: Part = { text: event.other.name, em: "place", quote: true };
