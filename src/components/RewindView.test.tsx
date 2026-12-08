@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BoardItem } from "@/core/boardItems";
 import { addDays } from "@/lib/time";
-import { RewindView, rewindEnd } from "./RewindView";
+import { listsIn, RewindView, rewindEnd, scopeOf } from "./RewindView";
 import type { ProjectView } from "./Kanban";
 
 // The server actions pull in server-only modules (next/cache, the DB).
@@ -204,5 +204,35 @@ describe("RewindView", () => {
     // The day before is in the period before, which ends there; the first day shown is still in this one.
     expect(rewindEnd("2026-11-15", 4, "2026-10-18")).toBe("2026-10-18");
     expect(rewindEnd("2026-11-15", 4, "2026-10-19")).toBe("2026-11-15");
+  });
+});
+
+describe("Rewind's lists", () => {
+  const lists = [
+    { id: "a", spaceId: "s" },
+    { id: "b", spaceId: "s" },
+    { id: "c", spaceId: null },
+  ];
+  // Picks `ids` from `scope`, then a list is made: which it counts then.
+  const after = (scope: string, ids: string[]) =>
+    listsIn(scopeOf(scope, new Set(ids), lists), [...lists, { id: "new", spaceId: null }]);
+
+  it("keeps counting new lists after unticking some from all, but not after ticking some from none", () => {
+    expect(after("all", ["a", "c"])).toEqual(["a", "c", "new"]);
+    expect(after("only:", ["a", "c"])).toEqual(["a", "c"]);
+    // Clearing them all, then ticking: just those.
+    expect(scopeOf("except:b", new Set(), lists)).toBe("only:");
+    expect(after("only:", ["b"])).toEqual(["b"]);
+    // Every list ticked is all of them, however it got there.
+    expect(scopeOf("only:a", new Set(["a", "b", "c"]), lists)).toBe("all");
+  });
+
+  it("counts none when none are ticked, and all when it names only lists that are gone", () => {
+    expect(listsIn("only:", lists)).toEqual([]);
+    expect(listsIn("only:gone", lists)).toBeNull();
+    expect(listsIn("only:gone b", lists)).toEqual(["b"]);
+    // From before it picked several.
+    expect(listsIn("space:s", lists)).toEqual(["a", "b"]);
+    expect(listsIn("list:c", lists)).toEqual(["c"]);
   });
 });

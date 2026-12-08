@@ -1,5 +1,6 @@
 "use client";
 
+import { Boxes } from "lucide-react";
 import { useState } from "react";
 import { resolveProjectIcon } from "@/lib/projectIcon";
 import { cn } from "@/lib/utils";
@@ -147,4 +148,16 @@ export function ProjectIcon({
   }
 
   return fallback;
+}
+
+/**
+ * A Space's icon beside its name in a menu or picker: its emoji or image, or
+ * a box for one without (never a letter, which would read as a list's).
+ */
+export function SpaceIcon({ space, size = 16 }: { space: { name: string; icon: string | null }; size?: number }) {
+  return space.icon ? (
+    <ProjectIcon icon={space.icon} homepageUrl={null} name={space.name} size={size} letter={false} />
+  ) : (
+    <Boxes aria-hidden size={size} className="shrink-0" />
+  );
 }

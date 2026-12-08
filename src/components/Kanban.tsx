@@ -284,8 +284,8 @@ export function Kanban({
   const phone = useMediaQuery("(max-width: 639px)");
   const rewindWeeks =
     historyWeeks !== null && (HISTORY_WEEKS as readonly number[]).includes(historyWeeks) ? historyWeeks : phone ? 12 : 26;
-  // Which lists it counts: every one ("all"), a Space's, or one list (RewindView's listsIn).
-  // Kept on this device; one that's gone, or another user's, counts as "all" (listsIn).
+  // Which lists it counts: every one ("all"), all but some, or just some (RewindView's listsIn).
+  // Kept on this device; lists that are gone, or another user's, drop out of it (listsIn).
   const [storedScope, setHistoryScope] = useStoredState("rewind:scope", "all");
   const historyScope = typeof storedScope === "string" ? storedScope : "all";
   const [history, setHistory] = useState<HistoryData | null>(null);
@@ -776,7 +776,7 @@ export function Kanban({
     .map(({ id, name, icon, homepageUrl }) => ({ id, name, icon, homepageUrl }));
   const moveGroups =
     spaces.length === 0
-      ? [{ id: "personal", name: "Lists", lists: movable }]
+      ? [{ id: "personal", name: "Lists", icon: null, lists: movable }]
       : trays
           .map((t) => ({ ...t, lists: movable.filter((p) => trayByList[p.id] === t.id) }))
           .filter((t) => t.lists.length > 0);
@@ -1386,7 +1386,7 @@ export function Kanban({
             dayPlan={dayPlan}
             getStarted={{
               state: getStarted,
-              shareable: active.filter((p) => p.isOwner).map(({ id, name }) => ({ id, name })),
+              shareable: active.filter((p) => p.isOwner).map(({ id, name, icon, homepageUrl }) => ({ id, name, icon, homepageUrl })),
               onShare: openShare,
               onAddList: () => setNewList({ open: true, spaceId: "" }),
               onAddItem: (dueToday) => openNewItem(undefined, dueToday),

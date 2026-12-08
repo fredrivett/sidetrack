@@ -1251,7 +1251,7 @@ export function PreviewBoard({
             ) : view === "rewind" ? (
                 <RewindView
                   projects={LISTS}
-                  spaces={[{ id: "home", name: "Home" }]}
+                  spaces={[{ id: "home", name: "Home", icon: "🏡" }]}
                   scope={historyScope}
                   onScope={setHistoryScope}
                   itemsByProject={itemsByProject}
