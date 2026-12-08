@@ -111,6 +111,7 @@ export function ProjectIcon({
   size = 20,
   className,
   letter = true,
+  fallback: given,
 }: {
   icon: string | null;
   homepageUrl: string | null;
@@ -119,9 +120,11 @@ export function ProjectIcon({
   className?: string;
   /** Show the name's first letter when there's no icon; false shows nothing. */
   letter?: boolean;
+  /** Shown instead of the letter when there's no icon, or its image fails to load. */
+  fallback?: React.ReactNode;
 }) {
   const resolved = resolveProjectIcon(icon, homepageUrl);
-  const fallback = letter ? <LetterIcon name={name} size={size} className={className} /> : null;
+  const fallback = given ?? (letter ? <LetterIcon name={name} size={size} className={className} /> : null);
 
   if (resolved.kind === "emoji") {
     return (
@@ -155,9 +158,13 @@ export function ProjectIcon({
  * a box for one without (never a letter, which would read as a list's).
  */
 export function SpaceIcon({ space, size = 16 }: { space: { name: string; icon: string | null }; size?: number }) {
-  return space.icon ? (
-    <ProjectIcon icon={space.icon} homepageUrl={null} name={space.name} size={size} letter={false} />
-  ) : (
-    <Boxes aria-hidden size={size} className="shrink-0" />
+  return (
+    <ProjectIcon
+      icon={space.icon}
+      homepageUrl={null}
+      name={space.name}
+      size={size}
+      fallback={<Boxes aria-hidden size={size} className="shrink-0" />}
+    />
   );
 }

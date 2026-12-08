@@ -94,11 +94,12 @@ export function listsIn(scope: string, lists: readonly Pick<ListView, "id" | "sp
  * lists from all of them leaves the rest (and lists made later) counted,
  * while ticking them from none counts just those.
  */
-export function scopeOf(scope: string, picked: ReadonlySet<string>, lists: readonly Pick<ListView, "id">[]): string {
+export function scopeOf(scope: string, picked: ReadonlySet<string>, lists: readonly Pick<ListView, "id" | "spaceId">[]): string {
   const ids = lists.filter((l) => picked.has(l.id)).map((l) => l.id);
   if (ids.length === lists.length) return "all";
   if (ids.length === 0) return "only:";
-  const fromAll = scope === "all" || scope.startsWith("except:");
+  // A scope that counts every list, such as one naming only lists that are gone, counts from all.
+  const fromAll = scope.startsWith("except:") || listsIn(scope, lists) === null;
   return fromAll
     ? `except:${lists
         .filter((l) => !picked.has(l.id))
@@ -362,6 +363,20 @@ function ListsFilter({
       `${only.length} lists`
     );
 
+  // What the button says, for its accessible name, which its icons don't add to.
+  const labelText =
+    only.length === lists.length
+      ? "All lists"
+      : only.length === 0
+        ? "No lists"
+        : only.length === 1
+          ? only[0].name
+          : wholeSpace
+            ? wholeSpace.name
+            : left.length === 1
+              ? `All but ${left[0].name}`
+              : `${only.length} lists`;
+
   // A row that ticks `of` at once, with a dash while only some of them are.
   const groupRow = (key: string, of: ListView[], children: ReactNode, className?: string) => {
     const state = ticked(of);
@@ -382,7 +397,7 @@ function ListsFilter({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Lists"
+        aria-label={`Lists: ${labelText}`}
         className="flex h-6 max-w-44 min-w-0 items-center gap-1 rounded-md border border-neutral-200 px-1.5 text-xs transition hover:bg-accent dark:border-neutral-800"
       >
         {label}

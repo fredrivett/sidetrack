@@ -225,6 +225,8 @@ describe("Rewind's lists", () => {
     expect(after("only:", ["b"])).toEqual(["b"]);
     // Every list ticked is all of them, however it got there.
     expect(scopeOf("only:a", new Set(["a", "b", "c"]), lists)).toBe("all");
+    // A stored scope that counts all (its lists are gone) unticks like all.
+    expect(after("only:gone", ["a", "c"])).toEqual(["a", "c", "new"]);
   });
 
   it("counts none when none are ticked, and all when it names only lists that are gone", () => {
@@ -233,6 +235,7 @@ describe("Rewind's lists", () => {
     expect(listsIn("only:gone b", lists)).toEqual(["b"]);
     // From before it picked several.
     expect(listsIn("space:s", lists)).toEqual(["a", "b"]);
+    expect(listsIn("space:gone", lists)).toBeNull();
     expect(listsIn("list:c", lists)).toEqual(["c"]);
   });
 });
