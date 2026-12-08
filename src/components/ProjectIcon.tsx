@@ -34,10 +34,10 @@ function LetterIcon({
 
 /**
  * Image icon that tries an ordered list of candidate sources (e.g. our
- * /api/favicon, then a favicon service) and degrades to the letter glyph once
- * all fail. Each candidate stays invisible until it has actually loaded, so a
- * failed attempt never flashes a broken-image glyph. State is local and the
- * parent remounts it via `key` when the candidate list changes, so a broken
+ * /api/favicon, then a favicon service) and degrades to `fallback` (the
+ * letter, or what the caller passed) once all fail. Each candidate stays
+ * invisible until it has actually loaded, so a failed attempt never flashes a
+ * broken-image glyph. State is local and the parent remounts it via `key` when the candidate list changes, so a broken
  * URL doesn't poison a later retry.
  */
 function ImageIcon({
@@ -100,8 +100,8 @@ function ImageIcon({
 /**
  * Renders a project's icon from its stored value, applying the resolve chain
  * (explicit emoji/image → homepage favicon → the project's initial letter).
- * A broken image URL falls through to the letter so a dead favicon never shows
- * a broken-image glyph. `size` drives a square box so emoji, image, and letter
+ * A broken image URL falls through to the letter (or `fallback`) so a dead
+ * favicon never shows a broken-image glyph. `size` drives a square box so emoji, image, and letter
  * all line up at the same footprint.
  */
 export function ProjectIcon({
@@ -120,7 +120,7 @@ export function ProjectIcon({
   className?: string;
   /** Show the name's first letter when there's no icon; false shows nothing. */
   letter?: boolean;
-  /** Shown instead of the letter when there's no icon, or its image fails to load. */
+  /** Shown instead of the letter when there's no icon, or its image fails to load; `letter={false}` shows nothing. */
   fallback?: React.ReactNode;
 }) {
   const resolved = resolveProjectIcon(icon, homepageUrl);
