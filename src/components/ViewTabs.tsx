@@ -53,7 +53,7 @@ export function ViewTabs({
     const group = viewTabs.current;
     const header = group?.closest("[data-header]");
     if (!group || !header) return;
-    // On phones only the current tab is named, so switching moves the tabs
+    // Below 800px only the current tab is named, so switching moves the tabs
     // between. They take their new places at once and slide there from the
     // old ones by transform (FLIP), which the compositor runs: the view
     // renders in one long task right after, which would freeze a width or
@@ -106,6 +106,24 @@ export function ViewTabs({
     };
   }, [view]);
 
+  // The underline is as wide as its tab, so its rounded ends stay round; to
+  // slide to the next tab it starts stretched to the old one's width (FLIP),
+  // and settles to scale 1, all by transform.
+  const bar = useRef<HTMLSpanElement>(null);
+  const barWas = useRef<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = bar.current;
+    const was = barWas.current;
+    barWas.current = underline;
+    if (!el || !underline || !was || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (was.left === underline.left && was.width === underline.width) return;
+    el.style.transition = "none";
+    el.style.transform = `translateX(${was.left}px) scaleX(${was.width / underline.width})`;
+    el.getBoundingClientRect();
+    el.style.transition = "";
+    el.style.transform = `translateX(${underline.left}px)`;
+  }, [underline]);
+
   return (
     <div
       ref={viewTabs}
@@ -127,9 +145,11 @@ export function ViewTabs({
             aria-pressed={view === v}
             aria-keyshortcuts={shortcuts ? String(i + 1) : undefined}
             onClick={() => onSwitch(v)}
-            // Icon and name; on phones, where the header is full, the
-            // name of the current one only, so it still says where you are.
-            className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-300 sm:px-2.5 dark:focus-visible:ring-neutral-600 [&_svg]:size-3.5 touch:[&_svg]:size-4 touch:max-sm:[&_svg]:size-5 ${
+            // Icon and name; below 800px, where the header can't fit all four
+            // names beside its buttons (a touch screen's 768px is 2px short),
+            // the current one's only, so it still says where you are. Touch
+            // phones' tabs are a little tighter, so Check-ins fits at 360px.
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 touch:max-sm:px-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-300 sm:px-2.5 dark:focus-visible:ring-neutral-600 [&_svg]:size-3.5 touch:[&_svg]:size-4 touch:max-sm:[&_svg]:size-5 ${
               view === v
                 ? "text-neutral-900 dark:text-neutral-100"
                 : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
@@ -138,7 +158,7 @@ export function ViewTabs({
             <Icon aria-hidden />
             {/* The Brief's name in the greeting's italic serif. */}
             <span
-              className={`${view !== v ? "max-sm:sr-only" : switched ? "max-sm:motion-safe:animate-[fade-in_200ms_ease-out_150ms_backwards]" : ""} ${
+              className={`${view !== v ? "max-[50rem]:sr-only" : switched ? "max-[50rem]:motion-safe:animate-[fade-in_200ms_ease-out_150ms_backwards]" : ""} ${
                 v === "brief" ? "font-display text-[18px] leading-none font-normal tracking-[-0.01em] italic" : ""
               }`}
             >
@@ -160,10 +180,12 @@ export function ViewTabs({
       {underline && (
         <span
           aria-hidden
-          // By transform, not left and width, so it slides on the
-          // compositor while the view renders (see the tabs' slide above).
-          className="pointer-events-none absolute left-0 h-0.5 w-px origin-left rounded-full bg-neutral-900 transition-transform duration-300 ease-out motion-reduce:transition-none dark:bg-neutral-100"
-          style={{ top: underline.top, transform: `translateX(${underline.left}px) scaleX(${underline.width})` }}
+          ref={bar}
+          // Placed by transform, not left, and resized by a transform on the
+          // way, so it slides on the compositor while the view renders (see
+          // the tabs' slide above).
+          className="pointer-events-none absolute left-0 h-0.5 origin-left rounded-full bg-neutral-900 transition-transform duration-300 ease-out motion-reduce:transition-none dark:bg-neutral-100"
+          style={{ top: underline.top, width: underline.width, transform: `translateX(${underline.left}px)` }}
         />
       )}
     </div>

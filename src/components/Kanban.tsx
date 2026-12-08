@@ -1281,6 +1281,10 @@ export function Kanban({
         <BoardHeader
           nav={<ViewTabs view={view} chosen={chosenView} onSwitch={switchView} />}
         >
+          {/* On phones they're in the account menu: the header has no room.
+              First, as it's there only while a post is unread: the buttons
+              are right-aligned, so reading the last one moves none of them. */}
+          <PostsMenu className="max-sm:hidden min-[900px]:hidden" />
           {filtersApply(view) && (
             <FilterMenu
               open={filterOpen}
@@ -1300,7 +1304,8 @@ export function Kanban({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-muted-foreground"
+                    // On phones it's in the account menu: the header has no room.
+                    className="text-muted-foreground max-sm:hidden"
                     aria-label="Send feedback"
                     aria-keyshortcuts="!"
                     onClick={() => {
@@ -1317,8 +1322,6 @@ export function Kanban({
               </TooltipContent>
             </Tooltip>
           )}
-          {/* On phones they're in the account menu: the header has no room. */}
-          <PostsMenu className="max-sm:hidden min-[900px]:hidden" />
           <NotificationsInbox
             open={inboxOpen}
             onOpenChange={setInboxOpen}
@@ -1365,6 +1368,14 @@ export function Kanban({
             onShowArchived={() => switchView("archived")}
             onShowActivity={() => setAudit({ open: true })}
             onInvite={() => setInviting(true)}
+            onFeedback={
+              feedbackEnabled
+                ? () => {
+                    setFeedbackAbout(null);
+                    setFeedbackOpen(true);
+                  }
+                : undefined
+            }
             admin={admin}
             feedbackEnabled={feedbackEnabled}
           />
