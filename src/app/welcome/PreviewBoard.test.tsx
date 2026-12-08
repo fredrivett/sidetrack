@@ -277,8 +277,8 @@ it("keeps every change in the page", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Check-ins" }));
   const myDay = screen.getByRole("region", { name: "Your day" });
   expect(within(myDay).getByText("3 of 5 done")).toBeTruthy();
-  // The launch post's, under Today, ahead of Product Hunt's under This week.
-  fireEvent.click(within(myDay).getAllByRole("checkbox", { name: /Write the launch post|Complete/ })[0]);
+  const launchPost = within(myDay).getByText("Write the launch post").closest(".group") as HTMLElement;
+  fireEvent.click(within(launchPost).getByRole("checkbox"));
   noServerCalls();
   expect(within(myDay).getByText("4 of 5 done")).toBeTruthy();
   expect(within(screen.getByRole("region", { name: "Sam’s week" })).getByText("Fix the dripping tap")).toBeTruthy();

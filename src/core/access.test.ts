@@ -556,7 +556,7 @@ describe("a membership shown only someone's today or week", () => {
     updateItem(db, lorna, swim.id, { dueDate: "2026-11-19" }, "web");
     expect(onGym()).toEqual(["Run", "Stretch", "Swim"]);
     expect(dayOn(db, lorna, [gym.id])).toEqual(onGym());
-    // Once Fred edits there too, nobody's item isn't hers on either side.
+    // Once Fred edits there too, no unassigned item counts as hers on either side.
     inviteMember(db, lorna, gym.id, "fred", "web", "editor");
     acceptInvite(db, fred, gym.id, "web");
     expect(onGym()).toEqual([]);
@@ -653,7 +653,7 @@ describe("a membership shown only someone's today or week", () => {
       }
       vi.useRealTimers();
     }
-    // A fresh database a board, with its migrations, takes a while.
+    // A fresh database per board, with its migrations, takes a while.
   }, 30_000);
 
   it("shows today's: due, overdue, a span that's begun, and done today, by her clock", () => {

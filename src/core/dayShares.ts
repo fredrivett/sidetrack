@@ -467,8 +467,8 @@ export function daysSharedWhole(db: Db, viewerId: string, now = Date.now()) {
  * What the user's partners see of their day, at most: those who've accepted
  * (anyone's, before anyone has, since a pending share shows nothing yet), by
  * the widest window, with the note's words or mood when any of them sees
- * those, and the lists their items in it are on: the places shared and the
- * lists a partner sees whole (dayOnWholeLists). Which of those items are in
+ * those, and the lists the day covers: the places shared and the lists a
+ * partner sees whole (dayOnWholeLists). Which of those items are in
  * it the browser works out (inDayOf, lib/sharedDay.ts), so it keeps up as
  * they change. Null when they share their day with nobody.
  */
@@ -525,7 +525,7 @@ export function dayOnWholeLists(db: Db, viewerId: string, personId: string): str
 /**
  * The user's own shared day, as Check-ins shows it to them, the way their
  * partners see it (mySharedDay): today, or the week's Monday; their note and
- * mood today, if shared; the lists its items are on; who sees it, and who's invited
+ * mood today, if shared; the lists the day covers; who sees it, and who's invited
  * to by email but hasn't joined yet.
  */
 export function myDayView(db: Db, userId: string, now = Date.now()) {

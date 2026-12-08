@@ -36,7 +36,9 @@ export function inDayOf<T extends Row>(
   const groups = new Map<string, T[]>();
   for (const r of rows) {
     const key = r.parentId ?? r.id;
-    groups.set(key, [...(groups.get(key) ?? []), r]);
+    const group = groups.get(key);
+    if (group) group.push(r);
+    else groups.set(key, [r]);
   }
   const lands = (w: T) =>
     w.dueDate !== null && (w.completedAt === null ? (w.dueFrom ?? w.dueDate) <= last : w.completedAt >= d.startsAt);
