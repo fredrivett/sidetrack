@@ -1,11 +1,11 @@
 import { BoardHeader, BoardMain, BoardRail, ColumnCard } from "./BoardLayout";
 import type { BoardView } from "./Kanban";
+import { ViewTabs } from "./ViewTabs";
 
 // The board page while it loads: the real frame from BoardLayout with grey
 // placeholders sized to the elements they stand in for, so nothing shifts when
 // the page replaces it. Its body is the view that's opening: the Brief, the
-// board's lists or Done (Archived, opened from the account menu, gets the
-// board's). Shown by the board route's loading.tsx, for the view in the path,
+// board's lists, Check-ins, Rewind or Archived lists. Shown by the board route's loading.tsx, for the view in the path,
 // and by the service-worker-cached /launch page the installed app opens into,
 // which goes on to the Brief.
 
@@ -18,12 +18,8 @@ function Bone({ className }: { className: string }) {
   );
 }
 
-/**
- * An item row (ItemRow): checkbox, a 20px title line, then the space of the
- * assignee avatar. With `context` (its width), the 16px list chip under the
- * title, as Done's rows all have.
- */
-function RowBone({ width, context }: { width: string; context?: string }) {
+/** An item row (ItemRow): checkbox, a 20px title line, then the space of the assignee avatar. */
+function RowBone({ width }: { width: string }) {
   return (
     <div className="flex items-start gap-2 rounded-lg border border-neutral-200 bg-white p-2 dark:border-neutral-800 dark:bg-neutral-900">
       <Bone className="mt-0.5 size-4 shrink-0 rounded-full!" />
@@ -31,37 +27,28 @@ function RowBone({ width, context }: { width: string; context?: string }) {
         <span className="block py-1">
           <Bone className={`h-3 ${width}`} />
         </span>
-        {context && (
-          <span className="flex h-4 items-center">
-            <Bone className={`h-4 ${context}`} />
-          </span>
-        )}
       </span>
       <span className="size-5 shrink-0" />
     </div>
   );
 }
 
-/**
- * A day's or due date's section in the Brief and Done: its quiet xs label
- * (16px tall) and count, then its rows.
- */
-function SectionBone({
-  label,
-  titles,
-  context,
-}: {
-  label: string;
-  titles: string[];
-  context?: boolean;
-}) {
+/** A section's quiet xs label (16px tall), as the Brief, Check-ins and Rewind head theirs. */
+function LabelBone({ width }: { width: string }) {
+  return (
+    <span className="flex h-4 items-center px-1">
+      <Bone className={`h-3 ${width}`} />
+    </span>
+  );
+}
+
+/** A due date's section in the Brief: its label and count, then its rows. */
+function SectionBone({ label, titles }: { label: string; titles: string[] }) {
   return (
     <div className="space-y-1.5">
-      <span className="flex h-4 items-center px-1">
-        <Bone className={`h-3 ${label}`} />
-      </span>
+      <LabelBone width={label} />
       {titles.map((width, row) => (
-        <RowBone key={row} width={width} context={context ? "w-16" : undefined} />
+        <RowBone key={row} width={width} />
       ))}
     </div>
   );
@@ -157,44 +144,147 @@ function BriefBody() {
   );
 }
 
-/** Sections of rows, each with its list's chip (Check-ins), under Rewind's chart with `chart`. */
-function DoneBody({ chart = false }: { chart?: boolean }) {
+/**
+ * Check-ins (CheckInsView): What you're sharing over your day's card (its
+ * header, an empty day, and who sees it with Share my day), and Following
+ * over the frame it shows while nobody shares theirs. Side by side on wide
+ * screens.
+ */
+function CheckInsBody() {
   return (
     <div className="flex-1 overflow-y-auto" aria-hidden="true">
-      <div className="mx-auto w-full max-w-xl space-y-4 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {chart && <Bone className="h-[180px] w-full rounded-md" />}
-        <SectionBone label="w-12" titles={["w-2/3", "w-1/2"]} context />
-        <SectionBone label="w-20" titles={["w-3/4", "w-3/5", "w-1/2"]} context />
+      <div className="mx-auto grid w-full max-w-5xl items-start gap-6 px-3 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] min-[900px]:grid-cols-2 min-[900px]:pt-12">
+        <div className="min-w-0 space-y-2">
+          <LabelBone width="w-28" />
+          <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-800 dark:bg-neutral-950">
+            <div className="flex items-center gap-3 px-4 pt-4 pb-3">
+              <Bone className="size-11 shrink-0 rounded-full" />
+              <span className="block space-y-2">
+                <Bone className="h-5 w-24" />
+                <Bone className="h-3 w-32" />
+              </span>
+            </div>
+            {/* The empty day's count, bar and note: its note wraps to two
+                lines on a phone. */}
+            <div className="h-[81px] space-y-2.5 border-t border-stone-100 px-4 py-3 max-sm:h-[97px] dark:border-stone-800/60">
+              <span className="flex justify-between">
+                <Bone className="h-3 w-28" />
+                <Bone className="h-3 w-16" />
+              </span>
+              <Bone className="h-1.5 w-full rounded-full" />
+              <Bone className="h-3 w-4/5" />
+            </div>
+            <div className="space-y-1 border-t border-stone-100 px-4 py-3 dark:border-stone-800/60">
+              <span className="flex h-5 items-center pb-1">
+                <Bone className="h-3 w-24" />
+              </span>
+              <Bone className="h-7 w-[128px] rounded-md touch:h-9 touch:w-[132px]" />
+            </div>
+          </div>
+        </div>
+        <div className="min-w-0 space-y-2">
+          <LabelBone width="w-16" />
+          <div className="h-[106px] rounded-2xl border border-dashed border-stone-200 dark:border-stone-800" />
+        </div>
       </div>
     </div>
   );
 }
 
-export function BoardSkeleton({ view }: { view: BoardView }) {
+/**
+ * Rewind (RewindView): its list and period menus over the chart, at the
+ * view's width, then the day's serif title and its Done and Added, at the
+ * board's reading width.
+ */
+function RewindBody() {
+  return (
+    <div className="flex-1 overflow-y-auto" aria-hidden="true">
+      <div className="space-y-3 px-3 pt-3 sm:px-4">
+        <div className="flex min-h-7 items-center justify-end gap-1.5 touch:min-h-9">
+          <Bone className="h-6 w-[68px] rounded-md" />
+          <Bone className="h-6 w-[106px] rounded-md" />
+        </div>
+        <Bone className="h-[174px] w-full rounded-md" />
+      </div>
+      <div className="mx-auto w-full max-w-xl space-y-4 p-3 pt-9 sm:pt-[52px]">
+        {/* One line of the title's italic serif: 36px (46px from sm) at leading-[1.1]. */}
+        <span className="flex h-[39.6px] items-center px-1 sm:h-[50.6px]">
+          <Bone className="h-7 w-28 sm:h-9 sm:w-36" />
+        </span>
+        {["w-10", "w-12"].map((label) => (
+          <div key={label} className="space-y-1.5">
+            <LabelBone width={label} />
+            <div className="h-[46px] rounded-xl border border-stone-200 bg-stone-50/60 dark:border-stone-800 dark:bg-neutral-900/40" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Archived lists: its title and Back to board (MenuViewTitle), over the rail,
+ * left empty, as most people have none.
+ */
+function ArchivedBody() {
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 px-4 pt-3" aria-hidden="true">
+        <span className="flex h-5 items-center">
+          <Bone className="h-3.5 w-[91px]" />
+        </span>
+        <Bone className="h-7 w-[114px] rounded-md touch:h-9 touch:w-[118px]" />
+      </div>
+      <BoardRail>
+        <span className="sr-only" role="status">
+          Loading archived lists…
+        </span>
+      </BoardRail>
+    </>
+  );
+}
+
+export function BoardSkeleton({ view, feedback = false }: { view: BoardView; feedback?: boolean }) {
   return (
     <BoardMain>
-      <BoardHeader nav={<Bone className="h-7 w-[157px] rounded-md sm:w-[173px] min-[50rem]:w-[334px] touch:h-9 touch:w-[165px] touch:sm:w-[181px] touch:min-[50rem]:w-[353px]" />}>
+      {/* The real view tabs, inert till the board takes over, so each view's
+          name and the underline are where they'll stay. */}
+      <BoardHeader nav={<ViewTabs view={view} shortcuts={false} />}>
         {/* Filter (with no filters on, and only where the board shows them:
-            Kanban's filtersApply), Notifications, Account (Kanban), measured.
-            Square on phones, like the header's buttons there (BoardHeader). */}
+            Kanban's filtersApply; on phones it's in the account menu), Send
+            feedback (where it's taken, FEEDBACK_LIST_ID; on phones, in the
+            account menu too), Notifications, Account (Kanban), measured.
+            Square on phones, like the header's buttons there (BoardHeader).
+            Not What's new, which comes first and only while a post is
+            unread, so its arrival moves nothing. */}
         {(view === "board" || view === "archived") && (
-          <Bone className="h-7 w-7 rounded-md sm:w-[90px] touch:h-9 touch:w-9 touch:sm:w-[72px]" />
+          <Bone className="h-7 w-[90px] rounded-md max-sm:hidden touch:h-9 touch:w-[72px]" />
         )}
+        {feedback && <Bone className="h-7 w-7 rounded-md max-sm:hidden touch:h-9 touch:w-[34px]" />}
         <Bone className="h-7 w-7 rounded-md touch:h-9 touch:w-9 touch:sm:w-[34px]" />
         <span data-account>
           <Bone className="size-7 rounded-full touch:size-9" />
         </span>
       </BoardHeader>
-      {view === "brief" || view === "rewind" || view === "check-ins" ? (
+      {view === "board" ? (
+        <BoardBody />
+      ) : view === "archived" ? (
+        <ArchivedBody />
+      ) : (
         <>
           <span className="sr-only" role="status">
-            {view === "brief" ? "Loading your Brief…" : view === "rewind" ? "Loading your days…" : "Loading what's done…"}
+            {view === "brief" ? "Loading your Brief…" : view === "rewind" ? "Loading your days…" : "Loading your check-ins…"}
           </span>
-          {view === "brief" ? <BriefBody /> : <DoneBody chart={view === "rewind"} />}
+          {view === "brief" ? <BriefBody /> : view === "rewind" ? <RewindBody /> : <CheckInsBody />}
         </>
-      ) : (
-        <BoardBody />
       )}
+      {/* New item, floating in the corner of every view (Kanban). */}
+      <span
+        aria-hidden="true"
+        className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40"
+      >
+        <Bone className="h-12 w-[50px] rounded-full! touch:h-14 touch:w-[58px]" />
+      </span>
     </BoardMain>
   );
 }

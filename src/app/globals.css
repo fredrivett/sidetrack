@@ -239,9 +239,25 @@ body {
 
 /* Something appearing in place, such as the phone header's current tab name
    (ViewTabs). Wrapped in motion-safe: at use. */
-@keyframes fade-in {
+/* A name opening out from its icon, and folding back (ViewTabs): revealed
+   and hidden from its far end, never scaled, so its letters keep their size.
+   Open, the clip reaches past the box, for the Brief's italic overhang. */
+@keyframes name-in {
   from {
     opacity: 0;
+    clip-path: inset(-0.5em 100% -0.5em 0);
+  }
+  to {
+    clip-path: inset(-0.5em -0.5em -0.5em 0);
+  }
+}
+@keyframes name-out {
+  from {
+    clip-path: inset(-0.5em -0.5em -0.5em 0);
+  }
+  to {
+    opacity: 0;
+    clip-path: inset(-0.5em 100% -0.5em 0);
   }
 }
 

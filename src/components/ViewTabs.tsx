@@ -31,7 +31,8 @@ export function ViewTabs({
   busy?: boolean;
   /** Whether the number keys switch views, which the tooltips then name. */
   shortcuts?: boolean;
-  onSwitch: (next: ViewTab) => void;
+  /** None in the loading skeleton (BoardSkeleton), which shows the tabs as they'll be. */
+  onSwitch?: (next: ViewTab) => void;
 }) {
   // The view switch's underline sits on the header's bottom border under the
   // current view, and slides to the next one. Measured, since the tabs differ
@@ -42,9 +43,14 @@ export function ViewTabs({
   // current name fade in, not as the page loads.
   const [shownFirst, setShownFirst] = useState(view);
   const [switched, setSwitched] = useState(false);
+  // The views just left, whose names fold away as the new one opens out,
+  // each until its fold ends (onAnimationEnd: the view renders first, which
+  // can hold the animation's start back). Several, after quick switches.
+  const [leaving, setLeaving] = useState<(ViewTab | "archived")[]>([]);
   if (shownFirst !== view) {
     setShownFirst(view);
     setSwitched(true);
+    setLeaving((had) => [...had.filter((v) => v !== view), shownFirst]);
   }
   // Each tab's left edge in the group as last laid out (offsetLeft, so not
   // where a slide has it), to slide it from there.
@@ -54,26 +60,27 @@ export function ViewTabs({
     const header = group?.closest("[data-header]");
     if (!group || !header) return;
     // Below 800px only the current tab is named, so switching moves the tabs
-    // between. They take their new places at once and slide there from the
-    // old ones by transform (FLIP), which the compositor runs: the view
-    // renders in one long task right after, which would freeze a width or
-    // left transition and then jump it to its end.
-    const tabs = [...group.querySelectorAll<HTMLElement>("button")];
+    // between. Each tab's icon and name (its face, not the button, whose
+    // padding changes with it on phones) take their new places at once and
+    // slide there from where they were by transform (FLIP), which the
+    // compositor runs: the view renders in one long task right after, which
+    // would freeze a width or left transition and then jump it to its end.
+    const tabs = [...group.querySelectorAll<HTMLElement>("[data-tab-face]")];
     const now = tabs.map((t) => t.offsetLeft);
     const before = lefts.current;
     lefts.current = now;
     if (before.length === now.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       tabs.forEach((t, i) => {
-        const dx = before[i] - now[i];
+        // From where it is on screen: mid-slide, its place then plus the
+        // transform its slide is at.
+        const at = typeof DOMMatrixReadOnly === "undefined" ? 0 : new DOMMatrixReadOnly(getComputedStyle(t).transform).e;
+        const dx = before[i] + at - now[i];
         if (Math.abs(dx) < 0.5) return;
         t.style.transition = "none";
         t.style.transform = `translateX(${dx}px)`;
         t.getBoundingClientRect();
         t.style.transition = "transform 300ms ease-out";
         t.style.transform = "";
-        // Hand transitions back to its class (transition-colors) once the
-        // slide ends, so later switches still fade its color.
-        t.addEventListener("transitionend", () => (t.style.transition = ""), { once: true });
       });
     }
     const place = () => {
@@ -135,6 +142,9 @@ export function ViewTabs({
       role="group"
       aria-label="View"
       aria-busy={busy || undefined}
+      // In the loading skeleton, which has nothing to switch to yet, they
+      // aren't buttons: not focused, pressed or read out.
+      inert={!onSwitch}
       // Tabs that fill the header top to bottom, through its padding
       // (-my-2 against its py-2), so they click anywhere above the
       // underline: at least the header's buttons beside them (28px, 36px
@@ -149,25 +159,42 @@ export function ViewTabs({
             type="button"
             aria-pressed={view === v}
             aria-keyshortcuts={shortcuts ? String(i + 1) : undefined}
-            onClick={() => onSwitch(v)}
+            onClick={() => onSwitch?.(v)}
             // Icon and name; below 800px, where the header can't fit all four
             // names beside its buttons (a touch screen's 768px is 2px short),
-            // the current one's only, so it still says where you are. Touch
-            // phones' tabs are a little tighter, so Check-ins fits at 360px.
-            className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 touch:max-sm:px-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-300 sm:px-2.5 dark:focus-visible:ring-neutral-600 [&_svg]:size-3.5 touch:[&_svg]:size-4 touch:max-sm:[&_svg]:size-5 ${
+            // the current one's only, so it still says where you are. On
+            // phones the others are tight and the current one has room round
+            // its name, which still fits Check-ins at 360px with a touch.
+            className={`flex items-center whitespace-nowrap rounded-md outline-none ${
+              view === v ? "px-3 touch:max-sm:px-2.5" : "px-2 touch:max-sm:px-1.5"
+            } transition-colors focus-visible:ring-2 focus-visible:ring-neutral-300 sm:px-2.5 dark:focus-visible:ring-neutral-600 [&_svg]:size-3.5 touch:[&_svg]:size-4 touch:max-sm:[&_svg]:size-5 ${
               view === v
                 ? "text-neutral-900 dark:text-neutral-100"
                 : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
             }`}
           >
-            <Icon aria-hidden />
-            {/* The Brief's name in the greeting's italic serif. */}
-            <span
-              className={`${view !== v ? "max-[50rem]:sr-only" : switched ? "max-[50rem]:motion-safe:animate-[fade-in_200ms_ease-out_150ms_backwards]" : ""} ${
-                v === "brief" ? "font-display text-[18px] leading-none font-normal tracking-[-0.01em] italic" : ""
-              }`}
-            >
-              {label}
+            <span data-tab-face className="relative flex items-center gap-1.5">
+              <Icon aria-hidden />
+              {/* The Brief's name in the greeting's italic serif. Switching,
+                  the new name opens out from its icon as it fades in, and the
+                  old one folds back into its icon, out of the way of the
+                  tabs sliding over it, both as long as the slide. */}
+              <span
+                className={`${
+                  view === v
+                    ? switched
+                      ? "max-[50rem]:motion-safe:animate-[name-in_300ms_ease-out_backwards]"
+                      : ""
+                    : leaving.includes(v)
+                      ? "max-[50rem]:pointer-events-none max-[50rem]:absolute max-[50rem]:left-[calc(100%+0.375rem)] max-[50rem]:motion-safe:animate-[name-out_300ms_ease-out_forwards] max-[50rem]:motion-reduce:sr-only"
+                      : "max-[50rem]:sr-only"
+                } ${v === "brief" ? "font-display text-[18px] leading-none font-normal tracking-[-0.01em] italic" : ""}`}
+                onAnimationEnd={(e) => {
+                  if (e.animationName === "name-out") setLeaving((had) => had.filter((l) => l !== v));
+                }}
+              >
+                {label}
+              </span>
             </span>
           </button>
         );
