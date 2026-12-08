@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BoardItem } from "@/core/boardItems";
+import type { AssigneeView } from "@/core/members";
 import { CheckInsView, type MyDay } from "./CheckInsView";
 import type { ProjectView } from "./Kanban";
 
@@ -87,7 +88,7 @@ describe("CheckInsView", () => {
       note: null,
       mood: [],
       wrapUp: null,
-      itemIds: items.map((i) => i.id),
+      listIds: ["p1"],
       shares: [],
       invited: [],
     };
@@ -116,5 +117,44 @@ describe("CheckInsView", () => {
     expect(day.getByLabelText(/checklist, 0 of 2 done/)).toBeTruthy();
     // Undated under a weekend item, due next week, or done last week: not today's.
     for (const hidden of ["Look at storage", "Due next week", "Done last week"]) expect(day.queryByText(hidden)).toBeNull();
+  });
+
+  it("follows the rows as they change: nobody's item on a list only you edit joins your day once it's due today", () => {
+    const later = item("Water the plants", { assigneeIds: [], dueDate: "2026-11-27" });
+    const myDay: MyDay = {
+      within: "today",
+      day: "2026-11-24",
+      startsAt: new Date(2026, 10, 24, 4).getTime(),
+      today: "2026-11-24",
+      note: null,
+      mood: [],
+      wrapUp: null,
+      listIds: ["p1"],
+      shares: [],
+      invited: [],
+    };
+    const me = { userId: "me", isOwner: true, canEdit: true } as AssigneeView;
+    const view = (items: BoardItem[], assignees = [me]) => (
+      <CheckInsView
+        checkIns={[]}
+        myDay={myDay}
+        viewer={{ name: "Me", username: "me", image: null }}
+        itemsByProject={{ p1: items }}
+        projectsById={new Map([["p1", home]])}
+        assigneesByProject={{ p1: assignees }}
+        parentTitles={{}}
+        viewerId="me"
+        onShareDay={() => {}}
+      />
+    );
+    const { rerender } = render(view([later]));
+    const day = within(screen.getByRole("region", { name: "Your day" }));
+    expect(day.queryByText("Water the plants")).toBeNull();
+    // Moved to today on the Brief: the same rows, so the card shows it at once.
+    rerender(view([{ ...later, dueDate: "2026-11-24" }]));
+    expect(day.getByText("Water the plants")).toBeTruthy();
+    // Where someone else edits too, it's nobody's, so not in your day.
+    rerender(view([{ ...later, dueDate: "2026-11-24" }], [me, { userId: "sam", isOwner: false, canEdit: true } as AssigneeView]));
+    expect(day.queryByText("Water the plants")).toBeNull();
   });
 });

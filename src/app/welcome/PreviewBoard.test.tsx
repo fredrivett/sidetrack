@@ -272,13 +272,15 @@ it("keeps every change in the page", async () => {
   expect(toast).toHaveBeenCalledTimes(2);
 
   // Check-ins reads the same lists: the boiler service and spam fix ticked
-  // above count on the viewer's day, so ticking its last item finishes it.
+  // above count on the viewer's day, as does Product Hunt, nobody's on
+  // Launch, which only they edit (inDayOf); ticking one counts at once.
   fireEvent.click(screen.getByRole("button", { name: "Check-ins" }));
   const myDay = screen.getByRole("region", { name: "Your day" });
-  expect(within(myDay).getByText("4 of 5 done")).toBeTruthy();
-  fireEvent.click(within(myDay).getByRole("checkbox", { name: /Write the launch post|Complete/ }));
+  expect(within(myDay).getByText("3 of 5 done")).toBeTruthy();
+  const launchPost = within(myDay).getByText("Write the launch post").closest(".group") as HTMLElement;
+  fireEvent.click(within(launchPost).getByRole("checkbox"));
   noServerCalls();
-  expect(within(myDay).getByText("All done")).toBeTruthy();
+  expect(within(myDay).getByText("4 of 5 done")).toBeTruthy();
   expect(within(screen.getByRole("region", { name: "Sam’s week" })).getByText("Fix the dripping tap")).toBeTruthy();
 
   // Reacting to Jo's wrap-up shows on the page.
