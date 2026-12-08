@@ -260,6 +260,7 @@ export function withHiddenParents(items: BoardItem[], titles: Record<string, str
       agentSessions: [],
       followed: false,
       source: null,
+      attachments: [],
       hiddenParent: true,
     };
     return [stub, item];

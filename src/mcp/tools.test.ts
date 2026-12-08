@@ -22,6 +22,7 @@ import {
 } from "@/core/spaces";
 import { sources } from "@/core/schema";
 import { getSource, listPendingSources, receiveSourcePhoto } from "@/core/sources";
+import { receiveAttachmentUpload } from "@/core/attachments";
 import { createTestDb, createTestUser } from "@/core/test-helpers";
 import { setTimeZone } from "@/core/users";
 import { getWrapUp } from "@/core/dayWrapUps";
@@ -1280,6 +1281,44 @@ describe("an agent's own key", () => {
     expect(((await call("list_lists")).data as unknown as unknown[]).length).toBe(1);
     await (await connectAs(fred))("remove_member", { list_id: joined.id, user_id: claude });
     expect((await call("list_lists")).data).toEqual([]);
+  });
+});
+
+describe("attach_image and remove_image", () => {
+  const PNG = new Uint8Array(
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAB4AAAAUAQMAAACgZR+HAAAAA1BMVEX/AAAZ4gk3AAAADElEQVQI12NgoD0AAABkAAFXRyNqAAAAAElFTkSuQmCC",
+      "base64",
+    ),
+  );
+
+  it("attaches an image uploaded to its URL to the item named by ref, then removes it", async () => {
+    const fred = createTestUser(db, { username: "fred" });
+    const life = createProject(db, fred, { name: "Life" }, "web");
+    const item = addItem(db, fred, { projectId: life.id, title: "Fix the tap" }, "web");
+    const call = await connectAs(fred);
+    const { data: before } = await call("get_item", { id: item.id });
+    expect(before.images).toEqual([]);
+
+    const { error, data } = await call("attach_image", { item_id: before.ref });
+    expect(error).toBeNull();
+    const url = (data.upload as { url: string }).url;
+    expect(url).toMatch(/^http:\/\/localhost:3000\/api\/attachments\/upload\/[\w-]{20,}$/);
+    expect(receiveAttachmentUpload(db, url.split("/").pop() as string, PNG)).toMatchObject({ ok: true });
+
+    const { data: after } = await call("get_item", { id: before.ref });
+    expect(after.images).toEqual([
+      expect.objectContaining({
+        id: data.attachment_id,
+        url: `http://localhost:3000/api/attachments/${data.attachment_id}`,
+        width: 30,
+        height: 20,
+      }),
+    ]);
+
+    expect((await call("remove_image", { image_id: data.attachment_id })).error).toBeNull();
+    expect((await call("get_item", { id: item.id })).data.images).toEqual([]);
+    expect((await call("remove_image", { image_id: data.attachment_id })).error).toMatch(/not found/);
   });
 });
 

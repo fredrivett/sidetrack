@@ -1,4 +1,5 @@
 import { listAllAgentSessions } from "./agentSessions";
+import { type AttachmentView, listAttachments } from "./attachments";
 import { countCommentsByItem } from "./comments";
 import type { Db } from "./db";
 import { listFollowedItemIds } from "./follows";
@@ -21,6 +22,8 @@ export type BoardItem = Item & {
   followed: boolean;
   /** The photo or screenshot it was added from, for its dialog to show. */
   source: ItemSource | null;
+  /** Images attached to it, oldest first. */
+  attachments: AttachmentView[];
 };
 
 /** `Saved` with the board's items: what a save or a live update hands it. */
@@ -30,7 +33,7 @@ const READ_AT_ONCE = 5000;
 
 /**
  * Gives each of `items` its extras, reading them for all of them at once
- * (five reads, however many items), in the order given.
+ * (six reads, however many items), in the order given.
  */
 export function toBoardItems(db: Db, userId: string, items: Item[]): BoardItem[] {
   // SQLite binds at most 32,766 values a query, and the follows read binds
@@ -45,6 +48,8 @@ export function toBoardItems(db: Db, userId: string, items: Item[]): BoardItem[]
   const comments = countCommentsByItem(db, userId, ids);
   const followed = new Set(listFollowedItemIds(db, userId, ids));
   const sources = listItemSources(db, userId, ids);
+  // Only the items the viewer already has, so no access check of its own.
+  const images = listAttachments(db, ids);
   return items.map((item) => ({
     ...item,
     prLinks: prLinks.get(item.id) ?? [],
@@ -52,6 +57,7 @@ export function toBoardItems(db: Db, userId: string, items: Item[]): BoardItem[]
     agentSessions: sessions.get(item.id) ?? [],
     followed: followed.has(item.id),
     source: sources.get(item.id) ?? null,
+    attachments: images.get(item.id) ?? [],
   }));
 }
 

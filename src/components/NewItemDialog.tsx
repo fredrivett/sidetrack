@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CheckCircle2, Circle, Copy, ImagePlus, IndentIncrease, List, ListPlus, Pencil, Plus, X } from "lucide-react";
+import { Check, CheckCircle2, Circle, Copy, IndentIncrease, List, ListPlus, Pencil, Plus, X } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import {
   useCallback,
@@ -15,7 +15,9 @@ import { toast } from "sonner";
 import {
   addItemAction,
   createProjectAction,
+  discardAttachmentDraftAction,
   discardScreenshotAction,
+  uploadAttachmentDraftAction,
   uploadScreenshotAction,
 } from "@/app/actions";
 import type { AiReadResult } from "@/app/api/ai/reads";
@@ -70,6 +72,8 @@ import { useItemShortcuts } from "./useItemShortcuts";
 import { inMacApp, onShown } from "./native-bridge";
 import { aiRead } from "./ai-read";
 import { shrinkScreenshot } from "./screenshot-image";
+import { DropOverlay, ImageChip, ImageThumbs, imageFiles, imageForm, useImageDrop, useUploading } from "./ItemImages";
+import type { AttachmentView } from "@/core/attachments";
 import { isVagueTitle, type ScreenshotRead } from "@/lib/screenshotRead";
 import { shortLabel } from "./RepeatBadge";
 import { PART_TONE, PartButton, type ShownPart, TitleField, useLineParts } from "./TitleField";
@@ -197,6 +201,7 @@ function fitTwoLines(row: HTMLElement, full: string): string {
 }
 
 const NO_SUB_ITEMS: NewLine[] = [];
+const NO_IMAGES: AttachmentView[] = [];
 const newLineId = () => Math.random().toString(36).slice(2, 10);
 // Drafts saved before lines had fields hold just their titles, or no id.
 const asLine = (s: NewLine | string | Omit<NewLine, "id">, i: number): NewLine =>
@@ -432,6 +437,15 @@ export function NewItemDialog({
   const attachGen = useRef(0);
   // The one an add in flight carries: not the draft's to throw away either.
   const addingShot = useRef<string | null>(null);
+  // Images dropped, pasted or picked: each uploaded at once as a draft only
+  // they can see, kept with the draft through a reload, and given to the
+  // item when it's added. Ones on their way up show dimmed (provisional).
+  // In Quick add, a dropped or pasted image is its screenshot instead; the
+  // Image chip still attaches more.
+  const [imageDrafts, setImageDrafts] = useStoredState("draft:new-item:images", NO_IMAGES);
+  const { uploading, begin: beginUpload, done: doneUpload } = useUploading();
+  // The images an add in flight, or done, carries: the item's, not the draft's to throw away.
+  const keptImages = useRef(new Set<string>());
   // What Claude read off the screenshot, once per screenshot.
   const [read, setRead] = useState<{ id: string; value: ScreenshotRead | null } | null>(null);
   useEffect(() => {
@@ -651,11 +665,18 @@ export function NewItemDialog({
   const unsaved =
     Boolean(title.trim() || description.trim() || subDraft.trim() || screenshot || preview) ||
     subItems.length > 0 ||
+    imageDrafts.length > 0 ||
+    uploading.length > 0 ||
     asOpened(picked) !== asOpened(unpicked);
   // A list Jev suggested for what was typed before waits for the answer
   // about what's typed now: it decides where the item goes.
   const canAdd =
-    Boolean(title.trim()) && Boolean(projectId) && !pending && !attaching && !(listSuggested && !fresh);
+    Boolean(title.trim()) &&
+    Boolean(projectId) &&
+    !pending &&
+    !attaching &&
+    uploading.length === 0 &&
+    !(listSuggested && !fresh);
   // What Jev read off the screenshot: offered, and only used when picked.
   // Anything typed wins: a description is offered only while there's none.
   const shotRead = screenshot && read?.id === screenshot ? read.value : null;
@@ -789,6 +810,8 @@ export function NewItemDialog({
     const startedIn = session.current;
     const shot = screenshot;
     addingShot.current = shot;
+    const images = imageDrafts.map((i) => i.id);
+    for (const id of images) keptImages.current.add(id);
     const prefix = projects.find((pr) => pr.id === projectId)?.refPrefix;
     setAddingAnother(another);
     start(async () => {
@@ -807,6 +830,7 @@ export function NewItemDialog({
           completed: was.done,
           subItems: subs,
           screenshotId: shot,
+          attachmentIds: images,
         }).then((item) => {
           // With no board behind it, there are no filters to hide it.
           const shown = shownOnBoard ? shownOnBoard(item, subs.length) : true;
@@ -835,7 +859,12 @@ export function NewItemDialog({
       );
       if (addingShot.current === shot) addingShot.current = null;
       // A failed add keeps the form as it was, to try again.
-      if (!added) return;
+      if (!added) {
+        for (const id of images) keptImages.current.delete(id);
+        return;
+      }
+      // They're the item's now, even if the dialog was closed meanwhile.
+      setImageDrafts((cur) => cur.filter((i) => !images.includes(i.id)));
       // It's the item's now, even if the dialog was closed meanwhile.
       if (shot) addedShot.current = shot;
       if (session.current !== startedIn) return;
@@ -921,6 +950,39 @@ export function NewItemDialog({
     setScreenshot(null);
   }
 
+  /** Takes an image draft off the server: it's nobody's once off the draft. */
+  function discardImage(id: string) {
+    if (keptImages.current.has(id)) return;
+    // Housekeeping only: one left behind is cleared out within the week.
+    discardAttachmentDraftAction(id).catch((error) => unstable_rethrow(error));
+  }
+
+  /** Shrinks and uploads dropped, pasted or picked images, after any already there. */
+  function attachImages(files: File[]) {
+    if (pending) return;
+    const startedIn = session.current;
+    for (const file of files) {
+      const image = beginUpload(file);
+      void runAction(
+        imageForm(file)
+          .then((form) => uploadAttachmentDraftAction(form))
+          .then((draft) => {
+            // Closed meanwhile: it belongs to no draft.
+            if (session.current !== startedIn) return discardImage(draft.id);
+            setImageDrafts((cur) => [...cur, draft]);
+          }),
+        "attach the image",
+      ).finally(() => doneUpload(image));
+    }
+  }
+
+  function removeImage(id: string) {
+    discardImage(id);
+    setImageDrafts((cur) => cur.filter((i) => i.id !== id));
+  }
+
+  const imageDrop = useImageDrop(screenshots ? null : attachImages);
+
   /** Closes the dialog, dropping what's typed. */
   function close() {
     // Ends the session: an add still in flight, cancelled, mustn't later
@@ -935,6 +997,8 @@ export function NewItemDialog({
     setPicked(NOTHING_PICKED);
     if (screenshots) removeShot();
     setPreview(null);
+    for (const image of imageDrafts) discardImage(image.id);
+    setImageDrafts(NO_IMAGES);
     setUnpicked(NOTHING_PICKED);
     onOpenChange(false);
   }
@@ -1044,7 +1108,17 @@ export function NewItemDialog({
             e.preventDefault();
             add(false);
           }}
-          // An image pasted anywhere in it, or dropped on it, is its screenshot.
+          // Images pasted anywhere in it, or dropped on it, attach to the item.
+          {...(!screenshots && {
+            ...imageDrop.dropProps,
+            onPaste: (e: React.ClipboardEvent) => {
+              const files = imageFiles(e.clipboardData.files);
+              if (!files.length) return;
+              e.preventDefault();
+              attachImages(files);
+            },
+          })}
+          // In Quick add, one pasted or dropped is its screenshot.
           {...(screenshots && {
             onPaste: (e: React.ClipboardEvent) => {
               const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
@@ -1070,14 +1144,8 @@ export function NewItemDialog({
           })}
           className="relative flex min-h-0 flex-1 flex-col"
         >
-          {dragging && (
-            <div className="pointer-events-none absolute inset-0 z-30 bg-popover p-2">
-              <div className="flex h-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-blue-500 bg-blue-50 text-sm font-medium text-blue-700 dark:border-blue-400/70 dark:bg-blue-950/60 dark:text-blue-200">
-                <ImagePlus className="size-4" />
-                Drop to add the screenshot
-              </div>
-            </div>
-          )}
+          {dragging && <DropOverlay label="Drop to add the screenshot" />}
+          {imageDrop.dragging && <DropOverlay label="Drop to attach" />}
           {/* One scrolling body, the item's fields included, so on a phone
               the drawer's keyboard handling can bring any field above the
               keyboard: a fixed header would take most of what's left of the
@@ -1184,6 +1252,7 @@ export function NewItemDialog({
               rows={1}
               className="field-sizing-content max-h-48 w-full resize-none bg-transparent text-sm text-neutral-600 outline-none placeholder:text-muted-foreground disabled:opacity-50 dark:text-neutral-300"
             />
+            <ImageThumbs images={imageDrafts} uploading={uploading} onRemove={removeImage} disabled={pending} />
             {(preview || screenshot) && (
               <div className="flex min-w-0 items-start gap-3 pt-1">
                 {/* Saving until it's uploaded (provisional), then removable. */}
@@ -1390,6 +1459,7 @@ export function NewItemDialog({
                   </button>
                 )
               )}
+              <ImageChip disabled={pending} onFiles={attachImages} />
               {/* Fields picked stay as they are; the rest go back to empty. */}
               {anySuggested && (
                 <button

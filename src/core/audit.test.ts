@@ -258,6 +258,7 @@ const TABLE_AUDIT: Record<string, "audited" | `exempt: ${string}`> = {
   item_pr_links: "audited",
   item_ref_aliases: "audited",
   item_smart_matches: "audited",
+  attachments: "audited",
   labels: "audited",
   api_keys: "audited",
   agent_sessions: "audited",

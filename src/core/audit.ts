@@ -164,6 +164,8 @@ function rowsShowAll(event: ChangeEvent): boolean {
     case "item.deleted":
     case "item.nested":
     case "item.unnested":
+    case "item.image.added":
+    case "item.image.removed":
       return true;
     default:
       return false;

@@ -267,6 +267,7 @@ describe("Kanban, re-rendering rows", () => {
     agentSessions: [],
     followed: false,
     source: null,
+    attachments: [],
     ...more,
   });
   const work = [list("b", "Work", "active", null)];

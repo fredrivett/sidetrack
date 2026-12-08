@@ -13,6 +13,7 @@ import {
 import type { DayPart } from "../lib/dayParts";
 import type { Repeat, RepeatOn, RepeatUnit } from "../lib/repeat";
 import type { StoredGreeting } from "./agendaGreeting";
+import type { AuditOrigin } from "./audit";
 import { users } from "./auth-schema";
 import type { ChangeEvent } from "./events";
 import type { InvitePlace } from "./invites";
@@ -725,6 +726,41 @@ export const sourceLines = sqliteTable(
     index("source_lines_item").on(t.itemId),
   ],
 );
+
+// An image attached to an item (core/attachments.ts), seen by whoever sees
+// the item and gone with it. Kept in the DB, like avatars and sources, so the
+// daily backup covers it (SDT-298 is about moving them out once it's big).
+//
+// Until it's on an item, `itemId` is null: one uploaded to New item is a
+// draft only its uploader sees, until the item it's added with takes it; one
+// an agent asked to attach waits for its file at a one-time upload URL
+// (`uploadTokenHash`, hashed like an API key), with `data` null and
+// `pendingItemId` and `origin` saying where it goes and who to log it as.
+export const attachments = sqliteTable(
+  "attachments",
+  {
+    id: text("id").primaryKey(),
+    itemId: text("item_id").references(() => items.id, { onDelete: "cascade" }),
+    // Who attached it: the uploader, or the person an agent acted for.
+    userId: text("user_id").notNull(),
+    contentType: text("content_type"),
+    data: blob("data", { mode: "buffer" }),
+    // Its size as shown, so the item makes room for it before it loads.
+    width: integer("width"),
+    height: integer("height"),
+    uploadTokenHash: text("upload_token_hash"),
+    uploadExpiresAt: integer("upload_expires_at"),
+    pendingItemId: text("pending_item_id"),
+    origin: text("origin", { mode: "json" }).$type<AuditOrigin>(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    index("attachments_item").on(t.itemId, t.createdAt),
+    index("attachments_user_created").on(t.userId, t.createdAt),
+    uniqueIndex("attachments_upload_token").on(t.uploadTokenHash),
+  ],
+);
+export type Attachment = typeof attachments.$inferSelect;
 
 // A photo of a page an agent read, or a screenshot someone pasted into New
 // item, kept with the item it was added with (one line, status "added").
