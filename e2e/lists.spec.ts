@@ -349,8 +349,12 @@ test.describe("on a small phone", () => {
     const views = page.getByRole("group", { name: "View" });
     // The name shows beside the current view's icon; the others' are for
     // screen readers only (sr-only, a 1px box, which toBeVisible counts).
-    const shown = async (name: string) =>
-      ((await views.getByText(name, { exact: true }).boundingBox())?.width ?? 0) > 10;
+    // Shown means laid out and done fading in.
+    const shown = async (name: string) => {
+      const el = views.getByText(name, { exact: true });
+      const width = (await el.boundingBox())?.width ?? 0;
+      return width > 10 && (await el.evaluate((e) => getComputedStyle(e).opacity)) === "1";
+    };
     await expect.poll(() => shown("Board")).toBe(true);
     expect(await shown("Check-ins")).toBe(false);
     await views.getByRole("button", { name: "Check-ins" }).click();

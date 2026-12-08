@@ -71,6 +71,9 @@ export function ViewTabs({
         t.getBoundingClientRect();
         t.style.transition = "transform 300ms ease-out";
         t.style.transform = "";
+        // Hand transitions back to its class (transition-colors) once the
+        // slide ends, so later switches still fade its color.
+        t.addEventListener("transitionend", () => (t.style.transition = ""), { once: true });
       });
     }
     const place = () => {
