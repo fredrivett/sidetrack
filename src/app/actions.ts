@@ -14,6 +14,7 @@ import {
   createApiKey as createApiKeyCore,
   revokeApiKey as revokeApiKeyCore,
 } from "@/core/api-keys";
+import { disconnectOAuthApp as disconnectOAuthAppCore } from "@/core/oauth-apps";
 import {
   answerJoinRequest as answerJoinRequestCore,
   createAgent as createAgentCore,
@@ -1596,6 +1597,15 @@ export async function removeEmailAddressAction() {
   const { db } = getDb();
   removeEmailAddressCore(db, userId, await origin(userId));
   revalidatePath("/settings/email");
+}
+
+/** Disconnect an app connected by OAuth (Settings → Agents): it has to ask again. */
+export async function disconnectOAuthAppAction(clientId: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  const removed = disconnectOAuthAppCore(db, userId, clientId, await origin(userId));
+  revalidatePath("/settings/agents");
+  return { removed };
 }
 
 export async function revokeApiKeyAction(id: string) {
