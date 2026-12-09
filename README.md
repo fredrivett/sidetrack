@@ -39,12 +39,12 @@ Agents connect to the MCP server at `https://your-host/mcp`. Replace
 **Agents** page in Settings shows each setup with your address filled in.
 
 **claude.ai:** Customize → Connectors → **Add custom connector**, with the URL
-`https://your-host/mcp`. Press **Connect**, sign in to Sidetrack and press
-**Allow**.
+`https://your-host/mcp`. Press **Add**, then **Connect**, sign in to Sidetrack
+and press **Allow**.
 
 **ChatGPT:** on the web, Plugins → **+** → **Add custom MCP server**, with the
-URL `https://your-host/mcp` and authentication left on **OAuth**. Sign in to
-Sidetrack and press **Allow** when it asks.
+URL `https://your-host/mcp` and authentication left on **OAuth**. Then
+**Create as a plugin** and install it, sign in to Sidetrack and press **Allow**.
 
 Disconnect either one from the Agents page; it stops working at once.
 
