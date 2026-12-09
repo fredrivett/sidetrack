@@ -128,6 +128,7 @@ const ACTIONS: Record<string, string | Exempt> = {
   listAuditAction: "list_audit",
   createApiKeyAction: { exempt: "credential", note: "a key mustn't mint more keys" },
   revokeApiKeyAction: { exempt: "credential", note: "API keys" },
+  disconnectOAuthAppAction: { exempt: "credential", note: "an app's OAuth sign-in, like an API key" },
   removeDeviceAction: { exempt: "view", note: "the Mac app installs that label your own changes" },
   addGithubWebhookSecretAction: { exempt: "credential", note: "GitHub webhook secret" },
   removeGithubWebhookSecretAction: { exempt: "credential", note: "GitHub webhook secret" },

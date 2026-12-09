@@ -10,7 +10,7 @@ import { expect, test } from "./fixtures";
 
 const CALLBACK = "http://127.0.0.1:8799/callback";
 
-test("an app connects by signing in and pressing Allow, then uses /mcp", async ({ page, request, user, baseURL }) => {
+test("an app connects by signing in and pressing Allow, uses /mcp, and stops once disconnected", async ({ page, request, user, baseURL }) => {
   user.addList("Garden");
   const resource = `${baseURL}/mcp`;
   const clientId = `e2e-app-${randomUUID()}`;
@@ -71,4 +71,19 @@ test("an app connects by signing in and pressing Allow, then uses /mcp", async (
   });
   expect(call.status()).toBe(200);
   expect(JSON.stringify(await call.json())).toContain("Garden");
+
+  // Disconnecting it from Agents stops the same token at once.
+  await page.goto("/settings/agents");
+  const apps = page.getByRole("region", { name: "Connected apps" });
+  await expect(apps.getByText("E2E App")).toBeVisible();
+  await apps.getByRole("button", { name: "Disconnect" }).click();
+  await apps.getByRole("button", { name: "Confirm?" }).click();
+  await expect(page.getByRole("region", { name: "Connected apps" })).toBeHidden();
+  await page.reload();
+  await expect(page.getByText("E2E App")).toBeHidden();
+  const after = await request.post("/mcp", {
+    headers: { authorization: `Bearer ${access_token}`, accept: "application/json, text/event-stream" },
+    data: { jsonrpc: "2.0", id: 2, method: "tools/list" },
+  });
+  expect(after.status()).toBe(401);
 });

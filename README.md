@@ -34,41 +34,43 @@ report back as they go.
 
 ## Connect an agent
 
-Agents connect to the MCP server at `/mcp` with a personal API key.
+Agents connect to the MCP server at `https://your-host/mcp`. Replace
+`your-host` with your instance's address, such as `sidetrack.it`. The
+**Agents** page in Settings shows each setup with your address filled in.
 
-1. **Create a key** from **API keys** in the menu under your avatar. Copy it
-   straight away: it's only shown once.
-2. **Add Sidetrack to your agent.** Replace `your-host` with your instance's
-   address, such as `sidetrack.it`.
+**claude.ai:** Customize → Connectors → **Add custom connector**, with the URL
+`https://your-host/mcp`. Press **Connect**, sign in to Sidetrack and press
+**Allow**.
 
-**Claude Code:**
+**ChatGPT:** on the web, Plugins → **+** → **Add custom MCP server**, with the
+URL `https://your-host/mcp` and authentication left on **OAuth**. Sign in to
+Sidetrack and press **Allow** when it asks.
+
+Disconnect either one from the Agents page; it stops working at once.
+
+**Claude Code, Cursor and other clients** use a personal API key. Create one
+from **API keys** in Settings, and copy it straight away: it's only shown
+once.
 
 ```bash
 claude mcp add --transport http sidetrack https://your-host/mcp \
   --header "Authorization: Bearer sk_…"
 ```
 
-**claude.ai:** Customize → Connectors → add a custom connector with the URL
-`https://your-host/mcp`. For sign-in, choose **API key**, paste the key and
-send it as **Authorization: Bearer**.
+Other clients send the header `Authorization: Bearer sk_…`, or use
+`https://your-host/mcp?key=sk_…` if they can't set headers.
 
-**ChatGPT:** on the web, Plugins → **+** → **Add custom MCP server**, with the
-URL `https://your-host/mcp?key=sk_…` and **No authentication**.
-
-**Other clients:** `https://your-host/mcp`, with the header
-`Authorization: Bearer sk_…`, or the `?key=` URL if they can't set headers.
-
-- **A key in the URL is as secret as the key.** ChatGPT, and any other
-  client that can't send headers, takes it there, so keep that URL private.
+- **A key in the URL is as secret as the key**, so keep that URL private.
 - **Hosted clients such as claude.ai need a public HTTPS address** for a
   self-hosted instance (see
-  [HTTPS and a domain](docs/self-hosting.md#https-and-a-domain)). A client on
-  the same machine can use `http://localhost:3000/mcp`.
+  [HTTPS and a domain](docs/self-hosting.md#https-and-a-domain)), and
+  `BETTER_AUTH_URL` set to it. A client on the same machine can use
+  `http://localhost:3000/mcp`.
 
 Agents can read and search your lists, add, edit, complete and move items,
 mark the item they're working on and report progress, link pull requests, and
-manage sharing. A key acts as the person who created it. Its changes show in
-the audit log under the key's name, and you revoke it from the same page.
+manage sharing. They act as you. Their changes show in the audit log under
+the app's or key's name.
 
 ## Contributing
 

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { AgentsPanel } from "@/components/AgentsPanel";
 import { ConnectClients } from "@/components/ConnectClients";
+import { ConnectedApps } from "@/components/ConnectedApps";
+import { listOAuthApps } from "@/core/oauth-apps";
 import { appBaseUrl } from "@/app/site";
 import { isListAdmin, listAccessById } from "@/core/access";
 import { listAgents, ownerReach } from "@/core/agents";
@@ -38,6 +40,7 @@ export default async function AgentsPage() {
         Sidetrack can call on.
       </SettingsHeader>
       <ConnectClients baseUrl={await appBaseUrl()} />
+      <ConnectedApps apps={listOAuthApps(db, userId)} />
       <div className="space-y-1">
         <h2 className="text-sm font-medium">Your own agents</h2>
         <p className="text-sm text-muted-foreground">
