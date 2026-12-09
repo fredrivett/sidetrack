@@ -671,6 +671,10 @@ export function describeEvent(event: ChangeEvent, names: Names): Part[] {
       ];
     case "device.removed":
       return [t("removed "), key(event.name), t(" from your devices")];
+    case "oauth_app.connected":
+      return [t("connected "), key(event.name), t(" by signing in")];
+    case "oauth_app.disconnected":
+      return [t("disconnected "), key(event.name)];
     case "api_key.created":
     case "api_key.revoked":
       return [

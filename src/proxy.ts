@@ -38,7 +38,9 @@ export function proxy(request: NextRequest) {
     pathname === "/reset-password" ||
     // An invite's link, which signs up whoever it's for (app/invite/[token]).
     pathname.startsWith("/invite/") ||
-    pathname.startsWith("/api/auth/")
+    pathname.startsWith("/api/auth/") ||
+    // OAuth discovery for /mcp, which apps read before anyone signs in.
+    pathname.startsWith("/.well-known/oauth-")
   ) {
     return NextResponse.next();
   }

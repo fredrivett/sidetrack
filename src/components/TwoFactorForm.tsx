@@ -9,7 +9,7 @@ import { CodeInput } from "@/components/CodeInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PendingLabel } from "@/components/ui/pending-label";
-import { twoFactor } from "@/auth/client";
+import { isAuthRedirect, twoFactor } from "@/auth/client";
 import { sanitizeNext } from "@/lib/safe-next";
 
 type Method = "totp" | "backup";
@@ -68,6 +68,9 @@ export function TwoFactorForm({ next }: { next: string }) {
         }
         return;
       }
+      // Signing in for an app's OAuth request: the auth client is already
+      // on its way to the Allow page.
+      if (isAuthRedirect(res.data)) return;
       router.push(sanitizeNext(next));
       router.refresh();
     } catch {

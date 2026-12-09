@@ -9,7 +9,7 @@ import { AuthShell, AuthTitle } from "@/components/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PendingLabel } from "@/components/ui/pending-label";
-import { authClient, signIn, signUp } from "@/auth/client";
+import { authClient, isAuthRedirect, signIn, signUp } from "@/auth/client";
 import { sanitizeNext } from "@/lib/safe-next";
 import { USERNAME_MAX, USERNAME_MIN, usernameCandidates, validateUsername } from "@/lib/username";
 
@@ -150,6 +150,7 @@ export function LoginForm({
           setPending(false);
           return;
         }
+        if (isAuthRedirect(res.data)) return;
       } else {
         const res = await signIn.email({ email, password });
         if (res.error) {
@@ -160,9 +161,14 @@ export function LoginForm({
         // The password was right, but the account asks for a second step:
         // no session yet, only the short-lived two-factor cookie.
         if (res.data && "twoFactorRedirect" in res.data && res.data.twoFactorRedirect) {
-          router.push(`/login/two-factor?next=${encodeURIComponent(sanitizeNext(next))}`);
+          // Keeps an app's signed OAuth request, if this sign-in is for one,
+          // so the code step carries on to the Allow page.
+          const params = new URLSearchParams(window.location.search);
+          params.set("next", sanitizeNext(next));
+          router.push(`/login/two-factor?${params}`);
           return;
         }
+        if (isAuthRedirect(res.data)) return;
       }
       // Re-sanitize at the navigation site: never trust the prop blindly,
       // so an open-redirect target can't slip through if the caller changes.
