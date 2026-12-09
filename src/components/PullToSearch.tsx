@@ -2,6 +2,7 @@
 
 import { Search } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 
 /** Finger travel, in px, past which letting go opens the palette. */
 const THRESHOLD = 72;
@@ -33,7 +34,13 @@ function scrolledDown(el: Element | null): boolean {
  * slide follow the finger with no transition, while crossing the threshold
  * flips data-ready, whose colour, scale and label changes animate in CSS.
  */
-export function PullToSearch({ onOpen }: { onOpen: () => void }) {
+export function PullToSearch({
+  onOpen,
+}: {
+  /** Opens the command palette. Called inside flushSync, so the palette is on
+   * the page when it returns, for its search field to be focused. */
+  onOpen: () => void;
+}) {
   const hintRef = useRef<HTMLDivElement>(null);
   const labelsRef = useRef<HTMLSpanElement>(null);
   const onOpenRef = useRef(onOpen);
@@ -126,20 +133,16 @@ export function PullToSearch({ onOpen }: { onOpen: () => void }) {
       reset();
       if (!open) return;
       // iOS only raises the keyboard for a focus made inside the gesture, and
-      // the palette focuses its input a frame later. So focus a throwaway
-      // input now: the keyboard stays up as focus moves on to the palette's,
-      // and removing it on blur leaves nothing for focus to return to.
-      const proxy = document.createElement("input");
-      // Named, not aria-hidden: it holds focus until the palette's input
-      // takes it, and a focused element must stay exposed to screen readers.
-      proxy.setAttribute("aria-label", "Search");
-      proxy.tabIndex = -1;
-      // 16px stops iOS zooming in on focus.
-      proxy.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
-      proxy.addEventListener("blur", () => proxy.remove(), { once: true });
-      document.body.append(proxy);
-      proxy.focus({ preventScroll: true });
-      onOpenRef.current();
+      // the palette focuses its search field a frame later. So render it open
+      // now and focus the field here. The keyboard then rises for a field
+      // already in the sheet, which the sheet lifts above it. Raised any
+      // earlier, by a stand-in field, it rose before the sheet was there,
+      // and the home-screen app's passing heights during that left the sheet
+      // under it, search field and all (seen on Rewind).
+      flushSync(() => onOpenRef.current());
+      document
+        .querySelector<HTMLElement>('[role="dialog"] [data-slot="command-input"]')
+        ?.focus({ preventScroll: true });
     }
 
     const opts = { passive: true };

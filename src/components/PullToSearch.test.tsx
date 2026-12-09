@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PullToSearch } from "./PullToSearch";
 import { RowMenus } from "./RowMenu";
@@ -19,21 +20,30 @@ function pull(distance: number, on: Element = document.body) {
 }
 
 describe("PullToSearch", () => {
-  it("focuses an input before opening, so iOS raises the keyboard within the gesture", () => {
-    let focusedOnOpen: Element | null = null;
-    const onOpen = vi.fn(() => {
-      focusedOnOpen = document.activeElement;
+  it("focuses the palette's search field within the release, so iOS raises the keyboard", () => {
+    function Board() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <PullToSearch onOpen={() => setOpen(true)} />
+          {open && (
+            <div role="dialog">
+              <input data-slot="command-input" aria-label="Search" />
+            </div>
+          )}
+        </>
+      );
+    }
+    render(<Board />);
+    let focused: Element | null = null;
+    // Read in the touchend itself: iOS ignores a focus made any later.
+    document.addEventListener("touchend", () => (focused = document.activeElement), {
+      once: true,
     });
-    render(<PullToSearch onOpen={onOpen} />);
 
     pull(120);
 
-    expect(onOpen).toHaveBeenCalledOnce();
-    expect(focusedOnOpen).toBeInstanceOf(HTMLInputElement);
-    // Once the palette takes focus, the stand-in is gone, so closing the
-    // palette can't hand focus (and the keyboard) back to it.
-    (focusedOnOpen as unknown as HTMLInputElement).blur();
-    expect(document.querySelector("input")).toBeNull();
+    expect(focused).toBe(document.querySelector('[data-slot="command-input"]'));
   });
 
   it("opens from anywhere in the board's right-click menu area, not only its rows", () => {
@@ -57,8 +67,6 @@ describe("PullToSearch", () => {
     pull(120, getByText("Good morning"));
 
     expect(onOpen).toHaveBeenCalledOnce();
-    // Drops the focus stand-in, as the palette taking focus would.
-    (document.activeElement as HTMLElement).blur();
   });
 
   it("doesn't start a pull while the section around the finger is scrolled down", () => {
