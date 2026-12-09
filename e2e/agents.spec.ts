@@ -5,7 +5,7 @@ test("makes a key for Claude Code and shows the command with it filled in", asyn
   await page.goto("/settings/agents");
   await page.getByRole("button", { name: "Claude Code" }).click();
   await page.getByRole("button", { name: "Make a key" }).click();
-  await expect(page.getByLabel("Claude Code setup")).toHaveText(
+  await expect(page.getByLabel("Claude Code Command")).toHaveText(
     /^claude mcp add --transport http sidetrack http\S+\/mcp \\\s+--header "Authorization: Bearer sk_[0-9a-f]{64}"$/,
   );
 

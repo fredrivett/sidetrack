@@ -48,13 +48,17 @@ claude mcp add --transport http sidetrack https://your-host/mcp \
   --header "Authorization: Bearer sk_…"
 ```
 
-**claude.ai:** Settings → Connectors → add a custom connector with the URL
-`https://your-host/mcp?key=sk_…`.
+**claude.ai:** Customize → Connectors → add a custom connector with the URL
+`https://your-host/mcp`. For sign-in, choose **API key**, paste the key and
+send it as **Authorization: Bearer**.
+
+**ChatGPT:** on the web, Plugins → **+** → **Add custom MCP server**, with the
+URL `https://your-host/mcp?key=sk_…` and **No authentication**.
 
 **Other clients:** `https://your-host/mcp`, with the header
 `Authorization: Bearer sk_…`, or the `?key=` URL if they can't set headers.
 
-- **claude.ai can't send headers**, so its key goes in the URL. Treat that URL
+- **ChatGPT can't send headers**, so its key goes in the URL. Treat that URL
   as a secret.
 - **Hosted clients such as claude.ai need a public HTTPS address** for a
   self-hosted instance (see

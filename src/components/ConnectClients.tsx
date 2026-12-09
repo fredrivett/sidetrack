@@ -17,42 +17,61 @@ const CLIENTS: { name: Client; Mark: (p: { className?: string }) => React.ReactN
   { name: "Cursor", Mark: CursorMark },
 ];
 
-/** Where each client takes Sidetrack, and what to paste there. */
-function setup(client: Client, mcp: string, key: string): { steps: React.ReactNode; snippet: string } {
+const link = "underline underline-offset-2";
+
+/**
+ * Where each client takes Sidetrack, and each value to paste there, in the
+ * fields its own setup asks for (checked against their docs, Dec 2026).
+ */
+function setup(
+  client: Client,
+  mcp: string,
+  key: string,
+): { steps: React.ReactNode; fields: { label: string; value: string }[] } {
   switch (client) {
     case "claude.ai":
       return {
         steps: (
           <>
             In claude.ai, open{" "}
-            <a href="https://claude.ai/settings/connectors" target="_blank" rel="noreferrer" className="underline underline-offset-2">
-              Settings → Connectors
-            </a>
-            , choose <b>Add custom connector</b>, name it Sidetrack and paste this URL. It works in the Claude
-            desktop and phone apps too.
+            <a href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer" className={link}>
+              Customize → Connectors
+            </a>{" "}
+            and add a custom connector named Sidetrack with this URL. For sign-in, choose <b>API key</b>, paste
+            your key and send it as <b>Authorization: Bearer</b>. It then works in the Claude desktop and phone
+            apps too. On a Team or Enterprise plan, an owner adds it in Organization settings.
           </>
         ),
-        snippet: `${mcp}?key=${key}`,
+        fields: [
+          { label: "Server URL", value: mcp },
+          { label: "API key", value: key },
+        ],
       };
     case "ChatGPT":
       return {
         steps: (
           <>
             In ChatGPT on the web, open{" "}
-            <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer" className={link}>
               Plugins
             </a>
-            , press <b>+</b>, choose <b>Add custom MCP server</b>, paste this URL as the Server URL and set
-            authentication to <b>No authentication</b> (the key is in the URL). ChatGPT only lets Business and
-            Enterprise plans make changes; on Pro it can read your lists.
+            , press <b>+</b> and choose <b>Add custom MCP server</b>. Paste this as the Server URL and choose{" "}
+            <b>No authentication</b>: ChatGPT can&apos;t send a key any other way, so it&apos;s in the URL. Keep
+            the URL private. Then <b>Create as a plugin</b> and install it. Business and Enterprise plans can
+            make changes; Pro can only read your lists.
           </>
         ),
-        snippet: `${mcp}?key=${key}`,
+        fields: [{ label: "Server URL", value: `${mcp}?key=${key}` }],
       };
     case "Claude Code":
       return {
         steps: <>Run this in your terminal.</>,
-        snippet: `claude mcp add --transport http sidetrack ${mcp} \\\n  --header "Authorization: Bearer ${key}"`,
+        fields: [
+          {
+            label: "Command",
+            value: `claude mcp add --transport http sidetrack ${mcp} \\\n  --header "Authorization: Bearer ${key}"`,
+          },
+        ],
       };
     case "Cursor":
       return {
@@ -62,11 +81,16 @@ function setup(client: Client, mcp: string, key: string): { steps: React.ReactNo
             <code className="font-mono">mcpServers</code> you have.
           </>
         ),
-        snippet: JSON.stringify(
-          { mcpServers: { sidetrack: { url: mcp, headers: { Authorization: `Bearer ${key}` } } } },
-          null,
-          2,
-        ),
+        fields: [
+          {
+            label: "mcp.json",
+            value: JSON.stringify(
+              { mcpServers: { sidetrack: { url: mcp, headers: { Authorization: `Bearer ${key}` } } } },
+              null,
+              2,
+            ),
+          },
+        ],
       };
   }
 }
@@ -84,7 +108,7 @@ export function ConnectClients({ baseUrl }: { baseUrl: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const key = made?.client === client ? made.key : null;
-  const { steps, snippet } = setup(client, `${baseUrl}/mcp`, key ?? "sk_…");
+  const { steps, fields } = setup(client, `${baseUrl}/mcp`, key ?? "sk_…");
 
   function onMakeKey() {
     if (pending) return;
@@ -146,13 +170,18 @@ export function ConnectClients({ baseUrl }: { baseUrl: string }) {
         </li>
         <li className="space-y-2">
           <p>{steps}</p>
-          <pre
-            aria-label={`${client} setup`}
-            className="overflow-x-auto whitespace-pre-wrap break-all rounded border bg-muted/40 px-2 py-1.5 font-mono text-xs"
-          >
-            {snippet}
-          </pre>
-          {key && <CopyButton value={snippet}>Copy</CopyButton>}
+          {fields.map(({ label, value }) => (
+            <div key={label} className="space-y-1.5">
+              {fields.length > 1 && <p className="text-xs text-muted-foreground">{label}</p>}
+              <pre
+                aria-label={`${client} ${label}`}
+                className="overflow-x-auto whitespace-pre-wrap break-all rounded border bg-muted/40 px-2 py-1.5 font-mono text-xs"
+              >
+                {value}
+              </pre>
+              {key && <CopyButton value={value}>Copy</CopyButton>}
+            </div>
+          ))}
         </li>
       </ol>
     </section>
