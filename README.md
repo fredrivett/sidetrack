@@ -45,6 +45,7 @@ and press **Allow**.
 **ChatGPT:** on the web, Plugins → **+** → **Add custom MCP server**, with the
 URL `https://your-host/mcp` and authentication left on **OAuth**. Then
 **Create as a plugin** and install it, sign in to Sidetrack and press **Allow**.
+Business and Enterprise plans can make changes; Pro can only read your lists.
 
 Disconnect either one from the Agents page; it stops working at once.
 
