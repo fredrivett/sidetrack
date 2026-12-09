@@ -22,8 +22,8 @@ const clockTime = (ts: number) => new Date(ts).toLocaleTimeString("en-GB", { hou
  * viewer shares their day with. It folds open under the day's note, as that
  * does; shut, it shows the wrap-up once the day's closed. Holds while it
  * saves (the server cleans the words up), then folds shut. What's picked and
- * typed is a draft until then. Before it's closed, it also offers what's
- * left of the day new days (WhatsLeft).
+ * typed is a draft until then. It also offers what's left of the day new
+ * days (WhatsLeft), before the day's closed or after, while any is left.
  */
 export function CloseDayPanel({
   today,
@@ -212,8 +212,9 @@ export function CloseDayPanel({
             <p id={hintId} className="mt-2.5 text-xs text-neutral-500 dark:text-neutral-400">
               Whoever you share your day with sees this beside your note for today.
             </p>
-            {/* Before it's closed: what's left of the day, to give new days. */}
-            {!wrapUp && <WhatsLeft today={today} ask={open} />}
+            {/* What's left of the day, to give new days, closed or not: closing
+                it first, or partway through, still leaves the rest to move. */}
+            <WhatsLeft today={today} ask={open} />
           </div>
         </div>
       </div>
