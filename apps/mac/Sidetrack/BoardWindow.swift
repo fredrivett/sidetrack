@@ -23,6 +23,14 @@ final class BoardWindow: NSObject, NSWindowDelegate {
     /// AppKit's own placement and ours fed each other until the stack ran
     /// out (the crash on resizing the window).
     private var placing = false
+    /// A frame change arrived while `placing`: AppKit laid them out again
+    /// mid-placement, so place them once more on the next turn of the run
+    /// loop (not from inside this one, which is what overflowed the stack).
+    private var placeAgain = false
+    /// Each button's distance from the close button, as AppKit first lays
+    /// them out on this macOS, so each one's place is known on its own:
+    /// AppKit can put back some of them and not others.
+    private var offsets: [NSWindow.ButtonType: CGFloat] = [:]
 
     init(page: WebPage) {
         self.page = page
@@ -53,11 +61,15 @@ final class BoardWindow: NSObject, NSWindowDelegate {
                 self.window.title = title.isEmpty ? "Sidetrack" : title
             }
         }
+        if let close = window.standardWindowButton(.closeButton) {
+            for type in Self.buttonTypes {
+                if let button = window.standardWindowButton(type) { offsets[type] = button.frame.minX - close.frame.minX }
+            }
+        }
         placeTrafficLights()
-        // The header's room for them, from where they are on this macOS,
-        // once moved (by nothing, if they already have been).
-        if let close = window.standardWindowButton(.closeButton), let zoom = window.standardWindowButton(.zoomButton) {
-            let inset = TitleBar.headerInset(zoomMaxX: zoom.frame.maxX + TitleBar.shift(closeMinX: close.frame.minX))
+        // The header's room for them, from where they go on this macOS.
+        if let zoom = window.standardWindowButton(.zoomButton), let offset = offsets[.zoomButton] {
+            let inset = TitleBar.headerInset(zoomMaxX: TitleBar.leading + offset + zoom.frame.width)
             page.addScriptAtStart("document.documentElement.style.setProperty(\"--mac-title-bar-inset\", \"\(Int(inset))px\")")
         }
         // AppKit lays the title bar out again whenever it likes (a resize,
@@ -72,9 +84,11 @@ final class BoardWindow: NSObject, NSWindowDelegate {
         }
     }
 
+    private static let buttonTypes: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+
     /// The buttons and the title bar view they're in.
     private var trafficLightViews: [NSView] {
-        let buttons: [NSView] = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
+        let buttons: [NSView] = Self.buttonTypes.compactMap { window.standardWindowButton($0) }
         let row = buttons.first?.superview
         return buttons + [row, row?.superview].compactMap { $0 }
     }
@@ -82,25 +96,37 @@ final class BoardWindow: NSObject, NSWindowDelegate {
     /// Centres the traffic lights on the header's row, `TitleBar.leading`
     /// from the window's edge: the title bar made as tall as the row, so
     /// they're inside it and take clicks, and each button centred in it.
-    /// Its own moves don't call it again (`placing`).
+    /// Its own moves don't call it again (`placing`); a layout AppKit does
+    /// in the middle of them places them again just after.
     private func placeTrafficLights() {
-        guard !placing, !window.styleMask.contains(.fullScreen),
+        guard !placing else {
+            placeAgain = true
+            return
+        }
+        guard !window.styleMask.contains(.fullScreen),
               let close = window.standardWindowButton(.closeButton),
               let titleBar = close.superview?.superview
         else { return }
         placing = true
-        defer { placing = false }
+        defer {
+            placing = false
+            if placeAgain {
+                placeAgain = false
+                DispatchQueue.main.async { [weak self] in
+                    MainActor.assumeIsolated { self?.placeTrafficLights() }
+                }
+            }
+        }
         let height = TitleBar.height
         let frame = NSRect(x: titleBar.frame.minX, y: window.frame.height - height, width: titleBar.frame.width, height: height)
         if titleBar.frame != frame { titleBar.frame = frame }
-        // All three move by the same amount, keeping AppKit's spacing; none
-        // once the close button's in place.
-        let dx = TitleBar.shift(closeMinX: close.frame.minX)
-        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            guard let button = window.standardWindowButton(type), let row = button.superview else { continue }
+        // Each to its own place, keeping AppKit's spacing, wherever AppKit
+        // left it.
+        for type in Self.buttonTypes {
+            guard let button = window.standardWindowButton(type), let row = button.superview, let offset = offsets[type] else { continue }
             // The buttons' own view fills the title bar's height.
             if row.frame.height != height { row.frame = NSRect(x: row.frame.minX, y: 0, width: row.frame.width, height: height) }
-            let origin = NSPoint(x: button.frame.minX + dx, y: ((height - button.frame.height) / 2).rounded())
+            let origin = NSPoint(x: TitleBar.leading + offset, y: ((height - button.frame.height) / 2).rounded())
             if button.frame.origin != origin { button.setFrameOrigin(origin) }
         }
     }
