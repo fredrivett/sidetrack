@@ -58,8 +58,10 @@ nonisolated enum PanelFrame {
 /// The board window's title bar, which its page's header takes the place of.
 nonisolated enum TitleBar {
     /// The board's header row (BoardLayout.tsx), above its 1px border, which
-    /// the traffic lights centre on.
-    static let height: CGFloat = 44
+    /// the traffic lights centre on. The page takes it from the app
+    /// (`--mac-title-bar-height`), so the two can't disagree. About the
+    /// height of macOS 26's toolbars, roomier than the header elsewhere.
+    static let height: CGFloat = 52
     /// The close button's distance from the window's left edge, as in
     /// macOS 26's windows with a toolbar.
     static let leading: CGFloat = 20

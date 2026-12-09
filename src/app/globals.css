@@ -512,24 +512,47 @@ body:has([data-quick-add]) {
   }
 }
 /* Its main window has no title bar: the board's header is the title bar,
-   with the traffic lights in it, 44px tall like theirs (BoardWindow.swift).
+   with the traffic lights in it. The app says how tall its row is
+   (--mac-title-bar-height, TitleBar.height in WindowLayout.swift), since it
+   centres them on it; an app from before then centred them on 44px.
    The header leaves them room (--mac-title-bar-inset, from where they are),
    and drags the window by its empty parts (MacTitleBar.tsx), as in Chrome's
    installed app above. Other pages start below a strip to drag by. */
 [data-mac-app="board"] {
+  --mac-title-bar: var(--mac-title-bar-height, 44px);
   & [data-board-header] {
+    /* The row, plus the 1px border below it. */
+    min-height: calc(var(--mac-title-bar) + 1px);
     padding-left: var(--mac-title-bar-inset, 5rem);
     user-select: none;
   }
+  /* The buttons on its right (BoardLayout.tsx) a size up, 32px with 16px
+     icons, and the avatar with them, so they don't look lost in the taller
+     row. */
+  & [data-board-header] > :last-child {
+    & > :is(button, [data-slot="button"]):not([data-account]) {
+      height: 2rem;
+      & > svg:not([class*="size-"]) {
+        width: 1rem;
+        height: 1rem;
+      }
+    }
+    /* !important over UserAvatar's inline size. */
+    & > [data-account] > :first-child {
+      width: 2rem !important;
+      height: 2rem !important;
+      font-size: 1rem !important;
+    }
+  }
   & body:not(:has([data-board-header])) {
-    padding-top: 44px;
+    padding-top: var(--mac-title-bar);
     & .min-h-dvh {
-      min-height: calc(100dvh - 44px);
+      min-height: calc(100dvh - var(--mac-title-bar));
     }
   }
   & body:not(:has([data-board-header])) [data-titlebar-drag] {
     display: block;
-    height: 44px;
+    height: var(--mac-title-bar);
   }
 }
 
