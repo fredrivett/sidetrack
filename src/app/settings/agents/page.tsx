@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { AgentsPanel } from "@/components/AgentsPanel";
+import { ConnectClients } from "@/components/ConnectClients";
+import { appBaseUrl } from "@/app/site";
 import { isListAdmin, listAccessById } from "@/core/access";
 import { listAgents, ownerReach } from "@/core/agents";
 import { getDb } from "@/core/db";
@@ -32,11 +34,19 @@ export default async function AgentsPage() {
   return (
     <>
       <SettingsHeader title="Agents">
-        An agent is something Sidetrack can call on, such as an Amp plugin or a
-        Claude Agent SDK server. Each has its own API key and sees only the
-        lists it joins, never your whole board. It joins your own lists at
-        once; on someone else&apos;s, their admin is asked first.
+        Connect the AI app you already use, or make an agent of your own that
+        Sidetrack can call on.
       </SettingsHeader>
+      <ConnectClients baseUrl={await appBaseUrl()} />
+      <div className="space-y-1">
+        <h2 className="text-sm font-medium">Your own agents</h2>
+        <p className="text-sm text-muted-foreground">
+          An agent is something Sidetrack can call on, such as an Amp plugin or
+          a Claude Agent SDK server. Each has its own API key and sees only the
+          lists it joins, never your whole board. It joins your own lists at
+          once; on someone else&apos;s, their admin is asked first.
+        </p>
+      </div>
       <AgentsPanel
         agents={listAgents(db, userId)}
         lists={lists}

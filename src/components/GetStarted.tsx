@@ -378,7 +378,7 @@ export function GetStartedStack({
       case "agent":
         why = "Connect Claude, Amp or another MCP agent, and it can add items, pick them up and tick them off.";
         actions = (
-          <Link href="/settings/keys" className={buttonVariants({ size: "sm" })}>
+          <Link href="/settings/agents" className={buttonVariants({ size: "sm" })}>
             Connect an agent
           </Link>
         );
