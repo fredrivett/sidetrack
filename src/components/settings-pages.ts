@@ -94,8 +94,8 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
         href: "/settings/agents",
         label: "Agents",
         Icon: Bot,
-        about: "Agents Sidetrack can start, each on the lists it joins",
-        keywords: ["ai", "bots", "automation"],
+        about: "Connect Claude, ChatGPT or Cursor, or your own agents",
+        keywords: ["ai", "bots", "automation", "claude", "claude code", "chatgpt", "cursor", "mcp", "connect"],
       },
       {
         href: "/settings/keys",

@@ -19,8 +19,8 @@ function extractKey(request: Request): string | null {
   if (bearer) {
     return bearer[1].trim() || null;
   }
-  // claude.ai custom connectors can only put the secret in the URL — they
-  // have no way to set a custom request header. Fall back to ?key=.
+  // ChatGPT's custom MCP servers can only put the secret in the URL — they
+  // have no way to set a request header. Fall back to ?key=.
   const url = new URL(request.url);
   return url.searchParams.get("key");
 }
