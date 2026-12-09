@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { FoundingTicket } from "@/components/FoundingTicket";
 import { LoginForm } from "@/components/LoginForm";
 import { sanitizeNext } from "@/lib/safe-next";
+import { isOAuthRequest } from "@/auth/oauth-request";
 import { getCurrentSession } from "@/auth/session";
 import { isSignUpOpen } from "@/auth/signup";
 import { getDb } from "@/core/db";
@@ -19,12 +20,16 @@ export default async function LoginPage({
   searchParams: Promise<{
     next?: string | string[];
     mode?: string | string[];
+    sig?: string | string[];
   }>;
 }) {
   const session = await getCurrentSession();
-  const { next, mode } = await searchParams;
+  const params = await searchParams;
+  const { next, mode } = params;
   const safeNext = sanitizeNext(next);
-  if (session) redirect(safeNext);
+  // An app's OAuth request lands here signed in only when it asks to sign in
+  // again (prompt=login), so it stays to sign in instead of leaving.
+  if (session && !isOAuthRequest(params)) redirect(safeNext);
 
   const allowSignUp = isSignUpOpen();
 

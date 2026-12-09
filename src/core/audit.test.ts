@@ -300,6 +300,17 @@ const TABLE_AUDIT: Record<string, "audited" | `exempt: ${string}`> = {
   // itself go with the users change they make.
   two_factors: "audited",
   verifications: "exempt: Better Auth one-time tokens (password reset, two-factor sign-in, trusted devices)",
+  // OAuth for /mcp. Connecting an app is audited by a trigger on its consent
+  // (migration 0091), disconnecting by core (oauth-apps.ts); the rest is
+  // Better Auth's bookkeeping for it, like sessions.
+  oauth_consents: "audited",
+  oauth_clients: "exempt: an app's public metadata, fetched from its own domain when it first asks",
+  oauth_resources: "exempt: the /mcp address tokens are for, set up by Better Auth",
+  oauth_client_resources: "exempt: which apps may ask for /mcp tokens, set up by Better Auth",
+  oauth_access_tokens: "exempt: Better Auth token state, like sessions; removed with the consent on disconnect",
+  oauth_refresh_tokens: "exempt: Better Auth token state, like sessions; removed with the consent on disconnect",
+  oauth_client_assertions: "exempt: Better Auth replay protection for signed client assertions",
+  jwks: "exempt: the keys access tokens are signed with",
 };
 
 describe("change events", () => {

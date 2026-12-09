@@ -477,6 +477,12 @@ export type AgentWork =
 /** Account-level changes: no list, so only their actor reads them. */
 export type AccountEvent =
   | { type: "api_key.created" | "api_key.revoked"; keyId: string; name: string; prefix: string }
+  /**
+   * An app connected to /mcp by signing in and pressing Allow, or
+   * disconnected. Connecting is written by a trigger on oauth_consents
+   * (migration 0091), since Better Auth writes the consent itself.
+   */
+  | { type: "oauth_app.connected" | "oauth_app.disconnected"; clientId: string; name: string }
   /** One of the user's app installs forgotten (Settings → Devices). */
   | { type: "device.removed"; deviceId: string; kind: DeviceKind; name: string }
   /** `replaced`: a new URL or secret for a key that already had one. */
@@ -711,6 +717,10 @@ export function auditColumns(event: ChangeEvent): {
       return account("delete", "device", event.deviceId);
     case "api_key.created":
       return account("create", "api_key", event.keyId);
+    case "oauth_app.connected":
+      return account("create", "oauth_app", event.clientId);
+    case "oauth_app.disconnected":
+      return account("delete", "oauth_app", event.clientId);
     case "api_key.revoked":
       return account("delete", "api_key", event.keyId);
     case "api_key.webhook.set":

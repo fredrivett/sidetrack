@@ -4,7 +4,11 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
 import { nextCookies } from "better-auth/next-js";
-import { twoFactor, username } from "better-auth/plugins";
+import { jwt, twoFactor, username } from "better-auth/plugins";
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { mcp } from "@better-auth/mcp";
+import { mcpResource } from "./mcp-resource";
 import { isAgent } from "@/core/agents";
 import { users as authUsers, verifications } from "@/core/auth-schema";
 import { getDb } from "@/core/db";
@@ -207,7 +211,53 @@ const PROFILE_FIELDS = ["name", "image", "username", "displayUsername"] as const
 // secret is Better Auth's public default anyway.
 const BACKUP_CODES_KEY = env.BETTER_AUTH_SECRET ?? "sidetrack-local-backup-codes";
 
+/**
+ * What makes Sidetrack the OAuth server for /mcp. jwt() signs the access
+ * tokens; its own /token route and set-auth-jwt header would hand browser
+ * sessions JWTs signed with the same key, so both are off (disabledPaths).
+ */
+function oauthPlugins(baseUrl: string) {
+  return [
+    // Its model is "jwks", which the plural adapter would look for as "jwkss".
+    jwt({ disableSettingJwtHeader: true, schema: { jwks: { modelName: "jwk" } } }),
+    // Dynamic client registration stays off: it would let anyone register an
+    // app under any name, such as "Sidetrack". Apps identify themselves with
+    // a metadata document on their own domain instead (cimd below), as
+    // claude.ai and ChatGPT do.
+    mcp({
+      loginPage: "/login",
+      consentPage: "/oauth/consent",
+      resource: mcpResource(baseUrl),
+      // A retried refresh may reuse the old refresh token for 30s by default,
+      // which a stolen one could too. Clients that lose a refresh response
+      // sign in again instead.
+      refreshTokenReuseInterval: 0,
+    }),
+    // The Node transport resolves each app's host once, refuses private and
+    // special-use addresses and redirects, so a client_id URL can't make the
+    // server fetch something internal.
+    cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
+  ];
+}
+
 export const auth = betterAuth({
+  disabledPaths: [
+    // jwt()'s session-token route (oauthPlugins).
+    "/token",
+    // The OAuth provider's own ways to make and manage apps: any signed-in
+    // user could register one under any name, such as "Sidetrack", when apps
+    // must identify themselves by a metadata document (cimd). Registration
+    // is off anyway; this keeps it off.
+    "/oauth2/register",
+    "/oauth2/create-client",
+    "/oauth2/update-client",
+    "/oauth2/delete-client",
+    "/oauth2/client/rotate-secret",
+    // Changing or dropping an Allow from here would skip the audit log:
+    // Disconnect goes through core (disconnectOAuthApp) instead.
+    "/oauth2/update-consent",
+    "/oauth2/delete-consent",
+  ],
   database: drizzleAdapter(db, {
     provider: "sqlite",
     usePlural: true,
@@ -399,6 +449,11 @@ export const auth = betterAuth({
         },
       },
     }),
+    // OAuth for /mcp, so claude.ai and ChatGPT connect by signing in instead
+    // of with an API key. Only with BETTER_AUTH_URL, which production
+    // requires: tokens are bound to the public /mcp address, and the provider
+    // can't start without one. A dev run without it keeps API keys only.
+    ...(env.BETTER_AUTH_URL ? oauthPlugins(env.BETTER_AUTH_URL) : []),
     // nextCookies must stay last so it can attach Set-Cookie headers after
     // every other plugin's response hooks have run.
     nextCookies(),

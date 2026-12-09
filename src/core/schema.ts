@@ -60,6 +60,9 @@ export const AUDIT_ENTITIES = [
   "category",
   "label",
   "api_key",
+  // An app connected by OAuth sign-in (claude.ai, ChatGPT); entityId is its
+  // OAuth client id, its metadata document URL. No project.
+  "oauth_app",
   // One of the user's app installs (devices); entityId is the device id, no project.
   "device",
   "member",
