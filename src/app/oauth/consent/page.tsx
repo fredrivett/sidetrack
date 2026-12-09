@@ -45,8 +45,10 @@ function hostOf(value: string | null): string | null {
  */
 export default async function ConsentPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
-  if (!(await getCurrentSession())) redirect("/login");
   const request = await verifiedRequest(params);
+  // Signed out meanwhile (a stale session): sign in again with the app's
+  // request, which then comes back here.
+  if (!(await getCurrentSession())) redirect(request ? `/login?${request}` : "/login");
   const clientId = request?.get("client_id");
   const client = clientId
     ? await auth.api.getOAuthClientPublic({ query: { client_id: clientId }, headers: await headers() }).catch(() => null)

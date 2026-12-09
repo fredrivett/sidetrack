@@ -4,5 +4,5 @@
  * connect to, so it comes from BETTER_AUTH_URL.
  */
 export function mcpResource(baseUrl: string): string {
-  return `${baseUrl.replace(/\/$/, "")}/mcp`;
+  return `${baseUrl.replace(/\/+$/, "")}/mcp`;
 }

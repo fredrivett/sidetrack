@@ -57,7 +57,11 @@ describe("apps connected by OAuth", () => {
     const left = db.select({ userId: oauthAccessTokens.userId, clientId: oauthAccessTokens.clientId }).from(oauthAccessTokens).all();
     expect(left).toHaveLength(2);
     expect(left).not.toContainEqual({ userId: fred, clientId: CLAUDE });
-    expect(events(db, fred).at(-1)).toEqual({ type: "oauth_app.disconnected", clientId: CLAUDE, name: "Claude" });
+    // Its refresh token too, or it could get new access tokens.
+    const refresh = db.select({ userId: oauthRefreshTokens.userId, clientId: oauthRefreshTokens.clientId }).from(oauthRefreshTokens).all();
+    expect(refresh).toHaveLength(2);
+    expect(refresh).not.toContainEqual({ userId: fred, clientId: CLAUDE });
+    expect(events(db, fred)).toContainEqual({ type: "oauth_app.disconnected", clientId: CLAUDE, name: "Claude" });
   });
 
   it("writes no audit row disconnecting an app that isn't connected", () => {
