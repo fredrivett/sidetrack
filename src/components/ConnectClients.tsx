@@ -103,11 +103,12 @@ export function ConnectClients({ baseUrl }: { baseUrl: string }) {
   const router = useRouter();
   const [client, setClient] = useState<Client>("claude.ai");
   const [pending, startTransition] = useTransition();
-  // The key made here, for the client it was made for: shown only once.
-  const [made, setMade] = useState<{ client: Client; key: string } | null>(null);
+  // The keys made here, one per client, kept while the page is open so
+  // connecting a second app doesn't lose the first's: each is shown only now.
+  const [made, setMade] = useState<Partial<Record<Client, string>>>({});
   const [error, setError] = useState<string | null>(null);
 
-  const key = made?.client === client ? made.key : null;
+  const key = made[client] ?? null;
   const { steps, fields } = setup(client, `${baseUrl}/mcp`, key ?? "sk_…");
 
   function onMakeKey() {
@@ -116,7 +117,7 @@ export function ConnectClients({ baseUrl }: { baseUrl: string }) {
     startTransition(async () => {
       try {
         const { plaintext } = await createApiKeyAction(client);
-        setMade({ client, key: plaintext });
+        setMade((m) => ({ ...m, [client]: plaintext }));
         router.refresh();
       } catch (e) {
         // A signed-out session rejects with Next's redirect to /login.

@@ -58,8 +58,8 @@ URL `https://your-host/mcp?key=sk_…` and **No authentication**.
 **Other clients:** `https://your-host/mcp`, with the header
 `Authorization: Bearer sk_…`, or the `?key=` URL if they can't set headers.
 
-- **ChatGPT can't send headers**, so its key goes in the URL. Treat that URL
-  as a secret.
+- **A key in the URL is as secret as the key.** ChatGPT, and any other
+  client that can't send headers, takes it there, so keep that URL private.
 - **Hosted clients such as claude.ai need a public HTTPS address** for a
   self-hosted instance (see
   [HTTPS and a domain](docs/self-hosting.md#https-and-a-domain)). A client on

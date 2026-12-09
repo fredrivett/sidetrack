@@ -95,7 +95,7 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
         label: "Agents",
         Icon: Bot,
         about: "Connect Claude, ChatGPT or Cursor, or your own agents",
-        keywords: ["ai", "bots", "automation", "claude", "chatgpt", "cursor", "mcp", "connect"],
+        keywords: ["ai", "bots", "automation", "claude", "claude code", "chatgpt", "cursor", "mcp", "connect"],
       },
       {
         href: "/settings/keys",
