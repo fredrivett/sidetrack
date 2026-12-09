@@ -97,8 +97,9 @@ final class BoardWindow: NSObject, NSWindowDelegate {
     /// from the window's edge: the title bar made as tall as the row, so
     /// they're inside it and take clicks, and each button centred in it.
     /// Its own moves don't call it again (`placing`); a layout AppKit does
-    /// in the middle of them places them again just after.
-    private func placeTrafficLights() {
+    /// in the middle of them places them again just after, once (`retry`
+    /// false then), so AppKit undoing every move can't keep it going.
+    private func placeTrafficLights(retry: Bool = true) {
         guard !placing else {
             placeAgain = true
             return
@@ -112,8 +113,10 @@ final class BoardWindow: NSObject, NSWindowDelegate {
             placing = false
             if placeAgain {
                 placeAgain = false
-                DispatchQueue.main.async { [weak self] in
-                    MainActor.assumeIsolated { self?.placeTrafficLights() }
+                if retry {
+                    DispatchQueue.main.async { [weak self] in
+                        MainActor.assumeIsolated { self?.placeTrafficLights(retry: false) }
+                    }
                 }
             }
         }
