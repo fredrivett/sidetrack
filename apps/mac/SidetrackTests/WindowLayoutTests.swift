@@ -124,20 +124,10 @@ final class TitleBarTests: XCTestCase {
         XCTAssertEqual(TitleBar.doubleClickAction("None"), .nothing)
     }
 
-    func testMovesTheTrafficLightsTwentyPointsIn() {
-        // AppKit's close button, about 7pt in on macOS 15 and 26.
-        XCTAssertEqual(TitleBar.shift(closeMinX: 7), 13)
-        XCTAssertEqual(TitleBar.shift(closeMinX: 8.5), 11.5)
-        // Already moved: stays put, so placing them again changes nothing.
-        XCTAssertEqual(TitleBar.shift(closeMinX: 20), 0)
-    }
-
     func testLeavesTheHeaderRoomForTheTrafficLights() {
         // The zoom button, moved: 20pt in, three 14pt buttons 6pt apart.
         XCTAssertEqual(TitleBar.headerInset(zoomMaxX: 74), 92)
         XCTAssertEqual(TitleBar.headerInset(zoomMaxX: 75.5), 94)
-        // From AppKit's own place, before the move.
-        XCTAssertEqual(TitleBar.headerInset(zoomMaxX: 61 + TitleBar.shift(closeMinX: 7)), 92)
     }
 }
 

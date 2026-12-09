@@ -63,11 +63,6 @@ nonisolated enum TitleBar {
     /// The close button's distance from the window's left edge, as in
     /// macOS 26's windows with a toolbar.
     static let leading: CGFloat = 20
-    /// How far to move the traffic lights right, all together, so the close
-    /// button (at `closeMinX`) is `leading` from the edge.
-    static func shift(closeMinX: CGFloat) -> CGFloat {
-        leading - closeMinX
-    }
 
     /// Room left of the header for the traffic lights: past the zoom button
     /// (`zoomMaxX`, from the window's left edge, once moved) by about the
