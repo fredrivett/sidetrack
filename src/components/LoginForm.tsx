@@ -31,8 +31,11 @@ export function LoginForm({
   next,
   signUpAbove,
   invite,
+  privacyPolicy = false,
 }: {
   allowSignUp: boolean;
+  /** Link the privacy policy while signing up, on sidetrack.it (showsPrivacyPolicy). */
+  privacyPolicy?: boolean;
   initialMode: Mode;
   next: string;
   /** Shown above the card while signing up: the founding ticket. */
@@ -336,6 +339,14 @@ export function LoginForm({
             </PendingLabel>
           )}
         </Button>
+        {mode === "sign-up" && privacyPolicy && (
+          <p className="text-center text-xs text-muted-foreground">
+            How we handle your data:{" "}
+            <Link href="/privacy" target="_blank" className="underline underline-offset-2 hover:text-foreground">
+              privacy policy
+            </Link>
+          </p>
+        )}
       </form>
       {allowSignUp && (
         <p className="border-t border-neutral-200 pt-4 text-center text-sm text-muted-foreground dark:border-neutral-800">

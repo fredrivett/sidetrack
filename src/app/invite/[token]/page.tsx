@@ -5,6 +5,7 @@ import { getCurrentSession } from "@/auth/session";
 import { AuthShell, AuthTitle } from "@/components/AuthShell";
 import { InviteAccept } from "@/components/InviteAccept";
 import { LoginForm } from "@/components/LoginForm";
+import { showsPrivacyPolicy } from "@/app/site";
 import { UserAvatar } from "@/components/UserAvatar";
 import { getDb } from "@/core/db";
 import { findInvitation, type InvitationLink } from "@/core/invitations";
@@ -81,6 +82,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       initialMode="sign-up"
       next={`/invite/${token}`}
       invite={{ token, email: invite.email, above: <InviteHeader invite={invite} /> }}
+      privacyPolicy={showsPrivacyPolicy()}
     />
   );
 }

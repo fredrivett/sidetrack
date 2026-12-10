@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { redirect } from "next/navigation";
+import { AnalyticsPanel } from "@/components/AnalyticsPanel";
 import { AvatarPanel } from "@/components/AvatarPanel";
 import { InvitesPanel } from "@/components/InvitesPanel";
 import { PasswordPanel } from "@/components/PasswordPanel";
@@ -12,6 +13,7 @@ import { invitedBy, invitedPeople } from "@/core/invitations";
 import { getUserNumber } from "@/core/users";
 import { getEnv } from "@/lib/env";
 import { foundingBatch } from "@/lib/founding";
+import { showsPrivacyPolicy } from "@/app/site";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -65,6 +67,7 @@ export default async function ProfilePage({
         enabled={user.twoFactorEnabled ?? false}
         startSetup={setup === "two-factor"}
       />
+      <AnalyticsPanel showPolicy={showsPrivacyPolicy()} />
     </>
   );
 }

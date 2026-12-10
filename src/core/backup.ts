@@ -9,7 +9,7 @@ import { getDb } from "./db";
 import { meta } from "./schema";
 
 const LAST_BACKUP_KEY = "lastBackupAt";
-const RETENTION = 7;
+export const RETENTION = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 

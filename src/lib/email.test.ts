@@ -6,13 +6,13 @@ import {
   deliverMentionEmail,
   deliverPasswordResetEmail,
   deliverWelcomeEmail,
-  isFredsInstance,
   deliverSignupNotificationEmail,
   LINK_REMOVED,
   redactSmtpUrl,
   type EmailRecord,
   type OutboundEmail,
 } from "./email";
+import { isFredsInstance } from "./env";
 
 const RESET = { to: "fred@example.com", url: "https://s.example.com/reset" };
 const INVITE = {
