@@ -1546,12 +1546,13 @@ describe("tool annotations", () => {
     const { tools } = await client.listTools();
     const kind = (name: string) => {
       const a = tools.find((t) => t.name === name)?.annotations;
+      if (a?.readOnlyHint && a.destructiveHint) return "contradictory";
       return a?.readOnlyHint ? "read" : a?.destructiveHint === true ? "destructive" : a?.destructiveHint === false ? "write" : "missing";
     };
-    expect(tools.filter((t) => kind(t.name) === "missing").map((t) => t.name)).toEqual([]);
+    expect(tools.filter((t) => ["missing", "contradictory"].includes(kind(t.name))).map((t) => t.name)).toEqual([]);
     for (const t of tools) {
-      if (/^(delete|remove|leave)_/.test(t.name)) expect([t.name, kind(t.name)]).toEqual([t.name, "destructive"]);
-      if (/^(get|list|search)_/.test(t.name)) expect([t.name, kind(t.name)]).toEqual([t.name, "read"]);
+      if (/^(delete|remove|leave|discard|decline|unlink|stop|cancel_invitation$)|_role$/.test(t.name)) expect([t.name, kind(t.name)]).toEqual([t.name, "destructive"]);
+      if (/^(get|lists?|search)_/.test(t.name)) expect([t.name, kind(t.name)]).toEqual([t.name, "read"]);
     }
     expect([kind("decline_day_share"), kind("accept_day_share"), kind("complete_item")]).toEqual(["destructive", "write", "write"]);
   });
