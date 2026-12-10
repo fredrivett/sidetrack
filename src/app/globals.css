@@ -521,10 +521,18 @@ body:has([data-quick-add]) {
 [data-mac-app="board"] {
   --mac-title-bar: var(--mac-title-bar-height, 44px);
   & [data-board-header] {
-    /* The row, plus the 1px border below it. */
+    /* The row, plus the 1px border below it, its 32px buttons (below)
+       centred in it, so it's no taller in an older app's 44px row. */
     min-height: calc(var(--mac-title-bar) + 1px);
+    padding-block: calc((var(--mac-title-bar) - 2rem) / 2);
     padding-left: var(--mac-title-bar-inset, 5rem);
     user-select: none;
+  }
+  /* The view tabs (ViewTabs.tsx) still fill the row, through that padding
+     rather than their -my-2, with the underline on the border. */
+  & [data-board-header] > :first-child > [role="group"] {
+    margin-block: calc((var(--mac-title-bar) - 2rem) / -2);
+    min-height: var(--mac-title-bar);
   }
   /* The buttons on its right (BoardLayout.tsx) a size up, 32px with 16px
      icons, and the avatar with them, so they don't look lost in the taller
