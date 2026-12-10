@@ -48,7 +48,7 @@ export function WhatsLeft({ today, ask }: { today: string; ask: boolean }) {
 
   const heading = (aside: string) => (
     <div className="mt-3 flex items-baseline gap-2 border-t border-stone-200 pt-2.5 text-sm dark:border-stone-700">
-      <span className="text-neutral-800 dark:text-neutral-200">What&apos;s left</span>
+      <span className="shrink-0 text-neutral-800 dark:text-neutral-200">What&apos;s left</span>
       <span aria-live="polite" className="text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
         {aside}
       </span>
