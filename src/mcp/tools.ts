@@ -421,6 +421,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_lists",
     {
       title: "List lists",
+      annotations: { readOnlyHint: true },
       description:
         "List the user's lists in board order (left to right, per their own board). Returns id, name, status, summary, summaryUpdatedAt, url (the link that opens the list on the board) and more. " +
         "status is active (on the board) or archived (off the board and every other view, kept for reference in the Archived view). " +
@@ -445,6 +446,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "get_list",
     {
       title: "Get list",
+      annotations: { readOnlyHint: true },
       description:
         "Fetch a list with its items in position order. Pass include_completed: true to also return completed items. Works for archived lists too. " +
         "A repeating item carries `repeat` ({ every, unit, on?, day? }); a finished one also carries `comesBack`, the day it reopens. ",
@@ -472,6 +474,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_all_items",
     {
       title: "List all items across lists",
+      annotations: { readOnlyHint: true },
       description:
         "Fetch every list together with its items — the whole board in one call. " +
         "Lists come back in board order; each carries its own items array in position order. " +
@@ -510,6 +513,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_today",
     {
       title: "List today",
+      annotations: { readOnlyHint: true },
       description:
         "What's due now on the user's Brief view: items across their active lists (not archived) that are due today or overdue, " +
         "items due in a span that has started (dueFrom on or before today, e.g. due this week from Monday), " +
@@ -579,6 +583,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "set_day_part",
     {
       title: "Set the part of the day",
+      annotations: { destructiveHint: false },
       description:
         "Put one of the user's items in a part of their today, as they do by dragging it on their Brief: morning (from the 4am turnover), afternoon (from noon) or evening (from 6pm). " +
         "null puts it back in whichever part of the day it is, or, for a sub-item, back with its parent: a sub-item goes with its parent until it's given a part of its own, and keeps that part when the parent moves. It's the user's own plan, not the item's: other people on the list plan their own day. " +
@@ -606,6 +611,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "close_day",
     {
       title: "Close the day",
+      annotations: { destructiveHint: false },
       description:
         "Closes the user's today with how it went: their accountability update for the people they share their day with, " +
         "who see it on Check-ins beside the user's note for today (its words if the user shares their note, its mood if they share their mood). " +
@@ -636,6 +642,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_no_date",
     {
       title: "List items with no date",
+      annotations: { readOnlyHint: true },
       description:
         "The No date section of the user's Brief view: tasks with no due date across their active lists (not archived), " +
         "for planning when to do them. Sub-items of a dated parent are left out, since they are planned with their parent, " +
@@ -694,6 +701,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "create_list",
     {
       title: "Create list",
+      annotations: { destructiveHint: false },
       description:
         "Create a new list, such as \"Home\", \"Buy\" or \"Launch Library\". Appends at the right of the board. " +
         "status defaults to active. summary, homepage_url, and icon are optional and work as in update_list; " +
@@ -733,6 +741,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "update_list",
     {
       title: "Update list",
+      annotations: { destructiveHint: false },
       description:
         "Patch name/status/summary/prefix/homepage_url/icon. Setting summary stamps summaryUpdatedAt. " +
         "status is active or archived (take it off the board and every other view, into the Archived view; its items are kept, and setting active restores it). Archive a list the user wants to set aside for now. " +
@@ -788,6 +797,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "clear_done",
     {
       title: "Clear done items",
+      annotations: { destructiveHint: false },
       description:
         "Move a list's finished items into Done now, as the list's Clear done does, instead of when the day turns over. " +
         "They stay finished and searchable (search_done); only where the board shows them changes. Returns the list.",
@@ -804,6 +814,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "reorder_list",
     {
       title: "Reorder list",
+      annotations: { destructiveHint: false },
       description:
         "Move a list on the user's board. position is one of: start | end | after:<id> | before:<id>.",
       inputSchema: {
@@ -822,6 +833,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "delete_list",
     {
       title: "Delete list",
+      annotations: { destructiveHint: true },
       description:
         "Permanently delete a list and all its items (owner only). To set a finished list aside, archive it with update_list instead.",
       inputSchema: { id: z.string() },
@@ -837,6 +849,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "get_item",
     {
       title: "Get item",
+      annotations: { readOnlyHint: true },
       description:
         "Fetch a single item by reference — its title, description, labels (names; see list_labels for their emoji), assignees (assigneeIds, user ids; empty when unassigned) and completion state, " +
         "plus its sub-items (its checklist) as `children`, finished ones included. A sub-item has a parentId. " +
@@ -886,6 +899,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "add_comment",
     {
       title: "Add comment",
+      annotations: { destructiveHint: false },
       description:
         "Comment on an item: body is Markdown, shown in the item's detail view under your name and the user's. " +
         "Use it for what people discussing the item should read later, such as a question for the user, a decision and why, or a summary of findings. " +
@@ -919,6 +933,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "update_comment",
     {
       title: "Edit comment",
+      annotations: { destructiveHint: false },
       description:
         "Rewrite a comment the user wrote, or an agent wrote for them: body replaces its text (Markdown) and it shows as edited. " +
         "id is the comment's id, from get_item's comments or list_recent_comments. Only the comment's author can edit it. " +
@@ -947,6 +962,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "delete_comment",
     {
       title: "Delete comment",
+      annotations: { destructiveHint: true },
       description:
         "Delete a comment the user wrote, or an agent wrote for them, from its item. Only the comment's author can. " +
         "Its words are gone for good, though the activity log keeps that it was deleted and by which agent, " +
@@ -969,6 +985,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "react",
     {
       title: "React with an emoji",
+      annotations: { destructiveHint: false },
       description:
         "React with one emoji to something someone did, wrote or shared, or take the reaction back: reacting again with the same emoji removes it. " +
         "Whoever it belongs to is notified, with a push, so react only when the user asks you to, or to acknowledge a comment addressed to you (\"👀\" for on it) instead of replying. " +
@@ -997,6 +1014,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_recent_comments",
     {
       title: "List recent comments",
+      annotations: { readOnlyHint: true },
       description:
         "The newest comments across the items the user can open, newest first, to catch up on discussion without opening each item. " +
         "list_id narrows to one list. limit is how many (default 50, max 500). " +
@@ -1028,6 +1046,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "add_item",
     {
       title: "Add item",
+      annotations: { destructiveHint: false },
       description:
         "Add a task to a list. description is optional free-text. " +
         "labels is a list of label names, e.g. [\"bug\", \"urgent\"]; a name the list has no label for yet is added to it, with a suggested emoji. " +
@@ -1195,6 +1214,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "add_from_photo",
     {
       title: "Add these to Sidetrack",
+      annotations: { destructiveHint: false },
       description:
         "When the user shares a photo of a list (a notebook page, a whiteboard, a note on the fridge) and wants it in Sidetrack, " +
         "read it yourself and propose a line per item; nothing goes on the board until the user reviews the lines in the app, where they can change any of them. " +
@@ -1290,6 +1310,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "attach_image",
     {
       title: "Attach an image to an item",
+      annotations: { destructiveHint: false },
       description:
         "Attach an image (a screenshot, photo or diagram the user gives you, or one you made) to an item, shown in its dialog for anyone who can see it. " +
         "An item holds at most 20. You can't send the image's bytes in a tool call, so this returns a one-time upload: " +
@@ -1326,6 +1347,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "remove_image",
     {
       title: "Remove an image from an item",
+      annotations: { destructiveHint: true },
       description:
         "Take an image off an item, by its id from get_item's `images`. It's deleted for everyone who can see the item, so only remove one the user asked you to.",
       inputSchema: { image_id: z.string() },
@@ -1349,6 +1371,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "add_photo_lines",
     {
       title: "Add a photo's lines",
+      annotations: { destructiveHint: false },
       description:
         "Add every line proposed with add_from_photo to the board as proposed, without the user reviewing them in the app: " +
         "only when the user tells you to (e.g. \"just add them\"); otherwise give them the review_url. " +
@@ -1373,6 +1396,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "discard_photo",
     {
       title: "Discard a photo",
+      annotations: { destructiveHint: true },
       description:
         "Drop a photo proposed with add_from_photo that hasn't been added, with its lines, e.g. to propose them again after reading it wrong. " +
         "Nothing on the board changes. Returns { discarded }, false when it was already added or discarded.",
@@ -1388,6 +1412,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "update_item",
     {
       title: "Update item",
+      annotations: { destructiveHint: false },
       description:
         "Patch title/description/labels/assignees/due_date/repeat on an item. Pass description as null to clear it. " +
         "labels is every label the item has, replacing the ones it had; [] takes them all off. A new name is added to the list, with a suggested emoji. " +
@@ -1518,6 +1543,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "set_smart_due",
     {
       title: "Set a smart due date",
+      annotations: { destructiveHint: false },
       description:
         "Make an item due relative to something not known yet, in the user's words: \"before our next trip\", \"before Mum's birthday\". " +
         "Use it when the user ties a deadline to another thing rather than a day; for a day or week, set due_date with update_item instead. " +
@@ -1548,6 +1574,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "add_smart_match",
     {
       title: "Add a match to a smart due date",
+      annotations: { destructiveHint: false },
       description:
         "Say which item a smart due date (set_smart_due) hangs off: \"Lisbon flights\" for \"before our next trip\". " +
         "Match only items that really fit the rule; reason says why in a few words (\"a trip\"), shown to the user. " +
@@ -1570,6 +1597,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "remove_smart_match",
     {
       title: "Remove a match from a smart due date",
+      annotations: { destructiveHint: true },
       description:
         "Say an item isn't a match for a smart due date after all (\"Trip to B&Q\" isn't a trip). " +
         "It stops counting and is remembered as removed, and the date is worked out again from the rest. " +
@@ -1596,6 +1624,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "complete_item",
     {
       title: "Complete item",
+      annotations: { destructiveHint: false },
       description:
         "Mark an item as completed. It keeps its place in the list: the user sees it crossed out for the rest of the day " +
         "(the day turns over at 4am their time), then it moves to the list's Done section. " +
@@ -1631,6 +1660,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "cancel_item",
     {
       title: "Cancel item",
+      annotations: { destructiveHint: false },
       description:
         "Close an item without it being done: work that won't happen, or that another item did instead. " +
         "It leaves the board like a completed item but never counts as finished (the greeting, Done) and never repeats again. " +
@@ -1664,6 +1694,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "uncomplete_item",
     {
       title: "Uncomplete item",
+      annotations: { destructiveHint: false },
       description:
         "Reopen a completed or cancelled item (a cancelled one loses its reason and replacement). It returns to the same place in the list it had before. " +
         "Reopening a sub-item of a finished parent reopens the parent too; reopening a parent leaves its sub-items as they are. " +
@@ -1684,6 +1715,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "reorder_item",
     {
       title: "Reorder item",
+      annotations: { destructiveHint: false },
       description:
         "Move an item within its list, among its siblings: top-level items among top-level items, " +
         "a sub-item among its parent's sub-items. position is top | end | after:<item> | before:<item>, " +
@@ -1719,6 +1751,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "sort_items",
     {
       title: "Sort items",
+      annotations: { destructiveHint: false },
       description:
         "Sort a list's top-level items once, as the web's \"Sort items by\" does. by is one of: " +
         "\"due\" (due date, soonest first, a span by its last day, undated items last), " +
@@ -1753,6 +1786,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "set_item_parent",
     {
       title: "Set item parent",
+      annotations: { destructiveHint: false },
       description:
         "Make an item a sub-item of another task in the same list (it goes to the end of that task's checklist), " +
         "or pass parent: null to move it back out to the top level, straight after its old parent. " +
@@ -1797,6 +1831,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "add_parent",
     {
       title: "Add a parent to an item",
+      annotations: { destructiveHint: false },
       description:
         "Add a new task in an item's place, in the same list, and make the item its first sub-item: for when a task turns out to be one step of something bigger. " +
         "The new task takes the item's labels and assignees, not its due date or repeat. " +
@@ -1824,6 +1859,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "move_item",
     {
       title: "Move item to another list",
+      annotations: { destructiveHint: false },
       description:
         "Move an item, with its sub-items, to another list (a sub-item moved on its own leaves its checklist). " +
         "It lands at the top of the list unless position says where among its top-level items: top | end | after:<item> | before:<item>, " +
@@ -1882,6 +1918,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "delete_item",
     {
       title: "Delete item",
+      annotations: { destructiveHint: true },
       description:
         "Delete an item, along with its sub-items if it has any. id accepts the item's short ref (e.g. \"ENG-42\") or its internal id.",
       inputSchema: { id: z.string() },
@@ -1900,6 +1937,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "link_item_to_pr",
     {
       title: "Link item to PR",
+      annotations: { destructiveHint: false },
       description:
         "Associate an item with a GitHub pull request URL. Idempotent: linking the same item/PR pair twice is a no-op. " +
         "Items can have many linked PRs and PRs can be linked from many items. " +
@@ -1919,6 +1957,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "unlink_item_from_pr",
     {
       title: "Unlink item from PR",
+      annotations: { destructiveHint: true },
       description:
         "Remove a previously-set item↔PR link. No-op if the link doesn't exist. " +
         "item_id accepts the item's short ref (e.g. \"ENG-42\") or its internal id.",
@@ -1937,6 +1976,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_item_pr_links",
     {
       title: "List PR links for item",
+      annotations: { readOnlyHint: true },
       description:
         "Return all PR URLs linked to an item (oldest first). " +
         "item_id accepts the item's short ref (e.g. \"ENG-42\") or its internal id.",
@@ -1954,6 +1994,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_items_for_pr",
     {
       title: "List items for PR",
+      annotations: { readOnlyHint: true },
       description:
         "Resolve a GitHub pull request URL back to the item(s) linked to it. " +
         "This is the merge-time companion to link_item_to_pr: when a PR merges, call this to find the " +
@@ -1989,6 +2030,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_labels",
     {
       title: "List labels",
+      annotations: { readOnlyHint: true },
       description:
         "List a list's labels: each has an id, a name (what items carry in `labels`) and an optional emoji. " +
         "Show a label as its emoji then its name, e.g. \"🐛 bug\". emojiChosen is true when someone chose the emoji (or chose none); " +
@@ -2019,6 +2061,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "start_work",
     {
       title: "Start work on item",
+      annotations: { destructiveHint: false },
       description:
         "Call this when you begin working on an item (coding it, researching it, anything that takes more than a moment). " +
         "Find the item first: an open item that describes the work in the list the repository's AGENTS.md names (else the one the user names), " +
@@ -2062,6 +2105,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "report_work",
     {
       title: "Report work progress",
+      annotations: { destructiveHint: false },
       description:
         "Tell the user where your work on an item has got to, in one short line (max 280 characters), " +
         "e.g. \"Opened the PR, waiting on CI\" or \"Blocked: need the API key for staging\". " +
@@ -2086,6 +2130,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "finish_work",
     {
       title: "Finish work on item",
+      annotations: { destructiveHint: false },
       description:
         "End your work session on an item when the work ends without merging: its PR was closed, or you stopped or handed it back before opening one. " +
         "Don't call it when you open the PR or mark it ready for review: you stay on the item until the PR merges, and completing the item " +
@@ -2114,6 +2159,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_agents",
     {
       title: "List agents",
+      annotations: { readOnlyHint: true },
       description:
         "The user's agents: named principals made in Settings → Agents, each with its own API key, that see only the lists they've joined (never the user's whole account). " +
         "Called with an agent's own key, it returns just that agent. " +
@@ -2143,6 +2189,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "join_list",
     {
       title: "Add agent to list",
+      annotations: { destructiveHint: false },
       description:
         "Ask for one of the user's agents (agent_id from list_agents) to join a list the user can open (list_id), as role: " +
         "editor (the default: it can work on the list), commenter or viewer, never more than the user can do there. " +
@@ -2169,6 +2216,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_join_requests",
     {
       title: "List agents asking to join",
+      annotations: { readOnlyHint: true },
       description:
         "Agents asking to join lists the user is the admin of (owner of a personal list, or admin of its Space), oldest first. " +
         "Each has listId, listName, agentId, agentName, fullHandle (\"owner/handle\"), ownerName (whose agent it is), role (what it asked to join as) and createdAt. " +
@@ -2182,6 +2230,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "accept_join_request",
     {
       title: "Accept agent join request",
+      annotations: { destructiveHint: false },
       description:
         "As the list's admin, let an agent that asked join the list (list_id and agent_id from list_join_requests). " +
         "It gets the role it asked for, or less if its owner can now do less there. Only when the user says so.",
@@ -2202,6 +2251,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "decline_join_request",
     {
       title: "Decline agent join request",
+      annotations: { destructiveHint: true },
       description:
         "As the list's admin, turn away an agent that asked to join the list (list_id and agent_id from list_join_requests). Only when the user says so.",
       inputSchema: { list_id: z.string(), agent_id: z.string() },
@@ -2223,6 +2273,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "assign_agent",
     {
       title: "Assign agent",
+      annotations: { destructiveHint: false },
       description:
         "Assign one of the user's agents (agent_id from list_agents) to an item, as the board's assignee picker does: " +
         "Sidetrack asks the agent to start work on it in the list's repository, and the agent shows on the item at once. " +
@@ -2259,6 +2310,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "unassign_agent",
     {
       title: "Unassign agent",
+      annotations: { destructiveHint: false },
       description:
         "Take one of the user's agents (agent_id: the agent's id, the userId of its session in the item's `agents` from get_item) off an item, as unassigning it on the board does: " +
         "Sidetrack tells the agent to stop, then ends its session there. Works whether or not the user is the list's admin. " +
@@ -2294,6 +2346,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "search_done",
     {
       title: "Search done items",
+      annotations: { readOnlyHint: true },
       description:
         "Items the user finished, across their lists that aren't archived, newest first: for questions like \"when did I last do X?\". " +
         "query keeps only those whose title contains it or whose ref it is (e.g. \"HOM-12\"). " +
@@ -2331,6 +2384,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "get_history",
     {
       title: "Get history",
+      annotations: { readOnlyHint: true },
       description:
         "Looking back through the user's days, as Sidetrack's Rewind view does, across their lists that aren't archived (or only list_ids of them), sub-items included: " +
         "for questions like \"how much did I get done this month?\" or \"what did I do last Tuesday?\". " +
@@ -2381,6 +2435,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "follow_item",
     {
       title: "Follow or unfollow item",
+      annotations: { destructiveHint: false },
       description:
         "Follow an item (following: true) so the user hears about its activity, or unfollow it (false) so they stop. " +
         "People follow items they create, are assigned to, comment on or are mentioned on automatically; an unfollow sticks, " +
@@ -2401,6 +2456,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_notifications",
     {
       title: "List notifications",
+      annotations: { readOnlyHint: true },
       description:
         "The user's notifications inbox, newest first: everything unseen, then their latest seen ones. " +
         "Each has id, text (the sentence, as the inbox shows it), snippet (a quoted comment or note, or null), title (the list or Space), " +
@@ -2434,6 +2490,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "mark_notifications_read",
     {
       title: "Mark notifications seen",
+      annotations: { destructiveHint: false },
       description:
         "Mark the user's notifications seen: ids (from list_notifications) for those, or leave ids out for all of them. " +
         "Do it only when the user asks. Returns { ok: true }.",
@@ -2450,6 +2507,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "set_notification_level",
     {
       title: "Set notification level",
+      annotations: { destructiveHint: false },
       description:
         "Set how much the user hears about a scope, as in Settings → Notifications. scope is \"all\" (everything), " +
         "\"space:<space id>\" or \"list:<list id>\" for one they're in (the most specific one set wins), " +
@@ -2481,6 +2539,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "add_label",
     {
       title: "Add label",
+      annotations: { destructiveHint: false },
       description:
         "Idempotently add a label to a list: an existing one with the name is returned as it is. " +
         "Items can also be given a new label by name in add_item or update_item, which adds it. " +
@@ -2521,6 +2580,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "update_label",
     {
       title: "Update label",
+      annotations: { destructiveHint: false },
       description:
         "Rename a label, change its emoji, or archive or restore it. A rename carries over to every item with the label. " +
         "emoji is one emoji, or null for none, and is the user's choice, which stays; " +
@@ -2553,6 +2613,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "delete_label",
     {
       title: "Delete label",
+      annotations: { destructiveHint: true },
       description:
         "Delete a label from its list and take it off every item that has it. To keep it on its items but stop offering it, archive it with update_label instead. " +
         "Call it first without token: that only previews and changes nothing. It returns the label and usedOn: the items it's on, " +
@@ -2586,6 +2647,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "send_feedback",
     {
       title: "Send feedback",
+      annotations: { destructiveHint: false },
       description:
         "Send feedback about Sidetrack itself to the people who run it, as the app's Send feedback does: a bug, an idea, or other. " +
         "Use it when the user asks you to report a problem or suggest something, in their words; " +
@@ -2611,6 +2673,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "add_to_feedback",
     {
       title: "Add to feedback",
+      annotations: { destructiveHint: false },
       description:
         "Add more to feedback the user sent in the last 30 minutes, as a Follow-up section: something they remembered, or an answer. " +
         "Once per piece of feedback. item_id is the itemId send_feedback returned (not its ref, which the user can't open). Returns { ok: true }.",
@@ -2635,6 +2698,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_changes",
     {
       title: "List changes to Sidetrack",
+      annotations: { readOnlyHint: true },
       description:
         "What has changed in Sidetrack itself, from its changelog (the app's /changelog page): one entry per change a person using it could notice, plus longer posts about notable ones, newest first, up to the build this server runs. " +
         "Use it when the user asks what's new, or asks about something that works differently from what they expected or remember: check here before calling it a bug, and if a change explains it, tell them what changed and when, in your own words. " +
@@ -2673,6 +2737,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_audit",
     {
       title: "List audit log",
+      annotations: { readOnlyHint: true },
       description:
         "Recent change history (newest first). Every create/update/complete/uncomplete/reorder/delete, and every agent's start/report/finish of work on an item, is logged with its source (web or mcp; system for a change nobody made, such as a repeating item reopening on its next due date), agentName (the API key name of the agent that made an mcp change) and a human summary. Each row includes `when`, a ready-to-display relative time (e.g. \"just now\", \"5 minutes ago\", \"7 months ago\") — show that to the user, not the raw `ts` epoch. Optionally filter by list_id or source.",
       inputSchema: {
@@ -2703,6 +2768,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_members",
     {
       title: "List list members",
+      annotations: { readOnlyHint: true },
       description:
         "List a list's collaborators and pending invites (the owner is not " +
         "included — it's the list's owner separately). Each row has user_id, " +
@@ -2724,6 +2790,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_collaborators",
     {
       title: "List collaborators",
+      annotations: { readOnlyHint: true },
       description:
         "The people the user shares a list or a Space with (owners and accepted members; pending invites don't count), " +
         "each with userId, username, displayUsername, name and email. Use it to work out who the user means by a name " +
@@ -2757,6 +2824,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "invite_member",
     {
       title: "Invite a member",
+      annotations: { destructiveHint: false },
       description:
         "Invite an existing user to collaborate on a list (owner only). " +
         "person is a username (\"alice\" or \"@alice\") or an email. For someone without an account, " +
@@ -2791,6 +2859,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "set_member_role",
     {
       title: "Set a list member's role",
+      annotations: { destructiveHint: true },
       description:
         "Change what a member, or someone invited, can do on a list (owner only): editor, commenter (sees the list and comments) " +
         "or viewer (sees it only). user_id comes from list_members. Taking edit away takes them off the list's items " +
@@ -2819,6 +2888,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_day_shares",
     {
       title: "List who sees the user's day",
+      annotations: { readOnlyHint: true },
       description:
         "The people the user shares their day with (Share my day): each with today or week, whether they see the user's day note " +
         "and mood, whether they've accepted, and the lists and Spaces it covers. without_places: it was shared with no places picked (share_day), " +
@@ -2835,6 +2905,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "update_day_share",
     {
       title: "Change what someone sees of the user's day",
+      annotations: { destructiveHint: false },
       description:
         "Change a day share (person_id from list_day_shares) in every list and Space it covers: within (today or week), and whether " +
         "they also see the user's day note's words (note) or mood (mood). Leave a field out to keep it as it is. Only change what the user asked for.",
@@ -2856,6 +2927,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "stop_day_share",
     {
       title: "Stop sharing the user's day with someone",
+      annotations: { destructiveHint: true },
       description:
         "Stop sharing the user's day with person_id (from list_day_shares): they leave every list and Space it covered. " +
         "Act only when the user asked to stop sharing with that person.",
@@ -2872,6 +2944,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "lists_shared_whole",
     {
       title: "List what someone already sees of the user's day",
+      annotations: { readOnlyHint: true },
       description:
         "The Spaces both the user and person (a username or email) are in, which person sees whole, and the active lists person already sees whole " +
         "that the user is on too. Sharing the user's day with them shows the user's items in it on these without picking them, as Share my day lists them under already shared. " +
@@ -2889,6 +2962,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "share_day",
     {
       title: "Share the user's day without picking places",
+      annotations: { destructiveHint: false },
       description:
         "Share the user's today or week (within) with person, a username or email, without picking any list or Space: they'll see " +
         "the user's items in it on the lists they already see whole (lists_shared_whole), and the day note's words (note) or mood (mood) if set, " +
@@ -2913,7 +2987,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     ["decline_day_share", "Decline someone's shared day", declineDayShare, "Decline the shared day person_id (from list_pending_invites' days) is waiting for the user to accept, every part of it."],
     ["leave_day_share", "Stop seeing someone's day", leaveDayShare, "Stop seeing person_id's day on the user's Check-ins: it ends, as if they'd stopped sharing it, and the user leaves the places shared just for it (not lists they're in whole). Act only when the user asked."],
   ] as const) {
-    server.registerTool(name, { title, description: says, inputSchema: { person_id: z.string().min(1) } }, async ({ person_id }) => {
+    server.registerTool(name, { title, description: says, annotations: { destructiveHint: name !== "accept_day_share" }, inputSchema: { person_id: z.string().min(1) } }, async ({ person_id }) => {
       const { db } = getDb();
       run(db, userId, person_id, SOURCE);
       return json({ ok: true });
@@ -2935,6 +3009,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "invite_by_email",
     {
       title: "Invite someone not on Sidetrack yet",
+      annotations: { destructiveHint: false },
       description:
         "Invite someone who has no account, by email, to join Sidetrack. With share_day, it shares the user's day with them as " +
         "Share my day does: their items on the given list_ids and space_ids, within today or week, and optionally the day note's " +
@@ -2973,6 +3048,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_invitations",
     {
       title: "List invites to people not on Sidetrack yet",
+      annotations: { readOnlyHint: true },
       description:
         "Invites by email the user sent that nobody has accepted yet, newest first: each one's id (for resend_invitation and " +
         "cancel_invitation), email, the places it shares and, for a shared day, within, note and mood, and whether its link has expired.",
@@ -2988,6 +3064,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "resend_invitation",
     {
       title: "Send an invite again",
+      annotations: { destructiveHint: false },
       description:
         "Email an invite (id from list_invitations) again with a new link, which works for its full time again; the old link stops working. " +
         "Act only when the user asked.",
@@ -3005,6 +3082,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "cancel_invitation",
     {
       title: "Cancel an invite",
+      annotations: { destructiveHint: true },
       description: "Cancel an invite nobody has accepted (id from list_invitations): its link stops working. Act only when the user asked.",
       inputSchema: { id: z.string() },
     },
@@ -3019,6 +3097,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "remove_member",
     {
       title: "Remove a member",
+      annotations: { destructiveHint: true },
       description:
         "Remove a collaborator or revoke a pending invite (owner only). " +
         "user_id is the value from list_members. To leave a list yourself, " +
@@ -3036,6 +3115,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_pending_invites",
     {
       title: "List my pending invites",
+      annotations: { readOnlyHint: true },
       description:
         "List invites awaiting your response, to Spaces and to lists. " +
         "Returns { spaces, lists }: a Space invite has spaceId, spaceName and createdAt; " +
@@ -3060,6 +3140,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "accept_invite",
     {
       title: "Accept an invite",
+      annotations: { destructiveHint: false },
       description:
         "Accept a pending invite, from list_pending_invites: pass space_id to join a Space " +
         "(gaining edit access to every list in it) or list_id to join one list. Pass exactly one.",
@@ -3078,6 +3159,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "decline_invite",
     {
       title: "Decline an invite",
+      annotations: { destructiveHint: true },
       description:
         "Decline a pending invite, removing it: pass a Space invite's space_id or a list invite's " +
         "list_id, from list_pending_invites. Pass exactly one.",
@@ -3096,6 +3178,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "leave_list",
     {
       title: "Leave a list",
+      annotations: { destructiveHint: true },
       description:
         "Remove yourself from a list you were invited to (you keep nothing). " +
         "The owner can't leave their own list — archive or delete it instead. " +
@@ -3124,6 +3207,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_spaces",
     {
       title: "List Spaces",
+      annotations: { readOnlyHint: true },
       description:
         "List the Spaces the user has joined, in the order their board shows them. A Space is a group of people who share every list in it. " +
         "Each has id, name, icon, color (null is grey), url (the link that opens its card in Spaces settings) and the user's role: admin (manages its people and the Space itself), member (edits its lists), commenter (sees its lists and comments) or viewer (sees its lists only). " +
@@ -3140,6 +3224,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "create_space",
     {
       title: "Create Space",
+      annotations: { destructiveHint: false },
       description:
         "Create a Space, such as \"Household\". The user becomes its only admin. " +
         "icon is optional: an emoji or an http(s) image URL. color is optional and tints the Space's lists on the board; leave it out for grey. " +
@@ -3160,6 +3245,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "update_space",
     {
       title: "Update Space",
+      annotations: { destructiveHint: false },
       description:
         "Rename a Space or change its icon or colour (admins only). icon is an emoji or an http(s) image URL; " +
         "color tints the Space's lists on the board. Pass null to clear either (no colour is grey).",
@@ -3183,6 +3269,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "reorder_space",
     {
       title: "Reorder Space",
+      annotations: { destructiveHint: false },
       description:
         "Move a Space on the user's board, among the Spaces they've joined; only their own board changes. " +
         "Their lists in no Space sit among them as a Personal group: pass space_id \"personal\" to move it, or use it as an anchor. " +
@@ -3202,6 +3289,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "delete_space",
     {
       title: "Delete Space",
+      annotations: { destructiveHint: true },
       description:
         "Delete a Space (admins only). Its lists are kept: each goes back to its owner, still shared with anyone it was shared with directly, " +
         "and everyone else in the Space loses access to it. Confirm with the user before deleting.",
@@ -3219,6 +3307,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "list_space_members",
     {
       title: "List Space members",
+      annotations: { readOnlyHint: true },
       description:
         "List everyone in a Space and everyone invited to it, the user included. Each row has user_id, username, name, email, " +
         "status (\"accepted\" or \"pending\") and role (\"admin\", \"member\", \"commenter\" or \"viewer\"). " +
@@ -3238,6 +3327,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "invite_people",
     {
       title: "Invite people to several places",
+      annotations: { destructiveHint: false },
       description:
         "Invite one or more people to several lists and Spaces at once, each place with its own role, " +
         "as one invite: all of it lands or none does. people are usernames (\"alice\" or \"@alice\") or emails. " +
@@ -3312,6 +3402,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "invite_space_member",
     {
       title: "Invite to a Space",
+      annotations: { destructiveHint: false },
       description:
         "Invite an existing user to a Space (admins only). person is a username (\"alice\" or \"@alice\") or an email; " +
         "for someone without an account, use invite_people, which emails them a link to join that brings them in. Once they accept they see every list in the Space, and role says what else: " +
@@ -3343,6 +3434,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "remove_space_member",
     {
       title: "Remove from a Space",
+      annotations: { destructiveHint: true },
       description:
         "Remove someone from a Space or revoke their pending invite (admins only). user_id comes from list_space_members. " +
         "They lose access to the Space's lists, except lists they own or were shared directly. " +
@@ -3361,6 +3453,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "set_space_member_role",
     {
       title: "Set a Space member's role",
+      annotations: { destructiveHint: true },
       description:
         "Change someone's role in a Space (admins only): admin (manages the Space and its people, and edits its lists), member (edits its lists), " +
         "commenter (sees its lists and comments) or viewer (sees its lists only). user_id comes from list_space_members, " +
@@ -3390,6 +3483,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "leave_space",
     {
       title: "Leave a Space",
+      annotations: { destructiveHint: true },
       description:
         "Remove the user from a Space. They lose access to its lists, except lists they own (which stay in the Space) " +
         "or were shared directly. The last admin can't leave: make someone else an admin first, or delete the Space.",

@@ -1535,3 +1535,24 @@ describe("complete_item on another day", () => {
     expect(getItem(db, fred, open.id)?.completedAt).toBeNull();
   });
 });
+
+describe("tool annotations", () => {
+  // Claude's connector directory turns away a server with a tool that doesn't say whether it only reads or can destroy.
+  it("marks every tool read-only or says whether it is destructive", async () => {
+    const server = buildServer({ userId: createTestUser(db), agent: AGENT, baseUrl: "http://localhost:3000" });
+    const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "0" });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+    const { tools } = await client.listTools();
+    const kind = (name: string) => {
+      const a = tools.find((t) => t.name === name)?.annotations;
+      return a?.readOnlyHint ? "read" : a?.destructiveHint === true ? "destructive" : a?.destructiveHint === false ? "write" : "missing";
+    };
+    expect(tools.filter((t) => kind(t.name) === "missing").map((t) => t.name)).toEqual([]);
+    for (const t of tools) {
+      if (/^(delete|remove|leave)_/.test(t.name)) expect([t.name, kind(t.name)]).toEqual([t.name, "destructive"]);
+      if (/^(get|list|search)_/.test(t.name)) expect([t.name, kind(t.name)]).toEqual([t.name, "read"]);
+    }
+    expect([kind("decline_day_share"), kind("accept_day_share"), kind("complete_item")]).toEqual(["destructive", "write", "write"]);
+  });
+});
