@@ -67,6 +67,8 @@ final class BoardWindow: NSObject, NSWindowDelegate {
             }
         }
         placeTrafficLights()
+        // The header's height, the row they're centred on.
+        page.addScriptAtStart("document.documentElement.style.setProperty(\"--mac-title-bar-height\", \"\(Int(TitleBar.height))px\")")
         // The header's room for them, from where they go on this macOS.
         if let zoom = window.standardWindowButton(.zoomButton), let offset = offsets[.zoomButton] {
             let inset = TitleBar.headerInset(zoomMaxX: TitleBar.leading + offset + zoom.frame.width)
