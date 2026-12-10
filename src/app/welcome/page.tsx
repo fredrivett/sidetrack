@@ -10,7 +10,7 @@ import { getCurrentSession } from "@/auth/session";
 import { isSignUpOpen } from "@/auth/signup";
 import { dayOf } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { appBaseUrl, SITE_DESCRIPTION } from "../site";
+import { appBaseUrl, showsPrivacyPolicy, SITE_DESCRIPTION } from "../site";
 import { HereNow } from "./HereNow";
 import { PreviewBoard } from "./PreviewBoard";
 
@@ -254,6 +254,11 @@ export default async function Welcome() {
           <Link href="/changelog" className="hover:text-foreground">
             Changelog
           </Link>
+          {showsPrivacyPolicy() && (
+            <Link href="/privacy" className="hover:text-foreground">
+              Privacy
+            </Link>
+          )}
           <a href={REPO} className="flex items-center gap-1.5 hover:text-foreground">
             <GitHubMark className="size-3.5" />
             fredrivett/sidetrack

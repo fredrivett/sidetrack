@@ -88,8 +88,11 @@ export function UserMenu({
     startTransition(async () => {
       await signOut();
       forgetDrafts();
-      // The next person on this device starts as someone new in PostHog.
+      // The next person on this device starts as someone new in PostHog,
+      // still opted out if this browser was (AnalyticsPanel): reset forgets that.
+      const optedOut = posthog.__loaded && posthog.has_opted_out_capturing();
       posthog.reset();
+      if (optedOut) posthog.opt_out_capturing();
       router.push("/login");
       router.refresh();
     });

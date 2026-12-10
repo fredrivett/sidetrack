@@ -26,10 +26,11 @@ export function proxy(request: NextRequest) {
   // email, /reset-password is where the emailed link lands (with ?token=).
   // The landing page is public too (signed-out visitors see it at /, below),
   // and so is the changelog, with its images in public/changelog/ and posts'
-  // drawings in public/posts/.
+  // drawings in public/posts/. And the privacy policy (app/privacy).
   if (
     pathname === "/welcome" ||
     pathname === "/changelog" ||
+    pathname === "/privacy" ||
     pathname.startsWith("/changelog/") ||
     pathname.startsWith("/posts/") ||
     pathname === "/login" ||

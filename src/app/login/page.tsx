@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { FoundingTicket } from "@/components/FoundingTicket";
 import { LoginForm } from "@/components/LoginForm";
+import { showsPrivacyPolicy } from "@/app/site";
 import { sanitizeNext } from "@/lib/safe-next";
 import { isOAuthRequest } from "@/auth/oauth-request";
 import { getCurrentSession } from "@/auth/session";
@@ -39,6 +40,7 @@ export default async function LoginPage({
       allowSignUp={allowSignUp}
       initialMode={allowSignUp && mode === "sign-up" ? "sign-up" : "sign-in"}
       next={safeNext}
+      privacyPolicy={showsPrivacyPolicy()}
       signUpAbove={
         allowSignUp && getEnv().FOUNDING_SEATS ? (
           <FoundingTicket next={nextUserNumber(getDb().db)} />
