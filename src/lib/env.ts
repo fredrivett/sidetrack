@@ -429,3 +429,12 @@ export function getEnv(): ServerEnv {
   }
   return cached;
 }
+
+/** Whether this is Fred's own instance, sidetrack.it, judged by its base URL. */
+export function isFredsInstance(baseUrl: string | undefined): boolean {
+  try {
+    return new URL(baseUrl ?? "").hostname === "sidetrack.it";
+  } catch {
+    return false;
+  }
+}

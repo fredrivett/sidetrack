@@ -36,8 +36,8 @@ export const VENDORS: Vendor[] = [
     name: "PostHog",
     does: "Usage analytics, session replays and error reports, so we can see what's confusing or broken.",
     gets:
-      "Which pages you open and what you click, with your user id and username. Replays hide all text and " +
-      "typing and block images. You can turn this off in Settings.",
+      "Which pages you open and what you click, with your user id and username. Replays hide your typing and " +
+      "everything you wrote, show only the app's own labels, and block images. You can turn this off in Settings.",
     hosts: ["us.i.posthog.com", "us.posthog.com"],
     env: [
       "POSTHOG_KEY",

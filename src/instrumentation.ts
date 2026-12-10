@@ -22,8 +22,9 @@ export async function register() {
   scheduleAiPriceChecks(getDb().db);
   // A week after signup, one email to anyone who hasn't made a list. Fred's
   // letter, so only his instance sends it.
-  const { isFredsInstance, notifyComeBack } = await import("./lib/email");
+  const { isFredsInstance } = await import("./lib/env");
   if (isFredsInstance(getEnv().BETTER_AUTH_URL)) {
+    const { notifyComeBack } = await import("./lib/email");
     const { scheduleComeBackNudges } = await import("./core/comeBack");
     scheduleComeBackNudges(getDb().db, notifyComeBack);
   }

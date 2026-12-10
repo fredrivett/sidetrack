@@ -14,7 +14,7 @@ import { VENDORS } from "./privacy";
 // wording and POLICY_UPDATED, and VENDORS (src/lib/privacy.ts) or the lists
 // below, in the same change.
 const FIX =
-  "the privacy policy no longer matches the code: update app/privacy/page.tsx, POLICY_UPDATED and VENDORS (src/lib/privacy.ts), then the lists in privacy.test.ts";
+  "the privacy policy no longer matches the code: update src/app/privacy/page.tsx, POLICY_UPDATED and VENDORS (src/lib/privacy.ts), then the lists in privacy.test.ts";
 
 /** Hosts in the code that get no one's personal data from it. */
 const NOT_SHARED: Record<string, string> = {

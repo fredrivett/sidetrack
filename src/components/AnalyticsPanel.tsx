@@ -5,11 +5,16 @@ import posthog from "posthog-js";
 import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 
-// PostHog doesn't announce a change of mind, so the panel does.
+// PostHog doesn't announce a change of mind, so the panel does, and the
+// storage event brings one made in another tab (PostHog keeps it in localStorage).
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
 }
 const readOn = () => (posthog.__loaded ? !posthog.has_opted_out_capturing() : null);
 

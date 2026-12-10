@@ -1,6 +1,5 @@
 import { headers } from "next/headers";
-import { isFredsInstance } from "@/lib/email";
-import { getEnv } from "@/lib/env";
+import { getEnv, isFredsInstance } from "@/lib/env";
 
 /** What Sidetrack is, for search results, link previews and structured data. */
 export const SITE_DESCRIPTION =

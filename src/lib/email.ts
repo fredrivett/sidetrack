@@ -3,7 +3,7 @@ import nodemailer, { type Mail } from "nodemailer";
 import { getDb } from "../core/db";
 import type { ListRole, OnlyWithin, SpaceRole } from "../core/schema";
 import { recordSentEmail } from "../core/sentEmails";
-import { getEnv } from "./env";
+import { getEnv, isFredsInstance } from "./env";
 import { roleWords, whoseWords } from "./roles";
 
 // Email delivery for auth flows. Three modes, picked by which env vars are set:
@@ -444,15 +444,6 @@ export interface WelcomeEmail {
    * someone runs themselves sends the plain welcome: the letter is his.
    */
   personal?: boolean;
-}
-
-/** Whether this is Fred's own instance, sidetrack.it, judged by its base URL. */
-export function isFredsInstance(baseUrl: string | undefined): boolean {
-  try {
-    return new URL(baseUrl ?? "").hostname === "sidetrack.it";
-  } catch {
-    return false;
-  }
 }
 
 // Single source of truth for the welcome email's copy.

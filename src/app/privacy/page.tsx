@@ -100,7 +100,8 @@ export default function PrivacyPage() {
             ))}
           </ul>
           <p>
-            An AI app you connect to Sidetrack reads and changes what you let it, under its own provider&apos;s
+            When you give a list a website, our server fetches that site&apos;s icon, so the site sees a request
+            from us, not from you. An AI app you connect to Sidetrack reads and changes what you let it, under its own provider&apos;s
             terms. We&apos;ll also share data when the law requires it.
           </p>
         </section>
