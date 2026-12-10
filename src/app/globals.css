@@ -537,6 +537,14 @@ body:has([data-quick-add]) {
         height: 1rem;
       }
     }
+    /* The loading skeleton's stand-ins for them (BoardSkeleton.tsx), as
+       tall, and 2px wider for the bigger icon, so nothing moves when the
+       board replaces it. */
+    & > span:not([data-account]) {
+      box-sizing: content-box;
+      height: 2rem;
+      padding-inline: 1px;
+    }
     /* !important over UserAvatar's inline size. */
     & > [data-account] > :first-child {
       width: 2rem !important;
