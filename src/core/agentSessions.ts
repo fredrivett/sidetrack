@@ -308,7 +308,6 @@ export function endAgentSessions(
 // has committed. When the agent calls start_work with its own key, it resumes
 // that session and fills in its thread URL.
 
-/** One of the user's agents that Sidetrack can start. */
 /**
  * One of the user's agents, for the board's assignee picker. `reachable` is
  * whether Sidetrack can start it: one with no delivery URL, such as Claude
