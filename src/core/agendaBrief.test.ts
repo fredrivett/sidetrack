@@ -259,6 +259,11 @@ describe("buildAgendaBrief", () => {
     expect(b.ahead[0].open).toBe(2);
     expect(b.ahead.at(-1)?.open).toBe(1);
     expect(b.ahead.reduce((n, d) => n + d.open, 0)).toBe(3);
+    // Spans aren't single days: they're counted per span instead.
+    expect(b.spansAhead).toEqual([
+      { dueFrom: "2026-11-16", dueDate: "2026-11-22", open: 1 },
+      { dueFrom: "2026-11-23", dueDate: "2026-11-29", open: 1 },
+    ]);
     // The Agenda's This week (it's Wednesday): the span under way first, as
     // it started Monday, then the days to come; nothing from next week.
     expect(titles(b.thisWeek)).toEqual(["This week", "Thursday one", "Thursday two"]);

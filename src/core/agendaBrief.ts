@@ -95,6 +95,8 @@ export interface AgendaBrief {
   overdue: BriefItem[];
   /** Open single-day items per day, from tomorrow to the end of next week. */
   ahead: Array<{ day: string; open: number }>;
+  /** Open items due as a span (This weekend, 3–9 Jan) not over by tonight and starting by the end of next week, per span, soonest first. */
+  spansAhead: Array<{ dueFrom: string; dueDate: string; open: number }>;
   /** Open items due this week after today: spans under way, and days still to come (the Agenda's Tomorrow and This week). */
   thisWeek: BriefItem[];
   /** Undated open items with a reason to come up: recent or deadline-ish. */
@@ -265,6 +267,14 @@ export function buildAgendaBrief(
       open: open.filter((i) => !i.dueFrom && i.dueDate === day).length,
     });
   }
+  const spansAhead = new Map<string, AgendaBrief["spansAhead"][number]>();
+  for (const i of open) {
+    if (!i.dueFrom || !i.dueDate || i.dueDate <= today || i.dueFrom > lastDay) continue;
+    const key = `${i.dueFrom}/${i.dueDate}`;
+    const span = spansAhead.get(key) ?? { dueFrom: i.dueFrom, dueDate: i.dueDate, open: 0 };
+    span.open += 1;
+    spansAhead.set(key, span);
+  }
 
   // Undated: top-level, or a sub-item whose parent isn't the viewer's to see
   // here, so a checklist comes up once, as its parent.
@@ -333,6 +343,9 @@ export function buildAgendaBrief(
       .filter((i) => i.completedAt !== null && dayOf(i.completedAt, timeZone) === today).length,
     overdue: open.filter((i) => sectionOf(i) === "Overdue").map(brief),
     ahead,
+    spansAhead: [...spansAhead.values()].sort(
+      (a, b) => a.dueFrom.localeCompare(b.dueFrom) || a.dueDate.localeCompare(b.dueDate),
+    ),
     // A checklist comes up once, as its parent, when the parent is here too.
     thisWeek: weekOpen
       .filter((i) => !(i.parentId && weekIds.has(i.parentId)))

@@ -27,7 +27,7 @@ import { useToday } from "./use-day-start";
  * app's day (with its 4am turnover), so the calendar marks the same day the
  * Today button sets. Weeks start on Monday, as "Next week" does.
  */
-function DueCalendar({
+export function DueCalendar({
   due,
   today,
   disabled,
