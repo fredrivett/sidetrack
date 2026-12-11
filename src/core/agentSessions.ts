@@ -309,17 +309,22 @@ export function endAgentSessions(
 // that session and fills in its thread URL.
 
 /** One of the user's agents that Sidetrack can start. */
-export type StartableAgent = { agentId: string; name: string };
+/**
+ * One of the user's agents, for the board's assignee picker. `reachable` is
+ * whether Sidetrack can start it: one with no delivery URL, such as Claude
+ * Code's, calls in itself, but its open sessions can still be stopped.
+ */
+export type StartableAgent = { agentId: string; name: string; reachable: boolean };
 
 export function listStartableAgents(db: Db, userId: string): StartableAgent[] {
   return db
-    .select({ agentId: agents.userId, name: users.name })
+    .select({ agentId: agents.userId, name: users.name, url: agents.url })
     .from(agents)
     .innerJoin(users, eq(users.id, agents.userId))
-    // One with no delivery URL, such as Claude Code's, calls in itself: Sidetrack can't start it.
-    .where(and(eq(agents.ownerId, userId), isNotNull(agents.url)))
+    .where(eq(agents.ownerId, userId))
     .orderBy(asc(users.name), asc(agents.userId))
-    .all();
+    .all()
+    .map(({ url, ...a }) => ({ ...a, reachable: url !== null }));
 }
 
 /**

@@ -450,8 +450,8 @@ function demoLog(items: BoardItem[], today: string, now: number) {
 
 /** The viewer's agents, which the assignee pickers offer to start. */
 const AGENTS = [
-  { agentId: "amp", name: "Amp" },
-  { agentId: "claude", name: "Claude" },
+  { agentId: "amp", name: "Amp", reachable: true },
+  { agentId: "claude", name: "Claude", reachable: true },
 ];
 const ALL_LISTS = [...PERSONAL, ...HOME].map((l) => l.id);
 // The lists as the Brief, Rewind and Activity read them; Home's are in its Space.

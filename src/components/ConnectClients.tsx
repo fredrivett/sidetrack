@@ -401,7 +401,7 @@ function ClientSetup({ client, mcp, lists }: { client: Client; mcp: string; list
                 <Button
                   size="sm"
                   onClick={onMakeKey}
-                  aria-disabled={pending || !canMake || undefined}
+                  aria-disabled={busy || !canMake || undefined}
                   className="aria-disabled:opacity-50"
                 >
                   <PendingLabel pending={pending} icon={as === "agent" ? Bot : KeyRound} pendingLabel={as === "agent" ? "Making agent" : "Making key"}>

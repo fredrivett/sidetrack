@@ -285,12 +285,19 @@ describe("requestWork and stopWork", () => {
   it("never starts an agent with no delivery URL, but lets one that started itself be assigned", () => {
     const { db, userId, itemId, projectId, agentId } = seedAgent();
     const { agent } = createAppAgent(db, userId, "Claude Code", "web", [projectId]);
-    // Only Amp, which Sidetrack can reach, is offered to start.
-    expect(listStartableAgents(db, userId).map((a) => a.agentId)).toEqual([agentId]);
+    // Only Amp, which Sidetrack can reach, can be started.
+    expect(listStartableAgents(db, userId).map((a) => [a.agentId, a.reachable])).toEqual(
+      expect.arrayContaining([
+        [agentId, true],
+        [agent.id, false],
+      ]),
+    );
     expect(() => requestWork(db, userId, itemId, agent.id, "web")).toThrow(/no delivery URL/);
 
     // Claude Code calls start_work itself; assigning it then changes nothing.
-    const keyId = db.select().from(apiKeys).where(eq(apiKeys.userId, agent.id)).get()?.id ?? "";
+    const key = db.select().from(apiKeys).where(eq(apiKeys.userId, agent.id)).get();
+    if (!key) throw new Error("Claude Code has no key");
+    const keyId = key.id;
     const session = startWork(db, agent.id, itemId, { threadUrl: THREAD }, { source: "mcp", agent: { keyId, name: "Claude Code" } });
     expect(requestWork(db, userId, itemId, agent.id, "web")).toEqual({ session, request: null });
   });

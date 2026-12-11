@@ -398,8 +398,21 @@ function AgentCard({
               const added = lists.filter((l) => ids.includes(l.id) && !on.has(l.id));
               const removed = [...on].filter((id) => !ids.includes(id));
               hold(async () => {
-                for (const l of added) await joinListAction(agent.id, l.id, ACCESS_ROLE[l.access]);
-                for (const id of removed) await removeMemberAction(id, agent.id);
+                // One that fails doesn't stop the rest; the first failure is said on the card.
+                const saves = [
+                  ...added.map((l) => () => joinListAction(agent.id, l.id, ACCESS_ROLE[l.access])),
+                  ...removed.map((id) => () => removeMemberAction(id, agent.id)),
+                ];
+                let failed: unknown = null;
+                for (const save of saves) {
+                  try {
+                    await save();
+                  } catch (e) {
+                    unstable_rethrow(e);
+                    failed ??= e;
+                  }
+                }
+                if (failed) throw failed;
               }, added.length ? "Couldn't add it to the list." : "Couldn't take it off the list.");
             }}
           />
