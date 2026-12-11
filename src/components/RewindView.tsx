@@ -724,6 +724,14 @@ function HistoryChart({
       ? [{ i, label: date.toLocaleDateString(undefined, n <= 28 ? { day: "numeric", month: "short" } : { month: "short" }) }]
       : [];
   });
+  // Each weekend as one span of days [i, i + days), for a faint band behind the bars.
+  const weekends = history.days.flatMap((d, i) => {
+    const isWeekend = (k: number) => localDate(history.days[k]).getDay() % 6 === 0;
+    if (!isWeekend(i) || (i > 0 && isWeekend(i - 1))) return [];
+    let days = 1;
+    while (i + days < n && isWeekend(i + days)) days++;
+    return [{ i, days, key: d }];
+  });
   const cx = x(at) + bw / 2;
   // The readout follows the mouse; without one, the day picked.
   const hovered = hover ? history.days.indexOf(hover) : -1;
@@ -833,6 +841,16 @@ function HistoryChart({
               </mask>
             </defs>
             <g mask={`url(#${fadeId})`}>
+              {weekends.map((w) => (
+                <rect
+                  key={w.key}
+                  x={x(w.i)}
+                  y={lineTop}
+                  width={w.days * bw}
+                  height={2 * half}
+                  className="fill-neutral-100 dark:fill-neutral-900/60"
+                />
+              ))}
               {/* The baseline, fainter up to the user's first day like the open line. */}
               {history.from > 0 && (
                 <line x1={0} x2={x(history.from)} y1={mid} y2={mid} className="stroke-neutral-200/50 dark:stroke-neutral-800/50" />
