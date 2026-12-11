@@ -409,12 +409,20 @@ export async function previewPersonChangesAction(personId: string, changes: Pers
   return previewPersonChangesCore(db, userId, personId, changes);
 }
 
-/** Change someone's lists and Spaces at once, from People: roles, invites and removals. */
-export async function savePersonChangesAction(personId: string, changes: PersonChange[]) {
+/**
+ * Change someone's lists and Spaces at once, from People: roles, invites and
+ * removals, as their preview (`token`) showed. If that has changed since,
+ * nothing changes and this returns the new preview to show instead, since a
+ * thrown error's message doesn't reach the browser.
+ */
+export async function savePersonChangesAction(personId: string, changes: PersonChange[], token: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  savePersonChangesCore(db, userId, personId, changes, await origin(userId));
+  const now = previewPersonChangesCore(db, userId, personId, changes);
+  if (now.token !== token) return { saved: false as const, preview: now };
+  savePersonChangesCore(db, userId, personId, changes, token, await origin(userId));
   refresh();
+  return { saved: true as const };
 }
 
 /**

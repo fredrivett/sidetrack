@@ -3488,35 +3488,36 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "Change several of one person's lists and Spaces at once, as People in the app does: give a role where they're in or invited, " +
         "invite them where they aren't, or take them off (role null; revokes a pending invite). Each place must be a list the user owns " +
         "or a Space they're an admin of; user_id comes from list_collaborators. Space admins are made from members, not invited. " +
-        "Without confirm it changes nothing and returns a preview: `places` (each change, from what they have now to what they'd have) " +
-        "and `lists` (every list whose access changes for them, before and after, and how many items they'd come off). Show the user " +
-        "that preview, saying plainly who loses what and the items they'd come off, and call again with confirm: true only once they agree. " +
-        "With confirm it makes every change or none, each audited on its own.",
+        "Without token it changes nothing and returns a preview: `places` (each change, from what they have now to what they'd have), " +
+        "`lists` (every list whose access changes for them, before and after, and how many items they'd come off) and `token`. Show the user " +
+        "that preview, saying plainly what they lose and the items they'd come off, and only once they agree call again with the same changes and that token. " +
+        "With token it makes every change or none, each audited on its own; if anything the preview showed has changed since, it changes nothing: preview again and show the user.",
       inputSchema: {
         user_id: z.string(),
         changes: z
           .array(
-            z.object({
-              kind: z.enum(["list", "space"]),
-              id: z.string().describe("The list's or Space's id."),
-              role: z.enum([...LIST_ROLES, ...SPACE_ROLES]).nullable().describe("A list role for a list, a Space role for a Space; null takes them off."),
-            }),
+            z.discriminatedUnion("kind", [
+              z.object({
+                kind: z.literal("list"),
+                id: z.string().describe("The list's id."),
+                role: z.enum(LIST_ROLES).nullable().describe("null takes them off."),
+              }),
+              z.object({
+                kind: z.literal("space"),
+                id: z.string().describe("The Space's id."),
+                role: z.enum(SPACE_ROLES).nullable().describe("null takes them off. admin only for someone who's joined it."),
+              }),
+            ]),
           )
           .min(1),
-        confirm: z.boolean().optional().describe("true saves the changes; leave it out to preview them."),
+        token: z.string().optional().describe("The preview's token: saves the changes it showed. Leave it out to preview."),
       },
     },
-    async ({ user_id, changes, confirm }) => {
+    async ({ user_id, changes, token }) => {
       const { db } = getDb();
-      for (const c of changes) {
-        const roles: readonly string[] = c.kind === "list" ? LIST_ROLES : SPACE_ROLES;
-        if (c.role !== null && !roles.includes(c.role)) {
-          return { isError: true, content: [{ type: "text" as const, text: `${c.role} isn't a ${c.kind} role. Nothing was changed.` }] };
-        }
-      }
       const preview = previewPersonChanges(db, userId, user_id, changes);
-      if (!confirm) return json({ saved: false, ...preview });
-      savePersonChanges(db, userId, user_id, changes, SOURCE);
+      if (!token) return json({ saved: false, ...preview });
+      savePersonChanges(db, userId, user_id, changes, token, SOURCE);
       return json({ saved: true, ...preview });
     },
   );

@@ -258,9 +258,17 @@ describe("change_person_access", () => {
       const preview = await call("change_person_access", { user_id: jo, changes });
       expect(preview.data).toMatchObject({ saved: false, places: [{ name: "Life", from: null, to: "viewer" }] });
       expect((await call("list_members", { list_id: list.id })).data).toEqual([]);
-      const wrong = await call("change_person_access", { user_id: jo, changes: [{ kind: "list", id: list.id, role: "member" }], confirm: true });
-      expect(wrong.error).toMatch(/isn't a list role/);
-      expect((await call("change_person_access", { user_id: jo, changes, confirm: true })).data.saved).toBe(true);
+      // A Space role on a list fails the schema; a token from other changes saves nothing.
+      const wrong = await call("change_person_access", { user_id: jo, changes: [{ kind: "list", id: list.id, role: "member" }] });
+      expect(wrong.error).not.toBeNull();
+      const stale = await call("change_person_access", {
+        user_id: jo,
+        changes: [{ kind: "list", id: list.id, role: "editor" }],
+        token: preview.data.token,
+      });
+      expect(stale.error).toMatch(/preview it again/);
+      expect((await call("list_members", { list_id: list.id })).data).toEqual([]);
+      expect((await call("change_person_access", { user_id: jo, changes, token: preview.data.token })).data.saved).toBe(true);
       expect((await call("list_members", { list_id: list.id })).data).toEqual([
         expect.objectContaining({ userId: jo, role: "viewer", status: "pending" }),
       ]);

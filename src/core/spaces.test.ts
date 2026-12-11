@@ -505,12 +505,20 @@ describe("spaces", () => {
       // All or none: a change that's refused undoes the ones before it.
       const notHis = createProject(db, bob, { name: "Bob's" }, "web").id;
       expect(() =>
-        savePersonChanges(db, fred, alice, [...changes, { kind: "list", id: notHis, role: "viewer" }], "web"),
+        savePersonChanges(db, fred, alice, [...changes, { kind: "list", id: notHis, role: "viewer" }], preview.token, "web"),
       ).toThrow(/owner/);
       expect(shown(listPeople(db, fred))).toEqual([["alice", ["Home: member *"]]]);
       expect(getItem(db, fred, milk.id)?.assigneeIds).toEqual([alice]);
 
-      savePersonChanges(db, fred, alice, [...changes], "web");
+      // Saved only as previewed: once something it showed changes, it's refused.
+      const eggs = addItem(db, fred, { projectId: groceries, title: "Eggs", assigneeIds: [alice] }, "web");
+      expect(() => savePersonChanges(db, fred, alice, [...changes], preview.token, "web")).toThrow(/preview it again/);
+      expect(getItem(db, fred, eggs.id)?.assigneeIds).toEqual([alice]);
+      const again = previewPersonChanges(db, fred, alice, [...changes]);
+      expect(again.lists[0].items).toBe(2);
+      // A Space admin is made from someone who's joined, not invited as one.
+      expect(() => previewPersonChanges(db, fred, bob, [{ kind: "space", id: spaceId, role: "admin" }])).toThrow(/joined/);
+      savePersonChanges(db, fred, alice, [...changes], again.token, "web");
       // Off Milk, now she can't change Groceries.
       expect(getItem(db, fred, milk.id)?.assigneeIds).toEqual([]);
       expect(shown(listPeople(db, fred))).toEqual([

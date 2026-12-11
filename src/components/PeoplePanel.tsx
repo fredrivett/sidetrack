@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, useTransition } from "react";
 import { ArrowRight, ChevronDown, TriangleAlert, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { previewPersonChangesAction, savePersonChangesAction } from "@/app/actions";
 import type { InvitationView } from "@/core/invitations";
 import type { PersonChange, PersonChangePreview, PersonPlace, PersonView } from "@/core/invites";
@@ -352,10 +353,23 @@ function ConfirmPersonChanges({
   const save = () =>
     !saving &&
     start(async () => {
-      if (await runAction(savePersonChangesAction(person.userId, changes), `save ${name}’s changes`)) {
-        onClose();
-        router.refresh();
+      if (!preview) return;
+      let changed: PersonChangePreview | null = null;
+      const ok = await runAction(
+        savePersonChangesAction(person.userId, changes, preview.token).then((r) => {
+          if (!r.saved) changed = r.preview;
+        }),
+        `save ${name}’s changes`,
+      );
+      if (!ok) return;
+      // Something changed meanwhile: show what saving does now, to confirm again.
+      if (changed) {
+        setPreview(changed);
+        toast.error("This changed since you opened it. Check it again before saving.");
+        return;
       }
+      onClose();
+      router.refresh();
     });
   const losing = preview?.lists.filter((l) => !l.after || (l.before && RANK[l.after] < RANK[l.before])) ?? [];
   const items = losing.reduce((n, l) => n + l.items, 0);

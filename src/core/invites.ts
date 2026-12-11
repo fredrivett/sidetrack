@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { nanoid } from "nanoid";
 import type { AuditOrigin } from "./audit";
 import type { Db } from "./db";
@@ -303,6 +304,8 @@ export type PersonChangePreview = {
    * (revokeListAccess).
    */
   lists: { id: string; name: string; icon: string | null; before: ListAccess | null; after: ListAccess | null; items: number }[];
+  /** A digest of all of the above: savePersonChanges needs it, so it saves only what was seen. */
+  token: string;
 };
 
 const ACCESS_RANK: Record<ListAccess, number> = { view: 1, comment: 2, edit: 3 };
@@ -352,6 +355,9 @@ export function previewPersonChanges(
   const places = changes.map((c) => {
     const place = managedPlace(db, userId, c);
     const now = membership(c.kind, c.id);
+    if (c.kind === "space" && c.role === "admin" && now?.status !== "accepted") {
+      throw new Error("admins are made from members who've joined, not invited as admins");
+    }
     return { kind: c.kind, id: c.id, ...place, from: now ? { role: now.role, pending: now.status === "pending" } : null, to: c.role };
   });
 
@@ -400,19 +406,26 @@ export function previewPersonChanges(
         : 0;
     return [{ id: list.id, name: list.name, icon: list.icon, before, after, items: held }];
   });
-  return { places, lists };
+  const token = createHash("sha256")
+    .update(JSON.stringify({ userId, personId, changes, places, lists }))
+    .digest("hex")
+    .slice(0, 16);
+  return { places, lists, token };
 }
 
 /**
  * Make `changes` to `personId`'s lists and Spaces, all or none: a role
  * where they're in, an invite where they aren't, or taking them off (or
  * revoking their invite) for null, each audited as if made on its own.
+ * Needs the token from previewPersonChanges, as moveItem does.
  */
 export function savePersonChanges(
   db: Db,
   userId: string,
   personId: string,
   changes: PersonChange[],
+  /** The preview's token: refused if what it showed has changed since. */
+  token: string,
   source: AuditOrigin,
 ): void {
   const person = getUserById(db, personId);
@@ -420,6 +433,9 @@ export function savePersonChanges(
   const handle = person.username ?? person.email;
   db.transaction((tx) => {
     const t = tx as unknown as Db;
+    if (previewPersonChanges(t, userId, personId, changes).token !== token) {
+      throw new Error("what this changes has changed since it was previewed, or it wasn't previewed: preview it again");
+    }
     for (const c of changes) {
       managedPlace(t, userId, c);
       if (c.kind === "list") {
