@@ -261,12 +261,12 @@ describe("buildAgendaBrief", () => {
     expect(b.ahead.reduce((n, d) => n + d.open, 0)).toBe(3);
     // Each quick span counts what's due inside it after today, on a day or
     // as a span: This week has Thursday's two and its own span; Next
-    // weekend has next Sunday but not Next week's span, which only overlaps it.
-    expect(b.spansAhead.map((s) => [s.label, s.open])).toEqual([
-      ["This week", 3],
-      ["This weekend", 0],
-      ["Next week", 2],
-      ["Next weekend", 1],
+    // weekend has next Sunday but not Next week's span, which isn't inside it.
+    expect(b.spansAhead).toEqual([
+      { label: "This week", dueFrom: "2026-11-16", dueDate: "2026-11-22", open: 3 },
+      { label: "This weekend", dueFrom: "2026-11-21", dueDate: "2026-11-22", open: 0 },
+      { label: "Next week", dueFrom: "2026-11-23", dueDate: "2026-11-29", open: 2 },
+      { label: "Next weekend", dueFrom: "2026-11-28", dueDate: "2026-11-29", open: 1 },
     ]);
     // The Agenda's This week (it's Wednesday): the span under way first, as
     // it started Monday, then the days to come; nothing from next week.

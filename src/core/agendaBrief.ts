@@ -98,8 +98,8 @@ export interface AgendaBrief {
   /**
    * The quick spans past today (This week to Next weekend, as quickDues
    * offers them) and how many open items are due within each from
-   * tomorrow on: on one of its days, or as a span inside it. One that only
-   * overlaps it, as Next week does Next weekend, isn't.
+   * tomorrow on: on one of its days, or as a span inside it. A span that
+   * isn't inside it, as Next week isn't inside Next weekend, doesn't count.
    */
   spansAhead: Array<{ label: QuickDueLabel; dueFrom: string; dueDate: string; open: number }>;
   /** Open items due this week after today: spans under way, and days still to come (the Agenda's Tomorrow and This week). */
