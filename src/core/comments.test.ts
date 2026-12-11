@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { createApiKey } from "./api-keys";
 import { listAudit } from "./audit";
 import { setNotificationLevel } from "./notifications";
 import {
@@ -46,6 +47,12 @@ describe("comments", () => {
       second.id,
       third.id,
     ]);
+
+    // Claude Code's comment wears its mark; Amp, an unknown key, and Fred don't.
+    const { record } = createApiKey(db, owner, "Claude Code", "web", "Claude Code");
+    const fourth = addComment(db, owner, itemId, "Opened the PR", { source: "mcp", agent: { keyId: record.id, name: "Claude Code" } });
+    const app = new Map(listComments(db, owner, itemId).map((c) => [c.id, c.agentApp]));
+    expect([first, second, third, fourth].map((c) => app.get(c.id))).toEqual([null, null, null, "Claude Code"]);
 
     const rows = listAudit(db, owner, { itemId });
     expect(rows.find((r) => r.entityId === second.id)).toMatchObject({
