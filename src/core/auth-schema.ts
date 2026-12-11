@@ -176,6 +176,9 @@ export const apiKeys = sqliteTable(
     keyHash: text("key_hash").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+    // The app it was made for on Settings → Agents (KEY_APPS), which lists
+    // it there too; null for a key made on API keys.
+    app: text("app"),
   },
   (t) => [
     uniqueIndex("api_keys_key_hash").on(t.keyHash),

@@ -2,17 +2,23 @@ import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { canSeeItem, listAccess } from "./access";
 import {
+  ACTIVITY_DAYS,
+  agentActivity,
+  agentRequest,
   answerJoinRequest,
   createAgent,
+  createAppAgent,
   deleteAgent,
   joinList,
   listAgents,
   listJoinRequests,
   rotateAgentKey,
+  testRequest,
 } from "./agents";
 import { verifyApiKey } from "./api-keys";
 import { users } from "./auth-schema";
 import { listAudit } from "./audit";
+import { auditLog } from "./schema";
 import { addComment } from "./comments";
 import { startWork } from "./agentSessions";
 import { inviteByEmail } from "./invitations";
@@ -63,6 +69,28 @@ describe("creating an agent", () => {
     // Not a person: no signup number.
     expect(getUserNumber(db, claude)).toBeNull();
     expect(listAudit(db, fred)[0]).toMatchObject({ entityType: "agent", detail: 'made agent "Claude" (@fred/claude)' });
+  });
+
+  it("without a delivery URL, calls Sidetrack with its key but is never sent anything", () => {
+    const { db, fred, own, hers } = seed();
+    const made = createAgent(db, fred, { name: "Claude Code", handle: "claude_code" }, "web");
+    expect(made.agent).toMatchObject({ fullHandle: "fred/claude_code", reachable: false });
+    expect(verifyApiKey(db, made.key)).toMatchObject({ userId: made.agent.id });
+    expect(agentRequest(db, made.agent.id, "x", { type: "test", agent: "fred/claude_code" })).toBeNull();
+    expect(() => testRequest(db, fred, made.agent.id)).toThrow(/no delivery URL/);
+    // One made for an app takes the next free handle.
+    expect(createAppAgent(db, fred, "Claude Code", "web").agent).toMatchObject({ name: "Claude Code", app: "Claude Code", fullHandle: "fred/claude_code2", reachable: false });
+    // It joins the lists picked for it with all its owner can do there:
+    // at once on his own, and asking lorna on hers, where he edits.
+    // A list picked twice is joined once.
+    const cursor = createAppAgent(db, fred, "Cursor", "web", [own.id, hers.id, own.id]).agent;
+    expect(cursor.fullHandle).toBe("fred/cursor");
+    expect(cursor.lists.map((l) => [l.projectId, l.role, l.status])).toEqual(
+      expect.arrayContaining([
+        [own.id, "editor", "accepted"],
+        [hers.id, "editor", "pending"],
+      ]),
+    );
   });
 
   it("refuses a handle the owner already uses, a bad handle, and http", () => {
@@ -251,5 +279,38 @@ describe("an agent isn't a person", () => {
     const item = addItem(db, fred, { projectId: own.id, title: "Ship it" }, "web");
     addComment(db, claude, item.id, "On it", "web");
     expect(listNotifications(db, claude)).toEqual([]);
+  });
+});
+
+describe("agent activity", () => {
+  it("counts each agent's changes per day, oldest first, and only the owner's", () => {
+    const { db, fred, lorna, own, hers, claude } = seed();
+    joinList(db, fred, claude, own.id, "editor", "web");
+    const now = Date.now();
+    const at = (id: string, daysAgo: number) =>
+      db.update(auditLog).set({ ts: now - daysAgo * 86_400_000 - 1000 }).where(eq(auditLog.entityId, id)).run();
+    const viaApp = (who: string, projectId: string, title: string) =>
+      addItem(db, who, { projectId, title }, { source: "mcp", agent: { keyId: "claude-ai", name: "Claude" } });
+
+    // fred's claude.ai: two changes today, one three days ago.
+    viaApp(fred, own.id, "Today one");
+    viaApp(fred, own.id, "Today two");
+    at(viaApp(fred, own.id, "Three days ago").id, 3);
+    // lorna's claude.ai shares its client id, but isn't fred's.
+    viaApp(lorna, hers.id, "Hers");
+    // His own agent, through its key: one yesterday, one too old to show.
+    const mcp = { source: "mcp" as const, agent: { keyId: "agent-key", name: "Claude" } };
+    at(addItem(db, claude, { projectId: own.id, title: "Yesterday" }, mcp).id, 1);
+    at(addItem(db, claude, { projectId: own.id, title: "Old" }, mcp).id, ACTIVITY_DAYS);
+
+    const activity = agentActivity(db, fred, [claude], now);
+    const days = (...counts: [number, number][]) => {
+      const out = new Array<number>(ACTIVITY_DAYS).fill(0);
+      for (const [ago, n] of counts) out[ACTIVITY_DAYS - 1 - ago] = n;
+      return out;
+    };
+    expect(activity.get("claude-ai")).toEqual(days([0, 2], [3, 1]));
+    expect(activity.get(claude)).toEqual(days([1, 1]));
+    expect(activity.get("agent-key")).toBeUndefined();
   });
 });

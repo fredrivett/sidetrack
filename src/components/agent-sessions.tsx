@@ -102,7 +102,7 @@ export function StartableAgentsProvider({
 }
 
 /** One of the viewer's agents as the assignee picker lists it. */
-export type AgentOption = StartableAgent & { working: boolean };
+export type AgentOption = Omit<StartableAgent, "reachable"> & { working: boolean };
 
 /**
  * The viewer's agents for an item's assignee picker, and how to start or stop
@@ -129,8 +129,9 @@ export function useAgentAssignment(
       .map((s) => ({ agentId: s.userId, name: s.agentName, working: true }));
     const idle = canStart
       ? startable.agents
-          .filter((a) => !working.some((w) => w.agentId === a.agentId))
-          .map((a) => ({ ...a, working: false }))
+          // Offered to start only if Sidetrack can reach it; one working is listed above to stop.
+          .filter((a) => a.reachable && !working.some((w) => w.agentId === a.agentId))
+          .map(({ agentId, name }) => ({ agentId, name, working: false }))
       : [];
     return [...working, ...idle].sort((a, b) => a.name.localeCompare(b.name));
   }, [startable, sessions, canStart]);

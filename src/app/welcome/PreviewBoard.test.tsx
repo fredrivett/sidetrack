@@ -268,7 +268,7 @@ it("keeps every change in the page", async () => {
 
   // The account menu's settings need an account too.
   fireEvent.click(screen.getByRole("button", { name: "Account" }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Profile" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Settings" }));
   expect(toast).toHaveBeenCalledTimes(2);
 
   // Check-ins reads the same lists: the boiler service and spam fix ticked

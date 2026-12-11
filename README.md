@@ -38,23 +38,28 @@ Agents connect to the MCP server at `https://your-host/mcp`. Replace
 `your-host` with your instance's address, such as `sidetrack.it`. The
 **Agents** page in Settings shows each setup with your address filled in.
 
-**claude.ai:** Customize → Connectors → **Add custom connector**, with the URL
-`https://your-host/mcp`. Press **Add**, then **Connect**, sign in to Sidetrack
-and press **Allow**.
+**claude.ai:** open Customize → Connectors, press **+ Add**, then **Add custom
+connector**. Name it Sidetrack, give the URL `https://your-host/mcp`, and press
+**Continue**. Keep the sign-in settings Claude fills in, press **Add**, then
+**Connect**, sign in to Sidetrack and press **Allow**.
 
-**ChatGPT:** on the web, Plugins → **+** → **Add custom MCP server**, with the
-URL `https://your-host/mcp` and authentication left on **OAuth**. Then
-**Create as a plugin** and install it, sign in to Sidetrack and press **Allow**.
-Business and Enterprise plans can make changes; Pro can only read your lists.
+**ChatGPT:** on the web, open Plugins, press **+**, then **Add custom MCP
+server**. Name it Sidetrack, give the Server URL `https://your-host/mcp`, and
+leave authentication on **OAuth**. Tick **I understand and want to continue**,
+press **Create as a plugin**, then install it, sign in to Sidetrack and press
+**Allow**. Business and Enterprise plans can make changes; Pro can only read
+your lists.
 
 Disconnect either one from the Agents page; it stops working at once.
 
 **Claude Code, Cursor and other clients** use a personal API key. Create one
 from **API keys** in Settings, and copy it straight away: it's only shown
-once.
+once. A personal key acts as you. To have Claude Code or Cursor work only on
+the lists you pick instead, as an agent of its own, add it from **Settings →
+Agents** and choose **As its own agent**.
 
 ```bash
-claude mcp add --transport http sidetrack https://your-host/mcp \
+claude mcp add --transport http --scope user sidetrack https://your-host/mcp \
   --header "Authorization: Bearer sk_…"
 ```
 

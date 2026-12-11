@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import {
   type AgentRequest,
@@ -10,7 +10,7 @@ import {
 import { normalizeWebUrl } from "../lib/url";
 import { isReservedUsername, validateUsername } from "../lib/username";
 import { hasWholeListAccess, isListAdmin, listAccess } from "./access";
-import { insertApiKey } from "./api-keys";
+import { insertApiKey, KEY_APPS, type KeyApp } from "./api-keys";
 import { apiKeys, users } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
@@ -20,6 +20,7 @@ import { getProject, nextProjectPosition } from "./projects";
 import {
   agents,
   agentSessions,
+  auditLog,
   LIST_ROLES,
   type ListAccess,
   type ListRole,
@@ -110,6 +111,10 @@ export interface AgentView {
   keyPrefix: string | null;
   keyLastUsedAt: number | null;
   createdAt: number;
+  /** The app it was made for, such as Claude Code; null for one built by hand. */
+  app: KeyApp | null;
+  /** Whether it has a delivery URL, so Sidetrack can start it; never the URL itself. */
+  reachable: boolean;
   /** The last request sent to it: when, whether it answered 2xx, and its status (null: unreachable). */
   lastDelivery: { at: number; ok: boolean; status: number | null } | null;
   /** The lists it's on, and those it has asked to join (`pending`). */
@@ -162,6 +167,8 @@ export function listAgents(db: Db, userId: string): AgentView[] {
       keyPrefix: key?.prefix ?? null,
       keyLastUsedAt: key?.lastUsedAt?.getTime() ?? null,
       createdAt: agent.createdAt,
+      app: agent.app as KeyApp | null,
+      reachable: agent.url !== null,
       lastDelivery:
         agent.lastDeliveryAt === null
           ? null
@@ -227,18 +234,19 @@ const newSecret = () => randomBytes(32).toString("hex");
 /**
  * Make an agent for `ownerId`, reached at `url`, and return it with its API
  * key and signing secret: the only time either is handed out. It's on no
- * list until its owner joins it to one.
+ * list until its owner joins it to one. Without a `url` it only calls
+ * Sidetrack, such as Claude Code with its key, and is never started.
  */
 export function createAgent(
   db: Db,
   ownerId: string,
-  input: { name: string; handle: string; url: string },
+  input: { name: string; handle: string; url?: string | null; app?: KeyApp | null },
   source: AuditOrigin,
 ): { agent: AgentView; key: string; secret: string } {
   assertPerson(db, ownerId, "make agents");
   const name = cleanName(input.name);
   const handle = cleanHandle(input.handle);
-  const url = cleanUrl(input.url);
+  const url = input.url?.trim() ? cleanUrl(input.url) : null;
   const owner = db
     .select({ username: users.username, displayUsername: users.displayUsername })
     .from(users)
@@ -273,7 +281,7 @@ export function createAgent(
       })
       .run();
     tx.insert(agents)
-      .values({ userId: id, ownerId, handle, url, secret, createdAt: now.getTime() })
+      .values({ userId: id, ownerId, handle, url, app: input.app ?? null, secret, createdAt: now.getTime() })
       .run();
     const created = insertApiKey(t, id, name);
     recordAudit(t, {
@@ -287,6 +295,40 @@ export function createAgent(
   // Guaranteed by the committed transaction; a miss means an invariant broke.
   if (!agent) throw new Error(`agent not found after create: ${id}`);
   return { agent, key, secret };
+}
+
+/**
+ * Make an agent for an app that calls Sidetrack with a key, such as Claude
+ * Code, so it sees only the lists it's added to instead of acting as its
+ * owner: named after the app, with no delivery URL, and the first free
+ * handle of `claude_code`, `claude_code2`, and so on. It joins each of
+ * `projectIds` with as much as its owner can do there (an editor where they
+ * edit); on someone else's list, their admin is asked first.
+ */
+export function createAppAgent(
+  db: Db,
+  ownerId: string,
+  app: KeyApp,
+  source: AuditOrigin,
+  projectIds: string[] = [],
+): { agent: AgentView; key: string; secret: string } {
+  if (!KEY_APPS.includes(app)) throw new Error("unknown app");
+  // Checked first, so a list it can't join never leaves an agent half made.
+  const reach = [...new Set(projectIds)].map((id) => {
+    const mine = ownerReach(db, ownerId, id);
+    if (!mine) throw new Error(`list not found: ${id}`);
+    return { id, role: ACCESS_ROLE[mine] };
+  });
+  const base = app.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const taken = new Set(
+    db.select({ handle: agents.handle }).from(agents).where(eq(agents.ownerId, ownerId)).all().map((a) => a.handle),
+  );
+  let handle = base;
+  for (let n = 2; taken.has(handle); n++) handle = `${base}${n}`;
+  const made = createAgent(db, ownerId, { name: app, handle, app }, source);
+  for (const { id, role } of reach) joinList(db, ownerId, made.agent.id, id, role, source);
+  const agent = listAgents(db, ownerId).find((a) => a.id === made.agent.id) ?? made.agent;
+  return { ...made, agent };
 }
 
 /** Send the agent's requests to a new URL. Its secret stays as it was. */
@@ -569,6 +611,45 @@ export function answerJoinRequest(
   });
 }
 
+/** How many days of changes Settings → Agents charts for each agent. */
+export const ACTIVITY_DAYS = 14;
+const DAY = 86_400_000;
+
+/**
+ * The changes each of someone's agents made, a count per day for the last
+ * ACTIVITY_DAYS days, oldest first, each day the 24 hours up to `now` less
+ * that many days. Keyed by what Settings → Agents lists: an app by the key
+ * or OAuth client it came through (as `userId`, so another person's claude.ai
+ * doesn't count), and an agent of their own by its id, whichever key it used.
+ * Reads aren't changes, so they don't count. An agent with none has no entry.
+ */
+export function agentActivity(db: Db, userId: string, agentIds: string[], now = Date.now()): Map<string, number[]> {
+  const since = now - ACTIVITY_DAYS * DAY;
+  const viaApps = db
+    .select({ id: auditLog.agentKeyId, ts: auditLog.ts })
+    .from(auditLog)
+    .where(and(eq(auditLog.actor, userId), isNotNull(auditLog.agentKeyId), gte(auditLog.ts, since)))
+    .all();
+  const byAgents = agentIds.length
+    ? db
+        .select({ id: auditLog.actor, ts: auditLog.ts })
+        .from(auditLog)
+        .where(and(inArray(auditLog.actor, agentIds), gte(auditLog.ts, since)))
+        .all()
+    : [];
+  const out = new Map<string, number[]>();
+  for (const { id, ts } of [...viaApps, ...byAgents]) {
+    if (!id) continue;
+    // One made since `now` was read counts as today.
+    const ago = Math.max(0, Math.floor((now - ts) / DAY));
+    if (ago >= ACTIVITY_DAYS) continue;
+    const days = out.get(id) ?? new Array<number>(ACTIVITY_DAYS).fill(0);
+    days[ACTIVITY_DAYS - 1 - ago]++;
+    out.set(id, days);
+  }
+  return out;
+}
+
 /** The agent's owner, or null when `agentId` isn't an agent. */
 export function agentOwner(db: Db, agentId: string): string | null {
   return db.select({ ownerId: agents.ownerId }).from(agents).where(eq(agents.userId, agentId)).get()?.ownerId ?? null;
@@ -593,13 +674,15 @@ export function agentRequest(
   body: AgentRequestBody,
 ): AgentRequest | null {
   const target = agentTarget(db, agentId);
-  if (!target) return null;
+  // One with no delivery URL is never sent anything.
+  if (!target?.url) return null;
   return { agentId, url: target.url, secret: target.secret, idempotencyKey, body };
 }
 
 /** The test request Send test posts, to check the agent is reached. */
 export function testRequest(db: Db, ownerId: string, agentId: string): AgentRequest {
   const agent = ownAgent(db, ownerId, agentId);
+  if (!agent.url) throw new Error(`${agent.name} has no delivery URL to test`);
   return {
     agentId,
     url: agent.url,

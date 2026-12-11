@@ -24,10 +24,27 @@ export type SettingsPage = {
   keywords?: string[];
 };
 
+// The two the account menu also shows on their own rows (UserMenu).
+export const NOTIFICATIONS_PAGE: SettingsPage = {
+  href: "/settings/notifications",
+  label: "Notifications",
+  Icon: Bell,
+  about: "Push on this device, and what you hear about",
+  keywords: ["alerts", "email"],
+};
+
+export const AGENTS_PAGE: SettingsPage = {
+  href: "/settings/agents",
+  label: "Agents",
+  Icon: Bot,
+  about: "Connect Claude, ChatGPT or Cursor, or your own agents",
+  keywords: ["ai", "bots", "automation", "claude", "claude code", "chatgpt", "cursor", "mcp", "connect"],
+};
+
 /**
  * Every settings page, grouped as the settings sidebar and index show them.
- * The account menu lists the same pages, in the same order, except
- * Devices (SETTINGS_PAGES).
+ * The account menu's Settings lists the same pages, in the same order,
+ * except Devices (SETTINGS_MENU).
  */
 export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
   {
@@ -40,13 +57,7 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
         about: "Username, avatar, password, two-factor",
         keywords: ["account", "photo", "picture", "2fa"],
       },
-      {
-        href: "/settings/notifications",
-        label: "Notifications",
-        Icon: Bell,
-        about: "Push on this device, and what you hear about",
-        keywords: ["alerts", "email"],
-      },
+      NOTIFICATIONS_PAGE,
       {
         href: "/settings/devices",
         label: "Devices",
@@ -90,13 +101,7 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
   {
     label: "Connections",
     pages: [
-      {
-        href: "/settings/agents",
-        label: "Agents",
-        Icon: Bot,
-        about: "Connect Claude, ChatGPT or Cursor, or your own agents",
-        keywords: ["ai", "bots", "automation", "claude", "claude code", "chatgpt", "cursor", "mcp", "connect"],
-      },
+      AGENTS_PAGE,
       {
         href: "/settings/keys",
         label: "API keys",
@@ -129,4 +134,5 @@ export function settingsGroups(hasDevices: boolean) {
 
 // The account menu leaves out Devices, which only Mac app users have: it
 // would need the board to load them, and Settings is one tap away.
-export const SETTINGS_PAGES = settingsGroups(false).flatMap((g) => g.pages);
+export const SETTINGS_MENU = settingsGroups(false);
+export const SETTINGS_PAGES = SETTINGS_MENU.flatMap((g) => g.pages);
