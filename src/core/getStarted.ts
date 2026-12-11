@@ -293,6 +293,7 @@ export function getGetStarted(
     steps,
     done,
     queue,
+    later: saved.later.filter((step) => open.includes(step)),
     collapsed: saved.collapsed,
     pendingInvites: done.share ? [] : pendingInvitees(db, userId),
   };

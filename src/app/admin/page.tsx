@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Bell, CalendarDays, KeyRound, Mail, ShieldCheck, Users } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Bell, Check, ChevronDown, Circle, CircleDashed, CalendarDays, KeyRound, Mail, ShieldCheck, Users } from "lucide-react";
 import type { UserUsage } from "@/core/usage";
 import Link from "next/link";
 import { LogoMark } from "@/components/LogoMark";
@@ -6,6 +6,8 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { requireAdmin } from "@/auth/session";
 import { aiSpend } from "@/core/aiUsage";
 import { getDb } from "@/core/db";
+import { getGetStarted } from "@/core/getStarted";
+import { GET_STARTED_STEPS, GET_STARTED_TITLES } from "@/lib/getStarted";
 import { isLooking } from "@/core/presence";
 import { type SentEmail, listSentEmails, sentEmailCounts } from "@/core/sentEmails";
 import { cohorts, dailyUsage } from "@/core/usage";
@@ -198,6 +200,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   // their events and replays.
   const posthog = getEnv().POSTHOG_PROJECT_URL;
   const { now, days, users } = usage;
+  const push = Boolean(getEnv().VAPID);
+  const offered = GET_STARTED_STEPS.filter((s) => push || s !== "notifications");
   // A loop, not Math.max(...all): spreading 90 counts per person runs out of
   // stack at a thousand or so people.
   let busiest = 1;
@@ -363,6 +367,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   const joined = user.joinedOn;
                   const here = isLooking(user.id);
                   const spent = ai.byUser.get(user.id);
+                  // Their Get started stack: how many steps are done, out of
+                  // every step this server offers (the Brief only shows them
+                  // as they unlock, which would make people hard to compare),
+                  // and the card in front of their stack.
+                  const started = getGetStarted(db, user.id, { push });
+                  const completed = offered.filter((s) => started.done[s]).length;
+                  const next = started.queue[0];
                   return (
                     // The signup notice links here (#@username), so the row it names stands out.
                     <tr key={user.id} id={`@${user.username.toLowerCase()}`} className="group scroll-mt-24">
@@ -443,6 +454,58 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                               </span>
                               <Features features={user.features} />
                             </div>
+                            {/* Opens to every step: done, on their Brief now (the
+                                front card marked, and any they put off with
+                                Later), or not shown until it's useful. */}
+                            <details className="group/started text-xs text-muted-foreground">
+                              <summary className="cursor-pointer list-none rounded-sm hover:text-foreground [&::-webkit-details-marker]:hidden">
+                                <span className="flex items-center gap-1.5">
+                                  <span className="h-1 w-8 shrink-0 overflow-hidden rounded-full bg-muted-foreground/20" aria-hidden>
+                                    <span
+                                      className="block h-full rounded-full bg-foreground"
+                                      style={{ width: `${(100 * completed) / offered.length}%` }}
+                                    />
+                                  </span>
+                                  <span>
+                                    Get started{" "}
+                                    <span className="font-medium text-foreground tabular-nums">{completed}</span> of{" "}
+                                    {offered.length}
+                                  </span>
+                                  <ChevronDown className="size-3 transition-transform group-open/started:rotate-180" aria-hidden />
+                                </span>
+                                <span className="block text-pretty group-open/started:hidden">
+                                  {next ? `Next: ${GET_STARTED_TITLES[next]}` : "All done"}
+                                </span>
+                              </summary>
+                              <ul className="mt-1.5 space-y-1">
+                                {offered.map((step) => {
+                                  const state = started.done[step]
+                                    ? "Done"
+                                    : step === next
+                                      ? "Showing, in front"
+                                      : started.steps.includes(step)
+                                        ? started.later.includes(step)
+                                          ? "Showing, put off"
+                                          : "Showing"
+                                        : "Not shown yet";
+                                  return (
+                                    <li key={step} className="flex items-start gap-1.5">
+                                      {started.done[step] ? (
+                                        <Check className="mt-px size-3 shrink-0 text-green-600 dark:text-green-400" aria-hidden />
+                                      ) : started.steps.includes(step) ? (
+                                        <Circle className="mt-px size-3 shrink-0 text-foreground" aria-hidden />
+                                      ) : (
+                                        <CircleDashed className="mt-px size-3 shrink-0 opacity-50" aria-hidden />
+                                      )}
+                                      <span className={started.steps.includes(step) ? "text-foreground" : undefined}>
+                                        {GET_STARTED_TITLES[step]}
+                                        <span className="text-muted-foreground"> · {state}</span>
+                                      </span>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </details>
                             {spent && (
                               <div
                                 className="truncate text-xs text-muted-foreground"

@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  GET_STARTED_TITLES as TITLES,
   type GetStarted,
   type GetStartedStep,
   type InstallPlatform,
@@ -46,19 +47,6 @@ import {
   subscribeInstallPrompt,
 } from "@/lib/device";
 import { runAction } from "./run-action";
-
-const TITLES: Record<GetStartedStep, string> = {
-  lists: "Create your first list",
-  date: "Give something a date",
-  repeat: "Make something repeat",
-  label: "Create your first label",
-  notifications: "Turn on notifications",
-  secure: "Secure your account",
-  phone: "Add Sidetrack to your Home Screen",
-  computer: "Install Sidetrack on your computer",
-  share: "Share with someone",
-  agent: "Let an agent work on your lists",
-};
 
 /** This device, once the browser has said; null while rendering on the server. */
 interface Device {
