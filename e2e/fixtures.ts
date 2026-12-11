@@ -124,6 +124,9 @@ export type User = {
   addPhoto(lines: ProposedLine[]): { id: string };
   /** Their note about today, written in the suite's time zone. */
   setDayNote(text: string): void;
+  /** Their day ("YYYY-MM-DD", with its 4am turnover), in the suite's time
+   * zone, set as theirs so the server needn't wait for the browser's. */
+  today(): string;
   /** Shares their today on these lists with `person`, words and mood, already accepted. */
   shareDayWith(person: { id: string; username: string }, listIds: string[]): void;
   /** Invites `email`, who has no account, to see their week on these lists, as
@@ -172,6 +175,10 @@ export const test = base.extend<{ user: User }>({
       setDayNote(text) {
         setTimeZone(db, response.user.id, "Europe/London");
         setDayNote(db, response.user.id, dayOf(Date.now(), "Europe/London"), text);
+      },
+      today() {
+        setTimeZone(db, response.user.id, "Europe/London");
+        return dayOf(Date.now(), "Europe/London");
       },
       shareDayWith(person, listIds) {
         for (const id of listIds) {
