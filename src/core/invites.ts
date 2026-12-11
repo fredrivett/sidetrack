@@ -226,9 +226,10 @@ export function listPeople(db: Db, userId: string): PersonView[] {
   };
 
   const joined = listSpaces(db, userId);
+  const membersOf = new Map(joined.map((s) => [s.id, listSpaceMembers(db, userId, s.id)]));
   for (const space of joined) {
     const base = { kind: "space", id: space.id, name: space.name, icon: space.icon, archived: false } as const;
-    for (const m of listSpaceMembers(db, userId, space.id)) {
+    for (const m of membersOf.get(space.id) ?? []) {
       const by = m.onlyAssignedTo;
       add(m.userId, {
         ...base,
@@ -245,7 +246,7 @@ export function listPeople(db: Db, userId: string): PersonView[] {
   // Who's in each of the viewer's Spaces: a list's owner is said by the
   // Space only while they're in it (they keep their list there on leaving).
   const inSpace = new Map(
-    joined.map((s) => [s.id, new Set(listSpaceMembers(db, userId, s.id).filter((m) => m.status === "accepted").map((m) => m.userId))]),
+    joined.map((s) => [s.id, new Set((membersOf.get(s.id) ?? []).filter((m) => m.status === "accepted").map((m) => m.userId))]),
   );
   for (const list of listProjects(db, userId)) {
     const owner = list.userId === userId;
@@ -352,6 +353,8 @@ export function previewPersonChanges(
           .where(and(eq(spaceMembers.spaceId, id), eq(spaceMembers.userId, personId)))
           .get();
   const changed = new Map(changes.map((c) => [`${c.kind}:${c.id}`, c]));
+  // One change per place, so the preview says what the save does.
+  if (changed.size !== changes.length) throw new Error("each list or Space can be changed only once at a time");
   const places = changes.map((c) => {
     const place = managedPlace(db, userId, c);
     const now = membership(c.kind, c.id);
@@ -417,7 +420,8 @@ export function previewPersonChanges(
  * Make `changes` to `personId`'s lists and Spaces, all or none: a role
  * where they're in, an invite where they aren't, or taking them off (or
  * revoking their invite) for null, each audited as if made on its own.
- * Needs the token from previewPersonChanges, as moveItem does.
+ * Needs the token from previewPersonChanges, as moveItem does. Returns the
+ * invites it sent, as invitePeople does, for telling them.
  */
 export function savePersonChanges(
   db: Db,
@@ -427,22 +431,29 @@ export function savePersonChanges(
   /** The preview's token: refused if what it showed has changed since. */
   token: string,
   source: AuditOrigin,
-): void {
+): { sent: SentInvite[]; places: InvitedPlace[] } {
   const person = getUserById(db, personId);
   if (!person) throw new Error("no such person");
   const handle = person.username ?? person.email;
+  // New invites share an id, so they're told of together (invitePeople).
+  const inviteId = nanoid(12);
+  const sent: SentInvite[] = [];
+  const invitedTo: InvitedPlace[] = [];
   db.transaction((tx) => {
     const t = tx as unknown as Db;
     if (previewPersonChanges(t, userId, personId, changes).token !== token) {
       throw new Error("what this changes has changed since it was previewed, or it wasn't previewed: preview it again");
     }
     for (const c of changes) {
-      managedPlace(t, userId, c);
+      const { name } = managedPlace(t, userId, c);
       if (c.kind === "list") {
         const role = c.role as ListRole | null;
         const now = t.select().from(projectMembers).where(and(eq(projectMembers.projectId, c.id), eq(projectMembers.userId, personId))).get();
         if (role === null) removeMember(t, userId, c.id, personId, source);
-        else if (!now) inviteMember(t, userId, c.id, handle, source, role);
+        else if (!now) {
+          sent.push({ kind: "list", placeId: c.id, member: inviteMember(t, userId, c.id, handle, source, role, { inviteId }) });
+          invitedTo.push({ kind: "list", id: c.id, role, name });
+        }
         else if (now.role !== role) setMemberRole(t, userId, c.id, personId, role, source);
       } else {
         const role = c.role as SpaceRole | null;
@@ -450,9 +461,11 @@ export function savePersonChanges(
         if (role === null) removeSpaceMember(t, userId, c.id, personId, source);
         else if (!now) {
           if (role === "admin") throw new Error("admins are made from members, not invited as admins");
-          inviteSpaceMember(t, userId, c.id, handle, source, role);
+          sent.push({ kind: "space", placeId: c.id, member: inviteSpaceMember(t, userId, c.id, handle, source, role, { inviteId }) });
+          invitedTo.push({ kind: "space", id: c.id, role, name });
         } else if (now.role !== role) setSpaceMemberRole(t, userId, c.id, personId, role, source);
       }
     }
   });
+  return { sent, places: invitedTo };
 }

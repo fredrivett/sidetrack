@@ -3515,9 +3515,29 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     },
     async ({ user_id, changes, token }) => {
       const { db } = getDb();
-      const preview = previewPersonChanges(db, userId, user_id, changes);
+      const found = previewPersonChanges(db, userId, user_id, changes);
+      // Each place and list with its link, to show the user.
+      const preview = {
+        ...found,
+        places: found.places.map((p) => (p.kind === "list" ? withListUrl(p) : withSpaceUrl(p))),
+        lists: found.lists.map(withListUrl),
+      };
       if (!token) return json({ saved: false, ...preview });
-      savePersonChanges(db, userId, user_id, changes, token, SOURCE);
+      const { sent, places: invited } = savePersonChanges(db, userId, user_id, changes, token, SOURCE);
+      // Anywhere they're newly invited: one email naming each place, as invite_people sends.
+      const to = sent[0]?.member.email;
+      if (to) {
+        const named = invited.map(({ name, kind, role }) => ({ name, kind, role }));
+        await notifyInvite({
+          to,
+          inviterName: getUserName(db, userId) ?? "Someone",
+          projectName: named[0].name,
+          url: ctx.baseUrl,
+          kind: named[0].kind,
+          role: named[0].role,
+          places: named,
+        });
+      }
       return json({ saved: true, ...preview });
     },
   );

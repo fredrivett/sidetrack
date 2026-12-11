@@ -516,6 +516,7 @@ describe("spaces", () => {
       expect(getItem(db, fred, eggs.id)?.assigneeIds).toEqual([alice]);
       const again = previewPersonChanges(db, fred, alice, [...changes]);
       expect(again.lists[0].items).toBe(2);
+      expect(() => previewPersonChanges(db, fred, alice, [...changes, { kind: "list", id: chores, role: "viewer" }])).toThrow(/only once/);
       // A Space admin is made from someone who's joined, not invited as one.
       expect(() => previewPersonChanges(db, fred, bob, [{ kind: "space", id: spaceId, role: "admin" }])).toThrow(/joined/);
       savePersonChanges(db, fred, alice, [...changes], again.token, "web");

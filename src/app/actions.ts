@@ -418,9 +418,14 @@ export async function previewPersonChangesAction(personId: string, changes: Pers
 export async function savePersonChangesAction(personId: string, changes: PersonChange[], token: string) {
   const userId = await requireUserId();
   const { db } = getDb();
+  const session = await getCurrentSession();
+  const source = await origin(userId);
+  // Checked and saved with nothing awaited between, so no other save can
+  // land in between on this one SQLite connection.
   const now = previewPersonChangesCore(db, userId, personId, changes);
   if (now.token !== token) return { saved: false as const, preview: now };
-  savePersonChangesCore(db, userId, personId, changes, token, await origin(userId));
+  const invited = savePersonChangesCore(db, userId, personId, changes, token, source);
+  if (invited.sent.length) await notifyInvited(invited, session?.user.name ?? "Someone");
   refresh();
   return { saved: true as const };
 }
