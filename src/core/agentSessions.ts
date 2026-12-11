@@ -316,7 +316,8 @@ export function listStartableAgents(db: Db, userId: string): StartableAgent[] {
     .select({ agentId: agents.userId, name: users.name })
     .from(agents)
     .innerJoin(users, eq(users.id, agents.userId))
-    .where(eq(agents.ownerId, userId))
+    // One with no delivery URL, such as Claude Code's, calls in itself: Sidetrack can't start it.
+    .where(and(eq(agents.ownerId, userId), isNotNull(agents.url)))
     .orderBy(asc(users.name), asc(agents.userId))
     .all();
 }
@@ -376,7 +377,12 @@ export function requestWork(
   const target = agentOwner(db, agentId) === userId ? agentTarget(db, agentId) : undefined;
   const keyId = target?.keyId;
   if (!target || !keyId) throw new Error(`agent not found: ${agentId}`);
-  if (!target.url) throw new Error(`${target.name} has no delivery URL, so Sidetrack can't start it`);
+  if (!target.url) {
+    // Already on it, having called start_work itself: assigning it again changes nothing.
+    const open = openSession(db, itemId, keyId);
+    if (open) return { session: open, request: null };
+    throw new Error(`${target.name} has no delivery URL, so Sidetrack can't start it`);
+  }
   if (listAccess(db, agentId, item.projectId) !== "edit") {
     throw new Error(`${target.name} hasn't joined "${project.name}" as an editor`);
   }

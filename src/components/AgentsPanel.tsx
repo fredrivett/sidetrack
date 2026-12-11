@@ -253,13 +253,14 @@ function AgentCard({
   // The agent's actions, from its ⋯ and from right-click on its card.
   const actions = (
     <>
-      <DropdownMenuItem onClick={() => setEditingUrl(true)}>
+      <DropdownMenuItem onClick={() => (setEditingUrl(true), setOpen(true))}>
         {agent.reachable ? "Change delivery URL…" : "Add delivery URL…"}
       </DropdownMenuItem>
       <DropdownMenuItem
         onClick={() =>
           hold(async () => {
             const { key } = await rotateAgentKeyAction(agent.id);
+            setOpen(true);
             setShown({ title: `Copy ${agent.name}'s new API key now. The old one has stopped working.`, label: "API key", value: key });
           }, "Couldn't replace the key.")
         }
@@ -272,6 +273,7 @@ function AgentCard({
         onClick={() =>
           hold(async () => {
             const { secret } = await rotateAgentSecretAction(agent.id);
+            setOpen(true);
             setShown({ title: `Copy ${agent.name}'s new signing secret now. Requests are signed with it from now on.`, label: "Signing secret", value: secret });
           }, "Couldn't replace the secret.")
         }

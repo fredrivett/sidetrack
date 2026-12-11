@@ -9,9 +9,10 @@ import {
   requestWork,
   startWork,
   stopRequest,
+  listStartableAgents,
 } from "./agentSessions";
 import { eq } from "drizzle-orm";
-import { createAgent, deleteAgent, joinList } from "./agents";
+import { createAgent, createAppAgent, deleteAgent, joinList } from "./agents";
 import { apiKeys } from "./auth-schema";
 import { listAudit } from "./audit";
 import { addItem, completeItem, getItem } from "./items";
@@ -279,6 +280,19 @@ describe("requestWork and stopWork", () => {
     const resumed = startWork(db, agentId, itemId, { threadUrl: THREAD }, origin);
     expect(resumed).toMatchObject({ id: session.id, threadUrl: THREAD });
     expect(getItem(db, userId, itemId)?.assigneeIds).toEqual([]);
+  });
+
+  it("never starts an agent with no delivery URL, but lets one that started itself be assigned", () => {
+    const { db, userId, itemId, projectId, agentId } = seedAgent();
+    const { agent } = createAppAgent(db, userId, "Claude Code", "web", [projectId]);
+    // Only Amp, which Sidetrack can reach, is offered to start.
+    expect(listStartableAgents(db, userId).map((a) => a.agentId)).toEqual([agentId]);
+    expect(() => requestWork(db, userId, itemId, agent.id, "web")).toThrow(/no delivery URL/);
+
+    // Claude Code calls start_work itself; assigning it then changes nothing.
+    const keyId = db.select().from(apiKeys).where(eq(apiKeys.userId, agent.id)).get()?.id ?? "";
+    const session = startWork(db, agent.id, itemId, { threadUrl: THREAD }, { source: "mcp", agent: { keyId, name: "Claude Code" } });
+    expect(requestWork(db, userId, itemId, agent.id, "web")).toEqual({ session, request: null });
   });
 
   it("stops by telling the agent first, then ending the session by its id", () => {

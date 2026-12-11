@@ -28,24 +28,22 @@ const MARK = "size-5";
 
 /**
  * The app's mark, as the picker above shows it: ours for the apps it knows,
- * else the icon the app sent, else a plug.
+ * else a plug. Never the icon an app sent: loading it would tell its host
+ * who opened this page.
  */
-function AppMark({ name, icon }: { name: string; icon?: string | null }) {
+function AppMark({ name }: { name: string }) {
   if (name === "Claude Code") return <ClaudeCodeMark className={MARK} />;
   if (name === "Cursor") return <CursorMark className={MARK} />;
   if (/claude/i.test(name)) return <ClaudeMark className={MARK} />;
   if (/chatgpt|openai/i.test(name)) return <OpenAIMark className={MARK} />;
-  // The app's own icon, from its metadata: any host, so no next/image.
-  // eslint-disable-next-line @next/next/no-img-element
-  if (icon) return <img src={icon} alt="" className={`${MARK} rounded`} />;
   return <Plug className={`${MARK} text-muted-foreground`} />;
 }
 
 /** The app's mark on a tile, at the head of its row here and of its agent's (AgentsPanel). */
-export function AppTile({ name, icon }: { name: string; icon?: string | null }) {
+export function AppTile({ name }: { name: string }) {
   return (
     <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-background">
-      <AppMark name={name} icon={icon} />
+      <AppMark name={name} />
     </span>
   );
 }
@@ -92,7 +90,6 @@ export function ConnectedApps({
     ...apps.map((app) => ({
       id: app.clientId,
       name: app.name,
-      icon: app.icon,
       detail: (
         <>
           Signed in from {hostOf(app.clientId)} · <RelativeTime ts={app.connectedAt.getTime()} />
@@ -105,7 +102,6 @@ export function ConnectedApps({
     ...keys.map((k) => ({
       id: k.id,
       name: k.app,
-      icon: null,
       detail: (
         <>
           Key <span className="font-mono">{k.prefix}…</span> · last used <RelativeTime ts={k.lastUsedAt} />
@@ -131,7 +127,7 @@ export function ConnectedApps({
           aria-busy={(pending && busy === row.id) || undefined}
           className="flex items-center gap-3 px-4 py-3 transition-opacity aria-busy:opacity-60"
         >
-          <AppTile name={row.name} icon={row.icon} />
+          <AppTile name={row.name} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{row.name}</p>
             <p className="truncate text-xs text-muted-foreground">
