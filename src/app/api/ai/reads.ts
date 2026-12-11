@@ -19,7 +19,7 @@ import { getEnv } from "@/lib/env";
 import { formatItemRef } from "@/lib/itemRef";
 import { askAboutDraft, type DraftAnswers } from "@/lib/itemSuggest";
 import { suggestNewDays } from "@/lib/newDays";
-import { dayOf, isDay, quickDues } from "@/lib/time";
+import { dayOf, isDay } from "@/lib/time";
 import { askAboutScreenshot } from "@/lib/screenshotRead";
 import { askTitleParts } from "@/lib/titleParse";
 
@@ -269,9 +269,8 @@ export const AI_READS = {
    * in the week ahead and why: today's open items and what slipped, as the
    * Agenda has them, with Claude Haiku's days when AI is on and the rules'
    * otherwise (newDays.ts). `ahead` is how full each of those days is, and
-   * `spans` how full each quick span past today is (This week to Next
-   * weekend): what's due in it from tomorrow, on a day or as a span within
-   * it. Null before their timezone is known.
+   * `spans` each quick span past today (agendaBrief.ts's spansAhead).
+   * Null before their timezone is known.
    */
   whatsLeft: read(z.object({}), async (_, { db, userId, fetch }) => {
     const timeZone = getTimeZone(db, userId);
@@ -285,17 +284,11 @@ export const AI_READS = {
     }));
     const ahead = brief.ahead.slice(0, 7);
     const days = await suggestNewDays(left, ahead, brief.today, getEnv().ANTHROPIC_API_KEY, fetch);
-    const spans = quickDues(brief.today)
-      .filter(([label]) => label !== "Today" && label !== "Tomorrow")
-      .map(([label, { dueFrom, dueDate }]) => {
-        const from = dueFrom ?? dueDate;
-        const inside = (start: string, end: string) => start >= from && end <= dueDate;
-        const open =
-          brief.ahead.filter((d) => inside(d.day, d.day)).reduce((n, d) => n + d.open, 0) +
-          brief.spansAhead.filter((s) => inside(s.dueFrom, s.dueDate)).reduce((n, s) => n + s.open, 0);
-        return { label, dueFrom: from, dueDate, open };
-      });
-    return { items: left.map((item, n) => ({ ...item, day: days[n].day, why: days[n].why })), ahead, spans };
+    return {
+      items: left.map((item, n) => ({ ...item, day: days[n].day, why: days[n].why })),
+      ahead,
+      spans: brief.spansAhead,
+    };
   }),
 
   /**

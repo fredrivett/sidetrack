@@ -219,7 +219,7 @@ export function WhatsLeft({ today, ask }: { today: string; ask: boolean }) {
               </Button>
             ))}
             {/* Any other day, or a span typed as "next weekend". */}
-            <DueCalendar due={null} today={today} disabled={saving} onChange={next} />
+            <DueCalendar due={null} today={today} disabled={false} held={saving} onChange={next} />
           </div>
         )}
       </div>
