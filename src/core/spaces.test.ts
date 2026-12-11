@@ -471,11 +471,18 @@ describe("spaces", () => {
       expect(shown(listPeople(db, alice))).toEqual([["fred", ["Home: admin"]]]);
     });
 
+    it("lists a list's owner once they've left the Space it's in", () => {
+      join(alice, "alice");
+      putInSpace(alice, createProject(db, alice, { name: "Alice's" }, "web").id);
+      removeSpaceMember(db, alice, spaceId, alice, "web");
+      expect(shown(listPeople(db, fred))).toEqual([["alice", ["Alice's: owner"]]]);
+    });
+
     it("previews what changing someone's places does, then saves it all at once", () => {
       join(alice, "alice");
       const groceries = createProject(db, fred, { name: "Groceries" }, "web").id;
       putInSpace(fred, groceries);
-      addItem(db, fred, { projectId: groceries, title: "Milk", assigneeIds: [alice] }, "web");
+      const milk = addItem(db, fred, { projectId: groceries, title: "Milk", assigneeIds: [alice] }, "web");
       const chores = createProject(db, fred, { name: "Chores" }, "web").id;
       // Out of Home, as a viewer on Groceries itself, and invited to Chores.
       const changes = [
@@ -495,7 +502,17 @@ describe("spaces", () => {
       ]);
       expect(() => previewPersonChanges(db, alice, fred, [{ kind: "list", id: chores, role: null }])).toThrow(/owner/);
 
+      // All or none: a change that's refused undoes the ones before it.
+      const notHis = createProject(db, bob, { name: "Bob's" }, "web").id;
+      expect(() =>
+        savePersonChanges(db, fred, alice, [...changes, { kind: "list", id: notHis, role: "viewer" }], "web"),
+      ).toThrow(/owner/);
+      expect(shown(listPeople(db, fred))).toEqual([["alice", ["Home: member *"]]]);
+      expect(getItem(db, fred, milk.id)?.assigneeIds).toEqual([alice]);
+
       savePersonChanges(db, fred, alice, [...changes], "web");
+      // Off Milk, now she can't change Groceries.
+      expect(getItem(db, fred, milk.id)?.assigneeIds).toEqual([]);
       expect(shown(listPeople(db, fred))).toEqual([
         ["alice", ["Groceries: viewer (pending) *", "Chores: editor (pending) *"]],
       ]);

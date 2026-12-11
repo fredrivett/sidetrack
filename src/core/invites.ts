@@ -241,11 +241,15 @@ export function listPeople(db: Db, userId: string): PersonView[] {
     }
   }
 
-  const mySpaces = new Set(joined.map((s) => s.id));
+  // Who's in each of the viewer's Spaces: a list's owner is said by the
+  // Space only while they're in it (they keep their list there on leaving).
+  const inSpace = new Map(
+    joined.map((s) => [s.id, new Set(listSpaceMembers(db, userId, s.id).filter((m) => m.status === "accepted").map((m) => m.userId))]),
+  );
   for (const list of listProjects(db, userId)) {
     const owner = list.userId === userId;
     const base = { kind: "list", id: list.id, name: list.name, icon: list.icon, archived: list.status === "archived" } as const;
-    if (!owner && !(list.spaceId && mySpaces.has(list.spaceId))) {
+    if (!owner && !(list.spaceId && inSpace.get(list.spaceId)?.has(list.userId))) {
       add(list.userId, { ...base, role: "owner", pending: false, onlyMine: false, within: null, canManage: false });
     }
     for (const m of listMembers(db, userId, list.id)) {

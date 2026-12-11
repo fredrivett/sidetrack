@@ -70,7 +70,7 @@ export function PeoplePanel({
           // Whoever was just invited shows here.
           if (!open) router.refresh();
         }}
-        groups={groups}
+        groups={groups.map((g) => ({ ...g, lists: g.lists.filter((l) => !l.archived) }))}
         invited={invited}
       />
 
@@ -133,7 +133,12 @@ type Role = ListRole | SpaceRole;
  * who gains and loses what first. Places that aren't the viewer's to change
  * are listed under it, as they are.
  */
-function PersonRow({ person, groups }: { person: PersonView; groups: PlaceGroup[] }) {
+function PersonRow({ person, groups: all }: { person: PersonView; groups: PlaceGroup[] }) {
+  // Archived lists only where they're on one, to change or take them off.
+  const on = new Set(person.places.map(placeKey));
+  const groups = all
+    .map((g) => ({ ...g, lists: g.lists.filter((l) => !l.archived || on.has(placeKey({ kind: "list", id: l.id }))) }))
+    .filter((g) => g.admin || g.lists.length > 0);
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const name = assigneeName(person);

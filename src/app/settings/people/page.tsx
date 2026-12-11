@@ -16,13 +16,21 @@ export const dynamic = "force-dynamic";
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const userId = await requireUserId();
   const { db } = getDb();
-  // Where they can invite people, grouped as on the board: the active lists
-  // they own on their trays (one group without Spaces), and the Spaces they
-  // run, as Invite people shows them.
+  // Where they can share, grouped as on the board: the lists they own on
+  // their trays (one group without Spaces), and the Spaces they run, as
+  // Invite people shows them. Archived lists only to change who's on them
+  // (PersonRow); Invite people leaves them out.
   const spaces = listSpaces(db, userId);
   const owned = listProjects(db, userId)
-    .filter((p) => p.status === "active" && p.userId === userId)
-    .map((p) => ({ id: p.id, name: p.name, icon: p.icon, homepageUrl: p.homepageUrl, spaceId: p.spaceId }));
+    .filter((p) => p.userId === userId)
+    .map((p) => ({
+      id: p.id,
+      name: p.status === "archived" ? `${p.name} (archived)` : p.name,
+      icon: p.icon,
+      homepageUrl: p.homepageUrl,
+      spaceId: p.spaceId,
+      ...(p.status === "archived" ? { archived: true as const } : {}),
+    }));
   const trayOf = (spaceId: string | null) => (spaces.some((s) => s.id === spaceId) ? spaceId : PERSONAL_TRAY);
   const groups: PlaceGroup[] =
     spaces.length === 0
@@ -38,7 +46,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
               lists: owned.filter((p) => trayOf(p.spaceId) === id),
             };
           })
-          .filter((g) => g.admin || g.lists.length > 0);
+          .filter((g) => g.admin || g.lists.some((l) => !l.archived));
 
   return (
     <>

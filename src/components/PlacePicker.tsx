@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ProjectIcon, SpaceIcon } from "./ProjectIcon";
 
 /** A list the viewer can pick, as a picker shows it; `unavailable` says why it's shown but can't be. */
-export type PlaceList = { id: string; name: string; icon: string | null; homepageUrl: string | null; unavailable?: string };
+export type PlaceList = { id: string; name: string; icon: string | null; homepageUrl: string | null; unavailable?: string; archived?: true };
 
 /**
  * Places grouped as on the board: each Space with the viewer's own lists in
@@ -106,8 +106,9 @@ export function PlacePicker({
   if (groups.every((g) => !g.admin && g.lists.length === 0)) {
     return <p className="py-6 text-center text-xs text-neutral-500">{empty}</p>;
   }
-  // Without Spaces, the lists are one group with nothing to head it.
-  const flat = groups.length === 1 && !groups[0].admin;
+  // Without Spaces, the lists are one group with nothing to head it. A lone
+  // Space keeps its row, so its lists still read as its.
+  const flat = groups.length === 1 && groups[0].id === "personal" && !groups[0].admin;
 
   return (
     <div className="space-y-4">
