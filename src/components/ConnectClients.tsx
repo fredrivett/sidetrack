@@ -195,7 +195,7 @@ export function ConnectClients({
               aria-pressed={name === choice}
               onClick={() => (name === "Custom" ? setCustom(true) : (setClient(name), setCustom(false)))}
               // On phones, two a row, with Custom, the odd one out, across both.
-              className="h-auto flex-col gap-1.5 py-3 text-xs last:max-sm:col-span-2 aria-pressed:border-foreground/50 aria-pressed:bg-muted [&_svg]:size-5!"
+              className="h-auto flex-col gap-1.5 py-3 text-xs touch:h-auto touch:py-3 last:max-sm:col-span-2 aria-pressed:border-foreground/50 aria-pressed:bg-muted [&_svg]:size-5!"
             >
               <Mark />
               {name}

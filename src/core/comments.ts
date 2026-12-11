@@ -4,6 +4,8 @@ import { canSeeItem, hasItemAccess, requireListAccess } from "./access";
 import { users } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
+import type { KeyApp } from "./api-keys";
+import { keyApp } from "./keyApp";
 import { formatItemRef } from "../lib/itemRef";
 import { mentionedPeople } from "../lib/mentions";
 import { getItem } from "./items";
@@ -37,6 +39,8 @@ export interface CommentView extends Comment {
   } | null;
   /** Its reactions, on the item's own comments (listComments). */
   reactions?: ReactionView[];
+  /** The app the agent that wrote it is for, such as Claude Code, for its avatar. */
+  agentApp?: KeyApp | null;
 }
 
 function cleanBody(raw: string): string {
@@ -67,6 +71,7 @@ function selectComments(
   const query = db
     .select({
       comment: comments,
+      agentApp: keyApp(comments.agentKeyId),
       item: {
         id: items.id,
         title: items.title,
@@ -88,8 +93,9 @@ function selectComments(
     .orderBy(dir(comments.createdAt), dir(sql`${comments}.rowid`));
   return (opts.limit ? query.limit(opts.limit) : query)
     .all()
-    .map(({ comment, item, name, displayUsername, email, image }) => ({
+    .map(({ comment, agentApp, item, name, displayUsername, email, image }) => ({
       ...comment,
+      agentApp,
       item,
       author:
         name === null && email === null

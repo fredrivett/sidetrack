@@ -13,6 +13,8 @@ import { agentIdsAmong } from "./agents";
 import { users } from "./auth-schema";
 import { onChanges } from "./changes";
 import type { Db } from "./db";
+import type { KeyApp } from "./api-keys";
+import { keyApp } from "./keyApp";
 import { SYSTEM_ACTOR } from "./audit";
 import { duePart, type Part, plainText } from "./describe";
 import { autoFollow, followersOf } from "./follows";
@@ -83,6 +85,8 @@ export interface NotificationView {
   } | null;
   /** The agent that made it for them. */
   agentName: string | null;
+  /** The app that agent is for, such as Claude Code, for its avatar. */
+  agentApp?: KeyApp | null;
   /** For an invite: who was invited (null: the reader) and to where, so a
    * push about one invite to several places or people can say it once. */
   invite?: { who: string | null; place: string };
@@ -595,6 +599,7 @@ type Row = {
   auditId: string | null;
   event: ChangeEvent | null;
   agentName: string | null;
+  agentApp: KeyApp | null;
   actorId: string | null;
   actor: NotificationView["actor"];
 };
@@ -612,6 +617,7 @@ function selectRows(db: Db) {
       auditId: notifications.auditId,
       event: auditLog.event,
       agentName: auditLog.agentName,
+      agentApp: keyApp(auditLog.agentKeyId),
       actorId: auditLog.actor,
       actor: {
         userId: users.id,
@@ -907,6 +913,7 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
       readAt: r.readAt,
       actor: a?.userId ? a : null,
       agentName: r.agentName,
+      agentApp: r.agentApp,
       ...(reactTarget(r) && { reactTo: reactTarget(r) }),
     };
     // "Fred reacted 🎉 to you completing", the emoji on its own so a push

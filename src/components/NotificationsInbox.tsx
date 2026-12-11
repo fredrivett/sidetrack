@@ -176,7 +176,7 @@ export function NotificationsInbox({
                   className="absolute inset-0 focus-visible:outline-none"
                 />
                 {n.agentName ? (
-                  <AgentAvatar agent={{ id: n.id, name: n.agentName }} size={28} className="mt-0.5" />
+                  <AgentAvatar agent={{ id: n.id, name: n.agentName, app: n.agentApp }} size={28} className="mt-0.5" />
                 ) : n.actor ? (
                   <UserAvatar user={n.actor} size={28} className="mt-0.5" />
                 ) : n.reason === "due-today" || n.reason === "overdue" ? (

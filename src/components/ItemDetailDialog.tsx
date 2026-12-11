@@ -42,7 +42,6 @@ import { listAuditAction } from "@/app/actions";
 import type { AuditEntryWithActor } from "@/core/audit";
 import type { LabelEmoji } from "@/core/labels";
 import type { AssigneeView } from "@/core/members";
-import type { AgentSession } from "@/core/schema";
 import type { BoardItem } from "@/core/boardItems";
 import { toggleAssignee } from "@/lib/assignees";
 import { useItemSaves } from "./item-saves";
@@ -134,7 +133,7 @@ function AgentWork({
   assignees: AssigneeView[];
 }) {
   const agents = useItemAgents(item);
-  let last: (AgentSession & { finishedAt: number }) | null = null;
+  let last: (BoardItem["agentSessions"][number] & { finishedAt: number }) | null = null;
   for (const s of item.agentSessions) {
     if (s.finishedAt !== null && (!last || s.finishedAt > last.finishedAt)) {
       last = { ...s, finishedAt: s.finishedAt };
@@ -188,7 +187,7 @@ function AgentWork({
         })}
         {last && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-neutral-500">
-            <AgentAvatar agent={{ id: last.id, name: last.agentName }} size={18} />
+            <AgentAvatar agent={{ id: last.id, name: last.agentName, app: last.agentApp }} size={18} />
             <span className="min-w-0 break-words">
               {last.agentName} finished {formatRelative(last.finishedAt)}
               {last.note ? `: ${last.note}` : ""}

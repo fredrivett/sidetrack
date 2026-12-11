@@ -8,6 +8,8 @@ import { agentOwner, agentRequest, agentTarget, isAgent } from "./agents";
 import { users } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
+import type { KeyApp } from "./api-keys";
+import { keyApp } from "./keyApp";
 import { assigneeLabel, getItem } from "./items";
 import {
   type AgentSession,
@@ -67,14 +69,17 @@ function itemOrThrow(db: Db, userId: string, itemId: string): Item {
  * the table (and the audit log) without being reloaded on every refresh.
  * With `itemIds`, on those items only.
  */
-export function listAllAgentSessions(db: Db, userId: string, itemIds?: string[]): AgentSession[] {
+/** A session as the board shows it: with the app its agent is for, for its avatar. */
+export type BoardAgentSession = AgentSession & { agentApp?: KeyApp | null };
+
+export function listAllAgentSessions(db: Db, userId: string, itemIds?: string[]): BoardAgentSession[] {
   const latestFinished = sql`${agentSessions.id} = (
     select s2.id from agent_sessions s2
     where s2.item_id = ${agentSessions.itemId} and s2.finished_at is not null
     order by s2.finished_at desc, s2.rowid desc limit 1
   )`;
   return db
-    .select({ agentSessions })
+    .select({ agentSessions, agentApp: keyApp(agentSessions.agentKeyId) })
     .from(agentSessions)
     .innerJoin(items, eq(items.id, agentSessions.itemId))
     .innerJoin(projects, eq(projects.id, items.projectId))
@@ -87,7 +92,7 @@ export function listAllAgentSessions(db: Db, userId: string, itemIds?: string[])
     )
     .orderBy(asc(agentSessions.startedAt))
     .all()
-    .map((row) => row.agentSessions);
+    .map((row) => ({ ...row.agentSessions, agentApp: row.agentApp }));
 }
 
 /** The agents working on an item now (its open sessions), oldest first. */

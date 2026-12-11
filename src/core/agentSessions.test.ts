@@ -300,6 +300,15 @@ describe("requestWork and stopWork", () => {
     const keyId = key.id;
     const session = startWork(db, agent.id, itemId, { threadUrl: THREAD }, { source: "mcp", agent: { keyId, name: "Claude Code" } });
     expect(requestWork(db, userId, itemId, agent.id, "web")).toEqual({ session, request: null });
+
+    // The board draws it with Claude Code's mark; Amp, built by hand, has none.
+    requestWork(db, userId, itemId, agentId, "web");
+    expect(listAllAgentSessions(db, userId, [itemId]).map((s) => [s.agentName, s.agentApp])).toEqual(
+      expect.arrayContaining([
+        ["Claude Code", "Claude Code"],
+        ["Amp", null],
+      ]),
+    );
   });
 
   it("stops by telling the agent first, then ending the session by its id", () => {

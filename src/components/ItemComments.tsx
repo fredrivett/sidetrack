@@ -233,7 +233,7 @@ export function CommentCard({
 }) {
   const users = c.author ? [c.author] : [];
   const onEdited = own?.onEdited;
-  const agents = c.agentName ? [{ id: c.id, name: c.agentName }] : [];
+  const agents = c.agentName ? [{ id: c.id, name: c.agentName, app: c.agentApp }] : [];
   // Your own comment's actions, from its ⋯ and from right-click on it.
   const actions = own && (
     <DropdownMenuItem variant="destructive" onClick={own.onDelete}>

@@ -166,6 +166,7 @@ export function useItemAgents({ agentSessions: sessions }: Pick<BoardItem, "agen
         .map((s) => ({
           id: s.id,
           name: s.agentName,
+          app: s.agentApp,
           status:
             clock === null || clock - s.lastActiveAt < IDLE_AFTER_MS
               ? ("working" as const)

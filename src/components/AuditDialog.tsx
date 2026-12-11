@@ -108,7 +108,7 @@ export function AuditEntryRow({
     e.source !== "system" && e.actorName !== null
       ? [{ userId: e.actor, name: e.actorName, image: e.actorImage, displayUsername: null, email: null }]
       : [];
-  const agents = e.agentName ? [{ id: e.id, name: e.agentName }] : [];
+  const agents = e.agentName ? [{ id: e.id, name: e.agentName, app: e.agentApp }] : [];
   // Most details read as a sentence that starts with what happened
   // ("deleted "Milk""); the rest only name what changed ("Milk: edited
   // description", "avatar"), so the action goes first.
