@@ -61,6 +61,8 @@ const ACTIONS: Record<string, string | Exempt> = {
   listSuggestedSpaceMembersAction: "list_collaborators",
   removeSpaceMemberAction: "remove_space_member",
   setSpaceMemberRoleAction: "set_space_member_role",
+  previewPersonChangesAction: "change_person_access",
+  savePersonChangesAction: "change_person_access",
   acceptSpaceInviteAction: "accept_invite",
   declineSpaceInviteAction: "decline_invite",
   acceptInviteAction: "accept_invite",

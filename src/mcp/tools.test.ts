@@ -246,6 +246,30 @@ describe("list roles", () => {
   });
 });
 
+describe("change_person_access", () => {
+  it("previews without changing anything, then saves on confirm", async () => {
+    const lorna = createTestUser(db, { username: "lorna" });
+    const jo = createTestUser(db, { username: "jo" });
+    const list = createProject(db, lorna, { name: "Life" }, "web");
+    const call = await connectAs(lorna);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const changes = [{ kind: "list", id: list.id, role: "viewer" }];
+      const preview = await call("change_person_access", { user_id: jo, changes });
+      expect(preview.data).toMatchObject({ saved: false, places: [{ name: "Life", from: null, to: "viewer" }] });
+      expect((await call("list_members", { list_id: list.id })).data).toEqual([]);
+      const wrong = await call("change_person_access", { user_id: jo, changes: [{ kind: "list", id: list.id, role: "member" }], confirm: true });
+      expect(wrong.error).toMatch(/isn't a list role/);
+      expect((await call("change_person_access", { user_id: jo, changes, confirm: true })).data.saved).toBe(true);
+      expect((await call("list_members", { list_id: list.id })).data).toEqual([
+        expect.objectContaining({ userId: jo, role: "viewer", status: "pending" }),
+      ]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
 describe("invite_people", () => {
   it("invites several people to a list and a Space in one go, or to none when one place fails", async () => {
     const lorna = createTestUser(db, { username: "lorna" });
