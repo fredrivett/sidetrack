@@ -43,7 +43,7 @@ test("invites someone to several lists at once", async ({ page, user, browser, b
   const jo = await createPerson();
   await page.goto("/board");
   await page.getByRole("button", { name: "Account" }).click();
-  await page.getByRole("menuitem", { name: "Invite people…" }).click();
+  await page.getByRole("menuitem", { name: "People", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Invite people" });
   await dialog.getByLabel("Who to invite").fill(jo.username);
   await dialog.getByRole("checkbox", { name: "Invite to Groceries" }).click();
@@ -326,7 +326,7 @@ test("invites someone not on Sidetrack yet from Invite people, and cancels the i
   await page.goto("/check-ins");
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByRole("menuitem", { name: "Invite a friend…" })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Invite people…" }).click();
+  await page.getByRole("menuitem", { name: "People", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Invite people" });
   await dialog.getByLabel("Who to invite").fill("friend@example.com");
   // Nowhere chosen: it's just an invite to join.
@@ -334,7 +334,7 @@ test("invites someone not on Sidetrack yet from Invite people, and cancels the i
   await dialog.getByRole("button", { name: "Invite" }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole("button", { name: "Account" }).click();
-  await page.getByRole("menuitem", { name: "Invite people…" }).click();
+  await page.getByRole("menuitem", { name: "People", exact: true }).click();
   await expect(dialog.getByRole("region", { name: "Invited, not joined yet" }).getByText("friend@example.com")).toBeVisible();
   await dialog.getByRole("button", { name: "Invite to friend@example.com" }).click();
   await page.getByRole("menuitem", { name: "Cancel invite" }).click();

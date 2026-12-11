@@ -12,12 +12,15 @@ import {
 } from "@/core/itemRef";
 import {
   createApiKey as createApiKeyCore,
+  KEY_APPS,
+  type KeyApp,
   revokeApiKey as revokeApiKeyCore,
 } from "@/core/api-keys";
 import { disconnectOAuthApp as disconnectOAuthAppCore } from "@/core/oauth-apps";
 import {
   answerJoinRequest as answerJoinRequestCore,
   createAgent as createAgentCore,
+  createAppAgent as createAppAgentCore,
   deleteAgent as deleteAgentCore,
   deliverAgentRequest as deliverAgentRequestCore,
   joinList as joinListCore,
@@ -1508,6 +1511,17 @@ export async function createApiKeyAction(name: string) {
   return { record, plaintext };
 }
 
+/** A key for one of the apps Settings → Agents connects, named after it and listed there. */
+export async function createAppKeyAction(app: KeyApp) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  const { record, plaintext } = createApiKeyCore(db, userId, app, await origin(userId), app);
+  revalidatePath("/settings/keys");
+  revalidatePath("/settings/agents");
+  // plaintext is returned to the caller exactly once, then never persisted.
+  return { record, plaintext };
+}
+
 export async function addGithubWebhookSecretAction(name: string) {
   const userId = await requireUserId();
   const { db } = getDb();
@@ -1613,6 +1627,7 @@ export async function revokeApiKeyAction(id: string) {
   const { db } = getDb();
   const removed = revokeApiKeyCore(db, userId, id, await origin(userId));
   revalidatePath("/settings/keys");
+  revalidatePath("/settings/agents");
   return { removed };
 }
 
@@ -1629,12 +1644,25 @@ export async function removeDeviceAction(id: string) {
  * Make an agent (Settings → Agents). Its API key and signing secret come
  * back together, the only time they're shown.
  */
-export async function createAgentAction(input: { name: string; handle: string; url: string }) {
+export async function createAgentAction(input: { name: string; handle: string; url?: string | null }) {
   const userId = await requireUserId();
   const { db } = getDb();
   const created = createAgentCore(db, userId, input, await origin(userId));
   revalidatePath("/settings/agents");
   return created;
+}
+
+/**
+ * An agent of its own for an app Settings → Agents connects by key, on the
+ * lists picked for it, so it sees only those. Returns its key, once.
+ */
+export async function createAppAgentAction(app: KeyApp, projectIds: string[]) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  if (!KEY_APPS.includes(app)) throw new Error("unknown app");
+  const { agent, key } = createAppAgentCore(db, userId, app, await origin(userId), projectIds);
+  revalidatePath("/settings/agents");
+  return { id: agent.id, key };
 }
 
 export async function setAgentUrlAction(agentId: string, url: string) {

@@ -12,6 +12,10 @@ import type { Db } from "./db";
 // listings show the prefix (first 8 chars) for identification.
 
 const KEY_PREFIX = "sk_";
+
+/** The apps Settings → Agents makes keys for, which it lists as agents. */
+export const KEY_APPS = ["Claude Code", "Cursor"] as const;
+export type KeyApp = (typeof KEY_APPS)[number];
 const KEY_BYTES = 32; // 64 hex chars + "sk_" → 67-char key
 
 function hash(key: string): string {
@@ -32,6 +36,7 @@ export function insertApiKey(
   db: Db,
   userId: string,
   name: string,
+  app: KeyApp | null = null,
 ): { record: Omit<ApiKey, "keyHash">; plaintext: string } {
   const plaintext = generate();
   const record = {
@@ -43,6 +48,7 @@ export function insertApiKey(
     prefix: plaintext.slice(0, 11),
     createdAt: new Date(),
     lastUsedAt: null,
+    app,
   };
   db.insert(apiKeys).values({ ...record, keyHash: hash(plaintext) }).run();
   return { record, plaintext };
@@ -53,11 +59,14 @@ export function createApiKey(
   userId: string,
   name: string,
   source: AuditOrigin,
+  /** The app it's for, when made on Settings → Agents, which lists it there. */
+  app: KeyApp | null = null,
 ): { record: Omit<ApiKey, "keyHash">; plaintext: string } {
   const trimmed = name.trim();
   if (!trimmed) throw new Error("key name required");
+  if (app !== null && !KEY_APPS.includes(app)) throw new Error("unknown app");
   return db.transaction((tx) => {
-    const created = insertApiKey(tx as unknown as Db, userId, trimmed);
+    const created = insertApiKey(tx as unknown as Db, userId, trimmed, app);
     const { id, prefix } = created.record;
     recordAudit(tx as unknown as Db, {
       actor: userId,
@@ -80,6 +89,7 @@ export function listApiKeys(
       prefix: apiKeys.prefix,
       createdAt: apiKeys.createdAt,
       lastUsedAt: apiKeys.lastUsedAt,
+      app: apiKeys.app,
     })
     .from(apiKeys)
     .where(eq(apiKeys.userId, userId))

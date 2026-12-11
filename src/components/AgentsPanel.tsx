@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Bot, MoreHorizontal, Plus, X } from "lucide-react";
-import { ProjectIcon } from "./ProjectIcon";
+import { useId, useState, useTransition } from "react";
+import { ChevronDown, MoreHorizontal, Plus } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   createAgentAction,
@@ -16,23 +15,24 @@ import {
 } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import type { AgentView } from "@/core/agents";
-import { LIST_ROLES, type ListAccess, type ListRole } from "@/core/schema";
-import { roleName } from "@/lib/roles";
+import type { ListAccess, ListRole } from "@/core/schema";
+import { ActivitySparkline } from "./ActivitySparkline";
+import { ListPicker } from "./ListPicker";
 import { RelativeTime } from "./RelativeTime";
-import { RoleSelect } from "./RoleSelect";
+import { Fold } from "@/components/ui/fold";
+import { AgentAvatar } from "./UserAvatar";
+import { AppTile } from "./ConnectedApps";
 import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 
 /** A list the viewer can open, for joining an agent to it. */
@@ -43,10 +43,11 @@ export type JoinableList = {
   homepageUrl: string | null;
   access: ListAccess;
   admin: boolean;
+  /** The Space it's in, or null for one of the viewer's own. */
+  space: { id: string; name: string; icon: string | null } | null;
 };
 
-const RANK: Record<ListAccess, number> = { view: 0, comment: 1, edit: 2 };
-const ROLE_ACCESS: Record<ListRole, ListAccess> = { editor: "edit", commenter: "comment", viewer: "view" };
+const ACCESS_ROLE: Record<ListAccess, ListRole> = { edit: "editor", comment: "commenter", view: "viewer" };
 
 /** What an action's rejection says, for showing inline. */
 function messageOf(e: unknown, fallback: string): string {
@@ -83,17 +84,14 @@ function OnceBox({
 }
 
 /**
- * Settings → Agents: make an agent, see where it's on, join it to lists and
- * check it's reached. Every change holds the agent's card until the server
- * answers and reports a failure inline, as the other settings panels do.
+ * Making an agent of your own, under Settings → Agents' Custom: its name,
+ * handle and delivery URL, then its key and signing secret, shown once.
+ * Holds the form while it saves and reports a failure inline, as the other
+ * settings panels do.
  */
-export function AgentsPanel({
-  agents,
-  lists,
+export function NewAgent({
   ownerHandle,
 }: {
-  agents: AgentView[];
-  lists: JoinableList[];
   /** The viewer's username, which starts each agent's full handle. */
   ownerHandle: string;
 }) {
@@ -122,53 +120,51 @@ export function AgentsPanel({
   }
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-3 rounded-lg border border-border p-4">
-        <h2 className="text-sm font-medium">New agent</h2>
-        {/* Held while it saves: dimmed, and edits ignored, so nothing typed meanwhile is lost. */}
-        <form action={onCreate} className="space-y-2 transition-opacity aria-busy:opacity-60" aria-busy={pending}>
-          <Input
-            value={form.name}
-            onChange={(e) => !pending && setForm({ ...form, name: e.target.value })}
+    <div className="space-y-3">
+      {/* Held while it saves: dimmed, and edits ignored, so nothing typed meanwhile is lost. */}
+      <form action={onCreate} className="space-y-2 transition-opacity aria-busy:opacity-60" aria-busy={pending}>
+        <Input
+          value={form.name}
+          onChange={(e) => !pending && setForm({ ...form, name: e.target.value })}
+          aria-disabled={pending || undefined}
+          placeholder="Name, e.g. Triage bot"
+          aria-label="Name"
+          autoComplete="off"
+        />
+        <div className="flex items-center rounded-md border border-input pl-2.5 text-sm focus-within:ring-2 focus-within:ring-ring/50">
+          <span className="shrink-0 text-muted-foreground">@{ownerHandle}/</span>
+          <input
+            value={form.handle}
+            onChange={(e) => !pending && setForm({ ...form, handle: e.target.value })}
             aria-disabled={pending || undefined}
-            placeholder="Name, e.g. Claude"
-            aria-label="Name"
+            placeholder="triage"
+            aria-label="Handle"
             autoComplete="off"
+            className="h-9 min-w-0 flex-1 bg-transparent pr-2.5 outline-none"
           />
-          <div className="flex items-center rounded-md border border-input pl-2.5 text-sm focus-within:ring-2 focus-within:ring-ring/50">
-            <span className="shrink-0 text-muted-foreground">@{ownerHandle}/</span>
-            <input
-              value={form.handle}
-              onChange={(e) => !pending && setForm({ ...form, handle: e.target.value })}
-              aria-disabled={pending || undefined}
-              placeholder="claude"
-              aria-label="Handle"
-              autoComplete="off"
-              className="h-9 min-w-0 flex-1 bg-transparent pr-2.5 outline-none"
-            />
-          </div>
-          <Input
-            value={form.url}
-            onChange={(e) => !pending && setForm({ ...form, url: e.target.value })}
-            aria-disabled={pending || undefined}
-            placeholder="Delivery URL: https://… (where Sidetrack sends its requests)"
-            aria-label="Delivery URL"
-            autoComplete="off"
-          />
-          {/* aria-disabled while saving, not disabled, so focus stays put. */}
-          <Button
-            type="submit"
-            disabled={!ready}
-            aria-disabled={pending || undefined}
-            className="aria-disabled:opacity-50"
-          >
-            <PendingLabel pending={pending} icon={Plus} pendingLabel="Making agent">
-              Make agent
-            </PendingLabel>
-          </Button>
-        </form>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      </section>
+        </div>
+        <Input
+          value={form.url}
+          onChange={(e) => !pending && setForm({ ...form, url: e.target.value })}
+          aria-disabled={pending || undefined}
+          placeholder="Delivery URL: https://… (where Sidetrack sends its requests)"
+          aria-label="Delivery URL"
+          autoComplete="off"
+        />
+        {/* aria-disabled while saving, not disabled, so focus stays put. */}
+        <Button
+          type="submit"
+          size="sm"
+          disabled={!ready}
+          aria-disabled={pending || undefined}
+          className="aria-disabled:opacity-50"
+        >
+          <PendingLabel pending={pending} icon={Plus} pendingLabel="Making agent">
+            Make agent
+          </PendingLabel>
+        </Button>
+      </form>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       {created && (
         <OnceBox
@@ -180,19 +176,50 @@ export function AgentsPanel({
           onDone={() => setCreated(null)}
         />
       )}
-
-      <section className="space-y-3">
-        {agents.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No agents yet.</p>
-        ) : (
-          agents.map((a) => <AgentCard key={a.id} agent={a} lists={lists} />)
-        )}
-      </section>
     </div>
   );
 }
 
-function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }) {
+/**
+ * The agents someone made, each a row of Settings → Agents' list that opens
+ * to the lists it's on, ticked in a checklist, and checking it's reached. Every change holds its card until the server
+ * answers and reports a failure on it.
+ */
+export function AgentCards({
+  agents,
+  lists,
+  activity,
+}: {
+  agents: AgentView[];
+  lists: JoinableList[];
+  /** Changes per day, by agent id (agentActivity). */
+  activity: Record<string, number[]>;
+}) {
+  return agents.map((a) => <AgentCard key={a.id} agent={a} lists={lists} activity={activity[a.id]} />);
+}
+
+/** Its last delivery, in a few words, coloured by how it went. */
+function Delivery({ last }: { last: AgentView["lastDelivery"] }) {
+  if (!last) return <>nothing delivered yet</>;
+  return (
+    <>
+      <span className={last.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
+        {last.ok ? `answered ${last.status}` : last.status ? `failed: answered ${last.status}` : "failed: couldn't reach it"}
+      </span>{" "}
+      <RelativeTime ts={last.at} />
+    </>
+  );
+}
+
+function AgentCard({
+  agent,
+  lists,
+  activity,
+}: {
+  agent: AgentView;
+  lists: JoinableList[];
+  activity: number[] | undefined;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const tap = useTapToConfirm();
@@ -200,8 +227,10 @@ function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }
   const [shown, setShown] = useState<{ title: string; label: string; value: string } | null>(null);
   const [editingUrl, setEditingUrl] = useState(false);
   const [url, setUrl] = useState("");
-  const [role, setRole] = useState<ListRole>("editor");
   const [test, setTest] = useState<string | null>(null);
+  // Folded: its name, lists and last delivery are on the row.
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
 
   // Hold the card while the change saves; a failure is said on it.
   function hold(run: () => Promise<void>, fallback: string) {
@@ -219,13 +248,14 @@ function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }
   }
 
   const on = new Set(agent.lists.map((l) => l.projectId));
-  const joinable = lists.filter((l) => !on.has(l.id));
   const last = agent.lastDelivery;
 
   // The agent's actions, from its ⋯ and from right-click on its card.
   const actions = (
     <>
-      <DropdownMenuItem onClick={() => setEditingUrl(true)}>Change delivery URL…</DropdownMenuItem>
+      <DropdownMenuItem onClick={() => setEditingUrl(true)}>
+        {agent.reachable ? "Change delivery URL…" : "Add delivery URL…"}
+      </DropdownMenuItem>
       <DropdownMenuItem
         onClick={() =>
           hold(async () => {
@@ -236,6 +266,8 @@ function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }
       >
         Replace API key
       </DropdownMenuItem>
+      {/* The secret signs what Sidetrack sends it, so one it never sends to has no use for it. */}
+      {agent.reachable && (
       <DropdownMenuItem
         onClick={() =>
           hold(async () => {
@@ -246,6 +278,7 @@ function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }
       >
         Replace signing secret
       </DropdownMenuItem>
+      )}
       <DropdownMenuSeparator />
       <DropdownMenuItem
         variant="destructive"
@@ -260,31 +293,48 @@ function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }
     </>
   );
 
+  const joined = agent.lists.filter((l) => l.status !== "pending").length;
   return (
     <ContextMenu onOpenChange={(open, details) => open && pending && details.cancel()}>
       <ContextMenuTrigger
         render={
-          <article
+          <li
+            aria-label={agent.name}
             aria-busy={pending}
-            className="space-y-3 rounded-lg border border-border p-4 transition-opacity aria-busy:opacity-60"
+            className="transition-opacity aria-busy:opacity-60"
           />
         }
       >
-        <div className="flex items-start gap-3">
-          <Bot className="mt-0.5 size-5 shrink-0 text-violet-600 dark:text-violet-400" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{agent.name}</p>
-            <p className="text-xs text-muted-foreground">
-              <span className="font-mono">@{agent.fullHandle}</span>
-              {agent.keyPrefix && (
-                <>
-                  {" "}· key <span className="font-mono">{agent.keyPrefix}…</span> · last used{" "}
-                  <RelativeTime ts={agent.keyLastUsedAt} />
-                </>
-              )}
-            </p>
-          </div>
-          <DropdownMenu onOpenChange={(open, details) => open && pending && details.cancel()}>
+        <div className="flex items-center gap-1 pr-3">
+          {/* The row opens to its lists and deliveries, which most visits don't need. */}
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setOpen(!open)}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-3 pl-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {/* One made for an app wears its mark, as the app's other rows do; else violet, as agents are wherever they're assigned. */}
+            {agent.app ? <AppTile name={agent.app} /> : <AgentAvatar agent={{ id: agent.id, name: agent.name }} size={32} />}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{agent.name}</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                <span className="font-mono">@{agent.fullHandle}</span> ·{" "}
+                {joined === 0 ? "on no lists" : `on ${joined} ${joined === 1 ? "list" : "lists"}`} ·{" "}
+                {agent.reachable ? <Delivery last={last} /> : "calls in with its key"}
+              </span>
+            </span>
+            <span className="hidden sm:block">
+              <ActivitySparkline days={activity} />
+            </span>
+            {/* With the ⋯ after it, as wide as an app's button (ConnectedApps), so the charts line up. */}
+            <span className="flex w-[5.25rem] shrink-0 justify-end">
+              <ChevronDown
+                className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
+              />
+            </span>
+          </button>
+          <DropdownMenu onOpenChange={(o, details) => o && pending && details.cancel()}>
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon-sm" aria-label={`${agent.name}'s options`} />}
             >
@@ -294,6 +344,7 @@ function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }
           </DropdownMenu>
         </div>
 
+        <Fold id={bodyId} open={open} className="space-y-4 pr-4 pb-4 pl-[60px]">
         {shown && <OnceBox title={shown.title} values={[shown]} onDone={() => setShown(null)} />}
 
         {editingUrl && (
@@ -326,124 +377,66 @@ function AgentCard({ agent, lists }: { agent: AgentView; lists: JoinableList[] }
           </form>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>
-            {last ? (
-              <>
-                Last delivery{" "}
-                <span className={last.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
-                  {last.ok ? `answered ${last.status}` : last.status ? `failed: answered ${last.status}` : "failed: couldn't reach it"}
-                </span>{" "}
-                <RelativeTime ts={last.at} />
-              </>
-            ) : (
-              "Nothing delivered yet"
-            )}
-          </span>
-          <Button
-            variant="outline"
-            size="xs"
-            aria-disabled={pending || undefined}
-            className="aria-disabled:opacity-50"
-            onClick={() =>
-              hold(async () => {
-                setTest(null);
-                const r = await sendAgentTestAction(agent.id);
-                setTest(r.ok ? "Test delivered." : `Test failed: ${r.error}.`);
-              }, "Couldn't send the test.")
-            }
-          >
-            Send test
-          </Button>
-          {test && <span role="status">{test}</span>}
-        </div>
-
         <div className="space-y-2">
-          <p className="text-xs font-medium">Lists</p>
-          {agent.lists.length === 0 ? (
-            <p className="text-xs text-muted-foreground">On no lists yet: it can&apos;t see anything.</p>
-          ) : (
-            <ul className="flex flex-wrap gap-1.5">
-              {agent.lists.map((l) => {
-                const takeOff = () => hold(() => removeMemberAction(l.projectId, agent.id), "Couldn't take it off the list.");
-                const takeOffLabel = l.status === "pending" ? `Withdraw request to join ${l.name}` : `Take ${agent.name} off ${l.name}`;
-                return (
-                // Its own right-click menu, over the agent's.
-                <ContextMenu key={l.projectId} onOpenChange={(open, details) => open && pending && details.cancel()}>
-                <ContextMenuTrigger
-                  render={<li />}
-                  className="flex items-center gap-1 rounded-full border border-border py-0.5 pr-1 pl-2.5 text-xs"
-                >
-                  <span>{l.name}</span>
-                  <span className="text-muted-foreground">
-                    · {l.status === "pending" ? "waiting for its admin" : roleName(l.role)}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={takeOffLabel}
-                    aria-disabled={pending || undefined}
-                    className="rounded-full p-0.5 hover:bg-accent aria-disabled:opacity-50"
-                    onClick={takeOff}
-                  >
-                    <X className="size-3" />
-                  </button>
-                </ContextMenuTrigger>
-                <ContextMenuContent>
-                  <ContextMenuItem variant="destructive" onClick={takeOff}>
-                    <X />
-                    {takeOffLabel}
-                  </ContextMenuItem>
-                </ContextMenuContent>
-                </ContextMenu>
-                );
-              })}
-            </ul>
-          )}
-          {joinable.length > 0 && (
-            <div className="flex items-center gap-2">
-              <DropdownMenu onOpenChange={(open, details) => open && pending && details.cancel()}>
-                <DropdownMenuTrigger
-                  render={<Button variant="outline" size="xs" aria-disabled={pending || undefined} className="aria-disabled:opacity-50" />}
-                >
-                  <Plus data-icon="inline-start" />
-                  Join a list…
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-64">
-                  <DropdownMenuGroup>
-                  <DropdownMenuLabel>Joins as: {roleName(role)}</DropdownMenuLabel>
-                  {joinable.map((l) => {
-                    // Never more than the viewer can do there (agents.ts).
-                    const tooMuch = RANK[ROLE_ACCESS[role]] > RANK[l.access];
-                    return (
-                      <DropdownMenuItem
-                        key={l.id}
-                        disabled={tooMuch}
-                        className="items-start"
-                        onClick={() => hold(async () => void (await joinListAction(agent.id, l.id, role)), "Couldn't join the list.")}
-                      >
-                        <ProjectIcon icon={l.icon} homepageUrl={l.homepageUrl} name={l.name} size={16} className="mt-0.5" />
-                        <span className="flex min-w-0 flex-col">
-                          <span className="truncate">{l.name}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {tooMuch
-                              ? `You can't ${l.access === "comment" ? "edit" : "change"} it yourself`
-                              : l.admin
-                                ? "Joins at once"
-                                : "Its admin is asked first"}
-                          </span>
-                        </span>
-                      </DropdownMenuItem>
-                    );
-                  })}
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <RoleSelect label="Join as" value={role} roles={LIST_ROLES} scope="list" disabled={pending} onChange={setRole} />
-            </div>
-          )}
+          <p className="flex items-baseline justify-between text-xs">
+            <span className="font-medium">Lists it can work on</span>
+            <span className="text-muted-foreground tabular-nums">
+              {joined} of {lists.length}
+            </span>
+          </p>
+          {/* Each tick saves on its own, at the most the owner can do there (createAppAgent's rule). */}
+          <ListPicker
+            lists={lists}
+            value={agent.lists.map((l) => l.projectId)}
+            waiting={agent.lists.filter((l) => l.status === "pending").map((l) => l.projectId)}
+            locked={pending}
+            tall
+            onChange={(ids) => {
+              const added = ids.find((id) => !on.has(id));
+              const removed = [...on].find((id) => !ids.includes(id));
+              const list = lists.find((l) => l.id === added);
+              if (list) {
+                hold(async () => void (await joinListAction(agent.id, list.id, ACCESS_ROLE[list.access])), "Couldn't add it to the list.");
+              } else if (removed) {
+                hold(() => removeMemberAction(removed, agent.id), "Couldn't take it off the list.");
+              }
+            }}
+          />
         </div>
 
-        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+          {/* What it's called in with and, for one Sidetrack starts, how that last went. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
+            <span>
+              Key <span className="font-mono">{agent.keyPrefix ?? "none"}…</span> · last used{" "}
+              <RelativeTime ts={agent.keyLastUsedAt} />
+            </span>
+            {agent.reachable && (
+              <>
+                <span>
+                  Last delivery: <Delivery last={last} />
+                </span>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  aria-disabled={pending || undefined}
+                  className="ml-auto aria-disabled:opacity-50"
+                  onClick={() =>
+                    hold(async () => {
+                      setTest(null);
+                      const r = await sendAgentTestAction(agent.id);
+                      setTest(r.ok ? "Test delivered." : `Test failed: ${r.error}.`);
+                    }, "Couldn't send the test.")
+                  }
+                >
+                  Send test
+                </Button>
+                {test && <span role="status" className="basis-full">{test}</span>}
+              </>
+            )}
+          </div>
+        </Fold>
+
+        {error && <p role="alert" className="px-4 pb-3 text-xs text-destructive">{error}</p>}
       </ContextMenuTrigger>
       <ContextMenuContent className="w-48">{actions}</ContextMenuContent>
     </ContextMenu>

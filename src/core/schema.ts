@@ -799,7 +799,13 @@ export const agents = sqliteTable(
       .references(() => users.id, { onDelete: "cascade" }),
     // The owner's own name for it, as in `@owner/handle`: USERNAME_RE's rules.
     handle: text("handle").notNull(),
-    url: text("url").notNull(),
+    // Where Sidetrack sends its requests (start, stop, test). Null for one
+    // that only calls Sidetrack, such as Claude Code with the agent's key:
+    // Sidetrack never starts it.
+    url: text("url"),
+    // The app it was made for on Settings → Agents (KEY_APPS), shown with
+    // that app's mark there; null for one someone built themselves.
+    app: text("app"),
     secret: text("secret").notNull(),
     lastDeliveryAt: integer("last_delivery_at"),
     // The answer's HTTP status, or null when it couldn't be reached.

@@ -1,96 +1,153 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { KeyRound } from "lucide-react";
+import { Bot, Check, Info, KeyRound } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { createApiKeyAction } from "@/app/actions";
+import { createAppAgentAction, createAppKeyAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { PendingLabel } from "@/components/ui/pending-label";
 import { ClaudeCodeMark, ClaudeMark, CursorMark, OpenAIMark } from "./AppMarks";
+import type { JoinableList } from "./AgentsPanel";
+import { ListPicker } from "./ListPicker";
 
 type Client = "claude.ai" | "ChatGPT" | "Claude Code" | "Cursor";
-const CLIENTS: { name: Client; Mark: (p: { className?: string }) => React.ReactNode }[] = [
+type Choice = Client | "Custom";
+const CHOICES: { name: Choice; Mark: (p: { className?: string }) => React.ReactNode }[] = [
   { name: "claude.ai", Mark: ClaudeMark },
   { name: "ChatGPT", Mark: OpenAIMark },
   { name: "Claude Code", Mark: ClaudeCodeMark },
   { name: "Cursor", Mark: CursorMark },
+  { name: "Custom", Mark: Bot },
 ];
 
 const link = "underline underline-offset-2";
+const mono = "rounded bg-muted px-1 py-0.5 font-mono text-xs";
+
+/** One thing to do, and the value to paste while doing it, if any. */
+type Step = { text: React.ReactNode; value?: { label: string; value: string } };
 
 /**
- * Where each client takes Sidetrack, and each value to paste there, in the
- * fields its own setup asks for (checked against their docs, Dec 2026).
- * claude.ai and ChatGPT sign in by OAuth, so they need only the URL; Claude
- * Code and Cursor take a key in a header (`needsKey`).
+ * How to connect each app: one action per step, with this instance's
+ * address and the key filled in, in the words its own setup screens use
+ * (checked against their docs, Dec 2026). claude.ai and ChatGPT sign in by
+ * OAuth, so they need only the URL; Claude Code and Cursor take a key in a
+ * header (`needsKey`), made in a step before these.
  */
-function setup(
-  client: Client,
-  mcp: string,
-  key: string,
-): { needsKey: boolean; steps: React.ReactNode; fields: { label: string; value: string }[] } {
+function guide(client: Client, mcp: string, key: string): { needsKey: boolean; steps: Step[]; note?: React.ReactNode } {
   switch (client) {
     case "claude.ai":
       return {
         needsKey: false,
-        steps: (
+        steps: [
+          {
+            text: (
+              <>
+                In claude.ai, open{" "}
+                <a href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer" className={link}>
+                  Customize → Connectors
+                </a>
+                .
+              </>
+            ),
+          },
+          { text: <>Press <b>+ Add</b>, then <b>Add custom connector</b>.</> },
+          {
+            text: <>Name it <b>Sidetrack</b>, paste this URL, and press <b>Continue</b>.</>,
+            value: { label: "Server URL", value: mcp },
+          },
+          { text: <>Keep the sign-in settings Claude fills in, and press <b>Add</b>.</> },
+          { text: <>Press <b>Connect</b>, sign in to Sidetrack if asked, and press <b>Allow</b>.</> },
+          { text: <>In a chat, turn Sidetrack on under <b>+ → Connectors</b>.</> },
+        ],
+        note: (
           <>
-            In claude.ai, open{" "}
-            <a href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer" className={link}>
-              Customize → Connectors
+            It works in the Claude desktop and phone apps too. On a Team or Enterprise plan, an owner adds it once
+            in{" "}
+            <a href="https://claude.ai/admin-settings/connectors" target="_blank" rel="noreferrer" className={link}>
+              Organization settings → Connectors
             </a>
-            , press <b>+ Add</b> and choose <b>Add custom connector</b>. Paste this URL, press <b>Add</b>, then{" "}
-            <b>Connect</b>: Sidetrack asks you to sign in and press Allow. It then works in the Claude desktop and
-            phone apps too. On a Team or Enterprise plan, an owner adds it in Organization settings, and each
-            person presses Connect.
+            , then each person presses <b>Connect</b> in their own Connectors.
           </>
         ),
-        fields: [{ label: "Server URL", value: mcp }],
       };
     case "ChatGPT":
       return {
         needsKey: false,
-        steps: (
+        steps: [
+          {
+            text: (
+              <>
+                In ChatGPT on the web, open{" "}
+                <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer" className={link}>
+                  Plugins
+                </a>
+                .
+              </>
+            ),
+          },
+          { text: <>Press <b>+</b>, then <b>Add custom MCP server</b>.</> },
+          {
+            text: <>Name it <b>Sidetrack</b>, and paste this as the <b>Server URL</b>.</>,
+            value: { label: "Server URL", value: mcp },
+          },
+          { text: <>Leave authentication on <b>OAuth</b>.</> },
+          { text: <>Tick <b>I understand and want to continue</b>, then press <b>Create as a plugin</b>.</> },
+          { text: <>Install the plugin, sign in to Sidetrack, and press <b>Allow</b>.</> },
+          { text: <>In a chat, type <b>@</b> and pick Sidetrack.</> },
+        ],
+        note: (
           <>
-            In ChatGPT on the web, open{" "}
-            <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer" className={link}>
-              Plugins
-            </a>
-            , press <b>+</b> and choose <b>Add custom MCP server</b>. Paste this as the Server URL, leave
-            authentication on <b>OAuth</b>, then <b>Create as a plugin</b> and install it: Sidetrack asks you to
-            sign in and press Allow. Business and Enterprise plans can make changes; Pro can only read your lists.
+            Business and Enterprise plans can make changes, and only their admins and owners can add it. Pro can
+            only read your lists. It can&apos;t be added from the phone app.
           </>
         ),
-        fields: [{ label: "Server URL", value: mcp }],
       };
     case "Claude Code":
       return {
         needsKey: true,
-        steps: <>Run this in your terminal.</>,
-        fields: [
+        steps: [
           {
-            label: "Command",
-            value: `claude mcp add --transport http sidetrack ${mcp} \\\n  --header "Authorization: Bearer ${key}"`,
+            text: <>Run this in your terminal. It adds Sidetrack to Claude Code in every project.</>,
+            value: {
+              label: "Command",
+              // One line, so it wraps to fit rather than breaking at a \.
+              value: `claude mcp add --transport http --scope user sidetrack ${mcp} --header "Authorization: Bearer ${key}"`,
+            },
+          },
+          {
+            text: <>Check it&apos;s connected: this should say <b>Connected</b>.</>,
+            value: { label: "Check", value: "claude mcp get sidetrack" },
           },
         ],
       };
     case "Cursor":
       return {
         needsKey: true,
-        steps: (
-          <>
-            Add this to <code className="font-mono">~/.cursor/mcp.json</code>, or merge it into the{" "}
-            <code className="font-mono">mcpServers</code> you have.
-          </>
-        ),
-        fields: [
+        steps: [
+          { text: <>Open <code className={mono}>~/.cursor/mcp.json</code>, or make it if it&apos;s not there.</> },
           {
-            label: "mcp.json",
-            value: JSON.stringify(
-              { mcpServers: { sidetrack: { url: mcp, headers: { Authorization: `Bearer ${key}` } } } },
-              null,
-              2,
+            text: (
+              <>
+                Paste this in. If the file has servers already, add the <code className={mono}>sidetrack</code>{" "}
+                entry to its <code className={mono}>mcpServers</code> instead.
+              </>
+            ),
+            value: {
+              label: "mcp.json",
+              value: JSON.stringify(
+                { mcpServers: { sidetrack: { url: mcp, headers: { Authorization: `Bearer ${key}` } } } },
+                null,
+                2,
+              ),
+            },
+          },
+          {
+            text: (
+              <>
+                Save it, and check Sidetrack is switched on in Cursor&apos;s <b>Customize → MCPs</b>. Restart
+                Cursor if it isn&apos;t listed.
+              </>
             ),
           },
         ],
@@ -99,28 +156,138 @@ function setup(
 }
 
 /**
- * Connecting the AI app someone already uses: pick it, make a key for it, and
- * copy what to paste, with this instance's address and the key filled in.
+ * Settings → Agents' one way in: pick the AI app someone already uses, make
+ * a key for it if it needs one, and follow its steps, with this instance's
+ * address and the key filled in; or pick Custom, to make an agent of their
+ * own (`custom`, the form).
  */
-export function ConnectClients({ baseUrl }: { baseUrl: string }) {
-  const router = useRouter();
+export function ConnectClients({
+  baseUrl,
+  custom,
+  lists,
+}: {
+  baseUrl: string;
+  custom: React.ReactNode;
+  /** The lists an app's own agent can be added to (Claude Code, Cursor). */
+  lists: JoinableList[];
+}) {
+  // The app last picked stays put under Custom, and both panes stay
+  // mounted, so a key shown once or a half-made agent survives switching.
   const [client, setClient] = useState<Client>("claude.ai");
+  const [isCustom, setCustom] = useState(false);
+  const choice: Choice = isCustom ? "Custom" : client;
+  const mcp = `${baseUrl}/mcp`;
+
+  return (
+    <section aria-labelledby="add-agent" className="overflow-hidden rounded-lg border border-border">
+      <div className="space-y-3 p-4">
+        <div className="space-y-1">
+          <h2 id="add-agent" className="text-sm font-medium">
+            Add an agent
+          </h2>
+          <p className="text-sm text-muted-foreground">Pick the AI app you use, or Custom for one you built.</p>
+        </div>
+        <div role="group" aria-label="App" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {CHOICES.map(({ name, Mark }) => (
+            <Button
+              key={name}
+              variant="outline"
+              aria-pressed={name === choice}
+              onClick={() => (name === "Custom" ? setCustom(true) : (setClient(name), setCustom(false)))}
+              // On phones, two a row, with Custom, the odd one out, across both.
+              className="h-auto flex-col gap-1.5 py-3 text-xs last:max-sm:col-span-2 aria-pressed:border-foreground/50 aria-pressed:bg-muted [&_svg]:size-5!"
+            >
+              <Mark />
+              {name}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-4 border-t border-border bg-muted/20 p-4">
+        <div hidden={!isCustom} className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Something you run that Sidetrack can call on, such as an Amp plugin or a Claude Agent SDK server. It
+            gets its own name and key, and sees only the lists it joins, never your whole board.
+          </p>
+          <Steps>
+            <StepItem n={1} text={<>Name it, pick its handle, and give the address Sidetrack sends its requests to.</>}>
+              {custom}
+            </StepItem>
+            <StepItem n={2} text={<>Copy its API key and signing secret when they appear. They&apos;re shown only once.</>} />
+            <StepItem
+              n={3}
+              text={
+                <>
+                  Have it call Sidetrack at this URL, with the header{" "}
+                  <code className={mono}>Authorization: Bearer</code> and its key.
+                </>
+              }
+            >
+              <Value owner="Custom" label="Server URL" value={mcp} />
+            </StepItem>
+            <StepItem
+              n={4}
+              text={
+                <>
+                  Have it check each request Sidetrack sends: <code className={mono}>X-Sidetrack-Signature</code>{" "}
+                  is <code className={mono}>sha256=</code> and the HMAC-SHA256, keyed by the signing secret, of{" "}
+                  <code className={mono}>X-Sidetrack-Timestamp</code>, a dot and the body. Refuse a mismatch or a
+                  timestamp over five minutes old.
+                </>
+              }
+            />
+            <StepItem n={5} text={<>Open it under Your agents, join it to the lists it should work on, and press <b>Send test</b>.</>} />
+          </Steps>
+          <Note>
+            It joins your own lists at once. On someone else&apos;s, their admin is asked first.
+          </Note>
+        </div>
+        <div hidden={isCustom}>
+          <ClientSetup client={client} mcp={mcp} lists={lists} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+type Reach = "you" | "agent";
+
+/**
+ * The steps for one app. claude.ai and ChatGPT act as the person, on every
+ * list they can open. Claude Code and Cursor take a key, so they first
+ * choose whose: the person's, or an agent's of its own, which sees only the
+ * lists it's joined to (createAppAgent).
+ */
+function ClientSetup({ client, mcp, lists }: { client: Client; mcp: string; lists: JoinableList[] }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
-  // The keys made here, one per client, kept while the page is open so
-  // connecting a second app doesn't lose the first's: each is shown only now.
+  // Per app, kept while the page is open so connecting a second app doesn't
+  // lose the first's: which way it connects, and the key made for it, which
+  // is shown only now.
+  const [reach, setReach] = useState<Partial<Record<Client, Reach>>>({});
   const [made, setMade] = useState<Partial<Record<Client, string>>>({});
+  const [picked, setPicked] = useState<Partial<Record<Client, string[]>>>({});
   const [error, setError] = useState<string | null>(null);
 
   const key = made[client] ?? null;
-  const { needsKey, steps, fields } = setup(client, `${baseUrl}/mcp`, key ?? "sk_…");
+  const as = reach[client] ?? "you";
+  const chosen = picked[client] ?? [];
+  // An agent on no list sees nothing, so it needs one before it's made.
+  const canMake = as === "you" || chosen.length > 0;
+  const { needsKey, steps, note } = guide(client, mcp, key ?? "sk_…");
+  // Until the key's made, its values hold a placeholder, not worth copying.
+  const ready = !needsKey || !!key;
 
   function onMakeKey() {
-    if (pending) return;
+    if (pending || !canMake) return;
     setError(null);
+    // Only the apps that need a key get here (needsKey).
+    const app = client as "Claude Code" | "Cursor";
     startTransition(async () => {
       try {
-        const { plaintext } = await createApiKeyAction(client);
-        setMade((m) => ({ ...m, [client]: plaintext }));
+        const { key: made } =
+          as === "agent" ? await createAppAgentAction(app, chosen) : { key: (await createAppKeyAction(app)).plaintext };
+        setMade((m) => ({ ...m, [client]: made }));
         router.refresh();
       } catch (e) {
         // A signed-out session rejects with Next's redirect to /login.
@@ -130,66 +297,181 @@ export function ConnectClients({ baseUrl }: { baseUrl: string }) {
     });
   }
 
+  const agentSteps = needsKey && as === "agent" ? 1 : 0;
+  const offset = needsKey ? 2 + agentSteps : 0;
   return (
-    <section aria-labelledby="connect-clients" className="space-y-3 rounded-lg border border-border p-4">
-      <div className="space-y-1">
-        <h2 id="connect-clients" className="text-sm font-medium">
-          Connect Claude, ChatGPT or Cursor
-        </h2>
+    <div className="space-y-4">
+      {!needsKey && (
         <p className="text-sm text-muted-foreground">
-          Use Sidetrack from the AI app you already work in: it can add items, pick them up and tick them off.
-          It acts as you, on every list you can open.
+          It can add items, pick them up and tick them off, acting as you on every list you can open.
         </p>
-      </div>
-      <div role="group" aria-label="App" className="flex flex-wrap gap-1.5">
-        {CLIENTS.map(({ name, Mark }) => (
-          <Button
-            key={name}
-            size="sm"
-            variant={name === client ? "secondary" : "ghost"}
-            aria-pressed={name === client}
-            onClick={() => setClient(name)}
-          >
-            <Mark className="size-4" />
-            {name}
-          </Button>
-        ))}
-      </div>
-      <ol className="list-decimal space-y-3 pl-5 text-sm marker:text-muted-foreground">
+      )}
+      <Steps>
         {needsKey && (
-          <li className="space-y-2">
-            {key ? (
-              <p>Your key is in the setup below. Copy it now: it won&apos;t be shown again.</p>
-            ) : (
+          <StepItem n={1} text={<>Choose what {client} can see.</>}>
+            {/* Fixed once the key's made: the key is for one or the other. */}
+            <div role="radiogroup" aria-label={`What ${client} can see`} className="grid gap-2 sm:grid-cols-2">
+              {(
+                [
+                  ["you", "As you", "Every list you can open. Changes show as yours."],
+                  ["agent", "As its own agent", `Only the lists you add it to, one by one: never a whole Space. Changes show as ${client}.`],
+                ] as const
+              ).map(([value, title, about]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={as === value}
+                  aria-disabled={!!key || pending || undefined}
+                  onClick={() => !key && !pending && setReach((r) => ({ ...r, [client]: value }))}
+                  className="flex gap-2.5 rounded-md border border-border bg-background p-3 text-left transition outline-none not-aria-disabled:hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 aria-checked:border-foreground/50 aria-checked:bg-muted aria-disabled:cursor-default aria-disabled:not-aria-checked:opacity-50"
+                >
+                  <span
+                    aria-hidden
+                    className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-foreground/40"
+                  >
+                    {as === value && <span className="size-2 rounded-full bg-foreground" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">{title}</span>
+                    <span className="block text-xs text-muted-foreground">{about}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </StepItem>
+        )}
+        {agentSteps > 0 && (
+          <StepItem n={2} text={<>Pick the lists it can work on.</>}>
+            <ListPicker
+              lists={lists}
+              value={chosen}
+              locked={!!key || pending}
+              onChange={(ids) => setPicked((p) => ({ ...p, [client]: ids }))}
+            />
+            {!key && <PickedCount n={chosen.length} />}
+          </StepItem>
+        )}
+        {needsKey && (
+          <StepItem
+            n={2 + agentSteps}
+            text={
+              key ? (
+                // The tick sits on the first line, however many it wraps to.
+                <span className="flex items-start gap-2 rounded-md border border-emerald-600/15 bg-emerald-600/[0.04] px-3 py-2 dark:border-emerald-400/15 dark:bg-emerald-400/[0.05]">
+                  <span className="flex h-5 shrink-0 items-center">
+                    <Check className="size-4 text-emerald-600 dark:text-emerald-400" />
+                  </span>
+                  <span>
+                    {as === "agent"
+                      ? `${client} is under Your agents, with its key filled in below.`
+                      : "Key made and filled in below."}{" "}
+                    Copy it now, as it won&apos;t be shown again.
+                  </span>
+                </span>
+              ) : as === "agent" ? (
+                <>Make {client} an agent, with a key of its own.</>
+              ) : (
+                <>Make a key for {client}.</>
+              )
+            }
+          >
+            {!key && (
               <>
-                <p>Make a key for {client}.</p>
                 {/* aria-disabled while saving, not disabled, so focus stays put. */}
-                <Button size="sm" onClick={onMakeKey} aria-disabled={pending || undefined} className="aria-disabled:opacity-50">
-                  <PendingLabel pending={pending} icon={KeyRound} pendingLabel="Making key">
-                    Make a key
+                <Button
+                  size="sm"
+                  onClick={onMakeKey}
+                  aria-disabled={pending || !canMake || undefined}
+                  className="aria-disabled:opacity-50"
+                >
+                  <PendingLabel pending={pending} icon={as === "agent" ? Bot : KeyRound} pendingLabel={as === "agent" ? "Making agent" : "Making key"}>
+                    {as === "agent" ? "Make agent" : "Make a key"}
                   </PendingLabel>
                 </Button>
                 {error && <p role="alert" className="text-destructive">{error}</p>}
               </>
             )}
-          </li>
+          </StepItem>
         )}
-        <li className="space-y-2">
-          <p>{steps}</p>
-          {fields.map(({ label, value }) => (
-            <div key={label} className="space-y-1.5">
-              {fields.length > 1 && <p className="text-xs text-muted-foreground">{label}</p>}
-              <pre
-                aria-label={`${client} ${label}`}
-                className="overflow-x-auto whitespace-pre-wrap break-all rounded border bg-muted/40 px-2 py-1.5 font-mono text-xs"
-              >
-                {value}
-              </pre>
-              {(key || !needsKey) && <CopyButton value={value}>Copy</CopyButton>}
-            </div>
-          ))}
-        </li>
-      </ol>
-    </section>
+        {steps.map(({ text, value }, i) => (
+          <StepItem key={i} n={i + 1 + offset} text={text}>
+            {value && <Value owner={client} {...value} ready={ready} />}
+          </StepItem>
+        ))}
+      </Steps>
+      {note && <Note>{note}</Note>}
+      {agentSteps > 0 && (
+        <Note>
+          You can change its lists any time under Your agents. A list someone else runs asks its admin first.
+        </Note>
+      )}
+    </div>
+  );
+}
+
+/** How many lists are picked, under the checklist. */
+function PickedCount({ n }: { n: number }) {
+  return (
+    <p className="text-xs text-muted-foreground">
+      {n === 0 ? "Pick at least one: an agent on no lists sees nothing." : `${n} ${n === 1 ? "list" : "lists"} picked.`}
+    </p>
+  );
+}
+
+function Steps({ children }: { children: React.ReactNode }) {
+  return <ol className="space-y-4">{children}</ol>;
+}
+
+/** A numbered step: what to do, then anything to do it with. */
+function StepItem({ n, text, children }: { n: number; text: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <li className="flex gap-3 text-sm">
+      {/* The list's own order says the number to screen readers. */}
+      <span
+        aria-hidden
+        className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-background text-xs font-medium tabular-nums text-muted-foreground"
+      >
+        {n}
+      </span>
+      <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+        <p>{text}</p>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/** A value to paste, with Copy beside it once it's real (`ready`). */
+function Value({ owner, label, value, ready = true }: { owner: string; label: string; value: string; ready?: boolean }) {
+  return (
+    <div className="relative">
+      <pre
+        aria-label={`${owner} ${label}`}
+        className="overflow-x-auto rounded-md border border-border bg-background py-2 pr-11 pl-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all data-[waiting]:text-muted-foreground"
+        data-waiting={ready ? undefined : ""}
+      >
+        {value}
+      </pre>
+      {ready && (
+        <CopyButton
+          value={value}
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Copy ${label}`}
+          className="absolute top-1 right-1"
+        />
+      )}
+    </div>
+  );
+}
+
+/** What's worth knowing, but isn't a step: plans, other apps, who's asked. */
+function Note({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex gap-2 text-xs text-muted-foreground">
+      <Info className="mt-px size-3.5 shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }

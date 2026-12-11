@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Bug, ChartColumn, Check, CircleUserRound, History, ListFilter, LogOut, Megaphone, MessageSquarePlus, ScanEye, Send, UserPlus } from "lucide-react";
+import { Archive, Bug, ChartColumn, Check, CircleUserRound, History, ListFilter, LogOut, Megaphone, MessageSquarePlus, ScanEye, Send, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
@@ -22,7 +22,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { SETTINGS_PAGES } from "@/components/settings-pages";
+import { AGENTS_PAGE, NOTIFICATIONS_PAGE, SETTINGS_MENU, type SettingsPage } from "@/components/settings-pages";
 import { assigneeName, UserAvatar, type AvatarUser } from "@/components/UserAvatar";
 import { signOut } from "@/auth/client";
 import { PostsMenuItems, useUnseenPosts } from "./PostCard";
@@ -35,9 +35,9 @@ import { PendingLabel } from "@/components/ui/pending-label";
 
 
 /**
- * The avatar's menu: who's signed in, settings and theme, inviting people
- * (to places, or a friend to Sidetrack),
- * Activity and Archived lists, sign out and the build. On phones, where
+ * The avatar's menu: who's signed in; Agents and People (inviting people
+ * to places, or a friend to Sidetrack); Settings (its pages beside it),
+ * Notifications and Theme; Activity and Archived lists; sign out and the build. On phones, where
  * the header has no room for their button, it leads with What's new while
  * there are posts the viewer hasn't read, and the avatar carries their dot,
  * then Filter, where the board's filters apply, whose count the avatar
@@ -212,25 +212,38 @@ export function UserMenu({
           </div>
         )}
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-2.5">Settings</DropdownMenuLabel>
-          {SETTINGS_PAGES.map(({ href, label, Icon }) =>
-            onTry ? (
-              <DropdownMenuItem key={href} onClick={onTry}>
-                <Icon />
-                {label}
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem
-                key={href}
-                render={
-                  <Link href={href}>
-                    <Icon />
-                    {label}
-                  </Link>
-                }
-              />
-            ),
-          )}
+          <SettingsLink page={AGENTS_PAGE} onTry={onTry} />
+          <DropdownMenuItem onClick={onInvite}>
+            <Users />
+            People
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          {/* Settings opens its pages beside it, and clicked goes to the
+              first, Profile. On touch, where there's no hover, a tap goes
+              straight there, and its sidebar has the rest. */}
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger
+              render={onTry ? undefined : <Link href="/settings/profile" />}
+              onClick={onTry}
+            >
+              <Settings />
+              Settings
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-52">
+              {SETTINGS_MENU.map((group, i) => (
+                <DropdownMenuGroup key={group.label}>
+                  {i > 0 && <DropdownMenuSeparator />}
+                  <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+                  {group.pages.map((page) => (
+                    <SettingsLink key={page.href} page={page} onTry={onTry} />
+                  ))}
+                </DropdownMenuGroup>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <SettingsLink page={NOTIFICATIONS_PAGE} onTry={onTry} />
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <ThemeIcon />
@@ -259,10 +272,6 @@ export function UserMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={onInvite}>
-            <UserPlus />
-            Invite people…
-          </DropdownMenuItem>
           <DropdownMenuItem onClick={onShowActivity}>
             <History />
             Activity
@@ -326,6 +335,25 @@ export function UserMenu({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** A settings page's row; in the landing page's preview, what it does instead. */
+function SettingsLink({ page: { href, label, Icon }, onTry }: { page: SettingsPage; onTry?: () => void }) {
+  return onTry ? (
+    <DropdownMenuItem onClick={onTry}>
+      <Icon />
+      {label}
+    </DropdownMenuItem>
+  ) : (
+    <DropdownMenuItem
+      render={
+        <Link href={href}>
+          <Icon />
+          {label}
+        </Link>
+      }
+    />
   );
 }
 

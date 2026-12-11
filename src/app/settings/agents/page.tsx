@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import { SettingsHeader } from "@/components/SettingsHeader";
-import { AgentsPanel } from "@/components/AgentsPanel";
+import { AgentCards, NewAgent } from "@/components/AgentsPanel";
 import { ConnectClients } from "@/components/ConnectClients";
 import { ConnectedApps } from "@/components/ConnectedApps";
 import { listOAuthApps } from "@/core/oauth-apps";
+import { listApiKeys } from "@/core/api-keys";
 import { appBaseUrl } from "@/app/site";
 import { isListAdmin, listAccessById } from "@/core/access";
-import { listAgents, ownerReach } from "@/core/agents";
+import { agentActivity, listAgents, ownerReach } from "@/core/agents";
 import { getDb } from "@/core/db";
 import { listProjects } from "@/core/projects";
+import { listSpaces } from "@/core/spaces";
 import { getProfile } from "@/core/users";
 import { requireUserId } from "@/auth/session";
 
@@ -22,6 +24,7 @@ export default async function AgentsPage() {
   const access = listAccessById(db, userId);
   // The lists an agent of theirs can join: those they see whole, saying
   // whether it joins at once (they're the admin) or the admin is asked.
+  const spaces = new Map(listSpaces(db, userId).map((sp) => [sp.id, { id: sp.id, name: sp.name, icon: sp.icon }]));
   const lists = listProjects(db, userId)
     .filter((p) => p.status === "active" && ownerReach(db, userId, p.id))
     .map((p) => ({
@@ -31,30 +34,45 @@ export default async function AgentsPage() {
       homepageUrl: p.homepageUrl,
       access: access.get(p.id) ?? "view",
       admin: isListAdmin(db, userId, p),
+      space: (p.spaceId && spaces.get(p.spaceId)) || null,
     }));
+  const apps = listOAuthApps(db, userId);
+  const keys = listApiKeys(db, userId).flatMap((k) =>
+    k.app
+      ? [{ id: k.id, app: k.app, prefix: k.prefix, createdAt: k.createdAt.getTime(), lastUsedAt: k.lastUsedAt?.getTime() ?? null }]
+      : [],
+  );
+  const agents = listAgents(db, userId);
+  const count = apps.length + keys.length + agents.length;
+  const activity = Object.fromEntries(agentActivity(db, userId, agents.map((a) => a.id)));
 
   return (
     <>
       <SettingsHeader title="Agents">
-        Connect the AI app you already use, or make an agent of your own that
+        Connect the AI app you already use, or an agent of your own that
         Sidetrack can call on.
       </SettingsHeader>
-      <ConnectClients baseUrl={await appBaseUrl()} />
-      <ConnectedApps apps={listOAuthApps(db, userId)} />
-      <div className="space-y-1">
-        <h2 className="text-sm font-medium">Your own agents</h2>
-        <p className="text-sm text-muted-foreground">
-          An agent is something Sidetrack can call on, such as an Amp plugin or
-          a Claude Agent SDK server. Each has its own API key and sees only the
-          lists it joins, never your whole board. It joins your own lists at
-          once; on someone else&apos;s, their admin is asked first.
-        </p>
-      </div>
-      <AgentsPanel
-        agents={listAgents(db, userId)}
+      <ConnectClients
+        baseUrl={await appBaseUrl()}
         lists={lists}
-        ownerHandle={getProfile(db, userId)?.displayUsername ?? ""}
+        custom={<NewAgent ownerHandle={getProfile(db, userId)?.displayUsername ?? ""} />}
       />
+      <section aria-labelledby="your-agents" className="space-y-3">
+        <h2 id="your-agents" className="flex items-baseline gap-2 text-sm font-medium">
+          Your agents
+          {count > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>}
+        </h2>
+        {count === 0 ? (
+          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+            Nothing connected yet. Apps and agents you add show here.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            <ConnectedApps apps={apps} keys={keys} activity={activity} />
+            <AgentCards agents={agents} lists={lists} activity={activity} />
+          </ul>
+        )}
+      </section>
     </>
   );
 }

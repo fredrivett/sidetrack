@@ -74,11 +74,11 @@ test("an app connects by signing in and pressing Allow, uses /mcp, and stops onc
 
   // Disconnecting it from Agents stops the same token at once.
   await page.goto("/settings/agents");
-  const apps = page.getByRole("region", { name: "Connected apps" });
-  await expect(apps.getByText("E2E App")).toBeVisible();
-  await apps.getByRole("button", { name: "Disconnect" }).click();
-  await apps.getByRole("button", { name: "Confirm?" }).click();
-  await expect(page.getByRole("region", { name: "Connected apps" })).toBeHidden();
+  const app = page.getByRole("listitem", { name: "E2E App" });
+  await expect(app).toBeVisible();
+  await app.getByRole("button", { name: "Disconnect" }).click();
+  await app.getByRole("button", { name: "Confirm?" }).click();
+  await expect(app).toBeHidden();
   await page.reload();
   await expect(page.getByText("E2E App")).toBeHidden();
   const after = await request.post("/mcp", {

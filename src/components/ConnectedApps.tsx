@@ -1,13 +1,19 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Plug } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { disconnectOAuthAppAction } from "@/app/actions";
+import { disconnectOAuthAppAction, revokeApiKeyAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
 import type { OAuthApp } from "@/core/oauth-apps";
+import { ClaudeCodeMark, ClaudeMark, CursorMark, OpenAIMark } from "./AppMarks";
+import { ActivitySparkline } from "./ActivitySparkline";
 import { RelativeTime } from "./RelativeTime";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
+
+/** A key made for an app on Settings → Agents (api-keys.ts KEY_APPS). */
+export type AppKey = { id: string; app: string; prefix: string; createdAt: number; lastUsedAt: number | null };
 
 /** A URL's host, which is where an app's request came from. */
 function hostOf(value: string): string {
@@ -18,73 +24,140 @@ function hostOf(value: string): string {
   }
 }
 
+const MARK = "size-5";
+
 /**
- * The apps someone connected by signing in and pressing Allow, such as
- * claude.ai, each with Disconnect. Disconnecting holds its row until it's
- * done; the app then stops working at once and has to ask again.
+ * The app's mark, as the picker above shows it: ours for the apps it knows,
+ * else the icon the app sent, else a plug.
  */
-export function ConnectedApps({ apps }: { apps: OAuthApp[] }) {
+function AppMark({ name, icon }: { name: string; icon?: string | null }) {
+  if (name === "Claude Code") return <ClaudeCodeMark className={MARK} />;
+  if (name === "Cursor") return <CursorMark className={MARK} />;
+  if (/claude/i.test(name)) return <ClaudeMark className={MARK} />;
+  if (/chatgpt|openai/i.test(name)) return <OpenAIMark className={MARK} />;
+  // The app's own icon, from its metadata: any host, so no next/image.
+  // eslint-disable-next-line @next/next/no-img-element
+  if (icon) return <img src={icon} alt="" className={`${MARK} rounded`} />;
+  return <Plug className={`${MARK} text-muted-foreground`} />;
+}
+
+/** The app's mark on a tile, at the head of its row here and of its agent's (AgentsPanel). */
+export function AppTile({ name, icon }: { name: string; icon?: string | null }) {
+  return (
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-background">
+      <AppMark name={name} icon={icon} />
+    </span>
+  );
+}
+
+/**
+ * The apps someone connected, as rows of Settings → Agents' list: those that
+ * signed in and were allowed, such as claude.ai (one per app, named by the
+ * app), and those given a key made here, such as Claude Code (one per key).
+ * Each acts as the person, so it has no lists of its own, only a way to cut
+ * it off, which holds its row until it's done; it then stops working at once.
+ */
+export function ConnectedApps({
+  apps,
+  keys,
+  activity,
+}: {
+  apps: OAuthApp[];
+  keys: AppKey[];
+  /** Changes per day, by OAuth client or key id (agentActivity). */
+  activity: Record<string, number[]>;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const tap = useTapToConfirm();
 
-  if (apps.length === 0) return null;
-
-  function onDisconnect(clientId: string) {
+  function cutOff(id: string, run: () => Promise<unknown>, fallback: string) {
     setError(null);
-    setBusy(clientId);
+    setBusy(id);
     startTransition(async () => {
       try {
-        await disconnectOAuthAppAction(clientId);
+        await run();
         router.refresh();
       } catch (e) {
         // A signed-out session rejects with Next's redirect to /login.
         unstable_rethrow(e);
-        setError("Couldn't disconnect it. Please try again.");
+        setError(fallback);
       }
     });
   }
 
+  const rows = [
+    ...apps.map((app) => ({
+      id: app.clientId,
+      name: app.name,
+      icon: app.icon,
+      detail: (
+        <>
+          Signed in from {hostOf(app.clientId)} · <RelativeTime ts={app.connectedAt.getTime()} />
+        </>
+      ),
+      action: "Disconnect",
+      run: () => disconnectOAuthAppAction(app.clientId),
+      fallback: "Couldn't disconnect it. Please try again.",
+    })),
+    ...keys.map((k) => ({
+      id: k.id,
+      name: k.app,
+      icon: null,
+      detail: (
+        <>
+          Key <span className="font-mono">{k.prefix}…</span> · last used <RelativeTime ts={k.lastUsedAt} />
+        </>
+      ),
+      action: "Revoke key",
+      run: () => revokeApiKeyAction(k.id),
+      fallback: "Couldn't revoke the key. Please try again.",
+    })),
+  ];
+
   return (
-    <section aria-labelledby="connected-apps" className="space-y-2">
-      <h2 id="connected-apps" className="text-sm font-medium">
-        Connected apps
-      </h2>
+    <>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <li role="alert" className="px-4 py-2 text-sm text-destructive">
           {error}
-        </p>
+        </li>
       )}
-      <ul className="divide-y divide-border rounded-lg border">
-        {apps.map((app) => (
-          <li
-            key={app.clientId}
-            aria-busy={(pending && busy === app.clientId) || undefined}
-            className="flex items-center justify-between gap-3 p-3 transition-opacity aria-busy:opacity-60"
+      {rows.map((row) => (
+        <li
+          key={row.id}
+          aria-label={row.name}
+          aria-busy={(pending && busy === row.id) || undefined}
+          className="flex items-center gap-3 px-4 py-3 transition-opacity aria-busy:opacity-60"
+        >
+          <AppTile name={row.name} icon={row.icon} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{row.name}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {row.detail} · acts as you
+            </p>
+          </div>
+          <span className="hidden sm:block">
+            <ActivitySparkline days={activity[row.id]} />
+          </span>
+          {/* As wide as an agent's chevron and ⋯ (AgentCard), so the charts line up. */}
+          <div className="flex w-28 shrink-0 justify-end">
+          {/* aria-disabled while saving, not disabled, so focus stays put. */}
+          <Button
+            variant="outline"
+            size="xs"
+            aria-disabled={pending || undefined}
+            onClick={() => !pending && tap.confirm(() => cutOff(row.id, row.run, row.fallback), row.id)}
+            className={`shrink-0 ${tap.isArmed(row.id) ? ARMED_BUTTON : "text-muted-foreground aria-disabled:opacity-50"}`}
           >
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{app.name}</p>
-              <p className="truncate text-xs text-muted-foreground">
-                {hostOf(app.clientId)} · connected <RelativeTime ts={app.connectedAt.getTime()} />
-              </p>
-            </div>
-            {/* aria-disabled while saving, not disabled, so focus stays put. */}
-            <Button
-              variant="destructive"
-              size="sm"
-              aria-disabled={pending || undefined}
-              onClick={() => !pending && tap.confirm(() => onDisconnect(app.clientId), app.clientId)}
-              className={tap.isArmed(app.clientId) ? ARMED_BUTTON : "aria-disabled:opacity-50"}
-            >
-              <PendingLabel pending={pending && busy === app.clientId} pendingLabel="Disconnecting">
-                {tap.isArmed(app.clientId) ? "Confirm?" : "Disconnect"}
-              </PendingLabel>
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </section>
+            <PendingLabel pending={pending && busy === row.id} pendingLabel={row.action === "Disconnect" ? "Disconnecting" : "Revoking"}>
+              {tap.isArmed(row.id) ? "Confirm?" : row.action}
+            </PendingLabel>
+          </Button>
+          </div>
+        </li>
+      ))}
+    </>
   );
 }

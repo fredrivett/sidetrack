@@ -376,6 +376,7 @@ export function requestWork(
   const target = agentOwner(db, agentId) === userId ? agentTarget(db, agentId) : undefined;
   const keyId = target?.keyId;
   if (!target || !keyId) throw new Error(`agent not found: ${agentId}`);
+  if (!target.url) throw new Error(`${target.name} has no delivery URL, so Sidetrack can't start it`);
   if (listAccess(db, agentId, item.projectId) !== "edit") {
     throw new Error(`${target.name} hasn't joined "${project.name}" as an editor`);
   }
