@@ -63,15 +63,15 @@ function itemOrThrow(db: Db, userId: string, itemId: string): Item {
   return item;
 }
 
+/** A session as the board shows it: with the app its agent is for, for its avatar. */
+export type BoardAgentSession = AgentSession & { agentApp?: KeyApp | null };
+
 /**
  * What the board shows, oldest first: the open sessions on items the user can
  * access, plus each item's most recently finished one. Older history stays in
  * the table (and the audit log) without being reloaded on every refresh.
  * With `itemIds`, on those items only.
  */
-/** A session as the board shows it: with the app its agent is for, for its avatar. */
-export type BoardAgentSession = AgentSession & { agentApp?: KeyApp | null };
-
 export function listAllAgentSessions(db: Db, userId: string, itemIds?: string[]): BoardAgentSession[] {
   const latestFinished = sql`${agentSessions.id} = (
     select s2.id from agent_sessions s2
