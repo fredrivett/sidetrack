@@ -218,7 +218,7 @@ export default async function Home({
           checkIns={[...checkIns.values()]}
           myDay={myDay}
           dayShareInvites={pendingDayShares(db, userId)}
-          // Invite people's; Check-ins lists those sharing a day.
+          // For Share, from Invite people; Check-ins lists those sharing a day.
           joinInvites={listInvitations(db, userId).filter((i) => !i.within)}
           parentTitles={hiddenParentTitles(db, userId)}
           // Someone's day it shows only part of turns over: what's on it changes.
@@ -226,8 +226,8 @@ export default async function Home({
           initialListId={typeof p === "string" ? p : null}
           initialItemId={typeof item === "string" ? item : null}
           initialActivityId={typeof item === "string" && typeof activity === "string" ? activity : null}
-          // A link elsewhere (Profile's Invites) can open one of the board's invite dialogs.
-          initialOpen={open === "invite" || open === "share-day" ? open : null}
+          // A link elsewhere (Profile's Invites) can open Share my day.
+          initialOpen={open === "share-day" ? open : null}
         // A push can link to an item not loaded with the board.
         initialItemExtra={
           typeof item === "string" &&

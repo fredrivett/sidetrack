@@ -35,6 +35,7 @@ import {
   setSpaceMemberRole,
   updateSpace,
 } from "./spaces";
+import { listPeople, type PersonView, previewPersonChanges, savePersonChanges } from "./invites";
 import { spaceMembers, spaces } from "./schema";
 import { createTestDb, createTestUser } from "./test-helpers";
 
@@ -444,6 +445,60 @@ describe("spaces", () => {
         createProject(db, bob, { name: "Nope", spaceId }, "web"),
       ).toThrow(/space not found/);
       expect(listProjects(db, bob)).toEqual([]);
+    });
+  });
+
+  describe("listPeople", () => {
+    const shown = (rows: PersonView[]) =>
+      rows.map((p) => [p.username, p.places.map((pl) => `${pl.name}: ${pl.role}${pl.pending ? " (pending)" : ""}${pl.canManage ? " *" : ""}`)]);
+
+    it("lists who you share each place with, and where you can change it", () => {
+      join(alice, "alice");
+      // Alice's list in Home: fred has it through the Space, so she isn't its owner to him.
+      putInSpace(alice, createProject(db, alice, { name: "Alice's" }, "web").id);
+      const bobs = createProject(db, bob, { name: "Bob's" }, "web").id;
+      inviteMember(db, bob, bobs, "fred", "web", "viewer");
+      acceptInvite(db, fred, bobs, "web");
+      const chores = createProject(db, fred, { name: "Chores" }, "web").id;
+      inviteMember(db, fred, chores, "alice", "web", "commenter");
+      inviteSpaceMember(db, fred, spaceId, "bob", "web");
+
+      expect(shown(listPeople(db, fred))).toEqual([
+        ["alice", ["Home: member *", "Chores: commenter (pending) *"]],
+        ["bob", ["Home: member (pending) *", "Bob's: owner"]],
+      ]);
+      // Alice can change nothing, and doesn't see invites that aren't hers to revoke.
+      expect(shown(listPeople(db, alice))).toEqual([["fred", ["Home: admin"]]]);
+    });
+
+    it("previews what changing someone's places does, then saves it all at once", () => {
+      join(alice, "alice");
+      const groceries = createProject(db, fred, { name: "Groceries" }, "web").id;
+      putInSpace(fred, groceries);
+      addItem(db, fred, { projectId: groceries, title: "Milk", assigneeIds: [alice] }, "web");
+      const chores = createProject(db, fred, { name: "Chores" }, "web").id;
+      // Out of Home, as a viewer on Groceries itself, and invited to Chores.
+      const changes = [
+        { kind: "space", id: spaceId, role: null },
+        { kind: "list", id: groceries, role: "viewer" },
+        { kind: "list", id: chores, role: "editor" },
+      ] as const;
+      const preview = previewPersonChanges(db, fred, alice, [...changes]);
+      expect(preview.places.map((p) => [p.name, p.from?.role ?? null, p.to])).toEqual([
+        ["Home", "member", null],
+        ["Groceries", null, "viewer"],
+        ["Chores", null, "editor"],
+      ]);
+      // Chores only once she accepts; Groceries drops from edit to view, taking her off Milk.
+      expect(preview.lists).toEqual([
+        { id: groceries, name: "Groceries", icon: null, before: "edit", after: null, items: 1 },
+      ]);
+      expect(() => previewPersonChanges(db, alice, fred, [{ kind: "list", id: chores, role: null }])).toThrow(/owner/);
+
+      savePersonChanges(db, fred, alice, [...changes], "web");
+      expect(shown(listPeople(db, fred))).toEqual([
+        ["alice", ["Groceries: viewer (pending) *", "Chores: editor (pending) *"]],
+      ]);
     });
   });
 });

@@ -8,6 +8,7 @@ import {
   Mail,
   Sunrise,
   UserRound,
+  Users,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { GitHubMark } from "@/components/GitHubMark";
@@ -24,7 +25,7 @@ export type SettingsPage = {
   keywords?: string[];
 };
 
-// The two the account menu also shows on their own rows (UserMenu).
+// Those the account menu also shows on their own rows (UserMenu).
 export const NOTIFICATIONS_PAGE: SettingsPage = {
   href: "/settings/notifications",
   label: "Notifications",
@@ -39,6 +40,14 @@ export const AGENTS_PAGE: SettingsPage = {
   Icon: Bot,
   about: "Connect Claude, ChatGPT or Cursor, or your own agents",
   keywords: ["ai", "bots", "automation", "claude", "claude code", "chatgpt", "cursor", "mcp", "connect"],
+};
+
+export const PEOPLE_PAGE: SettingsPage = {
+  href: "/settings/people",
+  label: "People",
+  Icon: Users,
+  about: "Who you share with, what they can do, and inviting more",
+  keywords: ["collaborators", "members", "invite", "share", "friends", "access", "roles"],
 };
 
 /**
@@ -89,6 +98,7 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
   {
     label: "Sharing",
     pages: [
+      PEOPLE_PAGE,
       {
         href: "/settings/spaces",
         label: "Spaces",

@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid";
 import type { AuditOrigin } from "./audit";
 import type { Db } from "./db";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   type CollaboratorView,
   findUserByHandle,
@@ -10,10 +10,30 @@ import {
   listCollaborators,
   listMembers,
   type MemberView,
+  removeMember,
+  setMemberRole,
 } from "./members";
-import { getProject } from "./projects";
-import { type ListRole, type OnlyWithin, projects, spaces, type SpaceRole } from "./schema";
-import { inviteSpaceMember, listSpaceMembers, type SpaceMemberView } from "./spaces";
+import { getProject, listProjects } from "./projects";
+import {
+  items,
+  type ListAccess,
+  type ListRole,
+  type OnlyWithin,
+  projectMembers,
+  projects,
+  spaceMembers,
+  spaces,
+  type SpaceRole,
+} from "./schema";
+import {
+  inviteSpaceMember,
+  listSpaceMembers,
+  listSpaces,
+  removeSpaceMember,
+  setSpaceMemberRole,
+  type SpaceMemberView,
+} from "./spaces";
+import { users } from "./auth-schema";
 
 /** A place one invite covers, and what the people invited can do there. */
 export type InvitePlace = (
@@ -161,4 +181,258 @@ export function collaboratorAccess(
     .sort((a, b) => (a.username ?? "").localeCompare(b.username ?? ""))
     .map((p) => ({ ...p, access: access.get(p.userId) ?? [] }));
   return { canInvite, people };
+}
+
+/** A list or Space someone shares with `userId`, and what they can do there. */
+export type PersonPlace = {
+  kind: "list" | "space";
+  id: string;
+  name: string;
+  icon: string | null;
+  /** An archived list: off the board, but still open to them. */
+  archived: boolean;
+  role: ListRole | SpaceRole | "owner";
+  pending: boolean;
+  /** They see only `userId`'s items (a shared day). */
+  onlyMine: boolean;
+  /** They see only someone else's items: that person's name. */
+  sharerName?: string;
+  /** With a limit, only that person's today or week; null is every day. */
+  within: OnlyWithin | null;
+  /** Whether `userId` can change their role here or take them off: the list's owner, or a Space admin. */
+  canManage: boolean;
+};
+
+export type PersonView = CollaboratorView & { image: string | null; places: PersonPlace[] };
+
+/**
+ * Everyone `userId` shares a list or a Space with, each with every one they
+ * share, in board order (Spaces, then lists): their role there, and whether
+ * `userId` can change it. A list's owner is listed for it only where
+ * `userId` has the list itself, not through a Space they're both in, which
+ * says it already. Invites count only where `userId` could revoke them.
+ * Agents, which have their own page, aren't people here.
+ */
+export function listPeople(db: Db, userId: string): PersonView[] {
+  const places = new Map<string, PersonPlace[]>();
+  const add = (personId: string, place: PersonPlace) => {
+    if (personId === userId || (place.pending && !place.canManage)) return;
+    places.set(personId, [...(places.get(personId) ?? []), place]);
+  };
+  const nameOf = (id: string) => {
+    const u = getUserById(db, id);
+    return u?.name || (u?.username ? `@${u.username}` : "someone");
+  };
+
+  const joined = listSpaces(db, userId);
+  for (const space of joined) {
+    const base = { kind: "space", id: space.id, name: space.name, icon: space.icon, archived: false } as const;
+    for (const m of listSpaceMembers(db, userId, space.id)) {
+      const by = m.onlyAssignedTo;
+      add(m.userId, {
+        ...base,
+        role: m.role,
+        pending: m.status === "pending",
+        onlyMine: by === userId,
+        ...(by && by !== userId ? { sharerName: nameOf(by) } : {}),
+        within: m.onlyWithin,
+        canManage: space.role === "admin",
+      });
+    }
+  }
+
+  const mySpaces = new Set(joined.map((s) => s.id));
+  for (const list of listProjects(db, userId)) {
+    const owner = list.userId === userId;
+    const base = { kind: "list", id: list.id, name: list.name, icon: list.icon, archived: list.status === "archived" } as const;
+    if (!owner && !(list.spaceId && mySpaces.has(list.spaceId))) {
+      add(list.userId, { ...base, role: "owner", pending: false, onlyMine: false, within: null, canManage: false });
+    }
+    for (const m of listMembers(db, userId, list.id)) {
+      add(m.userId, {
+        ...base,
+        role: m.role,
+        pending: m.status === "pending",
+        onlyMine: owner && m.onlyAssignedTo === userId,
+        ...(m.sharerName ? { sharerName: m.sharerName } : {}),
+        within: m.onlyWithin,
+        canManage: owner,
+      });
+    }
+  }
+
+  if (places.size === 0) return [];
+  return db
+    .select({
+      userId: users.id,
+      username: users.username,
+      displayUsername: users.displayUsername,
+      name: users.name,
+      email: users.email,
+      image: users.image,
+    })
+    .from(users)
+    .where(and(inArray(users.id, [...places.keys()]), eq(users.isAgent, false)))
+    .all()
+    .map((u) => ({ ...u, places: places.get(u.userId) ?? [] }))
+    .sort((a, b) => (a.displayUsername ?? a.name ?? "").localeCompare(b.displayUsername ?? b.name ?? ""));
+}
+
+/** One change to what someone can do in a list or Space: a role, or null to take them off (or revoke their invite). */
+export type PersonChange = { kind: "list" | "space"; id: string; role: ListRole | SpaceRole | null };
+
+/** What a set of PersonChanges would do, to confirm before saving them. */
+export type PersonChangePreview = {
+  /** Each change, from what they have there now (null: not in it) to what they'd have. */
+  places: {
+    kind: "list" | "space";
+    id: string;
+    name: string;
+    icon: string | null;
+    from: { role: ListRole | SpaceRole; pending: boolean } | null;
+    to: ListRole | SpaceRole | null;
+  }[];
+  /**
+   * Every list whose access for them it changes, through the list itself or
+   * its Space: an invite gives nothing until it's accepted. `items` is how
+   * many they're on that they'd come off, losing the right to change it
+   * (revokeListAccess).
+   */
+  lists: { id: string; name: string; icon: string | null; before: ListAccess | null; after: ListAccess | null; items: number }[];
+};
+
+const ACCESS_RANK: Record<ListAccess, number> = { view: 1, comment: 2, edit: 3 };
+const roleAccess = (role: ListRole | SpaceRole): ListAccess =>
+  role === "editor" || role === "admin" || role === "member" ? "edit" : role === "commenter" ? "comment" : "view";
+
+/** The place, if `userId` can change who's in it: a list they own, or a Space they're an admin of. */
+function managedPlace(db: Db, userId: string, change: PersonChange) {
+  if (change.kind === "list") {
+    const list = db.select().from(projects).where(eq(projects.id, change.id)).get();
+    if (list?.userId === userId) return { name: list.name, icon: list.icon };
+  } else {
+    const space = db.select().from(spaces).where(eq(spaces.id, change.id)).get();
+    const me = db
+      .select({ role: spaceMembers.role, status: spaceMembers.status })
+      .from(spaceMembers)
+      .where(and(eq(spaceMembers.spaceId, change.id), eq(spaceMembers.userId, userId)))
+      .get();
+    if (space && me?.status === "accepted" && me.role === "admin") return { name: space.name, icon: space.icon };
+  }
+  throw new Error(`only the ${change.kind === "list" ? "list's owner" : "Space's admins"} can change who's in it`);
+}
+
+/**
+ * What `changes` to `personId`'s lists and Spaces would do (PersonChangePreview),
+ * without making them. Each place must be `userId`'s to change.
+ */
+export function previewPersonChanges(
+  db: Db,
+  userId: string,
+  personId: string,
+  changes: PersonChange[],
+): PersonChangePreview {
+  const membership = (kind: "list" | "space", id: string) =>
+    kind === "list"
+      ? db
+          .select({ role: projectMembers.role, status: projectMembers.status })
+          .from(projectMembers)
+          .where(and(eq(projectMembers.projectId, id), eq(projectMembers.userId, personId)))
+          .get()
+      : db
+          .select({ role: spaceMembers.role, status: spaceMembers.status })
+          .from(spaceMembers)
+          .where(and(eq(spaceMembers.spaceId, id), eq(spaceMembers.userId, personId)))
+          .get();
+  const changed = new Map(changes.map((c) => [`${c.kind}:${c.id}`, c]));
+  const places = changes.map((c) => {
+    const place = managedPlace(db, userId, c);
+    const now = membership(c.kind, c.id);
+    return { kind: c.kind, id: c.id, ...place, from: now ? { role: now.role, pending: now.status === "pending" } : null, to: c.role };
+  });
+
+  // The role that gives them access there, now or after: only an accepted one counts.
+  const role = (kind: "list" | "space", id: string, after: boolean) => {
+    const now = membership(kind, id);
+    const change = after ? changed.get(`${kind}:${id}`) : undefined;
+    if (!change) return now?.status === "accepted" ? now.role : null;
+    // A new invite, or a changed one still waiting, gives nothing yet.
+    return change.role && now?.status === "accepted" ? change.role : null;
+  };
+  const access = (list: { id: string; userId: string; spaceId: string | null }, after: boolean): ListAccess | null => {
+    if (list.userId === personId) return "edit";
+    const routes = [role("list", list.id, after), list.spaceId ? role("space", list.spaceId, after) : null]
+      .filter((r) => r !== null)
+      .map(roleAccess);
+    return routes.sort((a, b) => ACCESS_RANK[b] - ACCESS_RANK[a])[0] ?? null;
+  };
+
+  const listIds = changes.filter((c) => c.kind === "list").map((c) => c.id);
+  const spaceIds = changes.filter((c) => c.kind === "space").map((c) => c.id);
+  const affected = db
+    .select()
+    .from(projects)
+    .where(
+      sql`${projects.id} in ${listIds.length ? listIds : [""]} or ${projects.spaceId} in ${spaceIds.length ? spaceIds : [""]}`,
+    )
+    .orderBy(projects.name)
+    .all();
+  const lists = affected.flatMap((list) => {
+    const before = access(list, false);
+    const after = access(list, true);
+    if (before === after) return [];
+    const held =
+      before === "edit"
+        ? db
+            .select({ id: items.id })
+            .from(items)
+            .where(
+              and(
+                eq(items.projectId, list.id),
+                sql`exists (select 1 from json_each(${items.assigneeIds}) where value = ${personId})`,
+              ),
+            )
+            .all().length
+        : 0;
+    return [{ id: list.id, name: list.name, icon: list.icon, before, after, items: held }];
+  });
+  return { places, lists };
+}
+
+/**
+ * Make `changes` to `personId`'s lists and Spaces, all or none: a role
+ * where they're in, an invite where they aren't, or taking them off (or
+ * revoking their invite) for null, each audited as if made on its own.
+ */
+export function savePersonChanges(
+  db: Db,
+  userId: string,
+  personId: string,
+  changes: PersonChange[],
+  source: AuditOrigin,
+): void {
+  const person = getUserById(db, personId);
+  if (!person) throw new Error("no such person");
+  const handle = person.username ?? person.email;
+  db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    for (const c of changes) {
+      managedPlace(t, userId, c);
+      if (c.kind === "list") {
+        const role = c.role as ListRole | null;
+        const now = t.select().from(projectMembers).where(and(eq(projectMembers.projectId, c.id), eq(projectMembers.userId, personId))).get();
+        if (role === null) removeMember(t, userId, c.id, personId, source);
+        else if (!now) inviteMember(t, userId, c.id, handle, source, role);
+        else if (now.role !== role) setMemberRole(t, userId, c.id, personId, role, source);
+      } else {
+        const role = c.role as SpaceRole | null;
+        const now = t.select().from(spaceMembers).where(and(eq(spaceMembers.spaceId, c.id), eq(spaceMembers.userId, personId))).get();
+        if (role === null) removeSpaceMember(t, userId, c.id, personId, source);
+        else if (!now) {
+          if (role === "admin") throw new Error("admins are made from members, not invited as admins");
+          inviteSpaceMember(t, userId, c.id, handle, source, role);
+        } else if (now.role !== role) setSpaceMemberRole(t, userId, c.id, personId, role, source);
+      }
+    }
+  });
 }

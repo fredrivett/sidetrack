@@ -654,7 +654,8 @@ function ListChip({ list, leaving = false }: { list: ListMoveRequest["list"]; le
   );
 }
 
-const CHANGE = {
+/** Gaining or losing access, as a pill: here, and on People's confirmation. */
+export const ACCESS_CHANGE = {
   gains: {
     Icon: UserPlus,
     label: "Gains access",
@@ -668,8 +669,8 @@ const CHANGE = {
 } as const;
 
 /** "+2 gain access", "1 loses access", for the section's header. */
-function AccessCount({ change, n }: { change: keyof typeof CHANGE; n: number }) {
-  const { Icon, pill } = CHANGE[change];
+function AccessCount({ change, n }: { change: keyof typeof ACCESS_CHANGE; n: number }) {
+  const { Icon, pill } = ACCESS_CHANGE[change];
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
@@ -698,11 +699,11 @@ function PersonRow({
   person: Person;
   /** The viewer, who can lose it too: an admin taking it out of their Space. */
   you: boolean;
-  change: keyof typeof CHANGE;
+  change: keyof typeof ACCESS_CHANGE;
   /** The Space they gain it through or lose it with. */
   via: string;
 }) {
-  const { Icon, label, pill } = CHANGE[change];
+  const { Icon, label, pill } = ACCESS_CHANGE[change];
   return (
     <li className="flex items-center gap-2.5 px-2.5 py-2">
       <UserAvatar user={person} size={24} />

@@ -161,6 +161,9 @@ import {
   invitePeople as invitePeopleCore,
   type InvitedPlace,
   type InvitePlace,
+  type PersonChange,
+  previewPersonChanges as previewPersonChangesCore,
+  savePersonChanges as savePersonChangesCore,
   type SentInvite,
 } from "@/core/invites";
 import {
@@ -396,6 +399,21 @@ export async function invitePeopleAction(people: string[], places: InvitePlace[]
     return { error: err instanceof Error ? err.message : "Couldn't send the invites." };
   }
   await notifyInvited(invited, session.user.name);
+  refresh();
+}
+
+/** What changing someone's lists and Spaces would do, for People's confirmation. */
+export async function previewPersonChangesAction(personId: string, changes: PersonChange[]) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  return previewPersonChangesCore(db, userId, personId, changes);
+}
+
+/** Change someone's lists and Spaces at once, from People: roles, invites and removals. */
+export async function savePersonChangesAction(personId: string, changes: PersonChange[]) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  savePersonChangesCore(db, userId, personId, changes, await origin(userId));
   refresh();
 }
 
