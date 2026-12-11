@@ -314,7 +314,7 @@ export function createAppAgent(
 ): { agent: AgentView; key: string; secret: string } {
   if (!KEY_APPS.includes(app)) throw new Error("unknown app");
   // Checked first, so a list it can't join never leaves an agent half made.
-  const reach = projectIds.map((id) => {
+  const reach = [...new Set(projectIds)].map((id) => {
     const mine = ownerReach(db, ownerId, id);
     if (!mine) throw new Error(`list not found: ${id}`);
     return { id, role: ACCESS_ROLE[mine] };

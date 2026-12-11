@@ -82,7 +82,8 @@ describe("creating an agent", () => {
     expect(createAppAgent(db, fred, "Claude Code", "web").agent).toMatchObject({ name: "Claude Code", app: "Claude Code", fullHandle: "fred/claude_code2", reachable: false });
     // It joins the lists picked for it with all its owner can do there:
     // at once on his own, and asking lorna on hers, where he edits.
-    const cursor = createAppAgent(db, fred, "Cursor", "web", [own.id, hers.id]).agent;
+    // A list picked twice is joined once.
+    const cursor = createAppAgent(db, fred, "Cursor", "web", [own.id, hers.id, own.id]).agent;
     expect(cursor.fullHandle).toBe("fred/cursor");
     expect(cursor.lists.map((l) => [l.projectId, l.role, l.status])).toEqual(
       expect.arrayContaining([

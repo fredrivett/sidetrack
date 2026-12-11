@@ -54,7 +54,9 @@ Disconnect either one from the Agents page; it stops working at once.
 
 **Claude Code, Cursor and other clients** use a personal API key. Create one
 from **API keys** in Settings, and copy it straight away: it's only shown
-once.
+once. A personal key acts as you. To have Claude Code or Cursor work only on
+the lists you pick instead, as an agent of its own, add it from **Settings →
+Agents** and choose **As its own agent**.
 
 ```bash
 claude mcp add --transport http --scope user sidetrack https://your-host/mcp \

@@ -1647,7 +1647,8 @@ export async function removeDeviceAction(id: string) {
 export async function createAgentAction(input: { name: string; handle: string; url?: string | null }) {
   const userId = await requireUserId();
   const { db } = getDb();
-  const created = createAgentCore(db, userId, input, await origin(userId));
+  // Only these: an app's agent is made by createAppAgentAction.
+  const created = createAgentCore(db, userId, { name: input.name, handle: input.handle, url: input.url }, await origin(userId));
   revalidatePath("/settings/agents");
   return created;
 }
@@ -1662,6 +1663,8 @@ export async function createAppAgentAction(app: KeyApp, projectIds: string[]) {
   if (!KEY_APPS.includes(app)) throw new Error("unknown app");
   const { agent, key } = createAppAgentCore(db, userId, app, await origin(userId), projectIds);
   revalidatePath("/settings/agents");
+  // It joined lists, so boards showing them gain a member.
+  refresh();
   return { id: agent.id, key };
 }
 

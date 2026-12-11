@@ -222,7 +222,7 @@ export function UserMenu({
         <DropdownMenuGroup>
           {/* Settings opens its pages beside it, and clicked goes to the
               first, Profile. On touch, where there's no hover, a tap goes
-              straight there, and its sidebar has the rest. */}
+              straight there; the settings sidebar, or the Settings page on a phone, lists the rest. */}
           <DropdownMenuSub>
             <DropdownMenuSubTrigger
               render={onTry ? undefined : <Link href="/settings/profile" />}

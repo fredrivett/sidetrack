@@ -260,14 +260,18 @@ type Reach = "you" | "agent";
  */
 function ClientSetup({ client, mcp, lists }: { client: Client; mcp: string; lists: JoinableList[] }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [busy, startTransition] = useTransition();
   // Per app, kept while the page is open so connecting a second app doesn't
   // lose the first's: which way it connects, and the key made for it, which
   // is shown only now.
   const [reach, setReach] = useState<Partial<Record<Client, Reach>>>({});
   const [made, setMade] = useState<Partial<Record<Client, string>>>({});
   const [picked, setPicked] = useState<Partial<Record<Client, string[]>>>({});
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<Client, string>>>({});
+  // Which app's key is being made, so its save shows on it alone.
+  const [saving, setSaving] = useState<Client | null>(null);
+  const pending = busy && saving === client;
+  const error = errors[client] ?? null;
 
   const key = made[client] ?? null;
   const as = reach[client] ?? "you";
@@ -279,8 +283,9 @@ function ClientSetup({ client, mcp, lists }: { client: Client; mcp: string; list
   const ready = !needsKey || !!key;
 
   function onMakeKey() {
-    if (pending || !canMake) return;
-    setError(null);
+    if (busy || !canMake) return;
+    setErrors((e) => ({ ...e, [client]: undefined }));
+    setSaving(client);
     // Only the apps that need a key get here (needsKey).
     const app = client as "Claude Code" | "Cursor";
     startTransition(async () => {
@@ -292,7 +297,7 @@ function ClientSetup({ client, mcp, lists }: { client: Client; mcp: string; list
       } catch (e) {
         // A signed-out session rejects with Next's redirect to /login.
         unstable_rethrow(e);
-        setError(e instanceof Error ? e.message : "Couldn't make a key. Please try again.");
+        setErrors((m) => ({ ...m, [client]: e instanceof Error ? e.message : "Couldn't make a key. Please try again." }));
       }
     });
   }
@@ -310,7 +315,19 @@ function ClientSetup({ client, mcp, lists }: { client: Client; mcp: string; list
         {needsKey && (
           <StepItem n={1} text={<>Choose what {client} can see.</>}>
             {/* Fixed once the key's made: the key is for one or the other. */}
-            <div role="radiogroup" aria-label={`What ${client} can see`} className="grid gap-2 sm:grid-cols-2">
+            <div
+              role="radiogroup"
+              aria-label={`What ${client} can see`}
+              className="grid gap-2 sm:grid-cols-2"
+              // Arrow keys move between the two, as radios do; Tab skips past them.
+              onKeyDown={(e) => {
+                if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key) || key || pending) return;
+                e.preventDefault();
+                const next = as === "you" ? "agent" : "you";
+                setReach((r) => ({ ...r, [client]: next }));
+                e.currentTarget.querySelector<HTMLElement>(`[data-reach="${next}"]`)?.focus();
+              }}
+            >
               {(
                 [
                   ["you", "As you", "Every list you can open. Changes show as yours."],
@@ -321,6 +338,8 @@ function ClientSetup({ client, mcp, lists }: { client: Client; mcp: string; list
                   key={value}
                   type="button"
                   role="radio"
+                  data-reach={value}
+                  tabIndex={as === value ? 0 : -1}
                   aria-checked={as === value}
                   aria-disabled={!!key || pending || undefined}
                   onClick={() => !key && !pending && setReach((r) => ({ ...r, [client]: value }))}

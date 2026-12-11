@@ -13,7 +13,7 @@ import type { Db } from "./db";
 
 const KEY_PREFIX = "sk_";
 
-/** The apps Settings → Agents makes keys for, which it lists as agents. */
+/** The apps Settings → Agents makes keys for, which it lists with the connected apps. */
 export const KEY_APPS = ["Claude Code", "Cursor"] as const;
 export type KeyApp = (typeof KEY_APPS)[number];
 const KEY_BYTES = 32; // 64 hex chars + "sk_" → 67-char key

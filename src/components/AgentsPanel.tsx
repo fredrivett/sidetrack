@@ -392,14 +392,13 @@ function AgentCard({
             locked={pending}
             tall
             onChange={(ids) => {
-              const added = ids.find((id) => !on.has(id));
-              const removed = [...on].find((id) => !ids.includes(id));
-              const list = lists.find((l) => l.id === added);
-              if (list) {
-                hold(async () => void (await joinListAction(agent.id, list.id, ACCESS_ROLE[list.access])), "Couldn't add it to the list.");
-              } else if (removed) {
-                hold(() => removeMemberAction(removed, agent.id), "Couldn't take it off the list.");
-              }
+              // One tick, or a Space's Select all or Clear: every list it changed, in turn.
+              const added = lists.filter((l) => ids.includes(l.id) && !on.has(l.id));
+              const removed = [...on].filter((id) => !ids.includes(id));
+              hold(async () => {
+                for (const l of added) await joinListAction(agent.id, l.id, ACCESS_ROLE[l.access]);
+                for (const id of removed) await removeMemberAction(id, agent.id);
+              }, added.length ? "Couldn't add it to the list." : "Couldn't take it off the list.");
             }}
           />
         </div>
