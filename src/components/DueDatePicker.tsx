@@ -27,15 +27,18 @@ import { useToday } from "./use-day-start";
  * app's day (with its 4am turnover), so the calendar marks the same day the
  * Today button sets. Weeks start on Monday, as "Next week" does.
  */
-function DueCalendar({
+export function DueCalendar({
   due,
   today,
   disabled,
+  held,
   onChange,
 }: {
   due: Due | null;
   today: string | null;
   disabled: boolean;
+  /** Ignores clicks while a save holds it, keeping focus (aria-disabled, not disabled). */
+  held?: boolean;
   onChange: (due: Due) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -48,6 +51,7 @@ function DueCalendar({
   const to = shown ? localDate(shown.dueDate) : null;
 
   function openChange(next: boolean) {
+    if (next && held) return;
     setOpen(next);
     setText("");
     const day = due?.dueFrom ?? due?.dueDate ?? today;
@@ -63,7 +67,14 @@ function DueCalendar({
     <Popover open={open} onOpenChange={openChange}>
       <PopoverTrigger
         render={
-          <Button type="button" variant="outline" size="xs" disabled={disabled} />
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={disabled}
+            aria-disabled={held || undefined}
+            className="aria-disabled:pointer-events-none"
+          />
         }
       >
         <CalendarDays />

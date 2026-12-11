@@ -268,7 +268,8 @@ export const AI_READS = {
    * What's left of the viewer's day as they close it, each with a new day
    * in the week ahead and why: today's open items and what slipped, as the
    * Agenda has them, with Claude Haiku's days when AI is on and the rules'
-   * otherwise (newDays.ts). `ahead` is how full each of those days is.
+   * otherwise (newDays.ts). `ahead` is how full each of those days is, and
+   * `spans` each quick span past today (agendaBrief.ts's spansAhead).
    * Null before their timezone is known.
    */
   whatsLeft: read(z.object({}), async (_, { db, userId, fetch }) => {
@@ -283,7 +284,11 @@ export const AI_READS = {
     }));
     const ahead = brief.ahead.slice(0, 7);
     const days = await suggestNewDays(left, ahead, brief.today, getEnv().ANTHROPIC_API_KEY, fetch);
-    return { items: left.map((item, n) => ({ ...item, day: days[n].day, why: days[n].why })), ahead };
+    return {
+      items: left.map((item, n) => ({ ...item, day: days[n].day, why: days[n].why })),
+      ahead,
+      spans: brief.spansAhead,
+    };
   }),
 
   /**

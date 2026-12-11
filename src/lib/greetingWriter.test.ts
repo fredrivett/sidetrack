@@ -32,6 +32,7 @@ const brief: AgendaBrief = {
   doneToday: 0,
   overdue: [bank],
   ahead: [],
+  spansAhead: [],
   thisWeek: [],
   undated: [],
   stale: [],

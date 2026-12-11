@@ -4,7 +4,7 @@ import { addComment } from "@/core/comments";
 import { addItem, listItems } from "@/core/items";
 import { addLabel } from "@/core/labels";
 import { getProject } from "@/core/projects";
-import { dayOf } from "@/lib/time";
+import { addDays, dayOf } from "@/lib/time";
 import { createPerson, expect, test } from "./fixtures";
 
 /** An item's title on the board, which opens it. */
@@ -226,6 +226,22 @@ test("dates a sub-item from its right-click menu in the item's dialog", async ({
   // Saved: it's still due tomorrow after a reload.
   await page.reload();
   await expect(page.getByRole("dialog").getByRole("button", { name: /^Oven/ })).toContainText("Tomorrow");
+});
+
+test("moves what's left of the day to next weekend as the day's closed", async ({ page, user }) => {
+  const home = user.addList("Home");
+  // Due yesterday, so it's left over when today's closed.
+  user.addItem(home.id, "Water plants", [], addDays(user.today(), -1));
+  await page.goto("/brief");
+  await page.getByRole("button", { name: "Close the day", exact: true }).click();
+  const left = page.getByRole("group", { name: "What's left" });
+  await left.getByRole("button", { name: "Another day" }).click();
+  await left.getByRole("button", { name: /^Next weekend, / }).click();
+  await expect(left).toContainText("Moved 1 to next weekend");
+  // Saved: its dialog says it's due next weekend, on the board after a reload.
+  await page.goto("/board");
+  await row(page, "Water plants").click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Due Next weekend" })).toBeVisible();
 });
 
 test("adds what an agent read off a photo, after review", async ({ page, user }) => {

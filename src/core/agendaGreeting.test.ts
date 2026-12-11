@@ -46,6 +46,7 @@ const brief = (more: Partial<AgendaBrief> = {}): AgendaBrief => ({
   doneToday: 0,
   overdue: [],
   ahead: ahead(),
+  spansAhead: [],
   thisWeek: [],
   undated: [],
   stale: [],

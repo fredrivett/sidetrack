@@ -1079,7 +1079,7 @@ function leaveArrowsToBoard(
 }
 
 /** Each quick date's icon, by its name in quickDues (every one has one). */
-const QUICK_DUE_ICONS: Record<QuickDueLabel, LucideIcon> = {
+export const QUICK_DUE_ICONS: Record<QuickDueLabel, LucideIcon> = {
   Today: Calendar1,
   Tomorrow: CalendarPlus,
   "This week": CalendarRange,

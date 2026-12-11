@@ -10,7 +10,7 @@ import { splitTagged, WRAP_UP_TAGS } from "../lib/dayTags";
 import { isYours } from "../lib/filters";
 import { formatItemRef } from "../lib/itemRef";
 import { nestItems } from "../lib/itemTree";
-import { addDays, agendaSection, dayOf, weekSpan } from "../lib/time";
+import { addDays, agendaSection, dayOf, type QuickDueLabel, quickDues, weekSpan } from "../lib/time";
 import { hasItemAccess, inDayOf } from "./access";
 import { users } from "./auth-schema";
 import type { Db } from "./db";
@@ -95,6 +95,13 @@ export interface AgendaBrief {
   overdue: BriefItem[];
   /** Open single-day items per day, from tomorrow to the end of next week. */
   ahead: Array<{ day: string; open: number }>;
+  /**
+   * The quick spans past today (This week to Next weekend, as quickDues
+   * offers them) and how many open items are due within each from
+   * tomorrow on: on one of its days, or as a span inside it. A span that
+   * isn't inside it, as Next week isn't inside Next weekend, doesn't count.
+   */
+  spansAhead: Array<{ label: QuickDueLabel; dueFrom: string; dueDate: string; open: number }>;
   /** Open items due this week after today: spans under way, and days still to come (the Agenda's Tomorrow and This week). */
   thisWeek: BriefItem[];
   /** Undated open items with a reason to come up: recent or deadline-ish. */
@@ -265,6 +272,19 @@ export function buildAgendaBrief(
       open: open.filter((i) => !i.dueFrom && i.dueDate === day).length,
     });
   }
+  const spansAhead = quickDues(today)
+    .filter(([label]) => label !== "Today" && label !== "Tomorrow")
+    .map(([label, { dueFrom, dueDate }]) => {
+      const from = dueFrom ?? dueDate;
+      return {
+        label,
+        dueFrom: from,
+        dueDate,
+        open: open.filter(
+          (i) => i.dueDate !== null && i.dueDate > today && (i.dueFrom ?? i.dueDate) >= from && i.dueDate <= dueDate,
+        ).length,
+      };
+    });
 
   // Undated: top-level, or a sub-item whose parent isn't the viewer's to see
   // here, so a checklist comes up once, as its parent.
@@ -333,6 +353,7 @@ export function buildAgendaBrief(
       .filter((i) => i.completedAt !== null && dayOf(i.completedAt, timeZone) === today).length,
     overdue: open.filter((i) => sectionOf(i) === "Overdue").map(brief),
     ahead,
+    spansAhead,
     // A checklist comes up once, as its parent, when the parent is here too.
     thisWeek: weekOpen
       .filter((i) => !(i.parentId && weekIds.has(i.parentId)))
