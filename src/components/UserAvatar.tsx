@@ -2,7 +2,9 @@
 
 import { Sparkles } from "lucide-react";
 import { type CSSProperties, useState } from "react";
+import type { KeyApp } from "@/core/api-keys";
 import type { AssigneeView } from "@/core/members";
+import { ClaudeCodeMark, CursorMark } from "./AppMarks";
 import { cn } from "@/lib/utils";
 
 /** The display fields an avatar/name needs — a structural subset of AssigneeView. */
@@ -33,6 +35,8 @@ export interface AgentAvatarView {
   name: string;
   /** Working (reported lately) or idle; no status dot when omitted. */
   status?: "working" | "idle";
+  /** The app it's for, such as Claude Code, drawn in place of the sparkle. */
+  app?: KeyApp | null;
 }
 
 /** "Amp (agent, working)", for labels. */
@@ -46,6 +50,8 @@ export function agentLabel(a: AgentAvatarView): string {
  * avatars it overlaps at the front of a stack. `ringClassName` rings the dot
  * in the surface colour behind it. A working agent also has a violet outline
  * that breathes slowly (agent-breathe, globals.css), still with reduced motion.
+ * One made for an app (Claude Code, Cursor) shows that app's mark on a plain
+ * tile instead, as on Settings → Agents, still square so it reads as an agent.
  */
 export function AgentAvatar({
   agent,
@@ -63,14 +69,23 @@ export function AgentAvatar({
     <span
       aria-hidden
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center rounded-md bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-300",
+        "relative inline-flex shrink-0 items-center justify-center rounded-md",
+        agent.app
+          ? "border border-border bg-background text-foreground"
+          : "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-300",
         agent.status === "working" &&
           "outline-[1.5px] outline-offset-2 outline-solid outline-violet-500/40 motion-safe:animate-[agent-breathe_2.4s_ease-in-out_infinite]",
         className,
       )}
       style={{ width: size, height: size }}
     >
-      <Sparkles style={{ width: size * 0.6, height: size * 0.6 }} />
+      {agent.app === "Claude Code" ? (
+        <ClaudeCodeMark className="size-[62%]" />
+      ) : agent.app === "Cursor" ? (
+        <CursorMark className="size-[62%]" />
+      ) : (
+        <Sparkles style={{ width: size * 0.6, height: size * 0.6 }} />
+      )}
       {agent.status && (
         <span
           className={cn(

@@ -232,6 +232,11 @@ test("moves what's left of the day to next weekend as the day's closed", async (
   const home = user.addList("Home");
   // Due yesterday, so it's left over when today's closed.
   user.addItem(home.id, "Water plants", [], addDays(user.today(), -1));
+  // Evening by the browser's clock (London): the day can be closed only from 6pm.
+  // In UTC, so it's 8pm or 9pm in London whatever the runner's own zone.
+  const evening = new Date();
+  evening.setUTCHours(20, 0, 0, 0);
+  await page.clock.setFixedTime(evening);
   await page.goto("/brief");
   await page.getByRole("button", { name: "Close the day", exact: true }).click();
   const left = page.getByRole("group", { name: "What's left" });

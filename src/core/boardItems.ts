@@ -1,11 +1,11 @@
-import { listAllAgentSessions } from "./agentSessions";
+import { type BoardAgentSession, listAllAgentSessions } from "./agentSessions";
 import { type AttachmentView, listAttachments } from "./attachments";
 import { countCommentsByItem } from "./comments";
 import type { Db } from "./db";
 import { listFollowedItemIds } from "./follows";
 import type { Saved } from "./items";
 import { listAllPrLinks } from "./prLinks";
-import type { AgentSession, Item, ItemPrLink } from "./schema";
+import type { Item, ItemPrLink } from "./schema";
 import { type ItemSource, listItemSources } from "./sources";
 
 /**
@@ -18,7 +18,7 @@ import { type ItemSource, listItemSources } from "./sources";
 export type BoardItem = Item & {
   prLinks: ItemPrLink[];
   commentCount: number;
-  agentSessions: AgentSession[];
+  agentSessions: BoardAgentSession[];
   followed: boolean;
   /** The photo or screenshot it was added from, for its dialog to show. */
   source: ItemSource | null;
