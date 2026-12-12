@@ -44,6 +44,8 @@ test("invites someone to several lists at once", async ({ page, user, browser, b
   await page.goto("/board");
   await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("menuitem", { name: "People", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/people$/);
+  await page.getByRole("button", { name: "Invite people" }).click();
   const dialog = page.getByRole("dialog", { name: "Invite people" });
   await dialog.getByLabel("Who to invite").fill(jo.username);
   await dialog.getByRole("checkbox", { name: "Invite to Groceries" }).click();
@@ -327,21 +329,23 @@ test("invites someone not on Sidetrack yet from Invite people, and cancels the i
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByRole("menuitem", { name: "Invite a friend…" })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "People", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/people$/);
+  await page.getByRole("button", { name: "Invite people" }).click();
   const dialog = page.getByRole("dialog", { name: "Invite people" });
   await dialog.getByLabel("Who to invite").fill("friend@example.com");
   // Nowhere chosen: it's just an invite to join.
   await expect(dialog.getByText("We’ll email them a link to join Sidetrack. Nothing of yours is shared.")).toBeVisible();
   await dialog.getByRole("button", { name: "Invite" }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("button", { name: "Account" }).click();
-  await page.getByRole("menuitem", { name: "People", exact: true }).click();
-  await expect(dialog.getByRole("region", { name: "Invited, not joined yet" }).getByText("friend@example.com")).toBeVisible();
-  await dialog.getByRole("button", { name: "Invite to friend@example.com" }).click();
+  // The page lists it, to send again or cancel.
+  const invited = page.getByRole("region", { name: "Invited, not joined yet" });
+  await expect(invited.getByText("friend@example.com")).toBeVisible();
+  await invited.getByRole("button", { name: "Invite to friend@example.com" }).click();
   await page.getByRole("menuitem", { name: "Cancel invite" }).click();
-  await expect(dialog.getByText("friend@example.com")).toHaveCount(0);
+  await expect(invited).toHaveCount(0);
   await page.reload();
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("region", { name: "Invited, not joined yet" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "People" })).toBeVisible();
+  await expect(invited).toHaveCount(0);
 });
 
 test("a list's Share sends someone not on Sidetrack yet a link to join it", async ({ page, user }) => {
@@ -364,7 +368,7 @@ test("your profile's Invites links to inviting a friend and sharing your day", a
   const invites = page.getByRole("region", { name: "Invites" });
   await invites.getByRole("link", { name: "Invite a friend" }).click();
   await expect(page.getByRole("dialog", { name: "Invite people" })).toBeVisible();
-  await expect(page).toHaveURL(/\/brief$/);
+  await expect(page).toHaveURL(/\/settings\/people$/);
   // It opens in its field: the first Escape leaves it, the second closes.
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Invite people" })).toBeVisible();
@@ -424,4 +428,26 @@ test("closes the day with how it went, which shows on their Check-ins", async ({
   await joPage.getByRole("button", { name: /^Notifications/ }).click();
   await expect(joPage.getByText("E2E User closed the day")).toBeVisible();
   await context.close();
+});
+
+test("People shows who you share with, and changes what they can do", async ({ page, user }) => {
+  const groceries = user.addList("Groceries");
+  const jo = await createPerson();
+  jo.joinList(groceries.id, user.id, "editor");
+  await page.goto("/settings/people");
+  await page.getByRole("button", { name: new RegExp(`@${jo.username}`) }).click();
+  const role = page.getByRole("button", { name: `What @${jo.username} can do on Groceries` });
+  await expect(role).toHaveText("Can edit");
+  await role.click();
+  await page.getByRole("menuitemradio", { name: /^Can view/ }).click();
+  await expect(role).toHaveText("Can view");
+  // Nothing's saved until it's confirmed, with what it changes.
+  await page.getByRole("button", { name: "Save…" }).click();
+  const confirm = page.getByRole("dialog", { name: `Save changes for @${jo.username}` });
+  await expect(confirm.getByText("Can edit → Can view")).toBeVisible();
+  await confirm.getByRole("button", { name: "Save changes" }).click();
+  await expect(confirm).toBeHidden();
+  await page.reload();
+  await page.getByRole("button", { name: new RegExp(`@${jo.username}`) }).click();
+  await expect(role).toHaveText("Can view");
 });

@@ -161,6 +161,9 @@ import {
   invitePeople as invitePeopleCore,
   type InvitedPlace,
   type InvitePlace,
+  type PersonChange,
+  previewPersonChanges as previewPersonChangesCore,
+  savePersonChanges as savePersonChangesCore,
   type SentInvite,
 } from "@/core/invites";
 import {
@@ -397,6 +400,34 @@ export async function invitePeopleAction(people: string[], places: InvitePlace[]
   }
   await notifyInvited(invited, session.user.name);
   refresh();
+}
+
+/** What changing someone's lists and Spaces would do, for People's confirmation. */
+export async function previewPersonChangesAction(personId: string, changes: PersonChange[]) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  return previewPersonChangesCore(db, userId, personId, changes);
+}
+
+/**
+ * Change someone's lists and Spaces at once, from People: roles, invites and
+ * removals, as their preview (`token`) showed. If that has changed since,
+ * nothing changes and this returns the new preview to show instead, since a
+ * thrown error's message doesn't reach the browser.
+ */
+export async function savePersonChangesAction(personId: string, changes: PersonChange[], token: string) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  const session = await getCurrentSession();
+  const source = await origin(userId);
+  // Checked and saved with nothing awaited between, so no other save can
+  // land in between on this one SQLite connection.
+  const now = previewPersonChangesCore(db, userId, personId, changes);
+  if (now.token !== token) return { saved: false as const, preview: now };
+  const invited = savePersonChangesCore(db, userId, personId, changes, token, source);
+  if (invited.sent.length) await notifyInvited(invited, session?.user.name ?? "Someone");
+  refresh();
+  return { saved: true as const };
 }
 
 /**

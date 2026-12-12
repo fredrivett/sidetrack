@@ -1,3 +1,4 @@
+import { getUserById } from "@/core/members";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -243,6 +244,44 @@ describe("list roles", () => {
 
     expect((await asLorna("set_member_role", { list_id: list.id, user_id: jo, role: "editor" })).error).toBeNull();
     expect((await asJo("complete_item", { id: "LIF-1" })).error).toBeNull();
+  });
+});
+
+describe("change_person_access", () => {
+  it("previews without changing anything, then saves on confirm", async () => {
+    const lorna = createTestUser(db, { username: "lorna" });
+    const jo = createTestUser(db, { username: "jo" });
+    const list = createProject(db, lorna, { name: "Life" }, "web");
+    const call = await connectAs(lorna);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const changes = [{ kind: "list", id: list.id, role: "viewer" }];
+      const preview = await call("change_person_access", { user_id: jo, changes });
+      expect(preview.data).toMatchObject({ saved: false, places: [{ name: "Life", from: null, to: "viewer", url: expect.stringContaining(list.id) }] });
+      expect((await call("list_members", { list_id: list.id })).data).toEqual([]);
+      // A Space role on a list fails the schema; a token from other changes saves nothing.
+      const wrong = await call("change_person_access", { user_id: jo, changes: [{ kind: "list", id: list.id, role: "member" }] });
+      expect(wrong.error).not.toBeNull();
+      expect((await call("list_members", { list_id: list.id })).data).toEqual([]);
+      const stale = await call("change_person_access", {
+        user_id: jo,
+        changes: [{ kind: "list", id: list.id, role: "editor" }],
+        token: preview.data.token,
+      });
+      expect(stale.error).toMatch(/preview it again/);
+      expect((await call("list_members", { list_id: list.id })).data).toEqual([]);
+      log.mockClear();
+      expect((await call("change_person_access", { user_id: jo, changes, token: preview.data.token })).data.saved).toBe(true);
+      // Jo is told of the invite, as invite_people tells them.
+      const logged = log.mock.calls.flat().join(" ");
+      expect(logged).toContain(getUserById(db, jo)?.email);
+      expect(logged).toMatch(/invite/i);
+      expect((await call("list_members", { list_id: list.id })).data).toEqual([
+        expect.objectContaining({ userId: jo, role: "viewer", status: "pending" }),
+      ]);
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 

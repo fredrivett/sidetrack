@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ProjectIcon, SpaceIcon } from "./ProjectIcon";
 
 /** A list the viewer can pick, as a picker shows it; `unavailable` says why it's shown but can't be. */
-export type PlaceList = { id: string; name: string; icon: string | null; homepageUrl: string | null; unavailable?: string };
+export type PlaceList = { id: string; name: string; icon: string | null; homepageUrl: string | null; unavailable?: string; archived?: true };
 
 /**
  * Places grouped as on the board: each Space with the viewer's own lists in
@@ -106,8 +106,9 @@ export function PlacePicker({
   if (groups.every((g) => !g.admin && g.lists.length === 0)) {
     return <p className="py-6 text-center text-xs text-neutral-500">{empty}</p>;
   }
-  // Without Spaces, the lists are one group with nothing to head it.
-  const flat = groups.length === 1 && !groups[0].admin;
+  // Without Spaces, the lists are one group with nothing to head it. A lone
+  // Space keeps its row, so its lists still read as its.
+  const flat = groups.length === 1 && groups[0].id === "personal" && !groups[0].admin;
 
   return (
     <div className="space-y-4">
@@ -118,21 +119,28 @@ export function PlacePicker({
             {flat ? null : g.admin ? (
               <ul>{row({ kind: "space", id: g.id, name: g.name, icon: g.icon }, false)}</ul>
             ) : (
-              <h3 className="flex items-center gap-1.5 px-2 pb-1 text-xs font-medium text-neutral-500">
-                {g.id === "personal" ? <User aria-hidden className="size-3.5 shrink-0" /> : <SpaceIcon space={g} size={14} />}
-                {g.name}
+              // A group that can't be picked whole (Personal, or a Space the
+              // viewer doesn't run) is the same row, with its icon where the
+              // checkbox would be, so both read as one tree.
+              <h3 className="flex min-h-10 items-center gap-2.5 px-2 py-1 text-sm font-medium">
+                {g.id === "personal" ? (
+                  <User aria-hidden className="size-4 shrink-0 text-neutral-500" />
+                ) : (
+                  <SpaceIcon space={g} size={16} />
+                )}
+                <span className="truncate">{g.name}</span>
               </h3>
             )}
             {g.lists.length > 0 && (
-              // A Space's lists hang off it on a tree line, so they read as its.
-              <ul className={g.admin ? "mt-0.5 space-y-0.5 pl-7" : "space-y-0.5"}>
+              // A group's lists hang off it on a tree line, so they read as its.
+              <ul className={flat ? "space-y-0.5" : "mt-0.5 space-y-0.5 pl-7"}>
                 {g.lists.map((l, i) =>
                   row(
                     { kind: "list", ...l },
                     spaceOn,
-                    g.admin
-                      ? `${BRANCH} ${i === 0 ? "before:-top-2.5 before:h-[31px]" : "before:-top-0.5 before:h-[23px]"} ${i < g.lists.length - 1 ? TRUNK : ""}`
-                      : "",
+                    flat
+                      ? ""
+                      : `${BRANCH} ${i === 0 ? "before:-top-2.5 before:h-[31px]" : "before:-top-0.5 before:h-[23px]"} ${i < g.lists.length - 1 ? TRUNK : ""}`,
                   ),
                 )}
               </ul>

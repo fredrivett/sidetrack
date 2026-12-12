@@ -70,6 +70,11 @@ export async function createPerson() {
       acceptInvite(db, withId, project.id, SOURCE);
       return { id: project.id };
     },
+    /** Puts them on `listId`, which `ownerId` owns, as `role`, invite already accepted. */
+    joinList(listId: string, ownerId: string, role: ListRole) {
+      inviteMember(db, ownerId, listId, username, SOURCE, role);
+      acceptInvite(db, user.id, listId, SOURCE);
+    },
   };
 }
 

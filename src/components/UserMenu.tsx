@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Bug, ChartColumn, Check, CircleUserRound, History, ListFilter, LogOut, Megaphone, MessageSquarePlus, ScanEye, Send, Settings, Users } from "lucide-react";
+import { Archive, Bug, ChartColumn, Check, CircleUserRound, History, ListFilter, LogOut, Megaphone, MessageSquarePlus, ScanEye, Send, Settings } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
@@ -22,7 +22,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { AGENTS_PAGE, NOTIFICATIONS_PAGE, SETTINGS_MENU, type SettingsPage } from "@/components/settings-pages";
+import { AGENTS_PAGE, NOTIFICATIONS_PAGE, PEOPLE_PAGE, SETTINGS_MENU, type SettingsPage } from "@/components/settings-pages";
 import { assigneeName, UserAvatar, type AvatarUser } from "@/components/UserAvatar";
 import { signOut } from "@/auth/client";
 import { PostsMenuItems, useUnseenPosts } from "./PostCard";
@@ -35,8 +35,8 @@ import { PendingLabel } from "@/components/ui/pending-label";
 
 
 /**
- * The avatar's menu: who's signed in; Agents and People (inviting people
- * to places, or a friend to Sidetrack); Settings (its pages beside it),
+ * The avatar's menu: who's signed in; Agents and People (who you share
+ * with, and inviting more); Settings (its pages beside it),
  * Notifications and Theme; Activity and Archived lists; sign out and the build. On phones, where
  * the header has no room for their button, it leads with What's new while
  * there are posts the viewer hasn't read, and the avatar carries their dot,
@@ -50,7 +50,6 @@ export function UserMenu({
   onShowArchived,
   onShowActivity,
   onTry,
-  onInvite,
   admin = false,
   feedbackEnabled = false,
   filter,
@@ -70,8 +69,6 @@ export function UserMenu({
    * do instead, as there's no account to open them on.
    */
   onTry?: () => void;
-  /** Opens Invite people: to lists and Spaces, or by email just to join Sidetrack. */
-  onInvite: () => void;
   /** Whether they can open /admin (ADMIN_USER_IDS); shows its link and the Admin tools. */
   admin?: boolean;
   /** Whether this deployment takes feedback (FEEDBACK_LIST_ID), which render reports are sent as. */
@@ -213,10 +210,7 @@ export function UserMenu({
         )}
         <DropdownMenuGroup>
           <SettingsLink page={AGENTS_PAGE} onTry={onTry} />
-          <DropdownMenuItem onClick={onInvite}>
-            <Users />
-            People
-          </DropdownMenuItem>
+          <SettingsLink page={PEOPLE_PAGE} onTry={onTry} />
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>

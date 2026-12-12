@@ -161,7 +161,7 @@ import {
   resendInvitation,
   type SentInvitation,
 } from "@/core/invitations";
-import { collaboratorAccess, type InvitePlace } from "@/core/invites";
+import { collaboratorAccess, type InvitePlace, previewPersonChanges, savePersonChanges } from "@/core/invites";
 import { getEnv } from "@/lib/env";
 import { formatItemRef, workPrTitle } from "@/lib/itemRef";
 import { itemPath, listPath, spacePath } from "@/lib/links";
@@ -3476,6 +3476,69 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       if (!isJoined(db, space_id)) return notFound("space", space_id);
       setSpaceMemberRole(db, userId, space_id, user_id, role, SOURCE, only_mine, only_within);
       return json({ ok: true });
+    },
+  );
+
+  server.registerTool(
+    "change_person_access",
+    {
+      title: "Change someone's lists and Spaces",
+      annotations: { destructiveHint: true },
+      description:
+        "Change several of one person's lists and Spaces at once, as People in the app does: give a role where they're in or invited, " +
+        "invite them where they aren't, or take them off (role null; revokes a pending invite). Each place must be a list the user owns " +
+        "or a Space they're an admin of; user_id comes from list_collaborators. Space admins are made from members, not invited. " +
+        "Without token it changes nothing and returns a preview: `places` (each change, from what they have now to what they'd have), " +
+        "`lists` (every list whose access changes for them, before and after, and how many items they'd come off) and `token`. Show the user " +
+        "that preview, saying plainly what they lose and the items they'd come off, and only once they agree call again with the same changes and that token. " +
+        "With token it makes every change or none, each audited on its own; if anything the preview showed has changed since, it changes nothing: preview again and show the user.",
+      inputSchema: {
+        user_id: z.string(),
+        changes: z
+          .array(
+            z.discriminatedUnion("kind", [
+              z.object({
+                kind: z.literal("list"),
+                id: z.string().describe("The list's id."),
+                role: z.enum(LIST_ROLES).nullable().describe("null takes them off."),
+              }),
+              z.object({
+                kind: z.literal("space"),
+                id: z.string().describe("The Space's id."),
+                role: z.enum(SPACE_ROLES).nullable().describe("null takes them off. admin only for someone who's joined it."),
+              }),
+            ]),
+          )
+          .min(1),
+        token: z.string().optional().describe("The preview's token: saves the changes it showed. Leave it out to preview."),
+      },
+    },
+    async ({ user_id, changes, token }) => {
+      const { db } = getDb();
+      const found = previewPersonChanges(db, userId, user_id, changes);
+      // Each place and list with its link, to show the user.
+      const preview = {
+        ...found,
+        places: found.places.map((p) => (p.kind === "list" ? withListUrl(p) : withSpaceUrl(p))),
+        lists: found.lists.map(withListUrl),
+      };
+      if (!token) return json({ saved: false, ...preview });
+      const { sent, places: invited } = savePersonChanges(db, userId, user_id, changes, token, SOURCE);
+      // Anywhere they're newly invited: one email naming each place, as invite_people sends.
+      const to = sent[0]?.member.email;
+      if (to) {
+        const named = invited.map(({ name, kind, role }) => ({ name, kind, role }));
+        await notifyInvite({
+          to,
+          inviterName: getUserName(db, userId) ?? "Someone",
+          projectName: named[0].name,
+          url: ctx.baseUrl,
+          kind: named[0].kind,
+          role: named[0].role,
+          places: named,
+        });
+      }
+      return json({ saved: true, ...preview });
     },
   );
 
