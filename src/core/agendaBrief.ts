@@ -220,12 +220,8 @@ export function buildAgendaBrief(
   };
   const open = mine.filter((i) => i.completedAt === null);
   const sectionOf = (i: Item) => agendaSection(i, parentOf(i), today, timeZone);
-  // The Agenda's Today, and a span on its last day, which has only today
-  // left: on a Sunday, This weekend (and This week) is today's.
-  const isToday = (i: Item) => {
-    const s = sectionOf(i);
-    return s === "Today" || (s === "This week" && i.dueDate === today);
-  };
+  // The Agenda's Today, spans on their last day included.
+  const isToday = (i: Item) => sectionOf(i) === "Today";
 
   // Look back: what the viewer finished (by the audit log, so a list-mate's
   // ticks aren't theirs) and what slipped. A sub-item finished with its
