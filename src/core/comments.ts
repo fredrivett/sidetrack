@@ -4,7 +4,7 @@ import { canSeeItem, hasItemAccess, requireListAccess } from "./access";
 import { users } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
-import type { KeyApp } from "./api-keys";
+import type { AgentApp } from "./api-keys";
 import { keyApp } from "./keyApp";
 import { formatItemRef } from "../lib/itemRef";
 import { mentionedPeople } from "../lib/mentions";
@@ -40,7 +40,7 @@ export interface CommentView extends Comment {
   /** Its reactions, on the item's own comments (listComments). */
   reactions?: ReactionView[];
   /** The app the agent that wrote it is for, such as Claude Code, for its avatar. */
-  agentApp?: KeyApp | null;
+  agentApp?: AgentApp | null;
 }
 
 function cleanBody(raw: string): string {

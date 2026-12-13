@@ -10,17 +10,21 @@ import { expect, test } from "./fixtures";
 
 const CALLBACK = "http://127.0.0.1:8799/callback";
 
-test("an app connects by signing in and pressing Allow, uses /mcp, and stops once disconnected", async ({ page, request, user, baseURL }) => {
-  user.addList("Garden");
-  const resource = `${baseURL}/mcp`;
-  const clientId = `e2e-app-${randomUUID()}`;
+type Page = Parameters<Parameters<typeof test>[2]>[0]["page"];
+type Request = Parameters<Parameters<typeof test>[2]>[0]["request"];
+
+/**
+ * Register `clientId` and connect it as the signed-in user, as claude.ai
+ * does: sign in, press Allow, swap the code for a token. Returns the token.
+ */
+async function connect(page: Page, request: Request, resource: string, clientId: string, name: string): Promise<string> {
   const now = new Date();
   const { db } = getDb();
   db.insert(oauthClients)
     .values({
       id: clientId,
       clientId,
-      name: "E2E App",
+      name,
       redirectUris: JSON.stringify([CALLBACK]),
       tokenEndpointAuthMethod: "none",
       grantTypes: JSON.stringify(["authorization_code", "refresh_token"]),
@@ -29,8 +33,9 @@ test("an app connects by signing in and pressing Allow, uses /mcp, and stops onc
       createdAt: now,
       updatedAt: now,
     })
+    .onConflictDoNothing()
     .run();
-  db.insert(oauthClientResources).values({ id: clientId, clientId, resourceId: resource, createdAt: now }).run();
+  db.insert(oauthClientResources).values({ id: clientId, clientId, resourceId: resource, createdAt: now }).onConflictDoNothing().run();
 
   // The app's callback isn't ours: answer it, keeping the code it's sent.
   let callback: URL | undefined;
@@ -52,7 +57,7 @@ test("an app connects by signing in and pressing Allow, uses /mcp, and stops onc
     resource,
   });
   await page.goto(`/api/auth/oauth2/authorize?${authorize}`);
-  await expect(page.getByRole("heading", { name: "Connect E2E App?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Connect ${name}?` })).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await expect(page.getByText("Connected")).toBeVisible();
   const code = callback?.searchParams.get("code");
@@ -63,14 +68,23 @@ test("an app connects by signing in and pressing Allow, uses /mcp, and stops onc
     form: { grant_type: "authorization_code", code: code ?? "", redirect_uri: CALLBACK, client_id: clientId, code_verifier: verifier, resource },
   });
   expect(token.ok(), await token.text()).toBe(true);
-  const { access_token } = (await token.json()) as { access_token: string };
+  return ((await token.json()) as { access_token: string }).access_token;
+}
 
+/** The token's call to list_lists, as text. */
+async function listLists(request: Request, token: string): Promise<string> {
   const call = await request.post("/mcp", {
-    headers: { authorization: `Bearer ${access_token}`, accept: "application/json, text/event-stream" },
+    headers: { authorization: `Bearer ${token}`, accept: "application/json, text/event-stream" },
     data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_lists", arguments: {} } },
   });
   expect(call.status()).toBe(200);
-  expect(JSON.stringify(await call.json())).toContain("Garden");
+  return JSON.stringify(await call.json());
+}
+
+test("an app connects by signing in and pressing Allow, uses /mcp, and stops once disconnected", async ({ page, request, user, baseURL }) => {
+  user.addList("Garden");
+  const access_token = await connect(page, request, `${baseURL}/mcp`, `e2e-app-${randomUUID()}`, "E2E App");
+  expect(await listLists(request, access_token)).toContain("Garden");
 
   // Disconnecting it from Agents stops the same token at once.
   await page.goto("/settings/agents");
@@ -86,4 +100,37 @@ test("an app connects by signing in and pressing Allow, uses /mcp, and stops onc
     data: { jsonrpc: "2.0", id: 2, method: "tools/list" },
   });
   expect(after.status()).toBe(401);
+});
+
+test("claude.ai switches to its own agent once connected, and its token then sees only that agent's lists", async ({ page, request, user, baseURL }) => {
+  user.addList("Garden");
+  user.addList("Taxes");
+  // claude.ai's real client id: the app is known by its host.
+  const token = await connect(page, request, `${baseURL}/mcp`, "https://claude.ai/oauth/mcp-oauth-client-metadata", "Claude");
+  expect(await listLists(request, token)).toContain("Taxes");
+
+  await page.goto("/settings/agents");
+  await page.getByRole("button", { name: "claude.ai" }).click();
+  await expect(page.getByText("claude.ai is connected, acting as you")).toBeVisible();
+  await page.getByRole("radio", { name: /As its own agent/ }).click();
+  await page.getByRole("checkbox", { name: "Garden" }).click();
+  await page.getByRole("button", { name: "Switch to its own agent" }).click();
+  await expect(page.getByText("claude.ai is connected, acting as its own agent on 1 list")).toBeVisible();
+
+  // The same token, no new sign-in: now the agent, on Garden alone.
+  const lists = await listLists(request, token);
+  expect(lists).toContain("Garden");
+  expect(lists).not.toContain("Taxes");
+
+  // Its lists stay in the tile, each tick saving on its own.
+  const tile = page.getByRole("region", { name: "Add an agent" });
+  await tile.getByRole("checkbox", { name: "Taxes" }).click();
+  await expect(page.getByText("claude.ai is connected, acting as its own agent on 2 lists")).toBeVisible();
+  expect(await listLists(request, token)).toContain("Taxes");
+
+  // And back to acting as the person, still connected.
+  await page.getByRole("radio", { name: /As you/ }).click();
+  await page.getByRole("button", { name: "Switch to acting as you" }).click();
+  await expect(page.getByText("claude.ai is connected, acting as you")).toBeVisible();
+  expect(await listLists(request, token)).toContain("Taxes");
 });

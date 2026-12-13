@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from "react";
 import { ChevronDown, MoreHorizontal, Plus } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import {
+  actAsYouAction,
   createAgentAction,
   deleteAgentAction,
   joinListAction,
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import type { AgentView } from "@/core/agents";
+import type { OAuthAppName } from "@/core/api-keys";
 import type { ListAccess, ListRole } from "@/core/schema";
 import { ActivitySparkline } from "./ActivitySparkline";
 import { ListPicker } from "./ListPicker";
@@ -48,6 +50,32 @@ export type JoinableList = {
 };
 
 const ACCESS_ROLE: Record<ListAccess, ListRole> = { edit: "editor", comment: "commenter", view: "viewer" };
+
+/**
+ * Put the agent on exactly the lists `ids`, from those it's on (`on`): joins
+ * each added list at the most its owner can do there (createAppAgent's rule),
+ * and takes it off each removed one. One that fails doesn't stop the rest;
+ * the first failure is thrown once they've all run. Used by the agent's row
+ * and by its app's tile on Add an agent, so a tick saves the same from both.
+ */
+export async function saveAgentLists(agentId: string, lists: JoinableList[], on: string[], ids: string[]): Promise<void> {
+  const saves = [
+    ...lists
+      .filter((l) => ids.includes(l.id) && !on.includes(l.id))
+      .map((l) => () => joinListAction(agentId, l.id, ACCESS_ROLE[l.access])),
+    ...on.filter((id) => !ids.includes(id)).map((id) => () => removeMemberAction(id, agentId)),
+  ];
+  let failed: unknown = null;
+  for (const save of saves) {
+    try {
+      await save();
+    } catch (e) {
+      unstable_rethrow(e);
+      failed ??= e;
+    }
+  }
+  if (failed) throw failed;
+}
 
 /** What an action's rejection says, for showing inline. */
 function messageOf(e: unknown, fallback: string): string {
@@ -189,13 +217,32 @@ export function AgentCards({
   agents,
   lists,
   activity,
+  connected,
 }: {
   agents: AgentView[];
   lists: JoinableList[];
   /** Changes per day, by agent id (agentActivity). */
   activity: Record<string, number[]>;
+  /** The apps that sign in which are connected, such as claude.ai. */
+  connected: OAuthAppName[];
 }) {
-  return agents.map((a) => <AgentCard key={a.id} agent={a} lists={lists} activity={activity[a.id]} />);
+  return agents.map((a) => (
+    <AgentCard
+      key={a.id}
+      agent={a}
+      lists={lists}
+      activity={activity[a.id]}
+      connected={!!a.app && (connected as string[]).includes(a.app)}
+    />
+  ));
+}
+
+// api-keys.ts's OAUTH_APPS, which can't be imported here: that module is server-only.
+const SIGNS_IN: readonly string[] = ["claude.ai", "ChatGPT"] satisfies OAuthAppName[];
+
+/** The app an agent was made for, when it signs in (claude.ai) rather than calling in with a key. */
+function signsIn(agent: AgentView): OAuthAppName | null {
+  return agent.app && SIGNS_IN.includes(agent.app) ? (agent.app as OAuthAppName) : null;
 }
 
 /** Its last delivery, in a few words, coloured by how it went. */
@@ -215,10 +262,12 @@ function AgentCard({
   agent,
   lists,
   activity,
+  connected,
 }: {
   agent: AgentView;
   lists: JoinableList[];
   activity: number[] | undefined;
+  connected: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -249,9 +298,29 @@ function AgentCard({
 
   const on = new Set(agent.lists.map((l) => l.projectId));
   const last = agent.lastDelivery;
+  // claude.ai or ChatGPT, which sign in as it: no key to replace, nowhere to deliver to.
+  const app = signsIn(agent);
 
   // The agent's actions, from its ⋯ and from right-click on its card.
-  const actions = (
+  const actions = app ? (
+    <>
+      <DropdownMenuItem onClick={() => hold(() => actAsYouAction(app), "Couldn't switch it to acting as you.")}>
+        Act as you instead
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        variant="destructive"
+        closeOnClick={tap.isArmed(agent.id)}
+        className={tap.isArmed(agent.id) ? ARMED_MENU_ITEM : undefined}
+        onClick={() =>
+          tap.confirm(() => hold(() => deleteAgentAction(agent.id), "Couldn't delete the agent."), agent.id)
+        }
+      >
+        {/* Deleting it disconnects the app too, so it never falls back to acting as you. */}
+        {tap.isArmed(agent.id) ? "Confirm?" : connected ? "Disconnect and delete" : "Delete agent"}
+      </DropdownMenuItem>
+    </>
+  ) : (
     <>
       <DropdownMenuItem onClick={() => (setEditingUrl(true), setOpen(true))}>
         {agent.reachable ? "Change delivery URL…" : "Add delivery URL…"}
@@ -323,7 +392,13 @@ function AgentCard({
               <span className="block truncate text-xs text-muted-foreground">
                 <span className="font-mono">@{agent.fullHandle}</span> ·{" "}
                 {joined === 0 ? "on no lists" : `on ${joined} ${joined === 1 ? "list" : "lists"}`} ·{" "}
-                {agent.reachable ? <Delivery last={last} /> : "calls in with its key"}
+                {app
+                  ? connected
+                    ? `signed in from ${app === "ChatGPT" ? "chatgpt.com" : "claude.ai"}`
+                    : "not connected yet"
+                  : agent.reachable
+                    ? <Delivery last={last} />
+                    : "calls in with its key"}
               </span>
             </span>
             <span className="hidden sm:block">
@@ -393,37 +468,30 @@ function AgentCard({
             waiting={agent.lists.filter((l) => l.status === "pending").map((l) => l.projectId)}
             locked={pending}
             tall
-            onChange={(ids) => {
+            onChange={(ids) =>
               // One tick, or a Space's Select all or Clear: every list it changed, in turn.
-              const added = lists.filter((l) => ids.includes(l.id) && !on.has(l.id));
-              const removed = [...on].filter((id) => !ids.includes(id));
-              hold(async () => {
-                // One that fails doesn't stop the rest; the first failure is said on the card.
-                const saves = [
-                  ...added.map((l) => () => joinListAction(agent.id, l.id, ACCESS_ROLE[l.access])),
-                  ...removed.map((id) => () => removeMemberAction(id, agent.id)),
-                ];
-                let failed: unknown = null;
-                for (const save of saves) {
-                  try {
-                    await save();
-                  } catch (e) {
-                    unstable_rethrow(e);
-                    failed ??= e;
-                  }
-                }
-                if (failed) throw failed;
-              }, added.length ? "Couldn't add it to the list." : "Couldn't take it off the list.");
-            }}
+              hold(
+                () => saveAgentLists(agent.id, lists, [...on], ids),
+                ids.some((id) => !on.has(id)) ? "Couldn't add it to the list." : "Couldn't take it off the list.",
+              )
+            }
           />
         </div>
 
           {/* What it's called in with and, for one Sidetrack starts, how that last went. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
-            <span>
-              Key <span className="font-mono">{agent.keyPrefix ?? "none"}…</span> · last used{" "}
-              <RelativeTime ts={agent.keyLastUsedAt} />
-            </span>
+            {app ? (
+              <span>
+                {connected
+                  ? `${app} signs in as this agent. Changes to its lists take effect on its next request.`
+                  : `Connect ${app} from Add an agent above, and it works as this agent.`}
+              </span>
+            ) : (
+              <span>
+                Key <span className="font-mono">{agent.keyPrefix ?? "none"}…</span> · last used{" "}
+                <RelativeTime ts={agent.keyLastUsedAt} />
+              </span>
+            )}
             {agent.reachable && (
               <>
                 <span>

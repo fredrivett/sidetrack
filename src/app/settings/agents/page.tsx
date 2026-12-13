@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { AgentCards, NewAgent } from "@/components/AgentsPanel";
-import { ConnectClients } from "@/components/ConnectClients";
+import { ConnectClients, type SignInState } from "@/components/ConnectClients";
 import { ConnectedApps } from "@/components/ConnectedApps";
 import { listOAuthApps } from "@/core/oauth-apps";
-import { listApiKeys } from "@/core/api-keys";
+import { listApiKeys, OAUTH_APPS } from "@/core/api-keys";
 import { appBaseUrl } from "@/app/site";
 import { isListAdmin, listAccessById } from "@/core/access";
 import { agentActivity, listAgents, ownerReach } from "@/core/agents";
@@ -36,13 +36,33 @@ export default async function AgentsPage() {
       admin: isListAdmin(db, userId, p),
       space: (p.spaceId && spaces.get(p.spaceId)) || null,
     }));
-  const apps = listOAuthApps(db, userId);
+  const connections = listOAuthApps(db, userId);
   const keys = listApiKeys(db, userId).flatMap((k) =>
     k.app
       ? [{ id: k.id, app: k.app, prefix: k.prefix, createdAt: k.createdAt.getTime(), lastUsedAt: k.lastUsedAt?.getTime() ?? null }]
       : [],
   );
   const agents = listAgents(db, userId);
+  // An app that acts as its own agent is that agent's row, not one of its own.
+  const apps = connections.filter((a) => !a.app || !agents.some((ag) => ag.app === a.app));
+  const signIn = Object.fromEntries(
+    OAUTH_APPS.map((app) => {
+      const agent = agents.find((a) => a.app === app);
+      return [
+        app,
+        {
+          connected: connections.some((c) => c.app === app),
+          agent: agent
+            ? {
+                id: agent.id,
+                on: agent.lists.map((l) => l.projectId),
+                waiting: agent.lists.filter((l) => l.status === "pending").map((l) => l.projectId),
+              }
+            : null,
+        },
+      ];
+    }),
+  ) as Record<(typeof OAUTH_APPS)[number], SignInState>;
   const count = apps.length + keys.length + agents.length;
   const activity = Object.fromEntries(agentActivity(db, userId, agents.map((a) => a.id)));
 
@@ -55,6 +75,7 @@ export default async function AgentsPage() {
       <ConnectClients
         baseUrl={await appBaseUrl()}
         lists={lists}
+        signIn={signIn}
         custom={<NewAgent ownerHandle={getProfile(db, userId)?.displayUsername ?? ""} />}
       />
       <section aria-labelledby="your-agents" className="space-y-3">
@@ -69,7 +90,12 @@ export default async function AgentsPage() {
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border">
             <ConnectedApps apps={apps} keys={keys} activity={activity} />
-            <AgentCards agents={agents} lists={lists} activity={activity} />
+            <AgentCards
+              agents={agents}
+              lists={lists}
+              activity={activity}
+              connected={connections.flatMap((c) => (c.app ? [c.app] : []))}
+            />
           </ul>
         )}
       </section>

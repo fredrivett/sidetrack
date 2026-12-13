@@ -8,7 +8,7 @@ import { agentOwner, agentRequest, agentTarget, isAgent } from "./agents";
 import { users } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
-import type { KeyApp } from "./api-keys";
+import type { AgentApp } from "./api-keys";
 import { keyApp } from "./keyApp";
 import { assigneeLabel, getItem } from "./items";
 import {
@@ -64,7 +64,7 @@ function itemOrThrow(db: Db, userId: string, itemId: string): Item {
 }
 
 /** A session as the board shows it: with the app its agent is for, for its avatar. */
-export type BoardAgentSession = AgentSession & { agentApp?: KeyApp | null };
+export type BoardAgentSession = AgentSession & { agentApp?: AgentApp | null };
 
 /**
  * What the board shows, oldest first: the open sessions on items the user can

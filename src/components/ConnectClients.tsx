@@ -2,16 +2,27 @@
 
 import { useState, useTransition } from "react";
 import { Bot, Check, Info, KeyRound } from "lucide-react";
-import { unstable_rethrow, useRouter } from "next/navigation";
-import { createAppAgentAction, createAppKeyAction } from "@/app/actions";
+import { unstable_rethrow, useRouter, useSearchParams } from "next/navigation";
+import { actAsYouAction, createAppAgentAction, createAppKeyAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { PendingLabel } from "@/components/ui/pending-label";
 import { ClaudeCodeMark, ClaudeMark, CursorMark, OpenAIMark } from "./AppMarks";
-import type { JoinableList } from "./AgentsPanel";
+import { type JoinableList, saveAgentLists } from "./AgentsPanel";
 import { ListPicker } from "./ListPicker";
+import type { KeyApp, OAuthAppName } from "@/core/api-keys";
 
 type Client = "claude.ai" | "ChatGPT" | "Claude Code" | "Cursor";
+const SIGNS_IN: readonly Client[] = ["claude.ai", "ChatGPT"] satisfies OAuthAppName[];
+
+/**
+ * Where an app that signs in stands: connected or not, and the agent it acts
+ * as, if any, with the lists it's on and those whose admin hasn't answered.
+ */
+export type SignInState = {
+  connected: boolean;
+  agent: { id: string; on: string[]; waiting: string[] } | null;
+};
 type Choice = Client | "Custom";
 const CHOICES: { name: Choice; Mark: (p: { className?: string }) => React.ReactNode }[] = [
   { name: "claude.ai", Mark: ClaudeMark },
@@ -165,16 +176,28 @@ export function ConnectClients({
   baseUrl,
   custom,
   lists,
+  signIn,
 }: {
   baseUrl: string;
   custom: React.ReactNode;
-  /** The lists an app's own agent can be added to (Claude Code, Cursor). */
+  /** The lists an app's own agent can be added to. */
   lists: JoinableList[];
+  signIn: Record<OAuthAppName, SignInState>;
 }) {
   // The app last picked stays put under Custom, and both panes stay
   // mounted, so a key shown once or a half-made agent survives switching.
   const [client, setClient] = useState<Client>("claude.ai");
   const [isCustom, setCustom] = useState(false);
+  // A Your agents row's "Change" opens its app here (?app=claude.ai).
+  const asked = useSearchParams().get("app");
+  const [seen, setSeen] = useState<string | null>(null);
+  if (asked !== seen) {
+    setSeen(asked);
+    if (asked && CHOICES.some((c) => c.name === asked && c.name !== "Custom")) {
+      setClient(asked as Client);
+      setCustom(false);
+    }
+  }
   const choice: Choice = isCustom ? "Custom" : client;
   const mcp = `${baseUrl}/mcp`;
 
@@ -243,7 +266,16 @@ export function ConnectClients({
           </Note>
         </div>
         <div hidden={isCustom}>
-          <ClientSetup client={client} mcp={mcp} lists={lists} />
+          {SIGNS_IN.includes(client) ? (
+            <SignInSetup
+              client={client as OAuthAppName}
+              mcp={mcp}
+              lists={lists}
+              state={signIn[client as OAuthAppName]}
+            />
+          ) : (
+            <ClientSetup client={client as KeyApp} mcp={mcp} lists={lists} />
+          )}
         </div>
       </div>
     </section>
@@ -252,24 +284,268 @@ export function ConnectClients({
 
 type Reach = "you" | "agent";
 
+/** "As you" or "As its own agent", the choice each app starts with. */
+function ReachChoice({
+  client,
+  value,
+  locked,
+  onChange,
+}: {
+  client: Client;
+  value: Reach;
+  locked: boolean;
+  onChange: (reach: Reach) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={`What ${client} can see`}
+      className="grid gap-2 sm:grid-cols-2"
+      // Arrow keys move between the two, as radios do; Tab skips past them.
+      onKeyDown={(e) => {
+        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key) || locked) return;
+        e.preventDefault();
+        const next = value === "you" ? "agent" : "you";
+        onChange(next);
+        e.currentTarget.querySelector<HTMLElement>(`[data-reach="${next}"]`)?.focus();
+      }}
+    >
+      {(
+        [
+          ["you", "As you", "Every list you can open. Changes show as yours."],
+          ["agent", "As its own agent", `Only the lists you add it to, one by one: never a whole Space. Changes show as ${client}.`],
+        ] as const
+      ).map(([option, title, about]) => (
+        <button
+          key={option}
+          type="button"
+          role="radio"
+          data-reach={option}
+          tabIndex={value === option ? 0 : -1}
+          aria-checked={value === option}
+          aria-disabled={locked || undefined}
+          onClick={() => !locked && onChange(option)}
+          className="flex gap-2.5 rounded-md border border-border bg-background p-3 text-left transition outline-none not-aria-disabled:hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 aria-checked:border-foreground/50 aria-checked:bg-muted aria-disabled:cursor-default aria-disabled:not-aria-checked:opacity-50"
+        >
+          <span
+            aria-hidden
+            className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-foreground/40"
+          >
+            {value === option && <span className="size-2 rounded-full bg-foreground" />}
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">{title}</span>
+            <span className="block text-xs text-muted-foreground">{about}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Done, on a subtle green card; the tick sits on the first line, however many it wraps to. */
+function Done({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="flex items-start gap-2 rounded-md border border-emerald-600/15 bg-emerald-600/[0.04] px-3 py-2 dark:border-emerald-400/15 dark:bg-emerald-400/[0.05]">
+      <span className="flex h-5 shrink-0 items-center">
+        <Check className="size-4 text-emerald-600 dark:text-emerald-400" />
+      </span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
 /**
- * The steps for one app. claude.ai and ChatGPT act as the person, on every
- * list they can open. Claude Code and Cursor take a key, so they first
- * choose whose: the person's, or an agent's of its own, which sees only the
+ * The steps for an app that signs in, claude.ai or ChatGPT. Which way it
+ * acts is kept here, not in the app: as the person, or as an agent of its
+ * own on the lists picked for it (createAppAgent), which /mcp serves it as
+ * from its next call. So it's chosen before connecting, and can be changed
+ * once connected without connecting again. Each change holds the pane.
+ */
+function SignInSetup({
+  client,
+  mcp,
+  lists,
+  state,
+}: {
+  client: OAuthAppName;
+  mcp: string;
+  lists: JoinableList[];
+  state: SignInState;
+}) {
+  const router = useRouter();
+  const [busy, startTransition] = useTransition();
+  // Per app, kept while the page is open, as ClientSetup's are.
+  const [reach, setReach] = useState<Partial<Record<OAuthAppName, Reach>>>({});
+  const [picked, setPicked] = useState<Partial<Record<OAuthAppName, string[]>>>({});
+  const [errors, setErrors] = useState<Partial<Record<OAuthAppName, string>>>({});
+  const [saving, setSaving] = useState<OAuthAppName | null>(null);
+  const pending = busy && saving === client;
+
+  const saved: Reach = state.agent ? "agent" : "you";
+  const as = reach[client] ?? saved;
+  const chosen = picked[client] ?? [];
+  const changing = as !== saved;
+  // An agent on no list sees nothing, so it needs one before it's made.
+  const canApply = as === "you" || chosen.length > 0;
+  const { steps, note } = guide(client, mcp, "");
+
+  function apply() {
+    if (busy || !canApply) return;
+    setErrors((e) => ({ ...e, [client]: undefined }));
+    setSaving(client);
+    startTransition(async () => {
+      try {
+        if (as === "agent") await createAppAgentAction(client, chosen);
+        else await actAsYouAction(client);
+        setReach((r) => ({ ...r, [client]: undefined }));
+        setPicked((p) => ({ ...p, [client]: undefined }));
+        router.refresh();
+      } catch (e) {
+        // A signed-out session rejects with Next's redirect to /login.
+        unstable_rethrow(e);
+        setErrors((m) => ({ ...m, [client]: "Couldn't change what it can see. Please try again." }));
+      }
+    });
+  }
+
+  const agent = state.agent;
+  const n = agent ? agent.on.length - agent.waiting.length : 0;
+  const where = `on ${n} ${n === 1 ? "list" : "lists"}`;
+
+  // Each tick saves on its own, as on the agent's row (saveAgentLists).
+  function saveLists(ids: string[]) {
+    if (busy || !agent) return;
+    setErrors((e) => ({ ...e, [client]: undefined }));
+    setSaving(client);
+    startTransition(async () => {
+      try {
+        await saveAgentLists(agent.id, lists, agent.on, ids);
+        router.refresh();
+      } catch (e) {
+        // A signed-out session rejects with Next's redirect to /login.
+        unstable_rethrow(e);
+        setErrors((m) => ({ ...m, [client]: "Couldn't change its lists. Please try again." }));
+      }
+    });
+  }
+  // The saved agent's lists, once it's chosen and made.
+  const savedLists = agent && !changing && (
+    <>
+      <ListPicker lists={lists} value={agent.on} waiting={agent.waiting} locked={pending} tall onChange={saveLists} />
+      {errors[client] && <p role="alert" className="text-destructive">{errors[client]}</p>}
+    </>
+  );
+  // What it takes to make the choice picked here the saved one.
+  const change = changing && (
+    <>
+      {as === "agent" && (
+        <>
+          <ListPicker
+            lists={lists}
+            value={chosen}
+            locked={pending}
+            onChange={(ids) => setPicked((p) => ({ ...p, [client]: ids }))}
+          />
+          <PickedCount n={chosen.length} />
+        </>
+      )}
+      {as === "you" && (
+        <p className="text-xs text-muted-foreground">
+          Its agent is deleted and comes off its lists. What it did stays, under its name.
+        </p>
+      )}
+      {/* aria-disabled while saving, not disabled, so focus stays put. */}
+      <Button size="sm" onClick={apply} aria-disabled={busy || !canApply || undefined} className="aria-disabled:opacity-50">
+        <PendingLabel pending={pending} icon={as === "agent" ? Bot : undefined} pendingLabel="Saving">
+          {as === "agent"
+            ? state.connected
+              ? "Switch to its own agent"
+              : `Make ${client} an agent`
+            : "Switch to acting as you"}
+        </PendingLabel>
+      </Button>
+      {errors[client] && <p role="alert" className="text-destructive">{errors[client]}</p>}
+    </>
+  );
+
+  if (state.connected) {
+    return (
+      <div aria-busy={pending || undefined} className="space-y-4 text-sm transition-opacity aria-busy:opacity-60">
+        <Done>
+          {client} is connected, acting{" "}
+          {agent ? <>as its own agent {where}.</> : <>as you, on every list you can open.</>}
+        </Done>
+        <div className="space-y-2">
+          <p>Change what {client} can see. It takes effect on its next request, with no need to connect again.</p>
+          <ReachChoice client={client} value={as} locked={pending} onChange={(r) => setReach((m) => ({ ...m, [client]: r }))} />
+        </div>
+        {change && <div className="space-y-2">{change}</div>}
+        {savedLists && (
+          <div className="space-y-2">
+            <p className="flex items-baseline justify-between text-xs">
+              <span className="font-medium">Lists it can work on</span>
+              <span className="text-muted-foreground tabular-nums">
+                {n} of {lists.length}
+              </span>
+            </p>
+            {savedLists}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  let i = 1;
+  return (
+    <div aria-busy={pending || undefined} className="space-y-4 transition-opacity aria-busy:opacity-60">
+      <Steps>
+        <StepItem n={i++} text={<>Choose what {client} can see.</>}>
+          <ReachChoice client={client} value={as} locked={pending} onChange={(r) => setReach((m) => ({ ...m, [client]: r }))} />
+        </StepItem>
+        {changing && as === "agent" && (
+          <StepItem n={i++} text={<>Pick the lists it can work on, and make it an agent.</>}>
+            {change}
+          </StepItem>
+        )}
+        {changing && as === "you" && (
+          <StepItem n={i++} text={<>Switch it back to acting as you.</>}>
+            {change}
+          </StepItem>
+        )}
+        {savedLists && (
+          <StepItem n={i++} text={<>Pick the lists it can work on. Each tick saves; connect it below and it works on these.</>}>
+            {savedLists}
+          </StepItem>
+        )}
+        {steps.map(({ text, value }) => (
+          <StepItem key={i} n={i++} text={text}>
+            {value && <Value owner={client} {...value} />}
+          </StepItem>
+        ))}
+      </Steps>
+      {note && <Note>{note}</Note>}
+    </div>
+  );
+}
+
+/**
+ * The steps for an app that takes a key, Claude Code or Cursor. It first
+ * chooses whose: the person's, or an agent's of its own, which sees only the
  * lists it's joined to (createAppAgent).
  */
-function ClientSetup({ client, mcp, lists }: { client: Client; mcp: string; lists: JoinableList[] }) {
+function ClientSetup({ client, mcp, lists }: { client: KeyApp; mcp: string; lists: JoinableList[] }) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   // Per app, kept while the page is open so connecting a second app doesn't
   // lose the first's: which way it connects, and the key made for it, which
   // is shown only now.
-  const [reach, setReach] = useState<Partial<Record<Client, Reach>>>({});
-  const [made, setMade] = useState<Partial<Record<Client, string>>>({});
-  const [picked, setPicked] = useState<Partial<Record<Client, string[]>>>({});
-  const [errors, setErrors] = useState<Partial<Record<Client, string>>>({});
+  const [reach, setReach] = useState<Partial<Record<KeyApp, Reach>>>({});
+  const [made, setMade] = useState<Partial<Record<KeyApp, string>>>({});
+  const [picked, setPicked] = useState<Partial<Record<KeyApp, string[]>>>({});
+  const [errors, setErrors] = useState<Partial<Record<KeyApp, string>>>({});
   // Which app's key is being made, so its save shows on it alone.
-  const [saving, setSaving] = useState<Client | null>(null);
+  const [saving, setSaving] = useState<KeyApp | null>(null);
   const pending = busy && saving === client;
   const error = errors[client] ?? null;
 
@@ -286,13 +562,12 @@ function ClientSetup({ client, mcp, lists }: { client: Client; mcp: string; list
     if (busy || !canMake) return;
     setErrors((e) => ({ ...e, [client]: undefined }));
     setSaving(client);
-    // Only the apps that need a key get here (needsKey).
-    const app = client as "Claude Code" | "Cursor";
     startTransition(async () => {
       try {
-        const { key: made } =
-          as === "agent" ? await createAppAgentAction(app, chosen) : { key: (await createAppKeyAction(app)).plaintext };
-        setMade((m) => ({ ...m, [client]: made }));
+        const made =
+          as === "agent" ? (await createAppAgentAction(client, chosen)).key : (await createAppKeyAction(client)).plaintext;
+        // An app that takes a key always gets one back.
+        if (made) setMade((m) => ({ ...m, [client]: made }));
         router.refresh();
       } catch (e) {
         // A signed-out session rejects with Next's redirect to /login.
@@ -306,58 +581,16 @@ function ClientSetup({ client, mcp, lists }: { client: Client; mcp: string; list
   const offset = needsKey ? 2 + agentSteps : 0;
   return (
     <div className="space-y-4">
-      {!needsKey && (
-        <p className="text-sm text-muted-foreground">
-          It can add items, pick them up and tick them off, acting as you on every list you can open.
-        </p>
-      )}
       <Steps>
         {needsKey && (
           <StepItem n={1} text={<>Choose what {client} can see.</>}>
             {/* Fixed once the key's made: the key is for one or the other. */}
-            <div
-              role="radiogroup"
-              aria-label={`What ${client} can see`}
-              className="grid gap-2 sm:grid-cols-2"
-              // Arrow keys move between the two, as radios do; Tab skips past them.
-              onKeyDown={(e) => {
-                if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key) || key || pending) return;
-                e.preventDefault();
-                const next = as === "you" ? "agent" : "you";
-                setReach((r) => ({ ...r, [client]: next }));
-                e.currentTarget.querySelector<HTMLElement>(`[data-reach="${next}"]`)?.focus();
-              }}
-            >
-              {(
-                [
-                  ["you", "As you", "Every list you can open. Changes show as yours."],
-                  ["agent", "As its own agent", `Only the lists you add it to, one by one: never a whole Space. Changes show as ${client}.`],
-                ] as const
-              ).map(([value, title, about]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  data-reach={value}
-                  tabIndex={as === value ? 0 : -1}
-                  aria-checked={as === value}
-                  aria-disabled={!!key || pending || undefined}
-                  onClick={() => !key && !pending && setReach((r) => ({ ...r, [client]: value }))}
-                  className="flex gap-2.5 rounded-md border border-border bg-background p-3 text-left transition outline-none not-aria-disabled:hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 aria-checked:border-foreground/50 aria-checked:bg-muted aria-disabled:cursor-default aria-disabled:not-aria-checked:opacity-50"
-                >
-                  <span
-                    aria-hidden
-                    className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-foreground/40"
-                  >
-                    {as === value && <span className="size-2 rounded-full bg-foreground" />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium">{title}</span>
-                    <span className="block text-xs text-muted-foreground">{about}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
+            <ReachChoice
+              client={client}
+              value={as}
+              locked={!!key || pending}
+              onChange={(r) => setReach((m) => ({ ...m, [client]: r }))}
+            />
           </StepItem>
         )}
         {agentSteps > 0 && (
@@ -376,18 +609,12 @@ function ClientSetup({ client, mcp, lists }: { client: Client; mcp: string; list
             n={2 + agentSteps}
             text={
               key ? (
-                // The tick sits on the first line, however many it wraps to.
-                <span className="flex items-start gap-2 rounded-md border border-emerald-600/15 bg-emerald-600/[0.04] px-3 py-2 dark:border-emerald-400/15 dark:bg-emerald-400/[0.05]">
-                  <span className="flex h-5 shrink-0 items-center">
-                    <Check className="size-4 text-emerald-600 dark:text-emerald-400" />
-                  </span>
-                  <span>
-                    {as === "agent"
-                      ? `${client} is under Your agents, with its key filled in below.`
-                      : "Key made and filled in below."}{" "}
-                    Copy it now, as it won&apos;t be shown again.
-                  </span>
-                </span>
+                <Done>
+                  {as === "agent"
+                    ? `${client} is under Your agents, with its key filled in below.`
+                    : "Key made and filled in below."}{" "}
+                  Copy it now, as it won&apos;t be shown again.
+                </Done>
               ) : as === "agent" ? (
                 <>Make {client} an agent, with a key of its own.</>
               ) : (
