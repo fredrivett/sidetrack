@@ -13,7 +13,7 @@ import { agentIdsAmong } from "./agents";
 import { users } from "./auth-schema";
 import { onChanges } from "./changes";
 import type { Db } from "./db";
-import type { KeyApp } from "./api-keys";
+import type { AgentApp } from "./api-keys";
 import { keyApp } from "./keyApp";
 import { SYSTEM_ACTOR } from "./audit";
 import { duePart, type Part, plainText } from "./describe";
@@ -86,7 +86,7 @@ export interface NotificationView {
   /** The agent that made it for them. */
   agentName: string | null;
   /** The app that agent is for, such as Claude Code, for its avatar. */
-  agentApp?: KeyApp | null;
+  agentApp?: AgentApp | null;
   /** For an invite: who was invited (null: the reader) and to where, so a
    * push about one invite to several places or people can say it once. */
   invite?: { who: string | null; place: string };
@@ -599,7 +599,7 @@ type Row = {
   auditId: string | null;
   event: ChangeEvent | null;
   agentName: string | null;
-  agentApp: KeyApp | null;
+  agentApp: AgentApp | null;
   actorId: string | null;
   actor: NotificationView["actor"];
 };

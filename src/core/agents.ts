@@ -10,12 +10,13 @@ import {
 import { normalizeWebUrl } from "../lib/url";
 import { isReservedUsername, validateUsername } from "../lib/username";
 import { hasWholeListAccess, isListAdmin, listAccess } from "./access";
-import { insertApiKey, KEY_APPS, type KeyApp } from "./api-keys";
+import { type AgentApp, insertApiKey, KEY_APPS, OAUTH_APPS, type OAuthAppName } from "./api-keys";
 import { apiKeys, users } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
 import type { PersonAt } from "./events";
 import { revokeListAccess } from "./members";
+import { dropOAuthApp, listOAuthApps } from "./oauth-apps";
 import { getProject, nextProjectPosition } from "./projects";
 import {
   agents,
@@ -112,7 +113,7 @@ export interface AgentView {
   keyLastUsedAt: number | null;
   createdAt: number;
   /** The app it was made for, such as Claude Code; null for one built by hand. */
-  app: KeyApp | null;
+  app: AgentApp | null;
   /** Whether it has a delivery URL, so Sidetrack can start it; never the URL itself. */
   reachable: boolean;
   /** The last request sent to it: when, whether it answered 2xx, and its status (null: unreachable). */
@@ -167,7 +168,7 @@ export function listAgents(db: Db, userId: string): AgentView[] {
       keyPrefix: key?.prefix ?? null,
       keyLastUsedAt: key?.lastUsedAt?.getTime() ?? null,
       createdAt: agent.createdAt,
-      app: agent.app as KeyApp | null,
+      app: agent.app as AgentApp | null,
       reachable: agent.url !== null,
       lastDelivery:
         agent.lastDeliveryAt === null
@@ -240,7 +241,7 @@ const newSecret = () => randomBytes(32).toString("hex");
 export function createAgent(
   db: Db,
   ownerId: string,
-  input: { name: string; handle: string; url?: string | null; app?: KeyApp | null },
+  input: { name: string; handle: string; url?: string | null; app?: AgentApp | null },
   source: AuditOrigin,
 ): { agent: AgentView; key: string; secret: string } {
   assertPerson(db, ownerId, "make agents");
@@ -298,21 +299,25 @@ export function createAgent(
 }
 
 /**
- * Make an agent for an app that calls Sidetrack with a key, such as Claude
- * Code, so it sees only the lists it's added to instead of acting as its
- * owner: named after the app, with no delivery URL, and the first free
- * handle of `claude_code`, `claude_code2`, and so on. It joins each of
- * `projectIds` with as much as its owner can do there (an editor where they
- * edit); on someone else's list, their admin is asked first.
+ * Make an agent for an app, so it sees only the lists it's added to instead
+ * of acting as its owner: named after the app, with no delivery URL, and the
+ * first free handle of `claude_code`, `claude_code2`, and so on. One that
+ * calls Sidetrack with a key, such as Claude Code, uses the key returned.
+ * One that signs in, such as claude.ai, has at most one, which it acts as
+ * from its next call (appAgent). It joins each of `projectIds` with as much
+ * as its owner can do there (an editor where they edit); on someone else's
+ * list, their admin is asked first.
  */
 export function createAppAgent(
   db: Db,
   ownerId: string,
-  app: KeyApp,
+  app: AgentApp,
   source: AuditOrigin,
   projectIds: string[] = [],
 ): { agent: AgentView; key: string; secret: string } {
-  if (!KEY_APPS.includes(app)) throw new Error("unknown app");
+  const signsIn = (OAUTH_APPS as readonly string[]).includes(app);
+  if (!signsIn && !(KEY_APPS as readonly string[]).includes(app)) throw new Error("unknown app");
+  if (signsIn && appAgent(db, ownerId, app as OAuthAppName)) throw new Error(`${app} already acts as its own agent`);
   // Checked first, so a list it can't join never leaves an agent half made.
   const reach = [...new Set(projectIds)].map((id) => {
     const mine = ownerReach(db, ownerId, id);
@@ -388,16 +393,22 @@ export function rotateAgentSecret(db: Db, ownerId: string, agentId: string, sour
 /**
  * Delete the agent: it leaves every list (coming off their items, its work
  * sessions ended), and its key stops working. Its comments and history stay.
+ * One that an app signing in acts as (appAgent) takes the app's connection
+ * with it, so deleting it never leaves the app acting as its owner, on every
+ * list; unless `actAsOwner`, which is that switch, asked for.
  */
 export function deleteAgent(
   db: Db,
   ownerId: string,
   agentId: string,
   source: AuditOrigin,
+  { actAsOwner = false }: { actAsOwner?: boolean } = {},
 ): void {
   const agent = ownAgent(db, ownerId, agentId);
+  const connections = actAsOwner ? [] : listOAuthApps(db, ownerId).filter((a) => a.app && a.app === agent.app);
   db.transaction((tx) => {
     const t = tx as unknown as Db;
+    for (const app of connections) dropOAuthApp(t, ownerId, app, source);
     const on = tx
       .select({ id: projectMembers.id, projectId: projectMembers.projectId })
       .from(projectMembers)
@@ -648,6 +659,27 @@ export function agentActivity(db: Db, userId: string, agentIds: string[], now = 
     out.set(id, days);
   }
   return out;
+}
+
+/**
+ * The agent an app that signs in acts as, for `ownerId`, if they've made one
+ * (createAppAgent): its id, name and key's id, which its changes are logged
+ * under, as a key-holding agent's are. Null when the app acts as them.
+ */
+export function appAgent(
+  db: Db,
+  ownerId: string,
+  app: OAuthAppName,
+): { userId: string; name: string; keyId: string | null } | null {
+  const row = db
+    .select({ userId: agents.userId, name: users.name })
+    .from(agents)
+    .innerJoin(users, eq(users.id, agents.userId))
+    .where(and(eq(agents.ownerId, ownerId), eq(agents.app, app)))
+    .get();
+  if (!row) return null;
+  const key = db.select({ id: apiKeys.id }).from(apiKeys).where(eq(apiKeys.userId, row.userId)).get();
+  return { ...row, keyId: key?.id ?? null };
 }
 
 /** The agent's owner, or null when `agentId` isn't an agent. */

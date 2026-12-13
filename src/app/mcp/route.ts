@@ -7,7 +7,8 @@ import { buildServer } from "@/mcp/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { auth } from "@/auth/better-auth";
 import { mcpResource } from "@/auth/mcp-resource";
-import { isConnected, listOAuthApps } from "@/core/oauth-apps";
+import { appAgent } from "@/core/agents";
+import { isConnected, listOAuthApps, oauthAppOf } from "@/core/oauth-apps";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +20,9 @@ export const dynamic = "force-dynamic";
 //   - An OAuth access token from an app connected by signing in (Better
 //     Auth's mcp plugin, src/auth/better-auth.ts). requireMcpAuth checks its
 //     signature, issuer, audience and expiry; this route then checks the user
-//     still allows the app, so Disconnect takes effect at once.
+//     still allows the app, so Disconnect takes effect at once. claude.ai or
+//     ChatGPT acts as the agent its user made for it, if any (appAgent),
+//     else as the user; a switch takes effect on the app's next call.
 // A request with neither gets the plugin's 401, whose WWW-Authenticate header
 // tells claude.ai or ChatGPT where to start signing in.
 function extractKey(request: Request): string | null {
@@ -54,7 +57,6 @@ async function serve(request: Request, userId: string, agent: { keyId: string; n
   }
 }
 
-/** Signed in by OAuth: the token's user (sub), as the app it was issued to (azp). */
 /** The verified access-token claims requireMcpAuth hands its handler. */
 type Claims = Parameters<Parameters<typeof requireMcpAuth>[1]>[1];
 
@@ -70,8 +72,11 @@ async function serveOAuth(request: Request, claims: Claims): Promise<Response> {
       headers: { "WWW-Authenticate": `Bearer error="invalid_token", resource_metadata="${metadata}"` },
     });
   }
-  const app = listOAuthApps(db, userId).find((a) => a.clientId === clientId);
-  return serve(request, userId, { keyId: clientId, name: app?.name ?? clientId });
+  const app = oauthAppOf(clientId);
+  const agent = app && appAgent(db, userId, app);
+  if (agent) return serve(request, agent.userId, { keyId: agent.keyId ?? clientId, name: agent.name });
+  const connected = listOAuthApps(db, userId).find((a) => a.clientId === clientId);
+  return serve(request, userId, { keyId: clientId, name: connected?.name ?? clientId });
 }
 
 // OAuth needs BETTER_AUTH_URL (better-auth.ts); without it, as in some local

@@ -11,14 +11,17 @@ import {
   resolveItemRef as resolveItemRefCore,
 } from "@/core/itemRef";
 import {
+  type AgentApp,
   createApiKey as createApiKeyCore,
-  KEY_APPS,
   type KeyApp,
+  OAUTH_APPS,
+  type OAuthAppName,
   revokeApiKey as revokeApiKeyCore,
 } from "@/core/api-keys";
 import { disconnectOAuthApp as disconnectOAuthAppCore } from "@/core/oauth-apps";
 import {
   answerJoinRequest as answerJoinRequestCore,
+  appAgent as appAgentCore,
   createAgent as createAgentCore,
   createAppAgent as createAppAgentCore,
   deleteAgent as deleteAgentCore,
@@ -1685,18 +1688,36 @@ export async function createAgentAction(input: { name: string; handle: string; u
 }
 
 /**
- * An agent of its own for an app Settings → Agents connects by key, on the
- * lists picked for it, so it sees only those. Returns its key, once.
+ * An agent of its own for an app Settings → Agents connects, on the lists
+ * picked for it, so it sees only those. One that connects by key gets its
+ * key back, once; one that signs in (claude.ai) acts as it from its next
+ * call, and gets no key, since it never uses one.
  */
-export async function createAppAgentAction(app: KeyApp, projectIds: string[]) {
+export async function createAppAgentAction(app: AgentApp, projectIds: string[]) {
   const userId = await requireUserId();
   const { db } = getDb();
-  if (!KEY_APPS.includes(app)) throw new Error("unknown app");
   const { agent, key } = createAppAgentCore(db, userId, app, await origin(userId), projectIds);
   revalidatePath("/settings/agents");
   // It joined lists, so boards showing them gain a member.
   refresh();
-  return { id: agent.id, key };
+  return { id: agent.id, key: (OAUTH_APPS as readonly string[]).includes(app) ? null : key };
+}
+
+/**
+ * Have an app that signs in (claude.ai) act as the person again, on every
+ * list they can open, from its next call: its agent is deleted, leaving its
+ * lists, while the app stays connected.
+ */
+export async function actAsYouAction(app: OAuthAppName) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  // A plain string at runtime: never let it reach a key-holding agent.
+  if (!OAUTH_APPS.includes(app)) throw new Error("unknown app");
+  const agent = appAgentCore(db, userId, app);
+  if (!agent) return;
+  deleteAgentCore(db, userId, agent.userId, await origin(userId), { actAsOwner: true });
+  revalidatePath("/settings/agents");
+  refresh();
 }
 
 export async function setAgentUrlAction(agentId: string, url: string) {

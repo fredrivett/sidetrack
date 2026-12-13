@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Plug } from "lucide-react";
+import Link from "next/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { disconnectOAuthAppAction, revokeApiKeyAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -95,6 +96,8 @@ export function ConnectedApps({
           Signed in from {hostOf(app.clientId)} · <RelativeTime ts={app.connectedAt.getTime()} />
         </>
       ),
+      // claude.ai and ChatGPT can switch to an agent of their own, on Add an agent.
+      change: app.app,
       action: "Disconnect",
       run: () => disconnectOAuthAppAction(app.clientId),
       fallback: "Couldn't disconnect it. Please try again.",
@@ -107,6 +110,7 @@ export function ConnectedApps({
           Key <span className="font-mono">{k.prefix}…</span> · last used <RelativeTime ts={k.lastUsedAt} />
         </>
       ),
+      change: null,
       action: "Revoke key",
       run: () => revokeApiKeyAction(k.id),
       fallback: "Couldn't revoke the key. Please try again.",
@@ -132,6 +136,25 @@ export function ConnectedApps({
             <p className="truncate text-sm font-medium">{row.name}</p>
             <p className="truncate text-xs text-muted-foreground">
               {row.detail} · acts as you
+              {row.change && (
+                <>
+                  {" · "}
+                  <Link
+                    href={`?app=${encodeURIComponent(row.change)}#add-agent`}
+                    // A fresh `at` each click, so a second one still reopens its tile (ConnectClients).
+                    onClick={(e) => {
+                      // A modified or middle click opens a new tab, as links do.
+                      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                      e.preventDefault();
+                      const app = encodeURIComponent(row.change ?? "");
+                      router.replace(`?app=${app}&at=${Date.now()}#add-agent`);
+                    }}
+                    className="underline underline-offset-2"
+                  >
+                    Change
+                  </Link>
+                </>
+              )}
             </p>
           </div>
           <span className="hidden sm:block">

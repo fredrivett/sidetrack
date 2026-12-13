@@ -4,7 +4,7 @@ import { hasItemAccess, hasProjectAccess, hasWholeListAccess } from "./access";
 import { users } from "./auth-schema";
 import { announceChange } from "./changes";
 import type { Db } from "./db";
-import type { KeyApp } from "./api-keys";
+import type { AgentApp } from "./api-keys";
 import { keyApp } from "./keyApp";
 import { describeEvent, hideAnchors, namesFor, originText, type Part, plainText } from "./describe";
 import { auditColumns, type ChangeEvent } from "./events";
@@ -32,7 +32,7 @@ export interface AuditEntryWithActor extends AuditEntry {
   /** Where it came from, after the actor's name: " via Claude", " from the Mac app on …", or "". */
   origin: string;
   /** The app the agent that made it is for, such as Claude Code, for its avatar. */
-  agentApp?: KeyApp | null;
+  agentApp?: AgentApp | null;
   /** For a person's change in an item's history, its reactions, which
    * reacting to it adds to. */
   reactions?: ReactionView[];
