@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import {
   Bell,
   BellOff,
@@ -153,9 +154,7 @@ function AgentWork({
               <div className="flex flex-wrap items-center gap-2">
                 <AgentAvatar agent={agent} size={22} ringClassName="ring-popover" />
                 <span className="font-medium">{s.agentName}</span>
-                <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-950 dark:text-violet-300">
-                  Agent
-                </span>
+                <Badge tone="violet">Agent</Badge>
                 <span className="ml-auto flex items-center gap-1.5 text-xs text-neutral-500">
                   <span
                     className={`size-1.5 rounded-full ${agent.status === "working" ? "bg-green-500" : "bg-neutral-400"}`}

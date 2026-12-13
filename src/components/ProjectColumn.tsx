@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, MessageSquare, Plus } from "lucide-react";
 import { memo, type ReactNode, useState } from "react";
 import { updateProjectAction } from "@/app/actions";
@@ -265,18 +266,16 @@ export const ProjectColumn = memo(function ProjectColumn({
                   <StatusBadge status={project.status} />
                 )}
                 {project.access !== "edit" && (
-                  <span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap uppercase tracking-wide text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400">
-                    {project.access === "comment" ? <MessageSquare className="size-3" /> : <Eye className="size-3" />}
+                  <Badge>
+                    {project.access === "comment" ? <MessageSquare /> : <Eye />}
                     {project.access === "comment" ? "Can comment" : "View only"}
                     {/* Whose items, by first name: it's a badge, not a sentence. */}
                     {project.onlyItemsOf &&
                       `, ${whoseWords(`${project.onlyItemsOf.name.split(" ")[0]}’s`, project.onlyItemsOf.within)}`}
-                  </span>
+                  </Badge>
                 )}
                 {!project.isOwner && !inSpace && (
-                  <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-sky-700 dark:bg-sky-950 dark:text-sky-400">
-                    Shared
-                  </span>
+                  <Badge tone="sky">Shared</Badge>
                 )}
               </div>
             )}

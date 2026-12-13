@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { listAuditAction, listRecentCommentsAction } from "@/app/actions";
@@ -28,12 +29,12 @@ import { PendingLabel } from "@/components/ui/pending-label";
 
 const PAGE = 100;
 
-const SOURCE_BADGE: Record<AuditSource, string> = {
-  web: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
-  mcp: "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200",
-  github: "bg-neutral-200 text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100",
-  system: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
-  mac: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
+const SOURCE_TONE: Record<AuditSource, "sky" | "violet" | "neutral" | "emerald" | "amber"> = {
+  web: "sky",
+  mcp: "violet",
+  github: "neutral",
+  system: "emerald",
+  mac: "amber",
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -126,11 +127,9 @@ export function AuditEntryRow({
       id={react?.focused ? `activity-${e.id}` : undefined}
       className={`group/reactable relative flex items-start gap-2 ${react?.focused ? "-mx-2 rounded-lg bg-blue-50 px-2 py-1.5 dark:bg-blue-950/40" : ""} ${className ?? ""}`}
     >
-      <span
-        className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${SOURCE_BADGE[e.source]}`}
-      >
+      <Badge tone={SOURCE_TONE[e.source]} className="mt-0.5">
         {e.source}
-      </span>
+      </Badge>
       <div className="min-w-0 flex-1">
         {e.parts ? (
           // Who and what stand out; the words between them don't.
