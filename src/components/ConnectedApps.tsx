@@ -143,6 +143,8 @@ export function ConnectedApps({
                     href={`?app=${encodeURIComponent(row.change)}#add-agent`}
                     // A fresh `at` each click, so a second one still reopens its tile (ConnectClients).
                     onClick={(e) => {
+                      // A modified or middle click opens a new tab, as links do.
+                      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                       e.preventDefault();
                       const app = encodeURIComponent(row.change ?? "");
                       router.replace(`?app=${app}&at=${Date.now()}#add-agent`);
