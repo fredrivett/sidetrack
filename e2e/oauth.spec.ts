@@ -105,6 +105,7 @@ test("an app connects by signing in and pressing Allow, uses /mcp, and stops onc
 test("claude.ai switches to its own agent once connected, and its token then sees only that agent's lists", async ({ page, request, user, baseURL }) => {
   user.addList("Garden");
   user.addList("Taxes");
+  user.addList("Recipes");
   // claude.ai's real client id: the app is known by its host.
   const token = await connect(page, request, `${baseURL}/mcp`, "https://claude.ai/oauth/mcp-oauth-client-metadata", "Claude");
   expect(await listLists(request, token)).toContain("Taxes");
@@ -126,11 +127,15 @@ test("claude.ai switches to its own agent once connected, and its token then see
   const tile = page.getByRole("region", { name: "Add an agent" });
   await tile.getByRole("checkbox", { name: "Taxes" }).click();
   await expect(page.getByText("claude.ai is connected, acting as its own agent on 2 lists")).toBeVisible();
-  expect(await listLists(request, token)).toContain("Taxes");
+  const ticked = await listLists(request, token);
+  expect(ticked).toContain("Taxes");
+  // Never ticked, so the agent still can't see it.
+  expect(ticked).not.toContain("Recipes");
 
   // And back to acting as the person, still connected.
   await page.getByRole("radio", { name: /As you/ }).click();
   await page.getByRole("button", { name: "Switch to acting as you" }).click();
   await expect(page.getByText("claude.ai is connected, acting as you")).toBeVisible();
-  expect(await listLists(request, token)).toContain("Taxes");
+  // Recipes is the agent's blind spot, so seeing it proves the token is Fred's again.
+  expect(await listLists(request, token)).toContain("Recipes");
 });

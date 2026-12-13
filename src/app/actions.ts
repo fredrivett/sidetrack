@@ -1711,6 +1711,8 @@ export async function createAppAgentAction(app: AgentApp, projectIds: string[]) 
 export async function actAsYouAction(app: OAuthAppName) {
   const userId = await requireUserId();
   const { db } = getDb();
+  // A plain string at runtime: never let it reach a key-holding agent.
+  if (!OAUTH_APPS.includes(app)) throw new Error("unknown app");
   const agent = appAgentCore(db, userId, app);
   if (!agent) return;
   deleteAgentCore(db, userId, agent.userId, await origin(userId), { actAsOwner: true });

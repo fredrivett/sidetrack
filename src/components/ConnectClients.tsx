@@ -10,10 +10,9 @@ import { PendingLabel } from "@/components/ui/pending-label";
 import { ClaudeCodeMark, ClaudeMark, CursorMark, OpenAIMark } from "./AppMarks";
 import { type JoinableList, saveAgentLists } from "./AgentsPanel";
 import { ListPicker } from "./ListPicker";
-import type { KeyApp, OAuthAppName } from "@/core/api-keys";
+import { type KeyApp, type OAuthAppName, signsIn } from "@/core/agent-apps";
 
 type Client = "claude.ai" | "ChatGPT" | "Claude Code" | "Cursor";
-const SIGNS_IN: readonly Client[] = ["claude.ai", "ChatGPT"] satisfies OAuthAppName[];
 
 /**
  * Where an app that signs in stands: connected or not, and the agent it acts
@@ -189,10 +188,13 @@ export function ConnectClients({
   const [client, setClient] = useState<Client>("claude.ai");
   const [isCustom, setCustom] = useState(false);
   // A Your agents row's "Change" opens its app here (?app=claude.ai).
-  const asked = useSearchParams().get("app");
+  // Keyed on the whole query, whose `at` changes on every click, so Change
+  // reopens its app even after the picker has moved on.
+  const params = useSearchParams();
+  const asked = params.get("app");
   const [seen, setSeen] = useState<string | null>(null);
-  if (asked !== seen) {
-    setSeen(asked);
+  if (params.toString() !== seen) {
+    setSeen(params.toString());
     if (asked && CHOICES.some((c) => c.name === asked && c.name !== "Custom")) {
       setClient(asked as Client);
       setCustom(false);
@@ -266,12 +268,12 @@ export function ConnectClients({
           </Note>
         </div>
         <div hidden={isCustom}>
-          {SIGNS_IN.includes(client) ? (
+          {signsIn(client) ? (
             <SignInSetup
-              client={client as OAuthAppName}
+              client={client}
               mcp={mcp}
               lists={lists}
-              state={signIn[client as OAuthAppName]}
+              state={signIn[client]}
             />
           ) : (
             <ClientSetup client={client as KeyApp} mcp={mcp} lists={lists} />

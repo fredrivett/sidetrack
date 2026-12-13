@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import type { AgentView } from "@/core/agents";
-import type { OAuthAppName } from "@/core/api-keys";
+import { type OAuthAppName, signsIn as isSignInApp } from "@/core/agent-apps";
 import type { ListAccess, ListRole } from "@/core/schema";
 import { ActivitySparkline } from "./ActivitySparkline";
 import { ListPicker } from "./ListPicker";
@@ -237,12 +237,9 @@ export function AgentCards({
   ));
 }
 
-// api-keys.ts's OAUTH_APPS, which can't be imported here: that module is server-only.
-const SIGNS_IN: readonly string[] = ["claude.ai", "ChatGPT"] satisfies OAuthAppName[];
-
 /** The app an agent was made for, when it signs in (claude.ai) rather than calling in with a key. */
 function signsIn(agent: AgentView): OAuthAppName | null {
-  return agent.app && SIGNS_IN.includes(agent.app) ? (agent.app as OAuthAppName) : null;
+  return isSignInApp(agent.app) ? agent.app : null;
 }
 
 /** Its last delivery, in a few words, coloured by how it went. */

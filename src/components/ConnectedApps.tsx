@@ -139,7 +139,16 @@ export function ConnectedApps({
               {row.change && (
                 <>
                   {" · "}
-                  <Link href={`?app=${encodeURIComponent(row.change)}#add-agent`} className="underline underline-offset-2">
+                  <Link
+                    href={`?app=${encodeURIComponent(row.change)}#add-agent`}
+                    // A fresh `at` each click, so a second one still reopens its tile (ConnectClients).
+                    onClick={(e) => {
+                      e.preventDefault();
+                      const app = encodeURIComponent(row.change ?? "");
+                      router.replace(`?app=${app}&at=${Date.now()}#add-agent`);
+                    }}
+                    className="underline underline-offset-2"
+                  >
                     Change
                   </Link>
                 </>

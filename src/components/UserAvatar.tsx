@@ -2,7 +2,7 @@
 
 import { Sparkles } from "lucide-react";
 import { type CSSProperties, useState } from "react";
-import type { AgentApp } from "@/core/api-keys";
+import type { AgentApp } from "@/core/agent-apps";
 import type { AssigneeView } from "@/core/members";
 import { ClaudeCodeMark, ClaudeMark, CursorMark, OpenAIMark } from "./AppMarks";
 import { cn } from "@/lib/utils";

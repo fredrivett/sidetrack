@@ -49,7 +49,7 @@ const APP_HOSTS: Record<string, OAuthAppName> = { "claude.ai": "claude.ai", "cha
 export function oauthAppOf(clientId: string): OAuthAppName | null {
   try {
     const url = new URL(clientId);
-    return url.protocol === "https:" ? (APP_HOSTS[url.host] ?? null) : null;
+    return url.protocol === "https:" && Object.hasOwn(APP_HOSTS, url.host) ? APP_HOSTS[url.host] : null;
   } catch {
     return null;
   }
@@ -79,6 +79,7 @@ export function disconnectOAuthApp(db: Db, userId: string, clientId: string, sou
  * Disconnect a connected app inside the caller's transaction, auditing it
  * there: disconnectOAuthApp's, or deleting the agent it acts as (agents.ts).
  */
+// audit-exempt: runs inside the caller's transaction, and audits there.
 export function dropOAuthApp(t: Db, userId: string, app: OAuthApp, source: AuditOrigin): void {
   const { clientId } = app;
   const mine = (table: typeof oauthConsents | typeof oauthAccessTokens | typeof oauthRefreshTokens) =>
