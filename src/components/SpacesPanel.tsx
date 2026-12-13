@@ -38,6 +38,7 @@ import { IconPicker } from "./ProjectIconPicker";
 import { SpaceColorPicker, spaceTint } from "./SpaceColor";
 import { runAction } from "./run-action";
 import { ARMED_BUTTON, ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
+import { EmptyState } from "@/components/ui/empty-state";
 
 // The roles someone can be invited with: admins are made from members.
 const INVITE_ROLES = SPACE_ROLES.filter(
@@ -138,9 +139,7 @@ export function SpacesPanel({
       </section>
 
       {spaces.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No spaces yet. Create one, then move lists into it from a list&rsquo;s ⋯ menu.
-        </p>
+        <EmptyState>No spaces yet. Create one, then move lists into it from a list&rsquo;s ⋯ menu.</EmptyState>
       ) : (
         spaces.map((s) => (
           <SpaceCard

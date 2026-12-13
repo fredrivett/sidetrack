@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { ARMED_BUTTON, ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 import { createApiKeyAction, revokeApiKeyAction } from "@/app/actions";
 import { RelativeTime } from "./RelativeTime";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type KeyRow = {
   id: string;
@@ -132,7 +133,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
           <p role="alert" className="text-sm text-destructive">{revokeError}</p>
         )}
         {initial.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No keys yet.</p>
+          <EmptyState>No keys yet.</EmptyState>
         ) : (
           <ul className="divide-y divide-border rounded-lg border">
             {initial.map((k) => (

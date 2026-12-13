@@ -29,6 +29,7 @@ import { RoleSelect } from "./RoleSelect";
 import { runAction } from "./run-action";
 import { assigneeName, UserAvatar } from "./UserAvatar";
 import { useStoredState } from "./use-stored-state";
+import { EmptyState } from "@/components/ui/empty-state";
 // Someone yet to join a Space can't be made an admin: admins are made from members.
 const SPACE_INVITE_ROLES = SPACE_ROLES.filter((r) => r !== "admin");
 
@@ -89,9 +90,7 @@ export function PeoplePanel({
           </Button>
         </div>
         {people.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-            Nobody yet. Invite someone to a list or Space and they&rsquo;ll show here.
-          </p>
+          <EmptyState>Nobody yet. Invite someone to a list or Space and they&rsquo;ll show here.</EmptyState>
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {people.map((p) => (
@@ -434,9 +433,9 @@ function ConfirmPersonChanges({
                 <section aria-label="Access" className="space-y-2">
                   <h3 className="text-xs font-medium text-muted-foreground">What they can open</h3>
                   {preview.lists.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-input px-3 py-2.5 text-muted-foreground">
+                    <EmptyState variant="inline">
                       {inviting ? "Nothing changes until they accept." : "No list changes for them."}
-                    </p>
+                    </EmptyState>
                   ) : (
                     <ul className="divide-y divide-neutral-200 rounded-lg border border-input dark:divide-neutral-800">
                       {preview.lists.map((l) => {

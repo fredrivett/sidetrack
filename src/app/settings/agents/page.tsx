@@ -13,6 +13,7 @@ import { listProjects } from "@/core/projects";
 import { listSpaces } from "@/core/spaces";
 import { getProfile } from "@/core/users";
 import { requireUserId } from "@/auth/session";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export const metadata: Metadata = { title: "Agents" };
 
@@ -63,9 +64,7 @@ export default async function AgentsPage() {
           {count > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>}
         </h2>
         {count === 0 ? (
-          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-            Nothing connected yet. Apps and agents you add show here.
-          </p>
+          <EmptyState>Nothing connected yet. Apps and agents you add show here.</EmptyState>
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border">
             <ConnectedApps apps={apps} keys={keys} activity={activity} />

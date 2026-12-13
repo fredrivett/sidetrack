@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { InvitePerson } from "@/core/invitations";
 import { UserAvatar } from "./UserAvatar";
+import { EmptyState } from "@/components/ui/empty-state";
 
 const joined = (at: number) =>
   new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -47,7 +48,7 @@ export function InvitesPanel({ invitedBy, invited }: { invitedBy: InvitePerson |
             ))}
           </ul>
         ) : (
-          <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">
+          <EmptyState>
             Nobody yet.{" "}
             <Link href="/settings/people?invite" className="font-medium text-foreground hover:underline">
               Invite a friend
@@ -57,7 +58,7 @@ export function InvitesPanel({ invitedBy, invited }: { invitedBy: InvitePerson |
               share your day
             </Link>{" "}
             with someone new.
-          </p>
+          </EmptyState>
         )}
       </div>
     </section>
