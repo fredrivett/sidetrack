@@ -66,7 +66,8 @@ function SettingsRow({
   children,
   ...props
 }: Omit<React.ComponentProps<"li">, "children"> & {
-  label?: React.ReactNode
+  // Not null or false: a conditional label would hide the row's control.
+  label?: string | React.ReactElement
   labelFor?: string
   hint?: React.ReactNode
   control?: React.ReactNode
@@ -77,7 +78,7 @@ function SettingsRow({
   const labelId = useId()
   // Without a label it's a box for a form that doesn't fit a row, such as
   // naming a new key.
-  if (label == null || label === false)
+  if (label === undefined)
     return (
       <li data-slot="settings-row" className={cn("space-y-3 px-4 py-3", className)} {...props}>
         {children}
