@@ -3,9 +3,10 @@
 import { useState, useTransition } from "react";
 import { Bot, Check, Info, KeyRound } from "lucide-react";
 import { unstable_rethrow, useRouter, useSearchParams } from "next/navigation";
-import { actAsYouAction, createAppAgentAction, createAppKeyAction } from "@/app/actions";
+import { actAsYouAction, createApiKeyAction, createAppAgentAction, createAppKeyAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Input } from "@/components/ui/input";
 import { PendingLabel } from "@/components/ui/pending-label";
 import { ClaudeCodeMark, ClaudeMark, CursorMark, OpenAIMark } from "./AppMarks";
 import { type JoinableList, saveAgentLists } from "./AgentsPanel";
@@ -229,43 +230,8 @@ export function ConnectClients({
         </div>
       </div>
       <div className="space-y-4 border-t border-border bg-muted/20 p-4">
-        <div hidden={!isCustom} className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Something you run that Sidetrack can call on, such as an Amp plugin or a Claude Agent SDK server. It
-            gets its own name and key, and sees only the lists it joins, never your whole board.
-          </p>
-          <Steps>
-            <StepItem n={1} text={<>Name it, pick its handle, and give the address Sidetrack sends its requests to.</>}>
-              {custom}
-            </StepItem>
-            <StepItem n={2} text={<>Copy its API key and signing secret when they appear. They&apos;re shown only once.</>} />
-            <StepItem
-              n={3}
-              text={
-                <>
-                  Have it call Sidetrack at this URL, with the header{" "}
-                  <code className={mono}>Authorization: Bearer</code> and its key.
-                </>
-              }
-            >
-              <Value owner="Custom" label="Server URL" value={mcp} />
-            </StepItem>
-            <StepItem
-              n={4}
-              text={
-                <>
-                  Have it check each request Sidetrack sends: <code className={mono}>X-Sidetrack-Signature</code>{" "}
-                  is <code className={mono}>sha256=</code> and the HMAC-SHA256, keyed by the signing secret, of{" "}
-                  <code className={mono}>X-Sidetrack-Timestamp</code>, a dot and the body. Refuse a mismatch or a
-                  timestamp over five minutes old.
-                </>
-              }
-            />
-            <StepItem n={5} text={<>Open it under Your agents, join it to the lists it should work on, and press <b>Send test</b>.</>} />
-          </Steps>
-          <Note>
-            It joins your own lists at once. On someone else&apos;s, their admin is asked first.
-          </Note>
+        <div hidden={!isCustom}>
+          <CustomSetup mcp={mcp} agentForm={custom} />
         </div>
         <div hidden={isCustom}>
           {signsIn(client) ? (
@@ -289,11 +255,15 @@ type Reach = "you" | "agent";
 /** "As you" or "As its own agent", the choice each app starts with. */
 function ReachChoice({
   client,
+  shownAs = client,
   value,
   locked,
   onChange,
 }: {
-  client: Client;
+  /** What the choice is for, as in "What Cursor can see". */
+  client: string;
+  /** What its changes show as, when it's its own agent. */
+  shownAs?: string;
   value: Reach;
   locked: boolean;
   onChange: (reach: Reach) => void;
@@ -315,7 +285,7 @@ function ReachChoice({
       {(
         [
           ["you", "As you", "Every list you can open. Changes show as yours."],
-          ["agent", "As its own agent", `Only the lists you add it to, one by one: never a whole Space. Changes show as ${client}.`],
+          ["agent", "As its own agent", `Only the lists you add it to, one by one: never a whole Space. Changes show as ${shownAs}.`],
         ] as const
       ).map(([option, title, about]) => (
         <button
@@ -341,6 +311,167 @@ function ReachChoice({
           </span>
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Custom: anything else that speaks MCP, such as Amp or a script. As you, it
+ * gets a named key that acts as the person, as the API keys page once made.
+ * As its own agent, it's an agent of their own (`agentForm`, NewAgent), with
+ * a delivery URL only if Sidetrack should send it work.
+ */
+function CustomSetup({ mcp, agentForm }: { mcp: string; agentForm: React.ReactNode }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [reach, setReach] = useState<Reach>("you");
+  const [name, setName] = useState("");
+  // The key made here, shown only now.
+  const [made, setMade] = useState<{ name: string; key: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  function onMakeKey() {
+    const n = name.trim();
+    if (!n || pending) return;
+    setError(null);
+    startTransition(async () => {
+      try {
+        const { plaintext } = await createApiKeyAction(n);
+        setMade({ name: n, key: plaintext });
+        setName("");
+        router.refresh();
+      } catch (e) {
+        // A signed-out session rejects with Next's redirect to /login.
+        unstable_rethrow(e);
+        setError(e instanceof Error ? e.message : "Couldn't make a key. Please try again.");
+      }
+    });
+  }
+
+  const choice = (
+    <StepItem n={1} text={<>Choose what it can see.</>}>
+      {/* Fixed once its key's made: the key is for one or the other. */}
+      <ReachChoice client="it" shownAs="its name" value={reach} locked={!!made || pending} onChange={setReach} />
+    </StepItem>
+  );
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Anything else that speaks MCP, such as Amp, a script, or a server built with the Claude Agent SDK.
+      </p>
+      {/* Both stay mounted, so a half-made agent or a key shown once survives switching. */}
+      <div hidden={reach !== "you"} className="space-y-4">
+          <Steps>
+            {choice}
+            <StepItem
+              n={2}
+              text={
+                made ? (
+                  <Done>
+                    Key made for {made.name} and filled in below. Copy it now, as it won&apos;t be shown again.
+                  </Done>
+                ) : (
+                  <>Name it, and make its key.</>
+                )
+              }
+            >
+              {!made && (
+                <>
+                  {/* Held while it saves: dimmed, and edits ignored. */}
+                  <form
+                    action={onMakeKey}
+                    aria-busy={pending || undefined}
+                    className="flex gap-2 transition-opacity aria-busy:opacity-60"
+                  >
+                    <Input
+                      value={name}
+                      onChange={(e) => !pending && setName(e.target.value)}
+                      aria-disabled={pending || undefined}
+                      placeholder="Name, e.g. Amp"
+                      aria-label="Key name"
+                      autoComplete="off"
+                      className="flex-1"
+                    />
+                    {/* aria-disabled while saving, not disabled, so focus stays put. */}
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={!name.trim()}
+                      aria-disabled={pending || undefined}
+                      className="h-9 aria-disabled:opacity-50"
+                    >
+                      <PendingLabel pending={pending} icon={KeyRound} pendingLabel="Making key">
+                        Make a key
+                      </PendingLabel>
+                    </Button>
+                  </form>
+                  {error && <p role="alert" className="text-destructive">{error}</p>}
+                </>
+              )}
+            </StepItem>
+            <StepItem n={3} text={<>Have it call Sidetrack at this URL, sending its key in this header.</>}>
+              <Value owner="Custom" label="Server URL" value={mcp} />
+              <Value owner="Custom" label="Header" value={`Authorization: Bearer ${made?.key ?? "sk_…"}`} ready={!!made} />
+            </StepItem>
+          </Steps>
+          <Note>
+            It acts as you, so what it does shows as yours, and it can&apos;t be given items. A client that can&apos;t
+            send headers can add <code className={mono}>?key=</code> and the key to the URL instead.
+          </Note>
+      </div>
+      <div hidden={reach !== "agent"} className="space-y-4">
+          <Steps>
+            {choice}
+            <StepItem
+              n={2}
+              text={
+                <>
+                  Name it and pick its handle. Add a delivery URL only if Sidetrack should send it work; leave it
+                  empty for one that just calls Sidetrack.
+                </>
+              }
+            >
+              {agentForm}
+            </StepItem>
+            <StepItem
+              n={3}
+              text={<>Copy its API key, and its signing secret if it has a delivery URL. They&apos;re shown only once.</>}
+            />
+            <StepItem
+              n={4}
+              text={
+                <>
+                  Have it call Sidetrack at this URL, with the header{" "}
+                  <code className={mono}>Authorization: Bearer</code> and its key.
+                </>
+              }
+            >
+              <Value owner="Custom" label="Server URL" value={mcp} />
+            </StepItem>
+            <StepItem
+              n={5}
+              text={
+                <>
+                  If it has a delivery URL, have it check each request Sidetrack sends:{" "}
+                  <code className={mono}>X-Sidetrack-Signature</code> is <code className={mono}>sha256=</code> and the
+                  HMAC-SHA256, keyed by the signing secret, of <code className={mono}>X-Sidetrack-Timestamp</code>, a
+                  dot and the body. Refuse a mismatch or a timestamp over five minutes old.
+                </>
+              }
+            />
+            <StepItem
+              n={6}
+              text={
+                <>
+                  Open it under Your agents and tick the lists it should work on. With a delivery URL, press{" "}
+                  <b>Send test</b>.
+                </>
+              }
+            />
+          </Steps>
+          <Note>It joins your own lists at once. On someone else&apos;s, their admin is asked first.</Note>
+      </div>
     </div>
   );
 }

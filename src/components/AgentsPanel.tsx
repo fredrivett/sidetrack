@@ -113,7 +113,8 @@ function OnceBox({
 
 /**
  * Making an agent of your own, under Settings → Agents' Custom: its name,
- * handle and delivery URL, then its key and signing secret, shown once.
+ * handle and, if Sidetrack should send it work, delivery URL; then its key,
+ * and its signing secret if it has a delivery URL, shown once.
  * Holds the form while it saves and reports a failure inline, as the other
  * settings panels do.
  */
@@ -127,8 +128,8 @@ export function NewAgent({
   const [pending, startTransition] = useTransition();
   const [form, setForm] = useState({ name: "", handle: "", url: "" });
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ name: string; key: string; secret: string } | null>(null);
-  const ready = form.name.trim() && form.handle.trim() && form.url.trim();
+  const [created, setCreated] = useState<{ name: string; key: string; secret: string | null } | null>(null);
+  const ready = form.name.trim() && form.handle.trim();
 
   function onCreate() {
     if (!ready || pending) return;
@@ -136,7 +137,8 @@ export function NewAgent({
     startTransition(async () => {
       try {
         const { agent, key, secret } = await createAgentAction(form);
-        setCreated({ name: agent.name, key, secret });
+        // The secret signs what Sidetrack sends it, so one it never sends to has no use for it.
+        setCreated({ name: agent.name, key, secret: agent.reachable ? secret : null });
         setForm({ name: "", handle: "", url: "" });
         router.refresh();
       } catch (e) {
@@ -175,7 +177,7 @@ export function NewAgent({
           value={form.url}
           onChange={(e) => !pending && setForm({ ...form, url: e.target.value })}
           aria-disabled={pending || undefined}
-          placeholder="Delivery URL: https://… (where Sidetrack sends its requests)"
+          placeholder="Delivery URL (optional): https://…"
           aria-label="Delivery URL"
           autoComplete="off"
         />
@@ -196,10 +198,16 @@ export function NewAgent({
 
       {created && (
         <OnceBox
-          title={`Copy ${created.name}'s key and signing secret now. They won't be shown again.`}
+          title={
+            created.secret
+              ? `Copy ${created.name}'s key and signing secret now. They won't be shown again.`
+              : `Copy ${created.name}'s key now. It won't be shown again.`
+          }
           values={[
             { label: "API key: the agent calls Sidetrack's MCP server with it, as itself.", value: created.key },
-            { label: "Signing secret: whatever receives its requests checks them with it.", value: created.secret },
+            ...(created.secret
+              ? [{ label: "Signing secret: whatever receives its requests checks them with it.", value: created.secret }]
+              : []),
           ]}
           onDone={() => setCreated(null)}
         />
@@ -270,7 +278,11 @@ function AgentCard({
   const [pending, startTransition] = useTransition();
   const tap = useTapToConfirm();
   const [error, setError] = useState<string | null>(null);
-  const [shown, setShown] = useState<{ title: string; label: string; value: string } | null>(null);
+  // Credentials shown once, each until it's copied: a new one never hides
+  // another not yet copied, only an older one of the same kind it replaces.
+  type Once = { title: string; label: string; value: string };
+  const [shown, setShownList] = useState<Once[]>([]);
+  const setShown = (once: Once) => setShownList((all) => [...all.filter((o) => o.label !== once.label), once]);
   const [editingUrl, setEditingUrl] = useState(false);
   const [url, setUrl] = useState("");
   const [test, setTest] = useState<string | null>(null);
@@ -419,7 +431,14 @@ function AgentCard({
         </div>
 
         <Fold id={bodyId} open={open} className="space-y-4 pr-4 pb-4 pl-[60px]">
-        {shown && <OnceBox title={shown.title} values={[shown]} onDone={() => setShown(null)} />}
+        {shown.map((once) => (
+          <OnceBox
+            key={once.label}
+            title={once.title}
+            values={[once]}
+            onDone={() => setShownList((all) => all.filter((o) => o !== once))}
+          />
+        ))}
 
         {editingUrl && (
           <form
@@ -427,9 +446,16 @@ function AgentCard({
             action={() => {
               if (!url.trim()) return;
               hold(async () => {
-                await setAgentUrlAction(agent.id, url);
+                const { secret } = await setAgentUrlAction(agent.id, url);
                 setEditingUrl(false);
                 setUrl("");
+                if (secret) {
+                  setShown({
+                    title: `Copy ${agent.name}'s signing secret now. Requests to its delivery URL are signed with it.`,
+                    label: "Signing secret",
+                    value: secret,
+                  });
+                }
               }, "Couldn't change the URL.");
             }}
           >

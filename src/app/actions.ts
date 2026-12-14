@@ -1540,7 +1540,7 @@ export async function createApiKeyAction(name: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   const { record, plaintext } = createApiKeyCore(db, userId, name, await origin(userId));
-  revalidatePath("/settings/keys");
+  revalidatePath("/settings/agents");
   // plaintext is returned to the caller exactly once, then never persisted.
   return { record, plaintext };
 }
@@ -1550,7 +1550,6 @@ export async function createAppKeyAction(app: KeyApp) {
   const userId = await requireUserId();
   const { db } = getDb();
   const { record, plaintext } = createApiKeyCore(db, userId, app, await origin(userId), app);
-  revalidatePath("/settings/keys");
   revalidatePath("/settings/agents");
   // plaintext is returned to the caller exactly once, then never persisted.
   return { record, plaintext };
@@ -1660,7 +1659,6 @@ export async function revokeApiKeyAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   const removed = revokeApiKeyCore(db, userId, id, await origin(userId));
-  revalidatePath("/settings/keys");
   revalidatePath("/settings/agents");
   return { removed };
 }
@@ -1723,8 +1721,10 @@ export async function actAsYouAction(app: OAuthAppName) {
 export async function setAgentUrlAction(agentId: string, url: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  setAgentUrlCore(db, userId, agentId, url, await origin(userId));
+  const set = setAgentUrlCore(db, userId, agentId, url, await origin(userId));
   revalidatePath("/settings/agents");
+  // A first delivery URL comes with a new signing secret, shown once.
+  return set;
 }
 
 /** A new API key for the agent; the old one stops working. Shown once. */
