@@ -278,7 +278,11 @@ function AgentCard({
   const [pending, startTransition] = useTransition();
   const tap = useTapToConfirm();
   const [error, setError] = useState<string | null>(null);
-  const [shown, setShown] = useState<{ title: string; label: string; value: string } | null>(null);
+  // Credentials shown once, each until it's copied: a new one never hides
+  // another not yet copied, only an older one of the same kind it replaces.
+  type Once = { title: string; label: string; value: string };
+  const [shown, setShownList] = useState<Once[]>([]);
+  const setShown = (once: Once) => setShownList((all) => [...all.filter((o) => o.label !== once.label), once]);
   const [editingUrl, setEditingUrl] = useState(false);
   const [url, setUrl] = useState("");
   const [test, setTest] = useState<string | null>(null);
@@ -427,7 +431,14 @@ function AgentCard({
         </div>
 
         <Fold id={bodyId} open={open} className="space-y-4 pr-4 pb-4 pl-[60px]">
-        {shown && <OnceBox title={shown.title} values={[shown]} onDone={() => setShown(null)} />}
+        {shown.map((once) => (
+          <OnceBox
+            key={once.label}
+            title={once.title}
+            values={[once]}
+            onDone={() => setShownList((all) => all.filter((o) => o !== once))}
+          />
+        ))}
 
         {editingUrl && (
           <form

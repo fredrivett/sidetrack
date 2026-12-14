@@ -362,6 +362,14 @@ export function setAgentUrl(
       source,
       event: { type: "agent.changed", agentId, name: agent.name, what: "url" },
     });
+    // Its new secret is a change of its own, as rotateAgentSecret logs it.
+    if (secret) {
+      recordAudit(tx as unknown as Db, {
+        actor: ownerId,
+        source,
+        event: { type: "agent.changed", agentId, name: agent.name, what: "secret" },
+      });
+    }
   });
   return { secret };
 }

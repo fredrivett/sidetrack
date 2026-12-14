@@ -103,9 +103,16 @@ describe("creating an agent", () => {
     expect(first.secret).toMatch(/^[0-9a-f]{64}$/);
     expect(first.secret).not.toBe(made.secret);
     expect(agentTarget(db, made.agent.id)?.secret).toBe(first.secret);
+    const changed = () =>
+      db.select().from(auditLog).where(eq(auditLog.actor, fred)).all()
+        .map((r) => r.event as { type: string; what?: string })
+        .filter((e) => e.type === "agent.changed")
+        .map((e) => e.what);
+    expect(changed()).toEqual(["url", "secret"]);
     // A changed URL keeps the secret its receiver already checks with.
     expect(setAgentUrl(db, fred, made.agent.id, "https://hooks.example.com/b", "web").secret).toBeNull();
     expect(agentTarget(db, made.agent.id)?.secret).toBe(first.secret);
+    expect(changed()).toEqual(["url", "secret", "url"]);
   });
 
   it("refuses a handle the owner already uses, a bad handle, and http", () => {
