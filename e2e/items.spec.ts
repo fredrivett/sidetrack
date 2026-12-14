@@ -671,6 +671,9 @@ test("asks about the open work under an item marked done yesterday", async ({ pa
   user.addItem(home.id, "Christmas cards", [], undefined, ["Card for Mum"]);
   // Their time zone, which a day it was done is read in.
   const today = user.today();
+  // Midday on that day by the browser's clock, so its "Yesterday" is the day
+  // before it even when the test runs across the 4am turnover.
+  await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
   await page.goto("/board");
   const tick = (title: string) =>
     page.locator("[data-item-row]").filter({ has: row(page, title) }).getByRole("checkbox").first();
