@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { derivePrefix, dedupePrefix, validatePrefix } from "../lib/itemRef";
 import { inheritedParent, inTreeOrder } from "../lib/itemTree";
@@ -10,6 +10,7 @@ import { hasItemAccess, hasProjectAccess, isListAdmin, listMemberIds, requireLis
 import { assertPerson } from "./agents";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
+import { itemsAbove } from "./tree";
 import type { ListChanges } from "./events";
 import { parseProjectRef, resolvePosition } from "./fracidx";
 import { deleteItemScreenshots, listItems } from "./items";
@@ -263,21 +264,7 @@ export function listToday(
  * (inheritedParent).
  */
 export function withItemsAbove(db: Db, userId: string, rows: Item[]): Map<string, Item> {
-  const byId = new Map(rows.map((it) => [it.id, it]));
-  for (let level = rows; level.length; ) {
-    const missing = [...new Set(level.flatMap((it) => (it.parentId && !byId.has(it.parentId) ? [it.parentId] : [])))];
-    level = missing.length
-      ? db
-          .select({ items })
-          .from(items)
-          .innerJoin(projects, eq(projects.id, items.projectId))
-          .where(and(hasItemAccess(userId), inArray(items.id, missing)))
-          .all()
-          .map((row) => row.items)
-      : [];
-    for (const it of level) byId.set(it.id, it);
-  }
-  return byId;
+  return new Map([...rows, ...itemsAbove(db, rows, hasItemAccess(userId))].map((it) => [it.id, it]));
 }
 
 /**

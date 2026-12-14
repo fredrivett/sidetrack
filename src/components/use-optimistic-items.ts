@@ -56,6 +56,12 @@ export interface ItemChanges {
   /** How many open items are under it, at any depth, as the board shows them now. */
   openUnder: (item: BoardItem) => number;
   /**
+   * What finishing it another way, such as done on a past day, does to the
+   * open work under it: asked as a tick asks (`asking`), "close" at once
+   * when there's none, and null when the person cancels.
+   */
+  askSubItems: (item: BoardItem) => Promise<SubItemsChoice | null>;
+  /**
    * Whether Move out can put the item under `to`, its parent's parent: the
    * top level always, an item only where the viewer sees it, not someone
    * else's they see just the title of.
@@ -112,6 +118,7 @@ export const ItemChangesContext = createContext<ItemChanges>({
   addParent: (item, title) => unheld.addParent(item, title),
   // Outside the board there are no rows to count: cancelling takes everything under it.
   openUnder: () => 0,
+  askSubItems: async () => "close",
   canMoveOut: () => true,
 });
 export const useItemChanges = () => useContext(ItemChangesContext);
@@ -403,7 +410,12 @@ export function useOptimisticItems(
     latest.current = optimistic;
   });
   // A tick waiting on the question of what to do with the open work under it.
-  const [asking, setAsking] = useState<{ item: BoardItem; open: number } | null>(null);
+  // `then` takes the answer; null when nothing was chosen.
+  const [asking, setAsking] = useState<{
+    item: BoardItem;
+    open: number;
+    then: (choice: SubItemsChoice | null) => void;
+  } | null>(null);
   const askingRef = useRef(asking);
   const ask = (next: typeof asking) => {
     askingRef.current = next;
@@ -421,13 +433,18 @@ export function useOptimisticItems(
     return {
       setCompleted: (item, done) => {
         const open = done ? openUnder(latest.current[item.projectId] ?? [], item.id).length : 0;
-        if (open > 0) ask({ item, open });
+        if (open > 0) ask({ item, open, then: (choice) => choice && tick(item, true, choice) });
         else tick(item, done);
       },
       answer: (choice: SubItemsChoice | null) => {
         const was = askingRef.current;
         ask(null);
-        if (was && choice) tick(was.item, true, choice);
+        was?.then(choice);
+      },
+      askSubItems: (item) => {
+        const open = openUnder(latest.current[item.projectId] ?? [], item.id).length;
+        if (open === 0) return Promise.resolve("close");
+        return new Promise((resolve) => ask({ item, open, then: resolve }));
       },
       deleteItem: (item) => run({ kind: "delete", item }, () => save.delete(item)),
       setParent: (item, parentId) =>

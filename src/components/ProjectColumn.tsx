@@ -98,9 +98,12 @@ export const ProjectColumn = memo(function ProjectColumn({
   // Someone else's item holding sub-items the viewer sees shows by its title alone.
   const groups = nestItems(withHiddenParents(items, parentTitles));
   const active = groups.filter((i) => i.completedAt === null);
+  // Open work anywhere under a finished item keeps it in the list, as when
+  // "Just this item" finished it on an earlier day: it stays until that's done.
+  const openWithin = (g: (typeof groups)[number]): boolean => g.completedAt === null || g.children.some(openWithin);
   const inList = groups.filter(
     (i) =>
-      i.completedAt === null || (filters.doneToday && i.completedAt >= doneBefore),
+      openWithin(i) || (filters.doneToday && i.completedAt !== null && i.completedAt >= doneBefore),
   );
   // What's not for now folds away under Later at the foot of the list:
   // Someday, and anything due to start after next week (isLaterGroup), the

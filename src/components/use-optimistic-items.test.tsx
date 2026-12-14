@@ -147,6 +147,27 @@ describe("useOptimisticItems: ticks", () => {
     await act(async () => save.resolve());
   });
 
+  it("asks the same question for another way of finishing it, such as done on a past day", async () => {
+    const { result } = renderHook(() => useOptimisticItems({ p1: [parent, open, other] }, ignoreSaved));
+    // Nothing open under it: no question.
+    await expect(result.current[1].askSubItems(other)).resolves.toBe("close");
+    let answered: Promise<unknown> = Promise.resolve();
+    act(() => {
+      answered = result.current[1].askSubItems(parent);
+    });
+    expect(result.current[2]).toMatchObject({ item: parent, open: 1 });
+    act(() => result.current[1].answer?.("leave"));
+    await expect(answered).resolves.toBe("leave");
+    expect(result.current[2]).toBeNull();
+    // Waved off, it says so, and nothing was ticked.
+    act(() => {
+      answered = result.current[1].askSubItems(parent);
+    });
+    act(() => result.current[1].answer?.(null));
+    await expect(answered).resolves.toBeNull();
+    expect(completeItemAction).not.toHaveBeenCalled();
+  });
+
   it("completes up the tree once nothing under each item is open, as the server does", async () => {
     const save = deferred();
     vi.mocked(completeItemAction).mockReturnValue(save.promise);

@@ -391,10 +391,14 @@ function ItemRowView({
   }
   // Which day it was done (ticking it off first when it's open): held, like
   // a date. Moved off today, it leaves the Brief once it lands.
-  function setDoneOn(day: string) {
+  // Open, it's ticked off first, which asks about the open work under it as
+  // a tick does.
+  async function setDoneOn(day: string) {
     closeMenu();
+    const subItems = item.completedAt === null ? await changes.askSubItems(item) : "close";
+    if (!subItems) return;
     start(async () => {
-      await runAction(saves.setCompletedOn(item.id, day), `change when “${item.title}” was done`);
+      await runAction(saves.setCompletedOn(item.id, day, subItems), `change when “${item.title}” was done`);
     });
   }
   // Held like a date, since it is one: an answer to "when".

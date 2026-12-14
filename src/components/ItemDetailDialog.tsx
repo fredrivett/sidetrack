@@ -535,7 +535,7 @@ function Checklist({
   readOnly?: boolean;
 }) {
   const { value: draft, set: setDraft } = useDraft(`item:${parent.id}:step`);
-  const { setCompleted } = useItemChanges();
+  const { setCompleted, askSubItems } = useItemChanges();
   // Adds run one after another, so lines typed quickly land in typed order.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Lines still saving: each shows at once, faded, until the refreshed
@@ -590,10 +590,13 @@ function Checklist({
       );
     });
   }
-  function setDoneOn(child: BoardItem, day: string) {
+  // Open, it's ticked off first, which asks about the open work under it.
+  async function setDoneOn(child: BoardItem, day: string) {
+    const subItems = child.completedAt === null ? await askSubItems(child) : "close";
+    if (!subItems) return;
     startTransition(async () => {
       markDating(child.id);
-      await runAction(saves.setCompletedOn(child.id, day), `change when “${child.title}” was done`);
+      await runAction(saves.setCompletedOn(child.id, day, subItems), `change when “${child.title}” was done`);
     });
   }
   const [cancelling, setCancelling] = useState<BoardItem | null>(null);
@@ -940,10 +943,13 @@ export function ItemDetailView({
   // Which day it was done: held, like a date. Picked from the calendar too,
   // which isn't a menu item, so the menu is closed here.
   const [doneOnOpen, setDoneOnOpen] = useState(false);
-  function setDoneOn(day: string) {
+  // Open, it's ticked off first, which asks about the open work under it.
+  async function setDoneOn(day: string) {
     setDoneOnOpen(false);
+    const subItems = item.completedAt === null ? await changes.askSubItems(item) : "close";
+    if (!subItems) return;
     start(async () => {
-      await runAction(saves.setCompletedOn(item.id, day), `change when “${item.title}” was done`);
+      await runAction(saves.setCompletedOn(item.id, day, subItems), `change when “${item.title}” was done`);
     });
   }
   const [newParentOpen, setNewParentOpen] = useState(false);

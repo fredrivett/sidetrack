@@ -974,13 +974,13 @@ export async function uncompleteItemAction(id: string) {
 }
 
 /** Change which day, in the user's time zone, a finished item was done (setCompletedOn). */
-export async function setCompletedOnAction(id: string, day: string) {
+export async function setCompletedOnAction(id: string, day: string, subItems?: "close" | "leave") {
   const userId = await requireUserId();
   const { db } = getDb();
   const timeZone = getTimeZoneCore(db, userId);
   if (!timeZone) throw new Error("time zone not known yet");
   const from = changeSeq();
-  setCompletedOnCore(db, userId, String(id), String(day), timeZone, await origin(userId));
+  setCompletedOnCore(db, userId, String(id), String(day), timeZone, await origin(userId), subItems === "leave" ? "leave" : "close");
   // Ticking an open item off ticks its checklist, and maybe its parent.
   return savedRows(db, userId, from, groupIdsCore(db, userId, String(id)));
 }

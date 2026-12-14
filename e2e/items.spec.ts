@@ -665,3 +665,25 @@ test("completes just the top of a three-level checklist, leaving the work under 
   await expect(checked("Write cards")).not.toBeChecked();
   await expect(checked("Card for Mum")).not.toBeChecked();
 });
+
+test("asks about the open work under an item marked done yesterday", async ({ page, user }) => {
+  const home = user.addList("Home");
+  user.addItem(home.id, "Christmas cards", [], undefined, ["Card for Mum"]);
+  // Their time zone, which a day it was done is read in.
+  user.today();
+  await page.goto("/board");
+  const tick = (title: string) =>
+    page.locator("[data-item-row]").filter({ has: row(page, title) }).getByRole("checkbox").first();
+
+  await tick("Christmas cards").click({ button: "right" });
+  await page.getByRole("menuitemradio", { name: "Yesterday" }).click();
+  const ask = page.getByRole("dialog", { name: "Complete “Christmas cards”?" });
+  await expect(ask.getByText("1 item under it is still open.")).toBeVisible();
+  await ask.getByRole("button", { name: "Just this item" }).click();
+  await expect(ask).toBeHidden();
+
+  await page.reload();
+  // Finished on an earlier day, it stays on the board while the card under it is open.
+  await expect(tick("Christmas cards")).toBeChecked();
+  await expect(tick("Card for Mum")).not.toBeChecked();
+});

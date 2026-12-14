@@ -1,6 +1,6 @@
-import { asc, eq, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Db } from "./db";
-import { type Item, items } from "./schema";
+import { type Item, items, projects } from "./schema";
 import { MAX_LEVELS } from "../lib/itemTree";
 
 // A checklist is a tree of items, at most MAX_LEVELS deep: a top-level item
@@ -34,6 +34,35 @@ export function childrenOf(db: Db, parentId: string): Item[] {
 /** Everything under the item, each before its own sub-items, in order. */
 export function descendantsOf(db: Db, id: string): Item[] {
   return childrenOf(db, id).flatMap((c) => [c, ...descendantsOf(db, c.id)]);
+}
+
+/**
+ * The items above `rows` that aren't among them, up to the top of each tree,
+ * of those `visible` lets through (`items` and `projects` in scope), such as
+ * the viewer's access: a level at a time, in batches inside SQLite's limit
+ * on bound parameters.
+ */
+export function itemsAbove(db: Db, rows: readonly Item[], visible: SQL | undefined): Item[] {
+  const ids = new Set(rows.map((i) => i.id));
+  const above: Item[] = [];
+  for (let level = rows; level.length; ) {
+    const parentIds = [...new Set(level.flatMap((i) => (i.parentId && !ids.has(i.parentId) ? [i.parentId] : [])))];
+    parentIds.forEach((id) => ids.add(id));
+    const found: Item[] = [];
+    for (let i = 0; i < parentIds.length; i += 500) {
+      for (const row of db
+        .select({ items })
+        .from(items)
+        .innerJoin(projects, eq(projects.id, items.projectId))
+        .where(and(visible, inArray(items.id, parentIds.slice(i, i + 500))))
+        .all()) {
+        found.push(row.items);
+      }
+    }
+    above.push(...found);
+    level = found;
+  }
+  return above;
 }
 
 /** The items above it, its parent first. */
