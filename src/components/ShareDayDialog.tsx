@@ -17,6 +17,8 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { BRANCH, PlacePicker, pickedPlaces, type PlaceGroup, TRUNK } from "./PlacePicker";
 import { ProjectIcon } from "./ProjectIcon";
@@ -156,7 +158,7 @@ export function ShareDayDialog({
     // It stays open while it saves, so a failure shows where they're looking.
     <ResponsiveDialog open={open} onOpenChange={close}>
       <ResponsiveDialogContent initialFocus={personRef}>
-        <div className="flex shrink-0 flex-col gap-0.5 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+        <ResponsiveDialogHeader stack className="gap-0.5">
           <div className="flex items-center gap-2">
             <ResponsiveDialogTitle className="flex items-center gap-2">
               <HeartHandshake className="size-4 shrink-0 text-neutral-500" aria-hidden />
@@ -168,7 +170,7 @@ export function ShareDayDialog({
             On their Check-ins, once they accept, they’ll see your items on lists you already share
             with them and the ones you pick, and can comment on those you pick. Nothing else on those.
           </ResponsiveDialogDescription>
-        </div>
+        </ResponsiveDialogHeader>
 
         <form
           onSubmit={(e) => {
@@ -295,7 +297,7 @@ export function ShareDayDialog({
             </section>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <ResponsiveDialogFooter className="gap-3">
             {error ? (
               <p role="alert" className="min-w-0 flex-1 text-xs text-red-600 dark:text-red-400">
                 {error}
@@ -321,7 +323,7 @@ export function ShareDayDialog({
                 {invitingNow ? "Email an invite" : `Share my ${span}`}
               </PendingLabel>
             </Button>
-          </div>
+          </ResponsiveDialogFooter>
         </form>
       </ResponsiveDialogContent>
     </ResponsiveDialog>

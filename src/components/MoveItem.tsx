@@ -44,6 +44,8 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
 import type { ProjectView } from "./Kanban";
@@ -357,7 +359,7 @@ function MoveSheet({
       aria-busy={pending}
       className={`flex min-h-0 flex-1 flex-col transition-opacity ${pending ? "opacity-60" : ""}`}
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+      <ResponsiveDialogHeader>
         <ResponsiveDialogTitle className="min-w-0 truncate">
           Move to {plan?.to.name ?? "another list"}
         </ResponsiveDialogTitle>
@@ -365,7 +367,7 @@ function MoveSheet({
           Check what moving this item to another list changes.
         </ResponsiveDialogDescription>
         <ResponsiveDialogCloseButton className="ml-auto" />
-      </div>
+      </ResponsiveDialogHeader>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm">
         {!plan ? (
@@ -525,7 +527,7 @@ function MoveSheet({
         )}
       </div>
 
-      <div className="flex shrink-0 justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+      <ResponsiveDialogFooter>
         <Button
           type="button"
           variant="outline"
@@ -546,7 +548,7 @@ function MoveSheet({
             Move
           </PendingLabel>
         </Button>
-      </div>
+      </ResponsiveDialogFooter>
     </div>
   );
 }

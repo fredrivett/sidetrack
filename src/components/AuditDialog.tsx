@@ -16,6 +16,7 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { CloseOnOpenItemRef } from "./item-refs";
 import { Reactions } from "./Reactions";
@@ -389,7 +390,7 @@ export function AuditDialog({
         initialFocus={null}
         className="h-[85vh]"
       >
-        <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+        <ResponsiveDialogHeader>
           <div className="min-w-0">
             <ResponsiveDialogTitle>Activity</ResponsiveDialogTitle>
             <ResponsiveDialogDescription className="truncate text-left text-xs">
@@ -397,7 +398,7 @@ export function AuditDialog({
             </ResponsiveDialogDescription>
           </div>
           <ResponsiveDialogCloseButton className="ml-auto shrink-0" />
-        </div>
+        </ResponsiveDialogHeader>
 
         <div className="flex shrink-0 items-center gap-1 border-b border-neutral-200 p-2 dark:border-neutral-800">
           {FILTERS.map((f) => (

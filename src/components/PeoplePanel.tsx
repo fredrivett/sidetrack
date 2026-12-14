@@ -19,6 +19,8 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { InvitedRow } from "./CheckInsView";
 import { InviteDialog } from "./InviteDialog";
@@ -382,14 +384,14 @@ function ConfirmPersonChanges({
         initialFocus={null}
       >
         <div aria-busy={saving} className={`flex min-h-0 flex-1 flex-col transition-opacity ${saving ? "opacity-60" : ""}`}>
-          <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <ResponsiveDialogHeader>
             <UserAvatar user={person} size={20} />
             <ResponsiveDialogTitle className="min-w-0 truncate">Save changes for {name}</ResponsiveDialogTitle>
             <ResponsiveDialogDescription className="sr-only">
               Check what they gain and lose before it saves.
             </ResponsiveDialogDescription>
             <ResponsiveDialogCloseButton className="ml-auto" />
-          </div>
+          </ResponsiveDialogHeader>
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 text-sm">
             {!preview ? (
               <p className="text-muted-foreground">
@@ -474,7 +476,7 @@ function ConfirmPersonChanges({
               </>
             )}
           </div>
-          <div className="flex shrink-0 justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <ResponsiveDialogFooter>
             <Button type="button" variant="outline" size="sm" aria-disabled={saving} onClick={() => !saving && onClose()}>
               Cancel
             </Button>
@@ -490,7 +492,7 @@ function ConfirmPersonChanges({
                 Save changes
               </PendingLabel>
             </Button>
-          </div>
+          </ResponsiveDialogFooter>
         </div>
       </ResponsiveDialogContent>
     </ResponsiveDialog>

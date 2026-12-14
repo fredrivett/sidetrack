@@ -74,6 +74,8 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogViews,
   pinnedHeader,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import {
   ContextMenuItem,
@@ -1162,7 +1164,7 @@ export function ItemDetailView({
     >
     {dragging && <DropOverlay label="Drop to attach" />}
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" ref={bodyRef}>
-    <div className="flex flex-col gap-2 border-b border-neutral-200 bg-popover px-4 pb-4 md:sticky md:top-0 md:z-10 data-tall:static dark:border-neutral-800">
+    <ResponsiveDialogHeader stack className="pt-0 bg-popover pb-4 md:sticky md:top-0 md:z-10 data-tall:static">
       <div className="flex items-start gap-2">
         {!canEdit ? (
           <span
@@ -1408,7 +1410,7 @@ export function ItemDetailView({
         </div>
       </div>
       )}
-    </div>
+    </ResponsiveDialogHeader>
 
     <div className="space-y-5 px-4 py-4">
       <AgentWork item={item} assignees={assignees} />
@@ -1472,7 +1474,7 @@ export function ItemDetailView({
     </div>
     </div>
 
-    <div className="flex shrink-0 items-center justify-between border-t border-neutral-200 px-4 py-2.5 dark:border-neutral-800">
+    <ResponsiveDialogFooter className="justify-between py-2.5">
       <span data-replay-safe className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-neutral-400">
         {cancelled && item.completedAt ? (
           <>
@@ -1540,7 +1542,7 @@ export function ItemDetailView({
           {access === "comment" ? "Can comment" : "View only"}
         </span>
       )}
-    </div>
+    </ResponsiveDialogFooter>
     {cancelOpen && <CancelItemDialog item={item} open={cancelOpen} onOpenChange={setCancelOpen} />}
     {newParentOpen && (
       // Opens the new parent once it's added, to add the other steps to its checklist.

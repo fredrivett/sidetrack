@@ -28,6 +28,7 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { InvitedRow } from "./CheckInsView";
 import { everyoneIn, PeopleInput } from "./PeopleInput";
@@ -233,7 +234,7 @@ export function ShareDialog({
       }}
     >
       <ResponsiveDialogContent initialFocus={personRef}>
-        <div className="flex shrink-0 flex-col gap-0.5 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+        <ResponsiveDialogHeader stack className="gap-0.5">
           <div className="flex items-center gap-2">
             <ResponsiveDialogTitle className="min-w-0 break-words">
               Share “{projectName}”
@@ -244,7 +245,7 @@ export function ShareDialog({
             Invite people by username or email, and they’ll see it once they
             accept. Anyone not on Sidetrack yet gets an email to join.
           </ResponsiveDialogDescription>
-        </div>
+        </ResponsiveDialogHeader>
 
         <form
           onSubmit={(e) => {

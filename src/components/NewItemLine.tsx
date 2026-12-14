@@ -13,6 +13,8 @@ import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { AssigneeOptions } from "./AssigneeOptions";
 import { AssigneeChip, DueChip, EMPTY_CHIP, RepeatChip } from "./DialogFields";
@@ -89,7 +91,7 @@ export function NewItemLine({
 
   return (
     <>
-      <div className="flex shrink-0 flex-col gap-2 border-b border-neutral-200 px-4 pt-3 pb-4 dark:border-neutral-800">
+      <ResponsiveDialogHeader stack className="pb-4">
         <div className="flex min-w-0 items-center gap-1">
           {back}
           <ResponsiveDialogCloseButton className="ml-auto" />
@@ -122,7 +124,7 @@ export function NewItemLine({
         <ResponsiveDialogDescription className="sr-only">
           A sub-item of the new item, added with it.
         </ResponsiveDialogDescription>
-      </div>
+      </ResponsiveDialogHeader>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
         {/* Unstyled, like New item's own; no one to mention yet. */}
@@ -195,12 +197,12 @@ export function NewItemLine({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+      <ResponsiveDialogFooter>
         <Button type="button" variant="ghost" size="sm" onClick={onRemove} disabled={disabled}>
           <Trash2 data-icon="inline-start" />
           Remove
         </Button>
-      </div>
+      </ResponsiveDialogFooter>
     </>
   );
 }
