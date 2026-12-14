@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, useTransition } from "react";
-import { ArrowRight, ChevronDown, TriangleAlert, UserPlus } from "lucide-react";
+import { ArrowRight, TriangleAlert, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { previewPersonChangesAction, savePersonChangesAction } from "@/app/actions";
@@ -29,6 +29,7 @@ import { RoleSelect } from "./RoleSelect";
 import { runAction } from "./run-action";
 import { assigneeName, UserAvatar } from "./UserAvatar";
 import { useStoredState } from "./use-stored-state";
+import { FoldRowButton, RowList } from "@/components/ui/row-list";
 // Someone yet to join a Space can't be made an admin: admins are made from members.
 const SPACE_INVITE_ROLES = SPACE_ROLES.filter((r) => r !== "admin");
 
@@ -93,11 +94,11 @@ export function PeoplePanel({
             Nobody yet. Invite someone to a list or Space and they&rsquo;ll show here.
           </p>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
+          <RowList>
             {people.map((p) => (
               <PersonRow key={p.userId} person={p} groups={groups} />
             ))}
-          </ul>
+          </RowList>
         )}
       </section>
 
@@ -167,13 +168,7 @@ function PersonRow({ person, groups: all }: { person: PersonView; groups: PlaceG
 
   return (
     <li aria-label={name}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={() => setOpen(!open)}
-        className="flex w-full min-w-0 items-center gap-3 rounded-md px-4 py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
+      <FoldRowButton open={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
         <UserAvatar user={person} size={32} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{name}</span>
@@ -183,10 +178,7 @@ function PersonRow({ person, groups: all }: { person: PersonView; groups: PlaceG
           </span>
         </span>
         {changes.length > 0 && !open && <span className="shrink-0 text-xs text-amber-700 dark:text-amber-400">Unsaved</span>}
-        <ChevronDown
-          className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
-        />
-      </button>
+      </FoldRowButton>
       <Fold id={bodyId} open={open} className="space-y-3 border-t border-border bg-muted/30 px-2 py-3 sm:px-4">
         <PlacePicker
           groups={groups}
@@ -406,7 +398,7 @@ function ConfirmPersonChanges({
               <>
                 <section aria-label="Changes" className="space-y-2">
                   <h3 className="text-xs font-medium text-muted-foreground">Changes</h3>
-                  <ul className="divide-y divide-neutral-200 rounded-lg border border-input dark:divide-neutral-800">
+                  <RowList>
                     {preview.places.map((p) => (
                       <li key={`${p.kind}:${p.id}`} className="flex items-center gap-2.5 px-2.5 py-2">
                         <PlaceIcon place={p} />
@@ -429,7 +421,7 @@ function ConfirmPersonChanges({
                         </span>
                       </li>
                     ))}
-                  </ul>
+                  </RowList>
                 </section>
                 <section aria-label="Access" className="space-y-2">
                   <h3 className="text-xs font-medium text-muted-foreground">What they can open</h3>
@@ -438,7 +430,7 @@ function ConfirmPersonChanges({
                       {inviting ? "Nothing changes until they accept." : "No list changes for them."}
                     </p>
                   ) : (
-                    <ul className="divide-y divide-neutral-200 rounded-lg border border-input dark:divide-neutral-800">
+                    <RowList>
                       {preview.lists.map((l) => {
                         const gains = !!l.after && (!l.before || RANK[l.after] > RANK[l.before]);
                         const { Icon, label, pill } = ACCESS_CHANGE[gains ? "gains" : "loses"];
@@ -459,7 +451,7 @@ function ConfirmPersonChanges({
                           </li>
                         );
                       })}
-                    </ul>
+                    </RowList>
                   )}
                   {items > 0 && (
                     <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">

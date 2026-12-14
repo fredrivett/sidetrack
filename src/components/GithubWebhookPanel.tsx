@@ -16,6 +16,7 @@ import type { GithubWebhookView } from "@/core/github";
 import { GitHubMark } from "./GitHubMark";
 import { RelativeTime } from "./RelativeTime";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
+import { RowList } from "@/components/ui/row-list";
 
 /** A labelled value to paste into GitHub's form, with a copy button. */
 function CopyField({ label, value }: { label: string; value: string }) {
@@ -190,7 +191,7 @@ export function GithubWebhookPanel({
             No secrets: deliveries are refused until you add one.
           </p>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border">
+          <RowList>
             {webhook.secrets.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-3 p-3">
                 <div className="min-w-0">
@@ -212,7 +213,7 @@ export function GithubWebhookPanel({
                 </Button>
               </li>
             ))}
-          </ul>
+          </RowList>
         )}
         {addForm}
       </section>

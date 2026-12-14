@@ -13,6 +13,7 @@ import { listProjects } from "@/core/projects";
 import { listSpaces } from "@/core/spaces";
 import { getProfile } from "@/core/users";
 import { requireUserId } from "@/auth/session";
+import { RowList } from "@/components/ui/row-list";
 
 export const metadata: Metadata = { title: "Agents" };
 
@@ -88,7 +89,7 @@ export default async function AgentsPage() {
             Nothing connected yet. Apps and agents you add show here.
           </p>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
+          <RowList>
             <ConnectedApps apps={apps} keys={keys} activity={activity} />
             <AgentCards
               agents={agents}
@@ -96,7 +97,7 @@ export default async function AgentsPage() {
               activity={activity}
               connected={connections.flatMap((c) => (c.app ? [c.app] : []))}
             />
-          </ul>
+          </RowList>
         )}
       </section>
     </>

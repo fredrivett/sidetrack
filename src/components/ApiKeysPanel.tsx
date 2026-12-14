@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { ARMED_BUTTON, ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 import { createApiKeyAction, revokeApiKeyAction } from "@/app/actions";
 import { RelativeTime } from "./RelativeTime";
+import { RowList } from "@/components/ui/row-list";
 
 type KeyRow = {
   id: string;
@@ -134,7 +135,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
         {initial.length === 0 ? (
           <p className="text-sm text-muted-foreground">No keys yet.</p>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border">
+          <RowList>
             {initial.map((k) => (
               // Right-click revokes too, asking first as the button does.
               <ContextMenu
@@ -180,7 +181,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
               </ContextMenuContent>
               </ContextMenu>
             ))}
-          </ul>
+          </RowList>
         )}
       </section>
     </div>

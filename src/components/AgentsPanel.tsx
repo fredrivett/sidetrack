@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { ChevronDown, MoreHorizontal, Plus } from "lucide-react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   actAsYouAction,
@@ -36,6 +36,7 @@ import { Fold } from "@/components/ui/fold";
 import { AgentAvatar } from "./UserAvatar";
 import { AppTile } from "./ConnectedApps";
 import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
+import { FoldRowButton } from "@/components/ui/row-list";
 
 /** A list the viewer can open, for joining an agent to it. */
 export type JoinableList = {
@@ -375,12 +376,13 @@ function AgentCard({
       >
         <div className="flex items-center gap-1 pr-3">
           {/* The row opens to its lists and deliveries, which most visits don't need. */}
-          <button
-            type="button"
-            aria-expanded={open}
+          <FoldRowButton
+            open={open}
             aria-controls={bodyId}
             onClick={() => setOpen(!open)}
-            className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-3 pl-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="w-auto flex-1 pr-0"
+            // With the ⋯ after it, as wide as an app's button (ConnectedApps), so the charts line up.
+            chevronClassName="w-[5.25rem]"
           >
             {/* One made for an app wears its mark, as the app's other rows do; else violet, as agents are wherever they're assigned. */}
             {agent.app ? <AppTile name={agent.app} /> : <AgentAvatar agent={{ id: agent.id, name: agent.name }} size={32} />}
@@ -401,13 +403,7 @@ function AgentCard({
             <span className="hidden sm:block">
               <ActivitySparkline days={activity} />
             </span>
-            {/* With the ⋯ after it, as wide as an app's button (ConnectedApps), so the charts line up. */}
-            <span className="flex w-[5.25rem] shrink-0 justify-end">
-              <ChevronDown
-                className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
-              />
-            </span>
-          </button>
+          </FoldRowButton>
           <DropdownMenu onOpenChange={(o, details) => o && pending && details.cancel()}>
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon-sm" aria-label={`${agent.name}'s options`} />}
