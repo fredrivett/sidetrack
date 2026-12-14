@@ -13,6 +13,7 @@ import { listProjects } from "@/core/projects";
 import { listSpaces } from "@/core/spaces";
 import { getProfile } from "@/core/users";
 import { requireUserId } from "@/auth/session";
+import { EmptyState } from "@/components/ui/empty-state";
 import { RowList } from "@/components/ui/row-list";
 import { SettingsSection } from "@/components/ui/settings-section";
 
@@ -82,9 +83,7 @@ export default async function AgentsPage() {
       />
       <SettingsSection title="Your agents" count={count}>
         {count === 0 ? (
-          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-            Nothing connected yet. Apps and agents you add show here.
-          </p>
+          <EmptyState>Nothing connected yet. Apps and agents you add show here.</EmptyState>
         ) : (
           <RowList>
             <ConnectedApps apps={apps} keys={keys} activity={activity} />

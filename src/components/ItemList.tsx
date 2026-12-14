@@ -63,6 +63,7 @@ import { closeRows, holdScroll, openRows } from "./ui/fold";
 import { runAction } from "./run-action";
 import { useCollapsedItems } from "./use-collapsed-items";
 import { SelectedItemContext } from "./useItemShortcuts";
+import { EmptyState } from "@/components/ui/empty-state";
 
 /** A list this long renders only the rows near its column's view (useVirtualRows). */
 export const VIRTUAL_FROM = 60;
@@ -1427,12 +1428,9 @@ export function DraggableItemList({
   if (rows.length === 0 && !onAddItem) {
     return (
       <>
-        <p
-          ref={setListRef}
-          className="rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-3 py-8 text-center text-xs text-balance text-neutral-500 dark:border-neutral-800 dark:bg-neutral-800/30 dark:text-neutral-400"
-        >
+        <EmptyState ref={setListRef} variant="column">
           Nothing here yet.
-        </p>
+        </EmptyState>
         {overlay}
       </>
     );
@@ -1442,10 +1440,11 @@ export function DraggableItemList({
       <>
         {/* The whole card is a pointer target, like the board's Add list column;
             the button inside is the keyboard one, and its click bubbles up here. */}
-        <div
+        <EmptyState
           ref={setListRef}
+          variant="column"
           onClick={onAddItem}
-          className="group/add-item flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-3 py-8 text-center text-xs text-balance text-neutral-500 transition-colors hover:border-neutral-300 dark:border-neutral-800 dark:bg-neutral-800/30 dark:text-neutral-400 dark:hover:border-neutral-700"
+          className="group/add-item flex cursor-pointer flex-col items-center gap-2 transition-colors hover:border-neutral-300 dark:hover:border-neutral-700"
         >
           <p>Nothing to do yet.</p>
           <Button
@@ -1458,7 +1457,7 @@ export function DraggableItemList({
             <Plus />
             Add item
           </Button>
-        </div>
+        </EmptyState>
         {overlay}
       </>
     );
@@ -1466,12 +1465,9 @@ export function DraggableItemList({
   if (visible.length === 0 && !activeId) {
     return (
       <>
-        <p
-          ref={setListRef}
-          className="rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-3 py-4 text-center text-xs text-balance text-neutral-500 dark:border-neutral-800 dark:bg-neutral-800/30 dark:text-neutral-400"
-        >
+        <EmptyState ref={setListRef} variant="column" className="py-4">
           Nothing here for your filters.
-        </p>
+        </EmptyState>
         {overlay}
       </>
     );

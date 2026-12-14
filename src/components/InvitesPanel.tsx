@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { InvitePerson } from "@/core/invitations";
 import { UserAvatar } from "./UserAvatar";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SettingsSection } from "@/components/ui/settings-section";
 
 const joined = (at: number) =>
@@ -45,7 +46,7 @@ export function InvitesPanel({ invitedBy, invited }: { invitedBy: InvitePerson |
             ))}
           </ul>
         ) : (
-          <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">
+          <EmptyState>
             Nobody yet.{" "}
             <Link href="/settings/people?invite" className="font-medium text-foreground hover:underline">
               Invite a friend
@@ -55,7 +56,7 @@ export function InvitesPanel({ invitedBy, invited }: { invitedBy: InvitePerson |
               share your day
             </Link>{" "}
             with someone new.
-          </p>
+          </EmptyState>
         )}
       </div>
     </SettingsSection>

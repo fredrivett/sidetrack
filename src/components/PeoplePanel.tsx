@@ -29,6 +29,7 @@ import { RoleSelect } from "./RoleSelect";
 import { runAction } from "./run-action";
 import { assigneeName, UserAvatar } from "./UserAvatar";
 import { useStoredState } from "./use-stored-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { FoldRowButton, RowList } from "@/components/ui/row-list";
 import { SettingsSection } from "@/components/ui/settings-section";
 // Someone yet to join a Space can't be made an admin: admins are made from members.
@@ -88,9 +89,7 @@ export function PeoplePanel({
         }
       >
         {people.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-            Nobody yet. Invite someone to a list or Space and they&rsquo;ll show here.
-          </p>
+          <EmptyState>Nobody yet. Invite someone to a list or Space and they&rsquo;ll show here.</EmptyState>
         ) : (
           <RowList>
             {people.map((p) => (
@@ -424,9 +423,9 @@ function ConfirmPersonChanges({
                 <section aria-label="Access" className="space-y-2">
                   <h3 className="text-xs font-medium text-muted-foreground">What they can open</h3>
                   {preview.lists.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-input px-3 py-2.5 text-muted-foreground">
+                    <EmptyState variant="inline">
                       {inviting ? "Nothing changes until they accept." : "No list changes for them."}
-                    </p>
+                    </EmptyState>
                   ) : (
                     <RowList>
                       {preview.lists.map((l) => {
