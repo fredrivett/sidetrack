@@ -52,7 +52,7 @@ import {
 import { createPortal } from "react-dom";
 import type { AssigneeView } from "@/core/members";
 import type { BoardItem } from "@/core/boardItems";
-import { type DropTarget, nestItems, projectDrop, type TreeRow } from "@/lib/itemTree";
+import { type DropTarget, MAX_LEVELS, type Nested, nestItems, projectDrop, type TreeRow } from "@/lib/itemTree";
 import { columnEl, MOUSE, TOUCH, useBoardDrag } from "./BoardDrag";
 import { useItemSaves } from "./item-saves";
 import { ItemRow, type RowDrag } from "./ItemRow";
@@ -183,8 +183,8 @@ export function useVirtualRows(
   };
 }
 
-/** A top-level item with its sub-items, in list order. */
-export type ItemGroup = BoardItem & { children: BoardItem[] };
+/** A top-level item with its sub-items, and theirs, in list order. */
+export type ItemGroup = Nested<BoardItem>;
 
 export type RowProps = {
   prefix: string;
@@ -196,6 +196,13 @@ export type RowProps = {
 // How far a sub-item sits in from its parent (ml-4 + pl-5), which is also how
 // far sideways a row is dragged to nest or un-nest it.
 const INDENT = 36;
+
+/**
+ * A row's indent at `depth`: each level in by INDENT, with the last 20px as
+ * padding, where its branch bends into it.
+ */
+const indentStyle = (depth: number) =>
+  depth ? { marginLeft: INDENT * depth - 20, paddingLeft: 20 } : undefined;
 
 // A tree line from the parent's checkbox down to each sub-item, bending into
 // it at its first line: an elbow from the gap above into the row, plus, for
@@ -655,10 +662,13 @@ export function ItemGroupView({
   sortable = false,
   reason,
   drag,
+  parentTitle,
   ...row
 }: RowProps & {
   /** Its sub-items drag to reorder. */
   sortable?: boolean;
+  /** For a sub-item with sub-items of its own, shown as a group under its parent: the parent's title. */
+  parentTitle?: string;
   /** Its own row's drag wiring, where the rows it's among reorder (the Brief's Today). */
   drag?: RowDrag;
   group: ItemGroup;
@@ -716,12 +726,29 @@ export function ItemGroupView({
     setClosing(expanded);
     setCollapsed([group.id], expanded);
   };
+  // A sub-item with sub-items of its own shows as a group of its own, under
+  // the same tree line.
+  const sub = (child: ItemGroup, childDrag?: RowDrag) =>
+    child.children.length > 0 ? (
+      <ItemGroupView
+        {...row}
+        group={child}
+        shown={shown}
+        sortable={sortable}
+        reason={reason}
+        drag={childDrag}
+        parentTitle={group.title}
+      />
+    ) : (
+      rowFor(row, child, { parentTitle: group.title, reason: reason?.(child), drag: childDrag })
+    );
   return (
     <div ref={groupEl} className="space-y-1.5">
       {rowFor(row, group, {
         list,
         reason: reason?.(group),
         drag,
+        parentTitle,
         checklist:
           all.length > 0
             ? {
@@ -738,11 +765,7 @@ export function ItemGroupView({
           <SortableContext items={children.map((c) => c.id)} strategy={verticalListSortingStrategy}>
             {children.map((child, i) => (
               <SortableStep key={child.id} id={child.id} disabled={false} justDraggedRef={timeline}>
-                {(drag) => (
-                  <SubItem last={i === children.length - 1}>
-                    {rowFor(row, child, { parentTitle: group.title, reason: reason?.(child), drag })}
-                  </SubItem>
-                )}
+                {(drag) => <SubItem last={i === children.length - 1}>{sub(child, drag)}</SubItem>}
               </SortableStep>
             ))}
           </SortableContext>
@@ -750,18 +773,14 @@ export function ItemGroupView({
           <SortableChecklist
             items={children}
             indent="ml-4 pl-5"
-            lifted={(child) => rowFor(row, child, { parentTitle: group.title, reason: reason?.(child) })}
+            lifted={(child) => sub(child)}
           >
-            {(child, drag, i) => (
-              <SubItem last={i === children.length - 1}>
-                {rowFor(row, child, { parentTitle: group.title, reason: reason?.(child), drag })}
-              </SubItem>
-            )}
+            {(child, drag, i) => <SubItem last={i === children.length - 1}>{sub(child, drag)}</SubItem>}
           </SortableChecklist>
         ) : (
           children.map((child, i) => (
             <SubItem key={child.id} last={i === children.length - 1}>
-              {rowFor(row, child, { parentTitle: group.title, reason: reason?.(child) })}
+              {sub(child)}
             </SubItem>
           ))
         ))}
@@ -772,22 +791,27 @@ export function ItemGroupView({
 /** A row of the list in the order shown, with the parent it shows under. */
 type Flat = { item: BoardItem; parentId: string | null };
 
-const flatten = (groups: ItemGroup[]): Flat[] =>
-  groups.flatMap(({ children, ...g }) => [
-    { item: g, parentId: null },
-    ...children.map((c) => ({ item: c, parentId: g.id })),
-  ]);
+const flatten = (groups: ItemGroup[], parentId: string | null = null): Flat[] =>
+  groups.flatMap(({ children, ...item }) => [{ item, parentId }, ...flatten(children, item.id)]);
 
-/** The order after a drop: the item (and a parent's checklist) at `target`. */
+/** The ids of `id` and everything under it, of rows in the order shown (each after its parent). */
+function branchOf(rows: Flat[], id: string): Set<string> {
+  const ids = new Set([id]);
+  for (const f of rows) if (f.parentId && ids.has(f.parentId)) ids.add(f.item.id);
+  return ids;
+}
+
+/** The order after a drop: the item (and everything under it) at `target`. */
 function applyDrop(
   full: Flat[],
   id: string,
   target: Pick<DropTarget, "parentId" | "position">,
 ): Flat[] {
+  const branch = branchOf(full, id);
   const block = full
-    .filter((f) => f.item.id === id || f.parentId === id)
+    .filter((f) => branch.has(f.item.id))
     .map((f) => (f.item.id === id ? { ...f, parentId: target.parentId } : f));
-  const rest = full.filter((f) => f.item.id !== id && f.parentId !== id);
+  const rest = full.filter((f) => !branch.has(f.item.id));
   let at = 0;
   if (target.position === "top") {
     if (target.parentId) {
@@ -804,7 +828,8 @@ function applyDrop(
         ? target.parentId
         : target.position.slice("after:".length);
     at = rest.findIndex((f) => f.item.id === anchor) + 1;
-    while (at < rest.length && rest[at].parentId === anchor) at++;
+    const under = anchor ? branchOf(rest, anchor) : new Set<string>();
+    while (at < rest.length && under.has(rest[at].item.id)) at++;
   }
   return [...rest.slice(0, at), ...block, ...rest.slice(at)];
 }
@@ -812,8 +837,8 @@ function applyDrop(
 /**
  * A drop applied to a flat, position-ordered list of items, as the server
  * applies it (reorderItem, setItemParent): for the landing page's preview
- * board, which keeps its items locally. Nesting an open item reopens a
- * finished parent.
+ * board, which keeps its items locally. Nesting an open item reopens the
+ * finished items it goes under.
  */
 export function moveItem(
   list: BoardItem[],
@@ -821,14 +846,14 @@ export function moveItem(
   target: Pick<DropTarget, "parentId" | "position">,
 ): BoardItem[] {
   const moved = list.find((i) => i.id === id);
-  const reopens =
-    target.parentId !== null &&
-    moved?.parentId !== target.parentId &&
-    moved?.completedAt === null;
+  const reopens = new Set<string>();
+  if (moved?.parentId !== target.parentId && moved?.completedAt === null) {
+    for (let p = target.parentId; p; p = list.find((i) => i.id === p)?.parentId ?? null) reopens.add(p);
+  }
   return applyDrop(flatten(nestItems(list)), id, target).map((f) => ({
     ...f.item,
     parentId: f.parentId,
-    ...(reopens && f.item.id === target.parentId && { completedAt: null }),
+    ...(reopens.has(f.item.id) && { completedAt: null }),
   }));
 }
 
@@ -850,7 +875,7 @@ function Sortable({
   at: number;
   of: number;
   /** Where it's shown and whose it is (see BoardDrag). */
-  data: { projectId: string; home: string; row: true; parentId: string | null };
+  data: { projectId: string; home: string; row: true; parentId: string | null; root: string };
   /** Another row of its list is being dragged. */
   dim: boolean;
   /** Dropped here from another list, waiting for its move. */
@@ -961,20 +986,24 @@ export function DraggableItemList({
     entering ? [entering.item.id, ...entering.children.map((c) => c.id)] : [],
   );
   const own = new Map(full.map((f) => [f.item.id, f]));
-  const ownChildren = (id: string) =>
-    full.filter((f) => f.parentId === id).map((f) => f.item);
+  // Everything under an item of this list, in order.
+  const ownBranch = (id: string) => {
+    const branch = branchOf(full, id);
+    return full.filter((f) => f.item.id !== id && branch.has(f.item.id)).map((f) => f.item);
+  };
+  const leavingIds = leaving ? branchOf(full, leaving) : null;
   const rows: Flat[] = entering
     ? applyDrop(
         [
           ...full.filter((f) => !enteringIds.has(f.item.id)),
           { item: entering.item, parentId: null },
-          ...entering.children.map((c) => ({ item: c, parentId: entering.item.id })),
+          ...entering.children.map((c) => ({ item: c, parentId: c.parentId })),
         ],
         entering.item.id,
         { parentId: null, position: entering.position },
       )
-    : leaving
-      ? full.filter((f) => f.item.id !== leaving && f.parentId !== leaving)
+    : leavingIds
+      ? full.filter((f) => !leavingIds.has(f.item.id))
       : full;
 
   // Indexed once per render: a drag re-renders on every pointer move.
@@ -987,6 +1016,19 @@ export function DraggableItemList({
   }
   const childrenOf = (id: string) => kids.get(id) ?? [];
   const byId = new Map([...own, ...rows.map((f) => [f.item.id, f] as const)]);
+  // Each row's depth, and how many levels it and everything under it take.
+  const depths = new Map<string, number>();
+  for (const f of rows) depths.set(f.item.id, f.parentId ? (depths.get(f.parentId) ?? 0) + 1 : 0);
+  const depthOf = (id: string) => depths.get(id) ?? 0;
+  const levelsMemo = new Map<string, number>();
+  const levelsOf = (id: string): number => {
+    let n = levelsMemo.get(id);
+    if (n === undefined) {
+      n = 1 + Math.max(0, ...childrenOf(id).map((c) => levelsOf(c.id)));
+      levelsMemo.set(id, n);
+    }
+    return n;
+  };
 
   // Rows as shown. A dragged parent's sub-items travel with it, so they leave
   // the list while it's dragged, here or into another list.
@@ -999,12 +1041,22 @@ export function DraggableItemList({
   // Shown again some other way meanwhile (Expand all, another device), they
   // stay, as they were.
   if (closing !== null && !folded(closing)) setClosing(null);
-  const visible = rows.filter(
-    (f) =>
-      (enteringIds.has(f.item.id) || !shown || shown.has(f.item.id)) &&
-      (f.parentId === null ||
-        ((!folded(f.parentId) || f.parentId === closing) && f.parentId !== carried)),
-  );
+  // Under a folded parent (unless it's folding shut), or one being dragged,
+  // at any depth: hidden, and everything under it too.
+  const tucked = new Set<string>();
+  const visible = rows.filter((f) => {
+    const p = f.parentId;
+    if (p !== null && (tucked.has(p) || p === carried || (folded(p) && p !== closing))) {
+      tucked.add(f.item.id);
+      return false;
+    }
+    return enteringIds.has(f.item.id) || !shown || shown.has(f.item.id);
+  });
+  // The rows on view under an item, at any depth, in order.
+  const visibleUnder = (id: string) => {
+    const branch = branchOf(visible, id);
+    return visible.filter((f) => f.item.id !== id && branch.has(f.item.id));
+  };
   // Rows that stay rendered in a long list wherever it's scrolled: the one
   // being dragged, which dnd-kit needs, those on their way in, and the
   // selected one, which the movement keys start from.
@@ -1031,9 +1083,9 @@ export function DraggableItemList({
   );
   const treeRows: TreeRow[] = visible.map((f) => ({
     id: f.item.id,
-    depth: f.parentId ? 1 : 0,
+    depth: depthOf(f.item.id),
     parentId: f.parentId,
-    hasChildren: kids.has(f.item.id),
+    levels: levelsOf(f.item.id),
     collapsed: collapsed.has(f.item.id),
   }));
   const project = (active: string, over: string, dx: number) =>
@@ -1140,7 +1192,7 @@ export function DraggableItemList({
     if (over.id === active.id) return board.getIncoming()?.position ?? null;
     const d = over.data.current;
     if (!d?.row) return "end";
-    if (d.parentId) return `after:${d.parentId}`;
+    if (d.parentId) return `after:${d.root}`;
     const y = live.current.pointerY ?? 0;
     return y > over.rect.top + over.rect.height / 2
       ? `after:${over.id}`
@@ -1168,7 +1220,7 @@ export function DraggableItemList({
       if (!f) return;
       board.setIncoming({
         item: f.item,
-        children: ownChildren(id),
+        children: ownBranch(id),
         from: projectId,
         to,
         position,
@@ -1210,9 +1262,8 @@ export function DraggableItemList({
     // First among the rows on view isn't first in the list when the filters
     // hide some above it: land just before the sibling on view below instead.
     if (shown && target?.position === "top") {
-      const below = visible.find(
-        (f) => f.item.id !== id && f.parentId !== id && f.parentId === target?.parentId,
-      );
+      const branch = branchOf(visible, id);
+      const below = visible.find((f) => !branch.has(f.item.id) && f.parentId === target?.parentId);
       if (below) target = { ...target, position: `before:${below.item.id}` };
     }
     const from = own.get(id);
@@ -1249,11 +1300,12 @@ export function DraggableItemList({
       setActiveId(id);
       setOverId(id);
       live.current.offsetX = 0;
-      live.current.activeDepth = own.get(id)?.parentId ? 1 : 0;
+      live.current.activeDepth = depthOf(id);
       // Where it sits now, among the rows as the drag shows them: without
-      // a parent's sub-items, which leave the list on this re-render.
+      // what's under it, which leaves the list on this re-render.
+      const branch = branchOf(visible, id);
       const home = projectDrop(
-        treeRows.filter((r) => r.parentId !== id),
+        treeRows.filter((r) => r.id === id || !branch.has(r.id)),
         id,
         id,
         0,
@@ -1357,7 +1409,7 @@ export function DraggableItemList({
     // ends by itself.
     openRows(
       parent,
-      childrenOf(id).flatMap((c) => rowEl(c.id) ?? []),
+      visibleUnder(id).flatMap((c) => rowEl(c.item.id) ?? []),
     );
   });
 
@@ -1368,7 +1420,7 @@ export function DraggableItemList({
         ?.querySelector(`[data-row-id="${rowId}"]`)
         ?.closest<HTMLElement>("[data-list-index]") ?? null;
     const parent = rowEl(closing);
-    const subs = parent ? childrenOf(closing).flatMap((c) => rowEl(c.id) ?? []) : [];
+    const subs = parent ? visibleUnder(closing).flatMap((c) => rowEl(c.item.id) ?? []) : [];
     // Reopened before they've gone, they're put back as they were.
     return closeRows(parent ?? document.body, subs, () => setClosing(null));
     // Only as it starts closing: its rows are the ones on the page then.
@@ -1378,7 +1430,7 @@ export function DraggableItemList({
   const active = activeId ? own.get(activeId) : undefined;
   // How far in the dragged card sits: the depth it would land at, or its own
   // where it can't land; flush away from its list.
-  const shift = away ? 0 : (projection?.depth ?? (active?.parentId ? 1 : 0)) * INDENT;
+  const shift = away ? 0 : (projection?.depth ?? (activeId ? depthOf(activeId) : 0)) * INDENT;
   // The card moves only up and down in its list; sideways it snaps to the
   // depth it would land at, rather than sliding freely. Away from its list it
   // follows the pointer.
@@ -1407,12 +1459,12 @@ export function DraggableItemList({
               // Grabbing over everything in it, overriding the row's pointer.
               className="cursor-grabbing rounded-lg **:cursor-grabbing! bg-white shadow-xl transition-[scale,box-shadow] duration-200 ease-out in-[.dnd-dropping]:scale-100! in-[.dnd-dropping]:shadow-none motion-safe:scale-[1.03] motion-safe:animate-[lift_150ms_ease-out] dark:bg-neutral-900"
             >
-              {active.parentId ? (
+              {ownBranch(active.item.id).length === 0 ? (
                 rowFor(row, active.item)
               ) : (
                 <ItemGroupView
                   {...row}
-                  group={{ ...active.item, children: ownChildren(active.item.id) }}
+                  group={nestItems([active.item, ...ownBranch(active.item.id)])[0]}
                   collapsed={collapsed.has(active.item.id)}
                   shown={shown}
                 />
@@ -1477,16 +1529,19 @@ export function DraggableItemList({
     );
   }
 
-  // The top-level task above each top-level row, for the row menu's "Sub-item of".
+  // The sibling above each row, for the row menu's "Sub-item of", where it
+  // and everything under it fit one level down.
   const above = new Map<string, BoardItem>();
-  let prevTop: BoardItem | undefined;
+  const lastAt: BoardItem[] = [];
   for (const f of visible) {
-    if (f.parentId) continue;
-    if (prevTop) above.set(f.item.id, prevTop);
-    prevTop = f.item;
+    const d = depthOf(f.item.id);
+    const prev = lastAt[d];
+    if (prev && depthOf(f.item.id) + 1 + levelsOf(f.item.id) <= MAX_LEVELS) above.set(f.item.id, prev);
+    lastAt[d] = f.item;
+    lastAt.length = d + 1;
   }
 
-  // Each sub-item's tree line, from the rows in the order they're shown:
+  // Each row's tree lines, from the rows in the order they're shown:
   // mid-drag, the dragged row's slot sits where it would land, under the
   // parent it would land in, and the rows around it shift to make room. So
   // the lines run through the slot, and are already right when it lands.
@@ -1496,18 +1551,29 @@ export function DraggableItemList({
     activeAt !== -1 && overAt !== -1 ? arrayMove(visible, activeAt, overAt) : visible
   ).map((f) => ({
     id: f.item.id,
-    parentId: f.item.id === activeId && projection ? projection.parentId : f.parentId,
+    depth: f.item.id === activeId && projection ? projection.depth : depthOf(f.item.id),
   }));
-  const treeLines = new Map(
-    shownRows.map((r, i) => [
-      r.id,
-      !r.parentId
-        ? undefined
-        : shownRows[i + 1]?.parentId === r.parentId
-          ? `${BRANCH} ${TRUNK}`
-          : BRANCH,
-    ]),
-  );
+  // Whether a sibling follows each row, before anything shallower: its
+  // line carries on down past it, and past everything under it.
+  const carriesOn = new Array<boolean>(shownRows.length);
+  const seen: boolean[] = [];
+  for (let i = shownRows.length - 1; i >= 0; i--) {
+    const d = shownRows[i].depth;
+    carriesOn[i] = seen[d] ?? false;
+    seen[d] = true;
+    seen.length = d + 1;
+  }
+  const treeLines = new Map<string, { own?: string; through: number[] }>();
+  const lastRowAt: number[] = [];
+  shownRows.forEach((r, i) => {
+    lastRowAt[r.depth] = i;
+    lastRowAt.length = r.depth + 1;
+    treeLines.set(r.id, {
+      own: r.depth === 0 ? undefined : carriesOn[i] ? `${BRANCH} ${TRUNK}` : BRANCH,
+      // The lines of the items above it that carry on past it: one level each.
+      through: lastRowAt.slice(1, r.depth).flatMap((at, k) => (carriesOn[at] ? [k + 1] : [])),
+    });
+  });
 
   // A row, as dnd-kit's sortable item.
   const rowView = (f: Flat, index: number) => {
@@ -1517,20 +1583,20 @@ export function DraggableItemList({
     // A row from another list shows its own ref and people.
     const rp = isEntering && entering ? entering.row : row;
     const children = childrenOf(item.id);
-    const node = (drag: RowDrag) => {
-      if (f.parentId) {
-        return rowFor(rp, item, {
-          drag,
-          parentTitle: byId.get(f.parentId)?.item.title,
-        });
-      }
-      // A plain task can become a sub-item of the task just above it.
-      const prev = above.get(item.id);
-      const canNest = children.length === 0 && prev !== undefined && !isEntering;
-      return rowFor(rp, item, {
+    const parent = f.parentId ? byId.get(f.parentId) : undefined;
+    const prev = above.get(item.id);
+    // Room for a new item above it and everything under it.
+    const canAddParent = !isEntering && depthOf(item.id) + 1 + levelsOf(item.id) <= MAX_LEVELS;
+    let root = item.id;
+    for (let p = f.parentId; p; p = byId.get(p)?.parentId ?? null) root = p;
+    const node = (drag: RowDrag) =>
+      rowFor(rp, item, {
         drag,
-        nestUnder: canNest ? { id: prev.id, title: prev.title } : undefined,
-        onOpenItem: children.length === 0 && !isEntering ? rp.onOpenDetail : undefined,
+        parentTitle: parent?.item.title,
+        // Out one level: to its parent's parent, or the top level.
+        moveOutTo: parent?.parentId ?? null,
+        nestUnder: prev && !isEntering ? { id: prev.id, title: prev.title } : undefined,
+        onOpenItem: canAddParent ? rp.onOpenDetail : undefined,
         checklist:
           children.length > 0
             ? {
@@ -1548,7 +1614,7 @@ export function DraggableItemList({
               }
             : undefined,
       });
-    };
+    const lines = treeLines.get(item.id);
     return (
       <Sortable
         key={item.id}
@@ -1558,6 +1624,7 @@ export function DraggableItemList({
           home: isEntering && entering ? entering.from : projectId,
           row: true,
           parentId: f.parentId,
+          root,
         }}
         dim={activeId !== null && !away}
         pending={isEntering && entering?.dropped === true}
@@ -1567,20 +1634,22 @@ export function DraggableItemList({
         {(drag) => {
           // The dragged row stays in the list as the drop placeholder,
           // indented to the depth it would land at.
-          const depth = isActive
-            ? (projection?.depth ?? (f.parentId ? 1 : 0))
-            : f.parentId
-              ? 1
-              : 0;
+          const depth = isActive ? (projection?.depth ?? depthOf(item.id)) : depthOf(item.id);
           // The same elements at every depth, so a row that's nested or
           // moved out keeps its DOM node, and keyboard focus with it.
           return (
-            <div className={depth ? "ml-4 pl-5" : undefined}>
-              <div
-                className={`in-[.dnd-landing]:*:invisible ${treeLines.get(item.id) ?? ""}`}
-              >
-                {node(drag)}
-              </div>
+            <div className="relative" style={indentStyle(depth)}>
+              {lines?.through.map((level) => (
+                <span
+                  key={level}
+                  aria-hidden
+                  // Under the checkbox of the item `level` levels in, down
+                  // through this row and the gap below it.
+                  className="absolute top-0 -bottom-1.5 border-l-2 border-neutral-200 dark:border-neutral-700"
+                  style={{ left: INDENT * (level - depth) }}
+                />
+              ))}
+              <div className={`in-[.dnd-landing]:*:invisible ${lines?.own ?? ""}`}>{node(drag)}</div>
             </div>
           );
         }}

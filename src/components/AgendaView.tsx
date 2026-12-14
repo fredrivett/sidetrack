@@ -1,5 +1,6 @@
 "use client";
 
+import { nestTargetsFor } from "@/lib/itemTree";
 import { ChevronDown } from "lucide-react";
 import {
   type ReactNode,
@@ -26,7 +27,7 @@ import { PostStack } from "./PostCard";
 import type { GetStarted } from "@/lib/getStarted";
 import type { FeedbackAbout } from "./FeedbackDialog";
 import { ItemDetailDialog, ItemDetailView } from "./ItemDetailDialog";
-import { ChecklistDragContext, ItemGroupView, useVirtualRows, VIRTUAL_FROM, withContextParents } from "./ItemList";
+import { ChecklistDragContext, type ItemGroup, ItemGroupView, useVirtualRows, VIRTUAL_FROM, withContextParents } from "./ItemList";
 import { DayTimeline } from "./DayTimeline";
 import type { DayPart } from "@/lib/dayParts";
 import { ItemRow, type RowDrag } from "./ItemRow";
@@ -357,13 +358,7 @@ export function AgendaView({
     checklist: all.filter((i) => i.parentId === item.id),
     // The same rule as the board's dialog (ProjectColumn), within the
     // item's own list.
-    nestTargets: all.filter(
-      (i) =>
-        i.projectId === item.projectId &&
-        i.parentId === null &&
-        i.completedAt === null &&
-        i.id !== item.id,
-    ),
+    nestTargets: nestTargetsFor(all, item),
     prefix: projectOf.get(item.projectId)?.refPrefix ?? "",
     assignees: assigneesByProject[item.projectId] ?? [],
     viewerId,
@@ -380,7 +375,7 @@ export function AgendaView({
   // `drag` is the row's drag wiring; `still` for the lifted copy, whose
   // checklist needn't be sortable.
   const datedRow = (
-    item: BoardItem & { children: BoardItem[] },
+    item: ItemGroup,
     drag?: RowDrag,
     still = false,
     shown?: ReadonlySet<string>,

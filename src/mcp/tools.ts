@@ -67,7 +67,7 @@ import { joinTagged, splitTagged, WRAP_UP_TAGS } from "@/lib/dayTags";
 import { listAttachments, removeAttachment, requestAttachmentUpload } from "@/core/attachments";
 import { attachmentUrl } from "@/lib/attachment";
 import { addFromSource, discardSource, getItemSource, getSource, proposeFromPhoto } from "@/core/sources";
-import { nestItems } from "@/lib/itemTree";
+import { type Nested, nestItems } from "@/lib/itemTree";
 import { projectRefPrefixes, resolveItemRef } from "@/core/itemRef";
 import {
   acceptInvite,
@@ -90,7 +90,7 @@ import {
   getItem,
   listDoneBefore,
   listItems,
-  listSubItems,
+  getItemWithSubItems,
   ITEM_SORTS,
   type ItemSort,
   reorderItem,
@@ -187,6 +187,12 @@ export interface McpContext {
 }
 
 const Status = z.enum(PROJECT_STATUSES);
+// What completing or cancelling an item does to the open items under it.
+const SubItemsArg = z
+  .enum(["close", "leave"])
+  .optional()
+  .describe("close (the default) closes the open items under it too; leave closes just the item.");
+
 const PosRef = z
   .string()
   .regex(/^(top|end|after:.+|before:.+)$/, "expected top|end|after:<item>|before:<item>");
@@ -369,11 +375,15 @@ function withItemRef(db: Db, userId: string, item: Item, baseUrl: string) {
 }
 
 // Items with display refs and urls, sub-items nested under their parent as
-// `children` (left off items that have none).
+// `children`, at every level (left off items that have none).
 function withRefs(prefix: string, list: Item[], baseUrl: string) {
+  type Row = Item & { ref: string; url: string };
+  type Out = Row & { children?: Out[] };
+  const strip = ({ children, ...it }: Nested<Row>): Out =>
+    children.length ? { ...it, children: children.map(strip) } : it;
   return nestItems(
     list.map((i) => ({ ...i, ref: formatItemRef(prefix, i.number), url: baseUrl + itemPath(i.id) })),
-  ).map(({ children, ...it }) => (children.length ? { ...it, children } : it));
+  ).map(strip);
 }
 
 // Notify an invitee by email (best-effort; notifyInvite never throws). The
@@ -485,7 +495,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "- Keep lists and items in the order returned; do not re-sort unless the user asked for a different order.\n" +
         "- Do not show completed items in the tree.\n" +
         "- A task is a box-drawing branch, e.g. `├── Write the docs`.\n" +
-        "- An item's sub-items (its checklist, in `children`) nest one level beneath it, e.g. `│   ├── Kitchen`.\n" +
+        "- An item's sub-items (its checklist, in `children`) nest beneath it, each level one step in, e.g. `│   ├── Write cards` then `│   │   ├── Card for Mum`.\n" +
         "- A repeating item carries `repeat` ({ every, unit, on?, day? }); a finished one also carries `comesBack`, the day it reopens. Mark a repeating item with its rule, e.g. `├── Water plants (every 3 days)` or `├── Clean the car (every 2 weeks on weekends)`.\n" +
         "- An item with a somedayAt timestamp is on Someday: meant to be done, just not now. Mark it `(someday)`, and don't suggest it as what to do next.",
       inputSchema: {
@@ -852,7 +862,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       annotations: { readOnlyHint: true },
       description:
         "Fetch a single item by reference — its title, description, labels (names; see list_labels for their emoji), assignees (assigneeIds, user ids; empty when unassigned) and completion state, " +
-        "plus its sub-items (its checklist) as `children`, finished ones included. A sub-item has a parentId. " +
+        "plus everything under it (its checklist) as `children`, nested at every level, finished ones included. A sub-item has a parentId. " +
         "Use this to answer a question about one item without pulling its whole list. " +
         "A repeating item carries `repeat` ({ every, unit, on?, day? }); a finished one also carries `comesBack`, the day it reopens. " +
         "`agents` lists the agents working on it now (open start_work sessions: agentName, threadUrl, note, lastActiveAt); " +
@@ -872,7 +882,8 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       if (error) return error;
       const withRef = withItemRef(db, userId, item, ctx.baseUrl);
       const prefix = projectRefPrefixes(db, userId)[item.projectId] ?? "";
-      const children = listSubItems(db, userId, item.id);
+      // Everything under it, each level nested under the one above.
+      const children = getItemWithSubItems(db, userId, item.id).slice(1);
       return json({
         ...withRef,
         children: withRefs(prefix, children, ctx.baseUrl),
@@ -1052,10 +1063,11 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "labels is a list of label names, e.g. [\"bug\", \"urgent\"]; a name the list has no label for yet is added to it, with a suggested emoji. " +
         "category (one name) is the older input for a single label, kept so older prompts work; don't pass both. " +
         "parent (a short ref or id) adds the task as a sub-item of that task, one step in its checklist: " +
-        "e.g. \"Tidy up flat\" with sub-items Lounge, Kitchen and Bedroom. Sub-items are one level deep; " +
-        "each is a full item with its own ref and assignees. Adding an open one to a finished parent reopens the parent; adding one with completed: true leaves it finished. " +
+        "e.g. \"Tidy up flat\" with sub-items Lounge, Kitchen and Bedroom. Checklists go three levels deep: a sub-item can have sub-items of its own " +
+        "(\"Christmas cards\" → \"Write cards\" → \"Card for Mum\"), but a third-level one can't. " +
+        "Each is a full item with its own ref and assignees. Adding an open one under finished items reopens them; adding one with completed: true leaves them finished. " +
         "sub_items (titles, in order) creates the task's checklist with it in one call, all or nothing: " +
-        "prefer it over adding each sub-item with parent afterwards. With completed: true they're created done too. Not with parent, since sub-items can't have their own. " +
+        "prefer it over adding each sub-item with parent afterwards. With completed: true they're created done too. With parent, the new sub-item gets them as its own, when there's room. " +
         "due_date is the calendar day it's due, YYYY-MM-DD (no time); call list_today first if you need today's date in the user's timezone. " +
         DUE_SPAN +
         "assignee_ids assigns it to one or more people, each the list owner (the list's userId) or an accepted member who can edit it " +
@@ -1087,7 +1099,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "the new item landed, unless the user asked you not to:\n" +
         "- Keep items in the order returned; do not re-sort unless the user asked for a different order.\n" +
         "- A task is a box-drawing branch, e.g. `├── Write the docs`.\n" +
-        "- Sub-items (in `children`) nest one level beneath their parent, e.g. `│   ├── Kitchen`.\n" +
+        "- Sub-items (in `children`) nest beneath their parent, each level one step in, e.g. `│   ├── Write cards` then `│   │   ├── Card for Mum`.\n" +
         "- Show the description of the item you added (the one whose id is created.id) inline, indented on the line beneath its branch; " +
         "leave out every other item's description. If you created it completed, it isn't in items: show it and its description after the tree, marked done.",
       inputSchema: {
@@ -1124,11 +1136,6 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       sub_items,
     }) => {
       const { db } = getDb();
-      if (parent !== undefined && sub_items !== undefined) {
-        return errorText(
-          "Pass parent or sub_items, not both: sub-items can't have their own — no change was made.",
-        );
-      }
       if (assignee_ids !== undefined && assignee_id !== undefined) {
         return errorText(
           "Pass assignee_ids or the older assignee_id, not both — no change was made.",
@@ -1442,7 +1449,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "unless the user asked you not to:\n" +
         "- Keep items in the order returned; do not re-sort unless the user asked for a different order.\n" +
         "- A task is a box-drawing branch, e.g. `├── Write the docs`.\n" +
-        "- Sub-items (in `children`) nest one level beneath their parent, e.g. `│   ├── Kitchen`.\n" +
+        "- Sub-items (in `children`) nest beneath their parent, each level one step in, e.g. `│   ├── Write cards` then `│   │   ├── Card for Mum`.\n" +
         "- Show the description of the item you updated (the one whose id is updated.id) inline, indented on the line beneath its branch; " +
         "leave out every other item's description. If it's completed, it isn't in items: show it and its description after the tree, marked done.",
       inputSchema: {
@@ -1628,19 +1635,23 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       description:
         "Mark an item as completed. It keeps its place in the list: the user sees it crossed out for the rest of the day " +
         "(the day turns over at 4am their time), then it moves to the list's Done section. " +
-        "Completing an item with sub-items also completes its open sub-items; completing a parent's last open sub-item completes the parent too. " +
+        "Completing an item completes everything open under it too, unless sub_items is \"leave\": then just the item is done, and what's under it stays open on the board under it. " +
+        "When it has open items under it and the user didn't say which they want, ask them before completing, as the app does. " +
+        "Completing the last open item under a parent completes the parent too, and so on up. " +
         "A repeating item (one with a repeat rule) reopens by itself on its next due date: `every` units after the day it was completed (then its rule's next weekday or weekend, if it has `on`), or, with `day`, the next of that day of the month. " +
         "The result then carries `comesBack`, that day (YYYY-MM-DD); tell the user when it'll be back. " +
         "on (YYYY-MM-DD, today or earlier in the user's time zone) says which day it was done, when the user says they did it another day (\"I did it yesterday\"); " +
         "it also moves the day of an item already completed. Not for a cancelled item. Leave it out for today. " +
         "id accepts the item's short ref (e.g. \"ENG-42\") or its internal id.",
-      inputSchema: { id: z.string(), on: z.string().optional() },
+      inputSchema: { id: z.string(), on: z.string().optional(), sub_items: SubItemsArg },
     },
-    async ({ id, on }) => {
+    async ({ id, on, sub_items }) => {
       const { db } = getDb();
       const { item, error } = resolveItemArg(db, userId, id);
       if (error) return error;
-      if (on === undefined) return json(withItemRef(db, userId, completeItem(db, userId, item.id, SOURCE), ctx.baseUrl));
+      if (on === undefined) {
+        return json(withItemRef(db, userId, completeItem(db, userId, item.id, SOURCE, undefined, sub_items), ctx.baseUrl));
+      }
       // setCompletedOn checks the day before it ticks anything off.
       const timeZone = getTimeZone(db, userId);
       if (!timeZone) {
@@ -1664,7 +1675,9 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       description:
         "Close an item without it being done: work that won't happen, or that another item did instead. " +
         "It leaves the board like a completed item but never counts as finished (the greeting, Done) and never repeats again. " +
-        "Cancelling a parent cancels its open sub-items. Cancelling a parent's last open sub-item completes the parent if at least one sub-item was done, and leaves it open if all were cancelled. " +
+        "Cancelling an item cancels everything open under it too, unless sub_items is \"leave\": then just the item is cancelled, and what's under it stays open. " +
+        "When it has open items under it and the user didn't say which they want, ask them before cancelling, as the app does. " +
+        "Cancelling the last open item under a parent completes the parent if any of the work under it was done, and leaves it open if all of it was cancelled. " +
         "An item already completed can be cancelled too, when it turns out it wasn't done: it keeps when it was closed, and its sub-items and parent stay as they are. " +
         "reason is the user's words for why (e.g. \"won't do\"). replaced_by is the item that did the work instead, by ref or id; use it, not complete_item, when a replanned item supersedes this one. " +
         "uncomplete_item reopens it and clears both. id and replaced_by accept the item's short ref (e.g. \"ENG-42\") or its internal id.",
@@ -1672,9 +1685,10 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         id: z.string(),
         reason: z.string().max(500).optional(),
         replaced_by: z.string().optional(),
+        sub_items: SubItemsArg,
       },
     },
-    async ({ id, reason, replaced_by }) => {
+    async ({ id, reason, replaced_by, sub_items }) => {
       const { db } = getDb();
       const { item, error } = resolveItemArg(db, userId, id);
       if (error) return error;
@@ -1685,7 +1699,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         replacedById = r.item.id;
       }
       return json(
-        withItemRef(db, userId, cancelItem(db, userId, item.id, { reason, replacedById }, SOURCE), ctx.baseUrl),
+        withItemRef(db, userId, cancelItem(db, userId, item.id, { reason, replacedById, subItems: sub_items }, SOURCE), ctx.baseUrl),
       );
     },
   );
@@ -1697,7 +1711,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       annotations: { destructiveHint: false },
       description:
         "Reopen a completed or cancelled item (a cancelled one loses its reason and replacement). It returns to the same place in the list it had before. " +
-        "Reopening a sub-item of a finished parent reopens the parent too; reopening a parent leaves its sub-items as they are. " +
+        "Reopening a sub-item reopens the finished items above it too; reopening a parent leaves what's under it as it is. " +
         "id accepts the item's short ref (e.g. \"ENG-42\") or its internal id.",
       inputSchema: { id: z.string() },
     },
@@ -1789,10 +1803,10 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       annotations: { destructiveHint: false },
       description:
         "Make an item a sub-item of another task in the same list (it goes to the end of that task's checklist), " +
-        "or pass parent: null to move it back out to the top level, straight after its old parent. " +
+        "or pass parent: null to move it back out to the top level, straight after its old parent; to move it out one level, pass its parent's parent. " +
         "position places it elsewhere at its destination: top | end | after:<ref> | before:<ref>, where the anchor is one of the new parent's sub-items (or a top-level item when moving out). " +
         "If the item already has that parent, nothing changes; use reorder_item to move it among its siblings. " +
-        "Sub-items are one level deep: the parent can't itself be a sub-item, and an item that has sub-items can't become one. " +
+        "Checklists go three levels deep. Everything under the item moves with it and must fit within three levels, and it can't go under one of its own sub-items. " +
         "id and parent accept a short ref (e.g. \"ENG-42\") or an internal id.",
       inputSchema: {
         id: z.string(),
@@ -1836,7 +1850,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "Add a new task in an item's place, in the same list, and make the item its first sub-item: for when a task turns out to be one step of something bigger. " +
         "The new task takes the item's labels and assignees, not its due date or repeat. " +
         "Returns the new parent; add the other steps under it with add_item (parent) or set_item_parent. " +
-        "Sub-items are one level deep, so the item must be a top-level item with no sub-items of its own. " +
+        "The item can be a sub-item: the new task takes its place in its parent's checklist. The item and everything under it go a level down, so they must fit within three levels. " +
         "id accepts a short ref (e.g. \"ENG-42\") or an internal id.",
       inputSchema: {
         id: z.string(),

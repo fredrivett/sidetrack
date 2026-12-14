@@ -68,9 +68,17 @@ const ignoreSaved = () => {};
 
 /** Lists each item with whether it shows as done; clicking one toggles it. */
 function Board({ items }: { items: BoardItem[] }) {
-  const [byProject, { setCompleted }] = useOptimisticItems({ p1: items }, ignoreSaved);
+  const [byProject, { setCompleted, answer }, asking] = useOptimisticItems({ p1: items }, ignoreSaved);
   return (
     <>
+      {asking && (
+        <p>
+          {asking.open} open under {asking.item.title}
+          <button type="button" onClick={() => answer?.("close")}>All</button>
+          <button type="button" onClick={() => answer?.("leave")}>Just it</button>
+          <button type="button" onClick={() => answer?.(null)}>Never mind</button>
+        </p>
+      )}
       {byProject.p1.map((i) => (
         <button
           key={i.id}
@@ -96,18 +104,59 @@ function deferred() {
 }
 
 describe("useOptimisticItems: ticks", () => {
-  it("shows a tick, with the parent's open sub-items, before the save lands", async () => {
+  it("asks before ticking a parent with open sub-items, then shows them ticked before the save lands", async () => {
     const save = deferred();
     vi.mocked(completeItemAction).mockReturnValue(save.promise);
     render(<Board items={[parent, open, other]} />);
 
     fireEvent.click(screen.getByText("Parent: open"));
+    // Nothing changes until it's answered, and nothing if it's waved off.
+    screen.getByText("1 open under Parent");
+    screen.getByText("Parent: open");
+    fireEvent.click(screen.getByText("Never mind"));
+    expect(screen.queryByText("1 open under Parent")).toBeNull();
+    screen.getByText("Parent: open");
+    expect(completeItemAction).not.toHaveBeenCalled();
 
-    expect(completeItemAction).toHaveBeenCalledWith("parent");
+    fireEvent.click(screen.getByText("Parent: open"));
+    fireEvent.click(screen.getByText("All"));
+
+    expect(completeItemAction).toHaveBeenCalledWith("parent", "close");
     screen.getByText("Parent: done");
     screen.getByText("Open child: done");
     screen.getByText("Other: open");
     // React holds every optimistic update until all pending saves settle.
+    await act(async () => save.resolve());
+  });
+
+  it("ticks just the parent when asked, leaving what's under it open", async () => {
+    const save = deferred();
+    vi.mocked(completeItemAction).mockReturnValue(save.promise);
+    const grandchild = { ...base, id: "g", title: "Grandchild", parentId: "open" };
+    render(<Board items={[parent, open, grandchild]} />);
+
+    fireEvent.click(screen.getByText("Parent: open"));
+    screen.getByText("2 open under Parent");
+    fireEvent.click(screen.getByText("Just it"));
+
+    expect(completeItemAction).toHaveBeenCalledWith("parent", "leave");
+    screen.getByText("Parent: done");
+    screen.getByText("Open child: open");
+    screen.getByText("Grandchild: open");
+    await act(async () => save.resolve());
+  });
+
+  it("completes up the tree once nothing under each item is open, as the server does", async () => {
+    const save = deferred();
+    vi.mocked(completeItemAction).mockReturnValue(save.promise);
+    const grandchild = { ...base, id: "g", title: "Grandchild", parentId: "open" };
+    const sibling = { ...open, id: "sib", title: "Sibling", completedAt: 1 };
+    render(<Board items={[parent, open, grandchild, sibling]} />);
+
+    // The last open line at the bottom: its parent, then the top, finish with it.
+    fireEvent.click(screen.getByText("Grandchild: open"));
+    screen.getByText("Open child: done");
+    screen.getByText("Parent: done");
     await act(async () => save.resolve());
   });
 
@@ -122,6 +171,7 @@ describe("useOptimisticItems: ticks", () => {
     fireEvent.click(screen.getByText("Other: done"));
 
     expect(completeItemAction).toHaveBeenCalledTimes(1);
+    expect(completeItemAction).toHaveBeenCalledWith("other", "close");
     expect(uncompleteItemAction).toHaveBeenCalledTimes(1);
     expect(uncompleteItemAction).toHaveBeenCalledWith("other");
     screen.getByText("Other: open");
@@ -165,7 +215,7 @@ describe("useOptimisticItems: ticks", () => {
     screen.getByText("Parent: done");
     screen.getByText("Other: open");
     // The server completes the parent itself; the client saves only the ticks.
-    expect(vi.mocked(completeItemAction).mock.calls).toEqual([["open"], ["second"]]);
+    expect(vi.mocked(completeItemAction).mock.calls).toEqual([["open", "close"], ["second", "close"]]);
     await act(async () => {
       first.resolve();
       last.resolve();

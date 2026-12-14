@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { derivePrefix, dedupePrefix, validatePrefix } from "../lib/itemRef";
-import { nestItems } from "../lib/itemTree";
+import { inheritedParent, inTreeOrder } from "../lib/itemTree";
 import { normalizeProjectIcon } from "../lib/projectIcon";
 import { addDays, dayOf, isOnNoDate, isOnToday } from "../lib/time";
 import { normalizeRepository } from "../lib/repository";
@@ -274,7 +274,7 @@ export function listNoDate(
   const rows = activeItemsForDay(db, userId, today);
   const byId = new Map(rows.map((it) => [it.id, it]));
   const undated = rows.filter((it) =>
-    isOnNoDate(it, it.parentId ? byId.get(it.parentId) : undefined),
+    isOnNoDate(it, inheritedParent(it, byId)),
   );
   const lists = listProjects(db, userId)
     .filter((p) => p.status === "active")
@@ -282,9 +282,7 @@ export function listNoDate(
       project,
       // Sub-item positions are scoped to their parent, so list each parent
       // followed by its sub-items.
-      items: nestItems(undated.filter((it) => it.projectId === project.id)).flatMap(
-        ({ children, ...it }) => [it, ...children],
-      ),
+      items: inTreeOrder(undated.filter((it) => it.projectId === project.id)),
     }))
     .filter((l) => l.items.length > 0);
   return { today, lists };

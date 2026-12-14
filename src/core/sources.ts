@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { MAX_LEVELS } from "../lib/itemTree";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, notExists } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { sniffImageType } from "../lib/favicon";
@@ -91,8 +92,11 @@ export function proposeFromPhoto(
     if (line.parent !== undefined && (line.parent < 0 || line.parent >= i)) {
       throw new Error(`line ${i}: parent must be the index of an earlier line`);
     }
-    if (line.parent !== undefined && lines[line.parent].parent !== undefined) {
-      throw new Error(`line ${i}: sub-items are one level deep; its parent is a sub-item`);
+    // Its depth among the lines: checklists go MAX_LEVELS deep.
+    let depth = 0;
+    for (let p = line.parent; p !== undefined; p = lines[p].parent) depth++;
+    if (depth >= MAX_LEVELS) {
+      throw new Error(`line ${i}: checklists go ${MAX_LEVELS} levels deep; its parent is already a third-level sub-item`);
     }
     if (line.parent !== undefined && lines[line.parent].projectId !== line.projectId) {
       throw new Error(`line ${i}: a sub-item goes in its parent's list`);

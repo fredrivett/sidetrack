@@ -20,6 +20,7 @@ import {
   uncompleteItemAction,
 } from "@/app/actions";
 import type { BoardItem, BoardSaved } from "@/core/boardItems";
+import type { SubItemsChoice } from "@/core/items";
 import { runAction } from "./run-action";
 
 /**
@@ -29,6 +30,10 @@ import { runAction } from "./run-action";
  * same from the row, the dialog, a shortcut or the palette.
  */
 export interface ItemChanges {
+  /**
+   * Ticking an item with open work under it asks first (useOptimisticItems'
+   * `asking`): close that too, or just the item.
+   */
   setCompleted: (item: BoardItem, done: boolean) => void;
   deleteItem: (item: BoardItem) => void;
   setParent: (item: BoardItem, parentId: string | null) => void;
@@ -43,21 +48,31 @@ export interface ItemChanges {
    * new parent dialog) waits on it. The new parent, or null if it failed.
    */
   addParent: (item: BoardItem, title: string) => Promise<BoardItem | null>;
+  /**
+   * Answers the question a tick asked (`asking`): close the open work under
+   * it too, just the item, or null to leave it as it was.
+   */
+  answer?: (choice: SubItemsChoice | null) => void;
+  /** How many open items are under it, at any depth, as the board shows them now. */
+  openUnder: (item: BoardItem) => number;
 }
 
-/** `replacedBy`: the ref typed, such as "SDT-87". */
-export type CancelOpts = { reason?: string | null; replacedBy?: string | null };
+/**
+ * `replacedBy`: the ref typed, such as "SDT-87". `subItems`: what happens to
+ * the open items under it, cancelled with it by default.
+ */
+export type CancelOpts = { reason?: string | null; replacedBy?: string | null; subItems?: SubItemsChoice };
 
 export type ItemChange =
-  | { kind: "complete"; item: BoardItem; done: boolean; at: number }
+  | { kind: "complete"; item: BoardItem; done: boolean; at: number; subItems?: SubItemsChoice }
   | { kind: "delete"; item: BoardItem }
   | { kind: "parent"; item: BoardItem; parentId: string | null };
 
 /** Each saves, then hands what it returns to `merge` (useSavedItems). */
 const saves = (merge: (saved: unknown) => void) => ({
-  complete: (item: BoardItem, done: boolean) =>
+  complete: (item: BoardItem, done: boolean, subItems: SubItemsChoice = "close") =>
     runAction(
-      (done ? completeItemAction(item.id) : uncompleteItemAction(item.id)).then(merge),
+      (done ? completeItemAction(item.id, subItems) : uncompleteItemAction(item.id)).then(merge),
       `${done ? "complete" : "reopen"} “${item.title}”`,
     ),
   cancel: (item: BoardItem, opts: CancelOpts) =>
@@ -89,72 +104,105 @@ export const ItemChangesContext = createContext<ItemChanges>({
   setParent: (item, parentId) => void unheld.parent(item, parentId),
   cancel: (item, opts) => unheld.cancel(item, opts),
   addParent: (item, title) => unheld.addParent(item, title),
+  // Outside the board there are no rows to count: cancelling takes everything under it.
+  openUnder: () => 0,
 });
 export const useItemChanges = () => useContext(ItemChangesContext);
 
-/**
- * The same change completeItem / uncompleteItem make on the server
- * (src/core/items.ts): completing a parent ticks its open sub-items, ticking a
- * parent's last open sub-item completes the parent, and reopening a sub-item
- * reopens its finished parent.
- */
 /** What reopening sets, as uncompleteItem does: open, and no longer cancelled. */
 const reopened = { completedAt: null, cancelled: false, cancelReason: null, replacedById: null };
 
-function complete(list: BoardItem[], item: BoardItem, done: boolean, at: number): BoardItem[] {
-  const closesParent =
-    done &&
-    item.parentId !== null &&
-    list.every((i) => i.parentId !== item.parentId || i.id === item.id || i.completedAt !== null);
-  return list.map((i) => {
-    if (i.id === item.id) return done ? { ...i, completedAt: at } : { ...i, ...reopened };
-    if (closesParent && i.id === item.parentId && i.completedAt === null) {
-      return { ...i, completedAt: at };
-    }
-    if (done && i.parentId === item.id && i.completedAt === null) {
-      return { ...i, completedAt: at };
-    }
-    if (!done && i.id === item.parentId && i.completedAt !== null) {
-      return { ...i, ...reopened };
-    }
-    return i;
-  });
+/** `list`'s tree around `id`: what's under it, in order, and what's above it, its parent first. */
+function treeAround(list: BoardItem[], id: string) {
+  const byId = new Map(list.map((i) => [i.id, i]));
+  const kids = new Map<string, BoardItem[]>();
+  for (const i of list) if (i.parentId) kids.set(i.parentId, [...(kids.get(i.parentId) ?? []), i]);
+  const below = (at: string): BoardItem[] => (kids.get(at) ?? []).flatMap((c) => [c, ...below(c.id)]);
+  const above: BoardItem[] = [];
+  for (let p = byId.get(byId.get(id)?.parentId ?? ""); p; p = p.parentId ? byId.get(p.parentId) : undefined) {
+    above.push(p);
+  }
+  return { below, above };
+}
+
+/** The open items under `id` in `list`, at any depth. */
+export function openUnder(list: BoardItem[], id: string): BoardItem[] {
+  return treeAround(list, id).below(id).filter((i) => i.completedAt === null);
+}
+
+/**
+ * The same change completeItem / uncompleteItem make on the server
+ * (src/core/items.ts): completing an item ticks everything open under it,
+ * unless `subItems` says to leave it; an open item above completes once
+ * nothing under it is open; reopening an item reopens the finished items
+ * above it.
+ */
+function complete(
+  list: BoardItem[],
+  item: BoardItem,
+  done: boolean,
+  at: number,
+  subItems: SubItemsChoice = "close",
+): BoardItem[] {
+  const { below, above } = treeAround(list, item.id);
+  if (!done) {
+    const reopens = new Set([item.id, ...above.filter((a) => a.completedAt !== null).map((a) => a.id)]);
+    return list.map((i) => (reopens.has(i.id) ? { ...i, ...reopened } : i));
+  }
+  const closing = new Set([item.id, ...(subItems === "close" ? openUnder(list, item.id).map((i) => i.id) : [])]);
+  for (const a of above) {
+    if (a.completedAt !== null) continue;
+    if (below(a.id).some((d) => d.completedAt === null && !closing.has(d.id))) break;
+    closing.add(a.id);
+  }
+  return list.map((i) =>
+    closing.has(i.id) && (i.id === item.id || i.completedAt === null) ? { ...i, completedAt: at } : i,
+  );
 }
 
 /**
  * The same move setItemParent makes without a position: nesting puts the item
  * last among the parent's sub-items, and moving out puts it straight after its
- * old parent. Nesting an open item reopens a finished parent. A list is sorted
- * by position across both levels, so sub-items and top-level items interleave
- * in it; the board groups them (nestItems), where only each level's own order
- * counts.
+ * old parent. Nesting an open item reopens the finished items it goes under,
+ * except those it was under already.
+ * A list is sorted by position across every level, so sub-items and
+ * top-level items interleave in it; the board groups them (nestItems), where
+ * only each level's own order counts.
  */
 function reparent(list: BoardItem[], item: BoardItem, parentId: string | null): BoardItem[] {
   const current = list.find((i) => i.id === item.id);
   if (!current || current.parentId === parentId) return list;
-  const reopens = parentId !== null && current.completedAt === null;
+  const reopens = new Set<string>();
+  if (parentId !== null && current.completedAt === null) {
+    // Not those it was under already: it brings them nothing new.
+    const wasUnder = new Set(treeAround(list, current.id).above.map((a) => a.id));
+    for (let p = list.find((i) => i.id === parentId); p; p = list.find((i) => i.id === p?.parentId)) {
+      if (p.completedAt !== null && !wasUnder.has(p.id)) reopens.add(p.id);
+    }
+  }
   const rest = list
     .filter((i) => i.id !== item.id)
-    .map((i) =>
-      reopens && i.id === parentId && i.completedAt !== null ? { ...i, completedAt: null } : i,
-    );
+    .map((i) => (reopens.has(i.id) ? { ...i, completedAt: null } : i));
   // Nesting: after the parent's last sub-item (or the parent itself).
-  // Moving out: right after the old parent, ahead of the next top-level item.
-  const after = parentId
+  // Moving out: right after the old parent.
+  const after = parentId && parentId !== list.find((i) => i.id === current.parentId)?.parentId
     ? rest.findLastIndex((i) => i.id === parentId || i.parentId === parentId)
     : rest.findIndex((i) => i.id === current.parentId);
-  const at = after === -1 ? rest.length : after + 1;
-  return [...rest.slice(0, at), { ...current, parentId }, ...rest.slice(at)];
+  const to = after === -1 ? rest.length : after + 1;
+  return [...rest.slice(0, to), { ...current, parentId }, ...rest.slice(to)];
 }
 
 /** One change applied to a flat list of items (one list's, or any mix). */
 export function applyItemChange(list: BoardItem[], change: ItemChange): BoardItem[] {
   return change.kind === "complete"
     ? // The item as it is now in `list`: an earlier change may have moved it.
-      complete(list, list.find((i) => i.id === change.item.id) ?? change.item, change.done, change.at)
+      complete(list, list.find((i) => i.id === change.item.id) ?? change.item, change.done, change.at, change.subItems)
     : change.kind === "delete"
-      ? // Deleting a parent deletes its sub-items with it, as on the server.
-        list.filter((i) => i.id !== change.item.id && i.parentId !== change.item.id)
+      ? // Deleting an item deletes everything under it, as on the server.
+        (() => {
+          const gone = new Set([change.item.id, ...treeAround(list, change.item.id).below(change.item.id).map((i) => i.id)]);
+          return list.filter((i) => !gone.has(i.id));
+        })()
       : reparent(list, change.item, change.parentId);
 }
 
@@ -339,6 +387,18 @@ export function useOptimisticItems(
   // Its own transition, so a change shown ahead doesn't also dim or disable
   // the row the way the row's held saves do.
   const [, start] = useTransition();
+  // What a tick reads its open work from: the items as they show now.
+  const latest = useRef(optimistic);
+  useEffect(() => {
+    latest.current = optimistic;
+  });
+  // A tick waiting on the question of what to do with the open work under it.
+  const [asking, setAsking] = useState<{ item: BoardItem; open: number } | null>(null);
+  const askingRef = useRef(asking);
+  const ask = (next: typeof asking) => {
+    askingRef.current = next;
+    setAsking(next);
+  };
   const changes = useMemo<ItemChanges>(() => {
     const save = saves(merge);
     const run = (change: ItemChange, saved: () => Promise<boolean>) =>
@@ -346,15 +406,28 @@ export function useOptimisticItems(
         apply(change);
         await saved();
       });
+    const tick = (item: BoardItem, done: boolean, subItems?: SubItemsChoice) =>
+      run({ kind: "complete", item, done, at: Date.now(), subItems }, () => save.complete(item, done, subItems));
     return {
-      setCompleted: (item, done) =>
-        run({ kind: "complete", item, done, at: Date.now() }, () => save.complete(item, done)),
+      setCompleted: (item, done) => {
+        const open = done ? openUnder(latest.current[item.projectId] ?? [], item.id).length : 0;
+        if (open > 0) ask({ item, open });
+        else tick(item, done);
+      },
+      answer: (choice: SubItemsChoice | null) => {
+        const was = askingRef.current;
+        ask(null);
+        if (was && choice) tick(was.item, true, choice);
+      },
       deleteItem: (item) => run({ kind: "delete", item }, () => save.delete(item)),
       setParent: (item, parentId) =>
         run({ kind: "parent", item, parentId }, () => save.parent(item, parentId)),
       cancel: (item, opts) => save.cancel(item, opts),
       addParent: (item, title) => save.addParent(item, title),
+      openUnder: (item) => openUnder(latest.current[item.projectId] ?? [], item.id).length,
     };
+    // `ask` only sets state and a ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apply, merge]);
-  return [optimistic, changes] as const;
+  return [optimistic, changes, asking] as const;
 }

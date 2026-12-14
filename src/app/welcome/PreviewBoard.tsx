@@ -802,6 +802,8 @@ export function PreviewBoard({
     );
   };
   const changes: ItemChanges = {
+    // The preview closes a checklist whole, without asking.
+    openUnder: () => 0,
     setCompleted: (item, done) => {
       setItems((list) => applyItemChange(list, { kind: "complete", item, done, at: Date.now() }));
       record(done ? "complete" : "uncomplete", item.projectId, [

@@ -16,6 +16,7 @@ import {
 } from "./ui/responsive-dialog";
 import { useDraft } from "./use-draft";
 import { useItemChanges } from "./use-optimistic-items";
+import type { SubItemsChoice } from "@/core/items";
 import { PendingLabel } from "@/components/ui/pending-label";
 
 /**
@@ -23,7 +24,9 @@ import { PendingLabel } from "@/components/ui/pending-label";
  * and the ref of the item that did its work instead. Held (AGENTS.md,
  * "Saving changes"): the server resolves the ref and can refuse it, so the
  * dialog dims until the cancel lands, then closes; a refusal keeps it open
- * with what was typed.
+ * with what was typed. With open items under it, it asks whether to cancel
+ * those too (the default, on Enter) or just the item, as ticking asks
+ * (CompleteParentDialog).
  */
 export function CancelItemDialog({
   item,
@@ -41,14 +44,17 @@ export function CancelItemDialog({
   const reasonDraft = useDraft(`item:${item.id}:cancel-reason`);
   const replacedByDraft = useDraft(`item:${item.id}:replaced-by`);
 
+  // Counted as it opens: what the choice below is about.
+  const [openUnder] = useState(() => changes.openUnder(item));
   const change = (next: boolean) => {
     if (!saving) onOpenChange(next);
   };
-  const cancel = () =>
+  const cancel = (subItems: SubItemsChoice = "close") =>
     start(async () => {
       const ok = await changes.cancel(item, {
         reason: reasonDraft.value,
         replacedBy: replacedByDraft.value,
+        subItems,
       });
       // Refused (an unknown ref, say): stays open with what was typed.
       if (!ok) return;
@@ -76,6 +82,8 @@ export function CancelItemDialog({
               <ResponsiveDialogTitle>Cancel “{item.title}”</ResponsiveDialogTitle>
               <ResponsiveDialogDescription className="text-sm text-neutral-500">
                 It leaves the board without counting as done. You can reopen it later.
+                {openUnder > 0 &&
+                  (openUnder === 1 ? " 1 item under it is still open." : ` ${openUnder} items under it are still open.`)}
               </ResponsiveDialogDescription>
             </div>
             <ResponsiveDialogCloseButton className="shrink-0" />
@@ -110,9 +118,19 @@ export function CancelItemDialog({
             <Button type="button" variant="ghost" onClick={() => change(false)} aria-disabled={saving || undefined}>
               Keep it open
             </Button>
+            {openUnder > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => !saving && cancel("leave")}
+                aria-disabled={saving || undefined}
+              >
+                Cancel just this
+              </Button>
+            )}
             <Button type="submit" aria-disabled={saving || undefined}>
               <PendingLabel pending={saving} icon={CircleX} pendingLabel="Cancelling">
-                Cancel item
+                {openUnder > 0 ? "Cancel all" : "Cancel item"}
               </PendingLabel>
             </Button>
           </div>

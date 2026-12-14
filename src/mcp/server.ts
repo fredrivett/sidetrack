@@ -5,7 +5,7 @@ import { type McpContext, registerTools } from "./tools";
 // Sent to every client on connect, so each agent learns how to show its work
 // without every repo's AGENTS.md repeating it. Keep it in step with the
 // start_work / report_work / finish_work descriptions in tools.ts.
-const INSTRUCTIONS = `Sidetrack is the user's task board: lists of items, each with a short ref such as SDT-42. An item can have sub-items, one level deep, which the board shows as its checklist.
+const INSTRUCTIONS = `Sidetrack is the user's task board: lists of items, each with a short ref such as SDT-42. An item can have sub-items, and they can have their own, three levels deep in all; the board shows them as its checklist.
 
 The items, lists and Spaces the tools return carry a \`url\` that opens them for anyone who can see them. When you point the user at one, in a reply, a pull request description or a comment, write it as a Markdown link with the url, e.g. [SDT-42](https://sidetrack.it/item/…), rather than the bare ref or name. Never build a url yourself: use the one the tools return, or call get_item, get_list or list_spaces for it. A pull request's title keeps the bare bracketed ref, never a link.
 

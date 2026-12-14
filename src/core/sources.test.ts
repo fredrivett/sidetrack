@@ -217,6 +217,10 @@ describe("adding a photo's lines", () => {
     expect(propose([{ title: "a", projectId: home.id }, { title: "b", projectId: home.id, parent: 1 }])).toThrow(
       /line 1: parent must be the index of an earlier line/,
     );
+    // Three levels of lines are fine; a fourth is refused.
+    const chain = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ title: `l${i}`, projectId: home.id, ...(i ? { parent: i - 1 } : {}) }));
+    expect(propose(chain(4))).toThrow(/line 3: checklists go 3 levels deep/);
     expect(propose([{ title: "a", projectId: home.id, region: { x: 0.9, y: 0, w: 0.5, h: 0.1 } }])).toThrow(
       /line 0: region/,
     );

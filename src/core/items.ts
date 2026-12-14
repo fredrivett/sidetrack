@@ -20,10 +20,12 @@ import {
 import { dayOf, isDay, sameDue, turnoverIn } from "../lib/time";
 import { ATTACHMENT_DRAFT_TTL_MS, MAX_ATTACHMENTS } from "../lib/attachment";
 import { ITEM_SORTS, type ItemSort } from "../lib/itemSorts";
+import { MAX_LEVELS } from "../lib/itemTree";
 import { parseRef, resolvePosition } from "./fracidx";
 import { placeTopLevel, reslot } from "./order";
 import { agentSessions, attachments, type Item, itemSmartMatches, items, projects, sourceLines, sources } from "./schema";
 import { recalibrate, smartDependents } from "./smartDue";
+import { ancestorsOf, assertCanParent, descendantsOf, inTree, levelsOf, rootOf } from "./tree";
 
 // Items are accessed transitively through their project. Every read joins the
 // projects table so a user only ever sees items in projects they have access
@@ -67,10 +69,11 @@ function projectAccessibleForUser(
 
 /**
  * A list's items in list order: open ones, plus finished ones with
- * `includeCompleted`. `completedSince` keeps a group (a top-level item and
- * its sub-items) whole while any of it is open or was finished at or after
- * then, so checklists stay whole and an open parent keeps sub-items finished
- * long ago; it drops groups finished entirely before then.
+ * `includeCompleted`. `completedSince` keeps a tree (a top-level item and
+ * everything under it) whole while any of it is open or was finished at or
+ * after then, so checklists stay whole, an open parent keeps sub-items
+ * finished long ago, and a parent finished on its own stays with its open
+ * sub-items; it drops trees finished entirely before then.
  */
 export function listItems(
   db: Db,
@@ -94,9 +97,8 @@ export function listItemsByList(
   ];
   if (!opts.includeCompleted) baseConds.push(isNull(items.completedAt));
   else if (opts.completedSince !== undefined) {
-    const group = sql`coalesce(${items.parentId}, ${items.id})`;
     baseConds.push(
-      sql`exists (select 1 from items g where (g.id = ${group} or g.parent_id = ${group}) and (g.completed_at is null or g.completed_at >= ${opts.completedSince}))`,
+      sql`exists (select 1 from items g where ${inTree(sql`g`, rootOf(sql`"items"`))} and (g.completed_at is null or g.completed_at >= ${opts.completedSince}))`,
     );
   }
   const byList = new Map(projectIds.map((id) => [id, [] as Item[]]));
@@ -170,16 +172,16 @@ export function listDoneBefore(
       .innerJoin(projects, eq(projects.id, items.projectId))
       .where(finished(sql`${items.completedAt} < ${since}`))
       .get();
-  const shown = db
-    .select({ items })
+  const found = db
+    .select({ items, root: sql<string>`${rootOf(sql`"items"`)}` })
     .from(items)
     .innerJoin(projects, eq(projects.id, items.projectId))
     .where(finished(sql`${items.completedAt} >= ${since}`))
     .orderBy(desc(items.completedAt), desc(items.id))
-    .all()
-    .map((row) => row.items);
+    .all();
+  const shown = found.map((row) => row.items);
   const ids = new Set(shown.map((i) => i.id));
-  const groups = [...new Set(shown.map((i) => i.parentId ?? i.id))];
+  const groups = [...new Set(found.map((row) => row.root))];
   const rest: Item[] = [];
   // In batches, to stay inside SQLite's limit on bound parameters.
   for (let i = 0; i < groups.length; i += 500) {
@@ -188,7 +190,17 @@ export function listDoneBefore(
       .select({ items })
       .from(items)
       .innerJoin(projects, eq(projects.id, items.projectId))
-      .where(and(inLists, or(inArray(items.id, batch), inArray(items.parentId, batch))))
+      // Three ways in, so each uses an index (items_parent).
+      .where(
+        and(
+          inLists,
+          or(
+            inArray(items.id, batch),
+            inArray(items.parentId, batch),
+            inArray(items.parentId, db.select({ id: items.id }).from(items).where(inArray(items.parentId, batch))),
+          ),
+        ),
+      )
       .orderBy(asc(items.position), asc(items.id))
       .all()) {
       if (!ids.has(row.items.id)) rest.push(row.items);
@@ -311,63 +323,50 @@ export function hiddenParentTitles(db: Db, userId: string): Record<string, strin
   );
 }
 
-function childrenOf(db: Db, parentId: string): Item[] {
-  return db
-    .select()
-    .from(items)
-    .where(eq(items.parentId, parentId))
-    .orderBy(asc(items.position), asc(items.id))
-    .all();
-}
-
 /**
- * Check that `parent` can take a sub-item in `projectId`. Checklists are one
- * level deep.
- */
-function assertCanParent(parent: Item, projectId: string) {
-  if (parent.projectId !== projectId) {
-    throw new Error("a sub-item must be in the same list as its parent");
-  }
-  if (parent.parentId !== null) {
-    throw new Error(`"${parent.title}" is already a sub-item; sub-items can't have their own`);
-  }
-}
-
-/**
- * A finished parent never has open sub-items (completing a parent ticks them
- * all), so adding or reopening a sub-item reopens a finished parent with it.
- * Call inside the caller's transaction. The update is conditional, so the
- * parent's state is read inside the transaction rather than from a snapshot,
- * and the reopen is logged only when it actually happened.
+ * New or reopened open work under finished items reopens them: `parent`,
+ * and up the tree from there, so open work never hides under a
+ * finished item by being added to it. (Completing just a parent leaves its
+ * sub-items open under it on purpose; that keeps the tree on the board.)
+ * Call inside the caller's transaction. Each update is conditional, so the
+ * state is read inside the transaction rather than from a snapshot, and a
+ * reopen is logged only when it actually happened.
  */
 function reopenParentIfDone(
   tx: Db,
   userId: string,
-  parent: Item,
+  first: Item,
   source: AuditOrigin,
+  /** Items it was under already, left finished: it brings them nothing new. */
+  wasUnder: ReadonlySet<string> = new Set(),
 ) {
-  // audit-exempt: runs inside the caller's transaction and audits the
-  // reopen itself, below.
-  const { changes } = tx
-    .update(items)
-    .set({ completedAt: null, cancelled: false, cancelReason: null, replacedById: null })
-    .where(and(eq(items.id, parent.id), isNotNull(items.completedAt)))
-    .run();
-  if (changes === 0) return;
-  recordAudit(tx, {
-    actor: userId,
-    source,
-    event: {
-      type: "item.reopened",
-      itemId: parent.id,
-      title: parent.title,
-      projectId: parent.projectId,
-      forSubItem: true,
-    },
-  });
-  // Open again: its own smart date may have moved while done, and smart
-  // dates can hang off it again.
-  recalibrate(tx, [parent.id]);
+  const reopened: string[] = [];
+  for (const parent of [first, ...ancestorsOf(tx, first)]) {
+    if (wasUnder.has(parent.id)) continue;
+    // audit-exempt: runs inside the caller's transaction and audits the
+    // reopen itself, below.
+    const { changes } = tx
+      .update(items)
+      .set({ completedAt: null, cancelled: false, cancelReason: null, replacedById: null })
+      .where(and(eq(items.id, parent.id), isNotNull(items.completedAt)))
+      .run();
+    if (changes === 0) continue;
+    reopened.push(parent.id);
+    recordAudit(tx, {
+      actor: userId,
+      source,
+      event: {
+        type: "item.reopened",
+        itemId: parent.id,
+        title: parent.title,
+        projectId: parent.projectId,
+        forSubItem: true,
+      },
+    });
+  }
+  // Open again: their own smart dates may have moved while done, and smart
+  // dates can hang off them again.
+  if (reopened.length) recalibrate(tx, reopened);
 }
 
 // Human-readable label for an assignee in an audit detail: their `@username`,
@@ -488,7 +487,7 @@ export function addItem(
   if (input.parentId) {
     parent = getItem(db, userId, input.parentId) ?? null;
     if (!parent) throw new Error(`item not found: ${input.parentId}`);
-    assertCanParent(parent, input.projectId);
+    assertCanParent(db, parent, input.projectId);
   }
   // A new item goes first in its list, where its header's + is; a sub-item
   // goes last, so a checklist reads in the order it was written.
@@ -653,12 +652,15 @@ export function addItem(
 }
 
 /**
- * An item `userId` can open and its sub-items, for showing one that isn't on
- * their board (finished before this week, say); empty if they can't open it.
+ * An item `userId` can open and everything under it they can see, each
+ * before its own sub-items, for showing one that isn't on their board
+ * (finished before this week, say); empty if they can't open it.
  */
 export function getItemWithSubItems(db: Db, userId: string, id: string): Item[] {
   const item = getItem(db, userId, id);
-  return item ? [item, ...listSubItems(db, userId, item.id)] : [];
+  const under = (parentId: string): Item[] =>
+    listSubItems(db, userId, parentId).flatMap((c) => [c, ...under(c.id)]);
+  return item ? [item, ...under(item.id)] : [];
 }
 
 /**
@@ -679,17 +681,23 @@ export interface Saved {
 }
 
 /**
- * The ids of the item's checklist, the parent and its sub-items, as the
- * board holds them: every row an item save can change (ticking, reopening
- * and nesting reach the parent or its sub-items), and what keeps a finished
- * checklist on the board whole (listItems' completedSince).
+ * The ids of the item's whole checklist tree, from its top-level item down,
+ * as the board holds them: every row an item save can change (ticking,
+ * reopening and nesting reach up and down the tree), and what keeps a
+ * finished checklist on the board whole (listItems' completedSince).
  */
 export function groupIds(db: Db, userId: string, id: string): string[] {
   const item = getItem(db, userId, id);
   if (!item) return [id];
-  // A sub-item whose item they can't see (limitedSees) is a group of its own.
-  const group = getItemWithSubItems(db, userId, item.parentId ?? item.id);
-  return group.length ? group.map((i) => i.id) : [item.id];
+  // From the highest item above it they can see: a sub-item whose item they
+  // can't see (limitedSees) is a group of its own.
+  let top = item;
+  for (const up of ancestorsOf(db, item)) {
+    const seen = getItem(db, userId, up.id);
+    if (!seen) break;
+    top = seen;
+  }
+  return getItemWithSubItems(db, userId, top.id).map((i) => i.id);
 }
 
 /** Read `ids` back for the board, as `Saved`. */
@@ -922,6 +930,38 @@ export function updateItem(
   return getItemOrThrow(db, userId, id);
 }
 
+/**
+ * The open items above `item` that finish once `closing` (it and what's
+ * closing with it) is: nearest first, each with nothing under it left open.
+ * Finished ones on the way are passed over, since an item finished on its
+ * own can have open work under it. With `cancelling`, those that close only
+ * on cancelled work don't count as finished: cancelling every step doesn't
+ * finish the job, so it stops there.
+ */
+function finishedAbove(
+  t: Db,
+  item: Item,
+  closing: Set<string>,
+  cancelling?: Set<string>,
+): Item[] {
+  const finished: Item[] = [];
+  for (const parent of ancestorsOf(t, item)) {
+    if (parent.completedAt !== null) continue;
+    const under = descendantsOf(t, parent.id);
+    if (under.some((u) => u.completedAt === null && !closing.has(u.id))) break;
+    if (cancelling && under.every((u) => cancelling.has(u.id) || u.cancelled)) break;
+    finished.push(parent);
+    closing.add(parent.id);
+  }
+  return finished;
+}
+
+/**
+ * What completing or cancelling an item does to the open items under it:
+ * close them with it, or leave them open under it, still on the board.
+ */
+export type SubItemsChoice = "close" | "leave";
+
 export function completeItem(
   db: Db,
   userId: string,
@@ -929,6 +969,7 @@ export function completeItem(
   source: AuditOrigin,
   /** The source it was ticked off from, such as a crossed-out line on a photo. */
   from?: SourceAt,
+  subItems: SubItemsChoice = "close",
 ): Item {
   const existing = getItem(db, userId, id);
   if (!existing) throw new Error(`item not found: ${id}`);
@@ -937,33 +978,28 @@ export function completeItem(
 
   // Completing never moves the item: it keeps its place in the list, and the
   // UI decides how to show it (crossed out today, in Done after that).
-  // Completing a parent ticks its open sub-items too, and ticking a parent's
-  // last open sub-item completes the parent, each logged on its own so every
-  // item's history says when it was done.
+  // Completing an item ticks everything open under it too, unless the person
+  // chose to leave that open. An item above completes with it once nothing
+  // under it is open any more, so ticking a checklist's last open line
+  // finishes it, all the way up. Each is logged on its own so every item's
+  // history says when it was done.
   const now = Date.now();
   db.transaction((tx) => {
-    const parent = existing.parentId
-      ? getItem(tx as unknown as Db, userId, existing.parentId)
-      : undefined;
+    const t = tx as unknown as Db;
     // Read inside the transaction, so a sub-item added meanwhile counts.
-    const openChildren = childrenOf(tx as unknown as Db, id).filter(
-      (c) => c.completedAt === null,
-    );
-    const parentDone =
-      parent &&
-      parent.completedAt === null &&
-      childrenOf(tx as unknown as Db, parent.id).every(
-        (c) => c.id === id || c.completedAt !== null,
-      );
-    const done = [existing, ...openChildren, ...(parentDone ? [parent] : [])];
-    for (const it of done) {
+    const below = subItems === "close" ? descendantsOf(t, id).filter((c) => c.completedAt === null) : [];
+    const branch = [existing, ...below];
+    const above = finishedAbove(t, existing, new Set(branch.map((it) => it.id)));
+    const close = (it: Item) => {
       tx.update(items).set({ completedAt: now }).where(eq(items.id, it.id)).run();
       // Finished work needs no agent: end any open sessions with the item.
       tx.update(agentSessions)
         .set({ finishedAt: now })
         .where(and(eq(agentSessions.itemId, it.id), isNull(agentSessions.finishedAt)))
         .run();
-      recordAudit(tx as unknown as Db, {
+    };
+    const log = (it: Item, w?: { item: Item; as: "parent" | "last-sub-item" }) =>
+      recordAudit(t, {
         actor: userId,
         source,
         event: {
@@ -971,39 +1007,43 @@ export function completeItem(
           itemId: it.id,
           title: it.title,
           projectId: existing.projectId,
-          ...(it === existing
-            ? {}
-            : {
-                with: {
-                  itemId: existing.id,
-                  title: existing.title,
-                  as: it === parent ? ("last-sub-item" as const) : ("parent" as const),
-                },
-              }),
+          ...(w ? { with: { itemId: w.item.id, title: w.item.title, as: w.as } } : {}),
           ...(it === existing && from ? { from } : {}),
         },
       });
+    // The branch closes before any of it is logged, so who hears about it
+    // (notifications.ts) sees what's still open above.
+    branch.forEach(close);
+    const byId = new Map(branch.map((it) => [it.id, it]));
+    log(existing);
+    // Each with its parent, which closed with it.
+    for (const it of below) log(it, { item: byId.get(it.parentId ?? "") ?? existing, as: "parent" });
+    // Each with the item whose ticking finished it.
+    for (const it of above) {
+      close(it);
+      log(it, { item: existing, as: "last-sub-item" });
     }
     // Done, they're no longer what smart dates hang off.
-    recalibrate(tx as unknown as Db, done.map((it) => it.id));
+    recalibrate(t, [...branch, ...above].map((it) => it.id));
   });
   return getItemOrThrow(db, userId, id);
 }
 
 /**
  * Close an item without it being done: it leaves the board as a ticked item
- * would, but never counts as finished. Cancelling a parent cancels its open
- * sub-items. Cancelling a parent's last open sub-item completes the parent
- * when at least one of its sub-items was done; when every one was cancelled
- * it stays open, since cancelling every step doesn't finish the job. A
- * finished item can be cancelled too, as if it hadn't been done: it keeps
- * when it was closed, and its sub-items and parent stay as they are.
+ * would, but never counts as finished. Cancelling an item cancels everything
+ * open under it too, unless the person chose to leave that open. Cancelling
+ * the last open work under an item completes it when some of that work was
+ * done, and so on up the tree; when all of it was cancelled it stays open,
+ * since cancelling every step doesn't finish the job. A finished
+ * item can be cancelled too, as if it hadn't been done: it keeps when it was
+ * closed, and the items under and above it stay as they are.
  */
 export function cancelItem(
   db: Db,
   userId: string,
   id: string,
-  opts: { reason?: string | null; replacedById?: string | null },
+  opts: { reason?: string | null; replacedById?: string | null; subItems?: SubItemsChoice },
   source: AuditOrigin,
 ): Item {
   const existing = getItem(db, userId, id);
@@ -1016,21 +1056,18 @@ export function cancelItem(
   if (replacement?.id === id) throw new Error("an item can't replace itself");
 
   // Ticked off already, it was closed then: it's cancelled instead of done,
-  // on its own, its sub-items and parent as they are.
+  // on its own, the items under and above it as they are.
   const done = existing.completedAt !== null;
   const now = existing.completedAt ?? Date.now();
   db.transaction((tx) => {
-    const parent = existing.parentId && !done
-      ? getItem(tx as unknown as Db, userId, existing.parentId)
-      : undefined;
-    const openChildren = done ? [] : childrenOf(tx as unknown as Db, id).filter((c) => c.completedAt === null);
-    const siblings = parent ? childrenOf(tx as unknown as Db, parent.id).filter((c) => c.id !== id) : [];
-    const parentDone =
-      parent &&
-      parent.completedAt === null &&
-      siblings.every((c) => c.completedAt !== null) &&
-      siblings.some((c) => !c.cancelled);
-    for (const it of [existing, ...openChildren]) {
+    const t = tx as unknown as Db;
+    const below =
+      done || opts.subItems === "leave"
+        ? []
+        : descendantsOf(t, id).filter((c) => c.completedAt === null);
+    const branch = new Set([id, ...below.map((c) => c.id)]);
+    const above = done ? [] : finishedAbove(t, existing, new Set(branch), branch);
+    for (const it of [existing, ...below]) {
       const own = it === existing;
       tx.update(items)
         .set({
@@ -1045,7 +1082,7 @@ export function cancelItem(
         .set({ finishedAt: now })
         .where(and(eq(agentSessions.itemId, it.id), isNull(agentSessions.finishedAt)))
         .run();
-      recordAudit(tx as unknown as Db, {
+      recordAudit(t, {
         actor: userId,
         source,
         event: {
@@ -1064,9 +1101,9 @@ export function cancelItem(
         },
       });
     }
-    if (parent && parentDone) {
+    for (const parent of above) {
       tx.update(items).set({ completedAt: now }).where(eq(items.id, parent.id)).run();
-      recordAudit(tx as unknown as Db, {
+      recordAudit(t, {
         actor: userId,
         source,
         event: {
@@ -1078,11 +1115,7 @@ export function cancelItem(
         },
       });
     }
-    recalibrate(tx as unknown as Db, [
-      existing.id,
-      ...openChildren.map((c) => c.id),
-      ...(parentDone ? [parent.id] : []),
-    ]);
+    recalibrate(t, [...branch, ...above.map((p) => p.id)]);
   });
   return getItemOrThrow(db, userId, id);
 }
@@ -1150,8 +1183,9 @@ export function uncompleteItem(
   if (existing.completedAt === null) return existing;
 
   // Reopening returns it to the same place, since completing never moved it.
-  // Reopening a sub-item reopens a finished parent, so it can't end up hidden
-  // under a parent in Done. Reopening a parent leaves its sub-items as they are.
+  // Reopening a sub-item reopens the finished items above it, so it can't end
+  // up hidden under them in Done. Reopening a parent leaves what's under it
+  // as it is.
   const parent = existing.parentId ? getItem(db, userId, existing.parentId) : undefined;
   db.transaction((tx) => {
     tx.update(items)
@@ -1225,13 +1259,11 @@ export function reopenDueRepeats(
     const next = nextDue(dayOf(done, timeZone), rule);
     if ((next.dueFrom ?? next.dueDate) > today) continue;
     db.transaction((tx) => {
-      const parent = it.parentId
-        ? tx.select().from(items).where(eq(items.id, it.parentId)).get()
-        : undefined;
-      // Under a finished parent that repeats, a sub-item waits and comes
-      // round with the parent's checklist, so it can't reopen the parent
-      // before the parent's own day.
-      if (parent && parent.completedAt !== null && repeatOf(parent)) return;
+      const up = ancestorsOf(tx as unknown as Db, it);
+      // Under a finished item that repeats, a sub-item waits and comes round
+      // with that item's checklist, so it can't reopen the item before the
+      // item's own day.
+      if (up.some((a) => a.completedAt !== null && repeatOf(a))) return;
       const { changes } = tx
         .update(items)
         .set({ completedAt: null, ...next })
@@ -1251,9 +1283,10 @@ export function reopenDueRepeats(
           due: next,
         },
       });
-      // The checklist comes round with it. A sub-item that repeats waited
-      // for this (see above), so it's due when its parent is.
-      for (const child of childrenOf(tx as unknown as Db, it.id)) {
+      // The checklist comes round with it, all the way down. A sub-item
+      // that repeats waited for this (see above), so it's due when it is.
+      const under = descendantsOf(tx as unknown as Db, it.id);
+      for (const child of under) {
         if (child.completedAt === null) continue;
         const childDue = repeatOf(child)
           ? next
@@ -1275,12 +1308,12 @@ export function reopenDueRepeats(
           },
         });
       }
-      if (parent) {
-        reopenParentIfDone(tx as unknown as Db, SYSTEM_ACTOR, parent, "system");
+      if (up.length) {
+        reopenParentIfDone(tx as unknown as Db, SYSTEM_ACTOR, up[0], "system");
       }
       // Open and due again, smart dates can hang off them again.
       // Its own smart date and its sub-items' may have moved while done.
-      recalibrate(tx as unknown as Db, [it.id, ...childrenOf(tx as unknown as Db, it.id).map((c) => c.id)]);
+      recalibrate(tx as unknown as Db, [it.id, ...under.map((c) => c.id)]);
     });
   }
   return reopened;
@@ -1499,15 +1532,16 @@ export function deleteItem(
   const existing = getItem(db, userId, id);
   if (!existing) return;
   requireListAccess(db, userId, existing.projectId, "edit");
-  // Sub-items go with their parent. Delete and log them explicitly rather than
-  // leaving it to the foreign key's cascade, so each one's history ends.
+  // Everything under it goes with it. Delete and log each explicitly rather
+  // than leaving it to the foreign key's cascade, so each one's history ends:
+  // the deepest first, so no row goes before what's under it.
   db.transaction((tx) => {
-    const children = childrenOf(tx as unknown as Db, id);
-    const gone = [...children, existing].map((it) => it.id);
+    const under = descendantsOf(tx as unknown as Db, id).reverse();
+    const gone = [...under, existing].map((it) => it.id);
     // Smart dates that hang off them, worked out again once they're gone.
     const dependents = smartDependents(tx as unknown as Db, gone);
     deleteItemScreenshots(tx as unknown as Db, gone);
-    for (const it of [...children, existing]) {
+    for (const it of [...under, existing]) {
       tx.delete(items).where(eq(items.id, it.id)).run();
       recordAudit(tx as unknown as Db, {
         actor: userId,
@@ -1528,8 +1562,9 @@ export function deleteItem(
 
 /**
  * Make an item a sub-item of `parentId`, or move it back out to the top level
- * with null. Nesting puts it last among the parent's sub-items; moving out puts
- * it straight after its old parent. `positionRef` (top | end | after:<id> |
+ * with null, along with everything under it, as long as the tree stays
+ * MAX_LEVELS deep. Nesting puts it last among the parent's sub-items; moving
+ * out, to the top level or one level up, puts it straight after its old parent. `positionRef` (top | end | after:<id> |
  * before:<id>, anchored on a sibling at the destination) places it elsewhere,
  * as a drop does. When the parent is unchanged this does nothing; moving within
  * one level is `reorderItem`.
@@ -1550,29 +1585,36 @@ export function setItemParent(
   let parent: Item | null = null;
   let position: string;
   let event: ChangeEvent;
+  const oldParent = existing.parentId ? getItem(db, userId, existing.parentId) : undefined;
   if (parentId) {
     if (parentId === id) throw new Error("an item can't be its own sub-item");
     parent = getItem(db, userId, parentId) ?? null;
     if (!parent) throw new Error(`item not found: ${parentId}`);
-    assertCanParent(parent, existing.projectId);
-    if (childrenOf(db, id).length > 0) {
-      throw new Error(`"${existing.title}" has sub-items, so it can't become one`);
-    }
+    // Everything under it moves with it, so that has to fit too.
+    assertCanParent(db, parent, existing.projectId, id);
+    // Out one level, it goes straight after the item it left, as moving
+    // out to the top level does.
+    const outOf = oldParent && oldParent.parentId === parent.id ? oldParent : undefined;
     position = resolvePosition(
-      getAllSiblings(db, userId, existing.projectId, parent.id),
-      parseRef(positionRef),
+      getAllSiblings(db, userId, existing.projectId, parent.id).filter((s) => s.id !== id),
+      positionRef !== undefined ? parseRef(positionRef) : outOf ? { after: outOf.id } : "last",
     );
-    event = {
-      type: "item.nested",
-      itemId: id,
-      title: existing.title,
-      projectId: existing.projectId,
-      parent: { itemId: parent.id, title: parent.title },
-    };
+    event = outOf
+      ? {
+          type: "item.unnested",
+          itemId: id,
+          title: existing.title,
+          projectId: existing.projectId,
+          parent: { itemId: outOf.id, title: outOf.title },
+        }
+      : {
+          type: "item.nested",
+          itemId: id,
+          title: existing.title,
+          projectId: existing.projectId,
+          parent: { itemId: parent.id, title: parent.title },
+        };
   } else {
-    const oldParent = existing.parentId
-      ? getItem(db, userId, existing.parentId)
-      : undefined;
     position = placeTopLevel(
       db,
       userId,
@@ -1606,7 +1648,8 @@ export function setItemParent(
       event,
     });
     if (parent && existing.completedAt === null) {
-      reopenParentIfDone(tx as unknown as Db, userId, parent, source);
+      const wasUnder = new Set(ancestorsOf(tx as unknown as Db, existing).map((a) => a.id));
+      reopenParentIfDone(tx as unknown as Db, userId, parent, source, wasUnder);
     }
   });
   return getItemOrThrow(db, userId, id);
@@ -1629,12 +1672,10 @@ export function addParentItem(
 ): Item {
   const existing = getItem(db, userId, id);
   if (!existing) throw new Error(`item not found: ${id}`);
-  // Sub-items go one level deep: a sub-item's parent would need a parent of its own.
-  if (existing.parentId !== null) {
-    throw new Error(`"${existing.title}" is already a sub-item`);
-  }
-  if (childrenOf(db, id).length > 0) {
-    throw new Error(`"${existing.title}" has sub-items, so it can't become one`);
+  // The new item takes its place, so it and everything under it go a level
+  // down, which has to fit.
+  if (ancestorsOf(db, existing).length + 1 + levelsOf(db, id) > MAX_LEVELS) {
+    throw new Error(`checklists go ${MAX_LEVELS} levels deep: no room for a level above "${existing.title}"`);
   }
   return db.transaction((tx) => {
     const parent = addItem(
@@ -1645,6 +1686,7 @@ export function addParentItem(
         title,
         labels: existing.labels,
         assigneeIds: existing.assigneeIds,
+        parentId: existing.parentId,
         positionRef: `before:${id}`,
       },
       source,

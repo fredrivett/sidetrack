@@ -23,11 +23,11 @@ import { DAY_PARTS, type DayPart, partOfDay, shownPart } from "@/lib/dayParts";
 import { useAgendaSaves } from "./agenda-saves";
 import { MOUSE, TOUCH } from "./BoardDrag";
 import { useItemSaves } from "./item-saves";
-import { asContextParent, dropAnimation, isContextParent, KEYBOARD, lockToColumn, SortableStep, TimelineSteps } from "./ItemList";
+import { asContextParent, dropAnimation, isContextParent, KEYBOARD, lockToColumn, SortableStep, TimelineSteps, type ItemGroup } from "./ItemList";
 import type { RowDrag } from "./ItemRow";
 import { runAction } from "./run-action";
 
-type Group = BoardItem & { children: BoardItem[] };
+type Group = ItemGroup;
 /** A band's row: an item with the sub-items in that part, or, `head` false, its parent as their heading where it's in another part. */
 type Entry = { group: Group; head: boolean; shown: ReadonlySet<string> };
 
@@ -260,7 +260,8 @@ export function DayTimeline({
   }
 
   const lifted = activeId ? find(activeId) : undefined;
-  const active = lifted && ("children" in lifted ? (lifted as Group) : { ...lifted, children: [] });
+  const active: Group | undefined =
+    lifted && ("children" in lifted ? (lifted as Group) : { ...(lifted as BoardItem), children: [] });
   return (
     <DndContext
       id={dndId}

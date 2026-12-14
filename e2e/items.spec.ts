@@ -637,3 +637,31 @@ test("the Brief's built-in greeting keeps up as items are added", async ({ page,
   await expect(page.getByText(/Welcome to Sidetrack/)).toBeHidden();
   await expect(page.getByRole("heading", { level: 2, name: /E2E\./ })).toBeVisible();
 });
+
+test("completes just the top of a three-level checklist, leaving the work under it open", async ({ page, user }) => {
+  const home = user.addList("Home");
+  const { db } = getDb();
+  const cards = addItem(db, user.id, { projectId: home.id, title: "Christmas cards" }, "web");
+  addItem(db, user.id, { projectId: home.id, title: "Write cards", parentId: cards.id, subItems: ["Card for Mum"] }, "web");
+  await page.goto("/board");
+  // The third level shows under the second.
+  await expect(row(page, "Card for Mum")).toBeVisible();
+
+  await page
+    .locator("[data-item-row]")
+    .filter({ has: row(page, "Christmas cards") })
+    .getByRole("checkbox", { name: "Complete" })
+    .click();
+  const ask = page.getByRole("dialog", { name: "Complete “Christmas cards”?" });
+  await expect(ask.getByText("2 items under it are still open.")).toBeVisible();
+  await ask.getByRole("button", { name: "Just this item" }).click();
+  await expect(ask).toBeHidden();
+
+  // Saved as asked: the top is done, and what's under it stays open on the board.
+  await page.reload();
+  const checked = (title: string) =>
+    page.locator("[data-item-row]").filter({ has: row(page, title) }).getByRole("checkbox").first();
+  await expect(checked("Christmas cards")).toBeChecked();
+  await expect(checked("Write cards")).not.toBeChecked();
+  await expect(checked("Card for Mum")).not.toBeChecked();
+});

@@ -333,6 +333,7 @@ function StepMenu({
   child,
   itemRef,
   parentTitle,
+  moveOutTo,
   assignees,
   assigneeIds,
   viewerId,
@@ -346,6 +347,8 @@ function StepMenu({
   child: BoardItem;
   itemRef: string;
   parentTitle: string;
+  /** Where "Move out of …" puts it: its parent's parent, or null for the top level. */
+  moveOutTo: string | null;
   assignees: AssigneeView[];
   assigneeIds: string[];
   viewerId: string;
@@ -470,7 +473,7 @@ function StepMenu({
             </ContextMenuItem>
           )}
           <ContextMenuSeparator />
-          <ContextMenuItem onClick={() => changes.setParent(child, null)}>
+          <ContextMenuItem onClick={() => changes.setParent(child, moveOutTo)}>
             <IndentDecrease />
             <span className="truncate">Move out of “{parentTitle}”</span>
           </ContextMenuItem>
@@ -636,6 +639,7 @@ function Checklist({
               child={child}
               itemRef={formatItemRef(prefix, child.number)}
               parentTitle={parent.title}
+              moveOutTo={parent.parentId}
               assignees={assignees}
               assigneeIds={childAssigneeIds}
               viewerId={viewerId}
@@ -1359,7 +1363,7 @@ export function ItemDetailView({
                   <CornerLeftUp />
                   Open parent
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => changes.setParent(item, null)}>
+                <DropdownMenuItem onClick={() => changes.setParent(item, parent.parentId)}>
                   <IndentDecrease />
                   Move out
                 </DropdownMenuItem>
@@ -1372,11 +1376,10 @@ export function ItemDetailView({
             </span>
           ) : (
             // The touch way to nest an existing task, where there's no
-            // row menu, or to give it a new one: an item with sub-items
-            // can't become one.
-            // A sub-item whose parent they can't see lands here too: it can't get one.
-            item.parentId === null &&
-            checklist.length === 0 && (
+            // row menu, or to give it a new one (refused where it'd go
+            // past three levels). A sub-item whose parent they can't see
+            // lands here too: it can't get one.
+            item.parentId === null && (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-disabled={pending || undefined}
@@ -1413,7 +1416,8 @@ export function ItemDetailView({
     <div className="space-y-5 px-4 py-4">
       <AgentWork item={item} assignees={assignees} />
 
-      {!parent && !item.parentId && (
+      {/* Checklists go three levels deep: an item or a sub-item can have one. */}
+      {(!item.parentId || parent?.parentId === null) && (
         <Field
           label={
             checklist.length

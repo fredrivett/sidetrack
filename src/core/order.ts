@@ -6,11 +6,12 @@
 // Sub-items still order only among their siblings (fracidx.ts).
 
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
-import { and, eq, gt, isNull, lt, max, min, ne } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, max, min, ne, sql } from "drizzle-orm";
 import { hasItemAccess } from "./access";
 import type { Db } from "./db";
 import type { PositionRef } from "./fracidx";
 import { items, projects } from "./schema";
+import { rootOf } from "./tree";
 
 const topLevel = (movingId?: string) =>
   and(isNull(items.parentId), movingId ? ne(items.id, movingId) : undefined);
@@ -63,18 +64,21 @@ export function placeTopLevel(
     anchorId === movingId
       ? undefined
       : db
-          .select({ position: items.position, parentId: items.parentId })
+          .select({ position: items.position, root: sql<string>`${rootOf(sql`"items"`)}` })
           .from(items)
           .innerJoin(projects, eq(projects.id, items.projectId))
           .where(and(eq(items.id, anchorId), hasItemAccess(userId)))
           .get();
-  // A sub-item has its place in the order through its parent, as the Brief
-  // shows one whose parent isn't due with it.
-  // Its own sub-item would place it next to itself.
-  if (found?.parentId && found.parentId === movingId) throw new Error(`position anchor not found: ${anchorId}`);
-  const anchor = found?.parentId
-    ? db.select({ position: items.position }).from(items).where(eq(items.id, found.parentId)).get()
-    : found;
+  // A sub-item has its place in the order through the top of its tree, as
+  // the Brief shows one whose parent isn't due with it.
+  // One under the item moving would place it next to itself.
+  if (found && found.root !== anchorId && found.root === movingId) {
+    throw new Error(`position anchor not found: ${anchorId}`);
+  }
+  const anchor =
+    found && found.root !== anchorId
+      ? db.select({ position: items.position }).from(items).where(eq(items.id, found.root)).get()
+      : found;
   if (!anchor) throw new Error(`position anchor not found: ${anchorId}`);
   return "after" in ref ? after(db, anchor.position, movingId) : before(db, anchor.position, movingId);
 }

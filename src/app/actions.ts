@@ -923,11 +923,12 @@ export async function removeSmartMatchAction(id: string, anchorId: string) {
   return it;
 }
 
-export async function completeItemAction(id: string) {
+/** Complete an item; `subItems: "leave"` leaves the open work under it open. */
+export async function completeItemAction(id: string, subItems?: "close" | "leave") {
   const userId = await requireUserId();
   const { db } = getDb();
   const from = changeSeq();
-  completeItemCore(db, userId, id, await origin(userId));
+  completeItemCore(db, userId, id, await origin(userId), undefined, subItems === "leave" ? "leave" : "close");
   return savedRows(db, userId, from, groupIdsCore(db, userId, id));
 }
 
@@ -938,7 +939,7 @@ export async function completeItemAction(id: string) {
  */
 export async function cancelItemAction(
   id: string,
-  opts: { reason?: string | null; replacedBy?: string | null },
+  opts: { reason?: string | null; replacedBy?: string | null; subItems?: "close" | "leave" },
 ) {
   const userId = await requireUserId();
   const { db } = getDb();
@@ -954,7 +955,13 @@ export async function cancelItemAction(
     replacedById = found.item.id;
   }
   const from = changeSeq();
-  cancelItemCore(db, userId, id, { reason: opts.reason, replacedById }, await origin(userId));
+  cancelItemCore(
+    db,
+    userId,
+    id,
+    { reason: opts.reason, replacedById, subItems: opts.subItems === "leave" ? "leave" : "close" },
+    await origin(userId),
+  );
   return savedRows(db, userId, from, groupIdsCore(db, userId, id));
 }
 

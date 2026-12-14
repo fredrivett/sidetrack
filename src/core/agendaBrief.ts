@@ -9,7 +9,7 @@ import { type DayPart, partOfDay as partAt } from "../lib/dayParts";
 import { splitTagged, WRAP_UP_TAGS } from "../lib/dayTags";
 import { isYours } from "../lib/filters";
 import { formatItemRef } from "../lib/itemRef";
-import { nestItems } from "../lib/itemTree";
+import { inheritedParent, inTreeOrder } from "../lib/itemTree";
 import { addDays, agendaSection, dayOf, type QuickDueLabel, quickDues, weekSpan } from "../lib/time";
 import { hasItemAccess, inDayOf } from "./access";
 import { users } from "./auth-schema";
@@ -181,9 +181,9 @@ export function buildAgendaBrief(
         a.id.localeCompare(b.id),
     );
   // Positions are scoped to the parent, so list each parent, then its sub-items.
-  const rows = nestItems(found).flatMap(({ children, ...it }) => [it, ...children]);
+  const rows = inTreeOrder(found);
   const byId = new Map(rows.map((i) => [i.id, i]));
-  const parentOf = (i: Item) => (i.parentId ? byId.get(i.parentId) : undefined);
+  const parentOf = (i: Item) => inheritedParent(i, byId);
   // Lists nobody else can be assigned on, where unassigned items are the viewer's.
   const aloneOn = new Map<string, boolean>();
   const alone = (projectId: string) => {

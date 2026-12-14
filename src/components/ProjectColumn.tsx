@@ -1,5 +1,6 @@
 "use client";
 
+import { nestTargetsFor } from "@/lib/itemTree";
 import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, MessageSquare, Plus } from "lucide-react";
 import { memo, type ReactNode, useState } from "react";
 import { updateProjectAction } from "@/app/actions";
@@ -411,12 +412,7 @@ export const ProjectColumn = memo(function ProjectColumn({
           item={detail.item}
           parent={items.find((i) => i.id === detail.item?.parentId) ?? null}
           checklist={items.filter((i) => i.parentId === detail.item?.id)}
-          nestTargets={items.filter(
-            (i) =>
-              i.parentId === null &&
-              i.completedAt === null &&
-              i.id !== detail.item?.id,
-          )}
+          nestTargets={nestTargetsFor(items, detail.item)}
           onOpenItem={detail.goTo}
           history={detail.history}
           prefix={project.refPrefix}

@@ -162,6 +162,8 @@ type ItemRowProps = {
   nestUnder?: { id: string; title: string };
   /** For a sub-item, its parent's title (offers "Move out of …"). */
   parentTitle?: string;
+  /** Where "Move out of …" puts it: its parent's parent, or null for the top level. */
+  moveOutTo?: string | null;
   /** A sub-item's parent title, shown below its title in views across lists. */
   context?: string;
   /** The item's list, as the first tag, in views that don't group by list. */
@@ -212,6 +214,7 @@ function ItemRowView({
   checklist,
   nestUnder,
   parentTitle,
+  moveOutTo = null,
   context,
   list,
   reason,
@@ -306,8 +309,9 @@ function ItemRowView({
   // A right-click on its dot opens the dot's own menu, for someone who can
   // change it; a cancelled item's dot, like a row, has the row's.
   const dotMenu = menu?.part === "check" && canEdit && !cancelled;
-  // Sub-items go one level deep, so only a plain top-level task can get one.
-  const canAddParent = onOpenItem !== undefined && item.parentId === null && !checklist;
+  // Where it's offered (onOpenItem), the list has checked there's room for
+  // a new level above it.
+  const canAddParent = onOpenItem !== undefined;
   const repeat = repeatOf(item);
   const listLabels = useListLabels(item.projectId);
   // Its labels ahead of the server, as the dialog's (rule 3).
@@ -971,7 +975,7 @@ function ItemRowView({
               </ContextMenuItem>
             )}
             {parentTitle && (
-              <ContextMenuItem onClick={() => setParent(null)}>
+              <ContextMenuItem onClick={() => setParent(moveOutTo)}>
                 <IndentDecrease />
                 <span className="truncate">Move out of “{parentTitle}”</span>
               </ContextMenuItem>

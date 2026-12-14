@@ -588,13 +588,13 @@ describe("error results", () => {
     addItem(db, fred, { projectId: list.id, title: "Shop" }, "web"); // HOM-3
     const call = await connectAs(fred);
 
-    // An item with sub-items can't become one.
-    const { error } = await call("set_item_parent", { id: "HOM-1", parent: "HOM-3" });
-    expect(error).toBe(`"Tidy flat" has sub-items, so it can't become one — no change was made.`);
+    // Nothing goes under one of its own sub-items.
+    const { error } = await call("set_item_parent", { id: "HOM-1", parent: "HOM-2" });
+    expect(error).toBe(`an item can't go under itself or one of its own sub-items — no change was made.`);
     expect(getItem(db, fred, parent.id)?.parentId).toBeNull();
   });
 
-  it("add_parent puts a parent in the item's place, and refuses a sub-item", async () => {
+  it("add_parent puts a parent in the item's place, up to three levels", async () => {
     const fred = createTestUser(db, { username: "fred" });
     const list = createProject(db, fred, { name: "Home" }, "web");
     addItem(db, fred, { projectId: list.id, title: "Book flights" }, "web"); // HOM-1
@@ -602,10 +602,45 @@ describe("error results", () => {
 
     const { data } = await call("add_parent", { id: "HOM-1", title: "Trip to Rome" });
     expect(data).toMatchObject({ ref: "HOM-2", title: "Trip to Rome" });
+    // A sub-item can take one too, in its place under its parent.
+    const travel = await call("add_parent", { id: "HOM-1", title: "Travel" });
+    expect(travel.data).toMatchObject({ ref: "HOM-3", title: "Travel" });
     const count = listItems(db, fred, list.id).length;
-    const { error } = await call("add_parent", { id: "HOM-1", title: "Holiday" });
-    expect(error).toBe(`"Book flights" is already a sub-item — no change was made.`);
+    const { error } = await call("add_parent", { id: "HOM-1", title: "Flights" });
+    expect(error).toBe(
+      `checklists go 3 levels deep: no room for a level above "Book flights" — no change was made.`,
+    );
     expect(listItems(db, fred, list.id)).toHaveLength(count);
+  });
+
+  it("builds, reads and closes checklists three levels deep", async () => {
+    const fred = createTestUser(db, { username: "fred" });
+    const list = createProject(db, fred, { name: "Home" }, "web");
+    addItem(db, fred, { projectId: list.id, title: "Christmas cards" }, "web"); // HOM-1
+    const call = await connectAs(fred);
+
+    // A sub-item added with sub-items of its own: the third level.
+    const added = await call("add_item", {
+      list_id: list.id,
+      title: "Write cards",
+      parent: "HOM-1",
+      sub_items: ["Card for Mum", "Card for Gran"],
+    });
+    expect(added.error).toBeNull();
+    // A fourth level is refused, and nothing is added.
+    const deep = await call("add_item", { list_id: list.id, title: "Envelope", parent: "HOM-3" });
+    expect(deep.error).toMatch(/3 levels deep/);
+    expect(listItems(db, fred, list.id)).toHaveLength(4);
+
+    // get_item nests every level, each with its ref.
+    const { data } = await call("get_item", { id: "HOM-1" });
+    const tree = (rows: { ref: string; children?: unknown[] }[]): unknown[] =>
+      rows.map((r) => (r.children ? [r.ref, tree(r.children as typeof rows)] : r.ref));
+    expect(tree((data as { children: { ref: string }[] }).children)).toEqual([["HOM-2", ["HOM-3", "HOM-4"]]]);
+
+    // Completing just the top item leaves the work under it open.
+    await call("complete_item", { id: "HOM-1", sub_items: "leave" });
+    expect(listItems(db, fred, list.id).map((i) => i.title).sort()).toEqual(["Card for Gran", "Card for Mum", "Write cards"]);
   });
 
   it("refuses conflicting inputs before changing anything", async () => {
@@ -613,18 +648,6 @@ describe("error results", () => {
     const list = createProject(db, fred, { name: "Home" }, "web");
     addItem(db, fred, { projectId: list.id, title: "Tidy flat" }, "web");
     const call = await connectAs(fred);
-
-    // Supplied counts, even empty: an empty checklist is still a checklist.
-    for (const sub_items of [["Milk"], []]) {
-      const both = await call("add_item", {
-        list_id: list.id,
-        title: "Shop",
-        parent: "HOM-1",
-        sub_items,
-      });
-      expect(both.error).toMatch(/Pass parent or sub_items, not both/);
-    }
-    expect(listItems(db, fred, list.id)).toHaveLength(1);
 
     const clash = await call("update_item", {
       id: "HOM-1",
