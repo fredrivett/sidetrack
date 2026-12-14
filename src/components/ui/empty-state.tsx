@@ -12,7 +12,8 @@ const emptyStateVariants = cva("rounded-lg border border-dashed border-border te
     variant: {
       section: "px-4 py-6 text-center text-sm",
       inline: "px-3 py-2.5",
-      column: "bg-neutral-50 px-3 py-8 text-center text-xs dark:bg-neutral-800/30",
+      // The board keeps its own darker dashes in dark mode, like its columns.
+      column: "bg-neutral-50 px-3 py-8 text-center text-xs dark:border-neutral-800 dark:bg-neutral-800/30",
     },
   },
   defaultVariants: { variant: "section" },
