@@ -31,7 +31,7 @@ import { resolveItemRef } from "./itemRef";
 import { listLabelUsage } from "./labels";
 import { listNotifications, setNotificationLevel } from "./notifications";
 import { listAllPrLinks } from "./prLinks";
-import { listNoDate, listToday, sampleOpenItemTitles } from "./projects";
+import { listNoDate, listToday, sampleOpenItemTitles, withItemsAbove } from "./projects";
 import {
   createProject,
   getProject,
@@ -897,6 +897,13 @@ describe("a membership shown only someone's today or week", () => {
     expect(seen()).toEqual(expect.arrayContaining(["Sort the hall", "List what to store"]));
     expect(seen()).not.toContain("Fred's loose step");
     expect(dayOn(db, lorna, myDayView(db, lorna).listIds)).toEqual(expect.arrayContaining(["Sort the hall", "List what to store"]));
+    // A card of hers under Fred's step in her plan: what's read above it
+    // skips the step she can't see, not the plan at the top.
+    const plan = add("Lorna's plan", lorna);
+    const step = add("Fred's step", fred, plan.id);
+    add("Lorna's card", lorna, step.id);
+    const card = listItems(db, jo, home.id).filter((i) => i.title === "Lorna's card");
+    expect([...withItemsAbove(db, jo, card).values()].map((i) => i.title).sort()).toEqual(["Lorna's card", "Lorna's plan"]);
 
     // She manages it like any day share of hers; Fred can still remove Jo.
     expect(listDayShares(db, lorna).find((s) => s.name === "Jo")?.places.map((p) => p.name)).toEqual(["Week", "Home"]);

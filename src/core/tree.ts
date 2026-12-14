@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import { type Item, items, projects } from "./schema";
 import { MAX_LEVELS } from "../lib/itemTree";
@@ -39,8 +39,9 @@ export function descendantsOf(db: Db, id: string): Item[] {
 /**
  * The items above `rows` that aren't among them, up to the top of each tree,
  * of those `visible` lets through (`items` and `projects` in scope), such as
- * the viewer's access: a level at a time, in batches inside SQLite's limit
- * on bound parameters.
+ * the viewer's access. It walks on past one it leaves out, so a grandparent
+ * they see above a parent they don't still comes. A level at a time, in
+ * batches inside SQLite's limit on bound parameters.
  */
 export function itemsAbove(db: Db, rows: readonly Item[], visible: SQL | undefined): Item[] {
   const ids = new Set(rows.map((i) => i.id));
@@ -51,15 +52,15 @@ export function itemsAbove(db: Db, rows: readonly Item[], visible: SQL | undefin
     const found: Item[] = [];
     for (let i = 0; i < parentIds.length; i += 500) {
       for (const row of db
-        .select({ items })
+        .select({ items, seen: sql<number>`(${visible ?? sql`1`})` })
         .from(items)
         .innerJoin(projects, eq(projects.id, items.projectId))
-        .where(and(visible, inArray(items.id, parentIds.slice(i, i + 500))))
+        .where(inArray(items.id, parentIds.slice(i, i + 500)))
         .all()) {
         found.push(row.items);
+        if (row.seen) above.push(row.items);
       }
     }
-    above.push(...found);
     level = found;
   }
   return above;

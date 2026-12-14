@@ -97,7 +97,6 @@ export const ProjectColumn = memo(function ProjectColumn({
   const doneBefore = Math.max(dayStart, project.doneClearedAt ?? -Infinity);
   // Someone else's item holding sub-items the viewer sees shows by its title alone.
   const groups = nestItems(withHiddenParents(items, parentTitles));
-  const active = groups.filter((i) => i.completedAt === null);
   // Open work anywhere under a finished item keeps it in the list, as when
   // "Just this item" finished it on an earlier day: it stays until that's done.
   const openWithin = (g: (typeof groups)[number]): boolean => g.completedAt === null || g.children.some(openWithin);
@@ -217,7 +216,8 @@ export const ProjectColumn = memo(function ProjectColumn({
     isOwner: project.isOwner,
     spaceId: project.spaceId,
     spaces,
-    doneInList: inList.length - active.length,
+    // Tidied away, only what has no open work left in it goes.
+    doneInList: inList.filter((g) => !openWithin(g)).length,
     onShowActivity,
     onShowDetails: () => setDetailsOpen(true),
     onAddItem,

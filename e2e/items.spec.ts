@@ -670,7 +670,7 @@ test("asks about the open work under an item marked done yesterday", async ({ pa
   const home = user.addList("Home");
   user.addItem(home.id, "Christmas cards", [], undefined, ["Card for Mum"]);
   // Their time zone, which a day it was done is read in.
-  user.today();
+  const today = user.today();
   await page.goto("/board");
   const tick = (title: string) =>
     page.locator("[data-item-row]").filter({ has: row(page, title) }).getByRole("checkbox").first();
@@ -686,4 +686,7 @@ test("asks about the open work under an item marked done yesterday", async ({ pa
   // Finished on an earlier day, it stays on the board while the card under it is open.
   await expect(tick("Christmas cards")).toBeChecked();
   await expect(tick("Card for Mum")).not.toBeChecked();
+  // Saved as done yesterday, by their clock, not today.
+  const cards = listItems(getDb().db, user.id, home.id, { includeCompleted: true }).find((i) => i.title === "Christmas cards");
+  expect(cards?.completedAt && dayOf(cards.completedAt, "Europe/London")).toBe(addDays(today, -1));
 });
