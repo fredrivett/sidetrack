@@ -33,15 +33,22 @@ describe("history", () => {
     expect(historyCounts(db, me, [100, 110, 120])).toEqual({ done: [0, 1], added: [1, 0], open: [1, 0] });
   });
 
-  it("reads a day's finished and added items, with a parent from another day", () => {
+  it("reads a day's finished and added items, with the items above them from other days", () => {
     const { db, me, home, at } = setup();
     const trip = at(home.id, "Trip", 50);
     at(home.id, "Book trains", 60, 112, trip.id);
+    // A third-level item brings both items above it, neither from that day.
+    const cards = at(home.id, "Cards", 50);
+    const fred = at(home.id, "Fred's cards", 50, null, cards.id);
+    at(home.id, "Card for Mum", 60, 114, fred.id);
     at(home.id, "Water plants", 111);
     at(home.id, "Before", 50, 105);
     at(home.id, "After", 125);
     expect(historyDay(db, me, { start: 110, end: 120 }).map((i) => i.title).sort()).toEqual([
       "Book trains",
+      "Card for Mum",
+      "Cards",
+      "Fred's cards",
       "Trip",
       "Water plants",
     ]);

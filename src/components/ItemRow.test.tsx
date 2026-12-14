@@ -522,7 +522,7 @@ describe("ItemRow D, X and ⌫ shortcuts", () => {
 
     fireEvent.pointerEnter(card);
     fireEvent.keyDown(document, { key: "x" });
-    expect(completeItemAction).toHaveBeenCalledWith("i1");
+    expect(completeItemAction).toHaveBeenCalledWith("i1", "close");
 
     fireEvent.keyDown(document, { key: "Backspace" });
     expect(deleteItemAction).not.toHaveBeenCalled();

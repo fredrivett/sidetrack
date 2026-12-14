@@ -9,7 +9,7 @@ import { type DayPart, partOfDay as partAt } from "../lib/dayParts";
 import { splitTagged, WRAP_UP_TAGS } from "../lib/dayTags";
 import { isYours } from "../lib/filters";
 import { formatItemRef } from "../lib/itemRef";
-import { nestItems } from "../lib/itemTree";
+import { inheritedParent, inTreeOrder } from "../lib/itemTree";
 import { addDays, agendaSection, dayOf, type QuickDueLabel, quickDues, weekSpan } from "../lib/time";
 import { hasItemAccess, inDayOf } from "./access";
 import { users } from "./auth-schema";
@@ -17,7 +17,7 @@ import type { Db } from "./db";
 import { getDayNote } from "./dayNotes";
 import { getWrapUp } from "./dayWrapUps";
 import { listAssignees } from "./members";
-import { listProjects } from "./projects";
+import { listProjects, withItemsAbove } from "./projects";
 import { auditLog, type Item, items, projects } from "./schema";
 
 /** At most this many items in each look-back list, however long the viewer was away. */
@@ -181,9 +181,9 @@ export function buildAgendaBrief(
         a.id.localeCompare(b.id),
     );
   // Positions are scoped to the parent, so list each parent, then its sub-items.
-  const rows = nestItems(found).flatMap(({ children, ...it }) => [it, ...children]);
-  const byId = new Map(rows.map((i) => [i.id, i]));
-  const parentOf = (i: Item) => (i.parentId ? byId.get(i.parentId) : undefined);
+  const rows = inTreeOrder(found);
+  const byId = withItemsAbove(db, viewerId, rows);
+  const parentOf = (i: Item) => inheritedParent(i, byId);
   // Lists nobody else can be assigned on, where unassigned items are the viewer's.
   const aloneOn = new Map<string, boolean>();
   const alone = (projectId: string) => {

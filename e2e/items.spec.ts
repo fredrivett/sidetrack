@@ -637,3 +637,59 @@ test("the Brief's built-in greeting keeps up as items are added", async ({ page,
   await expect(page.getByText(/Welcome to Sidetrack/)).toBeHidden();
   await expect(page.getByRole("heading", { level: 2, name: /E2E\./ })).toBeVisible();
 });
+
+test("completes just the top of a three-level checklist, leaving the work under it open", async ({ page, user }) => {
+  const home = user.addList("Home");
+  const { db } = getDb();
+  const cards = addItem(db, user.id, { projectId: home.id, title: "Christmas cards" }, "web");
+  addItem(db, user.id, { projectId: home.id, title: "Write cards", parentId: cards.id, subItems: ["Card for Mum"] }, "web");
+  await page.goto("/board");
+  // The third level shows under the second.
+  await expect(row(page, "Card for Mum")).toBeVisible();
+
+  await page
+    .locator("[data-item-row]")
+    .filter({ has: row(page, "Christmas cards") })
+    .getByRole("checkbox", { name: "Complete" })
+    .click();
+  const ask = page.getByRole("dialog", { name: "Complete “Christmas cards”?" });
+  await expect(ask.getByText("2 items under it are still open.")).toBeVisible();
+  await ask.getByRole("button", { name: "Just this item" }).click();
+  await expect(ask).toBeHidden();
+
+  // Saved as asked: the top is done, and what's under it stays open on the board.
+  await page.reload();
+  const checked = (title: string) =>
+    page.locator("[data-item-row]").filter({ has: row(page, title) }).getByRole("checkbox").first();
+  await expect(checked("Christmas cards")).toBeChecked();
+  await expect(checked("Write cards")).not.toBeChecked();
+  await expect(checked("Card for Mum")).not.toBeChecked();
+});
+
+test("asks about the open work under an item marked done yesterday", async ({ page, user }) => {
+  const home = user.addList("Home");
+  user.addItem(home.id, "Christmas cards", [], undefined, ["Card for Mum"]);
+  // Their time zone, which a day it was done is read in.
+  const today = user.today();
+  // Midday on that day by the browser's clock, so its "Yesterday" is the day
+  // before it even when the test runs across the 4am turnover.
+  await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
+  await page.goto("/board");
+  const tick = (title: string) =>
+    page.locator("[data-item-row]").filter({ has: row(page, title) }).getByRole("checkbox").first();
+
+  await tick("Christmas cards").click({ button: "right" });
+  await page.getByRole("menuitemradio", { name: "Yesterday" }).click();
+  const ask = page.getByRole("dialog", { name: "Complete “Christmas cards”?" });
+  await expect(ask.getByText("1 item under it is still open.")).toBeVisible();
+  await ask.getByRole("button", { name: "Just this item" }).click();
+  await expect(ask).toBeHidden();
+
+  await page.reload();
+  // Finished on an earlier day, it stays on the board while the card under it is open.
+  await expect(tick("Christmas cards")).toBeChecked();
+  await expect(tick("Card for Mum")).not.toBeChecked();
+  // Saved as done yesterday, by their clock, not today.
+  const cards = listItems(getDb().db, user.id, home.id, { includeCompleted: true }).find((i) => i.title === "Christmas cards");
+  expect(cards?.completedAt && dayOf(cards.completedAt, "Europe/London")).toBe(addDays(today, -1));
+});

@@ -13,6 +13,7 @@ import { hasItemAccess } from "./access";
 import { getDayNote, getDayTags } from "./dayNotes";
 import { getWrapUp, seenWrapUp } from "./dayWrapUps";
 import type { Db } from "./db";
+import { itemsAbove } from "./tree";
 import { getTimeZone } from "./users";
 import { users } from "./auth-schema";
 import { type Item, items, projects } from "./schema";
@@ -42,7 +43,8 @@ export function historyCounts(db: Db, userId: string, bounds: readonly number[],
 
 /**
  * The items finished or added from `start` up to `end`, one day's, each
- * with its parent, so a sub-item can name it and open in its checklist.
+ * with the items above it, so a sub-item can name its parent and open in its
+ * checklist.
  */
 export function historyDay(db: Db, userId: string, opts: { start: number; end: number }): Item[] {
   const within = (col: typeof items.createdAt | typeof items.completedAt) =>
@@ -55,21 +57,8 @@ export function historyDay(db: Db, userId: string, opts: { start: number; end: n
     .orderBy(sql`coalesce(${items.completedAt}, ${items.createdAt})`, items.id)
     .all()
     .map((row) => row.items);
-  const ids = new Set(day.map((i) => i.id));
-  const parentIds = [...new Set(day.flatMap((i) => (i.parentId && !ids.has(i.parentId) ? [i.parentId] : [])))];
-  const parents: Item[] = [];
-  // In batches, to stay inside SQLite's limit on bound parameters.
-  for (let i = 0; i < parentIds.length; i += 500) {
-    for (const row of db
-      .select({ items })
-      .from(items)
-      .innerJoin(projects, eq(projects.id, items.projectId))
-      .where(and(inLists(userId), inArray(items.id, parentIds.slice(i, i + 500))))
-      .all()) {
-      parents.push(row.items);
-    }
-  }
-  return [...day, ...parents];
+  // With the items above each, up to the top of its tree.
+  return [...day, ...itemsAbove(db, day, inLists(userId))];
 }
 
 /** The user's days are in their time zone: UTC until their browser has saved it. */

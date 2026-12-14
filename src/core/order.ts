@@ -6,11 +6,12 @@
 // Sub-items still order only among their siblings (fracidx.ts).
 
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
-import { and, eq, gt, isNull, lt, max, min, ne } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, max, min, ne, sql } from "drizzle-orm";
 import { hasItemAccess } from "./access";
 import type { Db } from "./db";
 import type { PositionRef } from "./fracidx";
 import { items, projects } from "./schema";
+import { rootOf } from "./tree";
 
 const topLevel = (movingId?: string) =>
   and(isNull(items.parentId), movingId ? ne(items.id, movingId) : undefined);
@@ -33,13 +34,22 @@ function before(db: Db, position: string, movingId?: string): string {
   return generateKeyBetween(prev ?? null, position);
 }
 
+/** Whether `id` is somewhere under `aboveId`. */
+function isUnder(db: Db, id: string, aboveId: string): boolean {
+  for (let at = parentOf(db, id); at; at = parentOf(db, at)) if (at === aboveId) return true;
+  return false;
+}
+
+const parentOf = (db: Db, id: string) =>
+  db.select({ parentId: items.parentId }).from(items).where(eq(items.id, id)).get()?.parentId ?? null;
+
 /**
  * A position for a top-level item of `projectId` at `ref`: first or last puts
  * it next to the list's first or last item (an empty list's goes after every
  * item); after or before puts it next to that item, which may be on another
- * list `userId` can see, as on the Brief, or a sub-item, which stands for its
- * parent. `movingId` is the item being moved,
- * left out of the order it's placed in.
+ * list `userId` can see, as on the Brief, or a sub-item at any depth, which
+ * stands for the top-level item of its tree. `movingId` is the item being
+ * moved, left out of the order it's placed in, with everything under it.
  */
 export function placeTopLevel(
   db: Db,
@@ -63,18 +73,21 @@ export function placeTopLevel(
     anchorId === movingId
       ? undefined
       : db
-          .select({ position: items.position, parentId: items.parentId })
+          .select({ position: items.position, root: sql<string>`${rootOf(sql`"items"`)}` })
           .from(items)
           .innerJoin(projects, eq(projects.id, items.projectId))
           .where(and(eq(items.id, anchorId), hasItemAccess(userId)))
           .get();
-  // A sub-item has its place in the order through its parent, as the Brief
-  // shows one whose parent isn't due with it.
-  // Its own sub-item would place it next to itself.
-  if (found?.parentId && found.parentId === movingId) throw new Error(`position anchor not found: ${anchorId}`);
-  const anchor = found?.parentId
-    ? db.select({ position: items.position }).from(items).where(eq(items.id, found.parentId)).get()
-    : found;
+  // A sub-item has its place in the order through the top of its tree, as
+  // the Brief shows one whose parent isn't due with it.
+  // One under the item moving, at any depth, moves with it: it can't place it.
+  if (found && movingId && found.root !== anchorId && isUnder(db, anchorId, movingId)) {
+    throw new Error(`position anchor not found: ${anchorId}`);
+  }
+  const anchor =
+    found && found.root !== anchorId
+      ? db.select({ position: items.position }).from(items).where(eq(items.id, found.root)).get()
+      : found;
   if (!anchor) throw new Error(`position anchor not found: ${anchorId}`);
   return "after" in ref ? after(db, anchor.position, movingId) : before(db, anchor.position, movingId);
 }

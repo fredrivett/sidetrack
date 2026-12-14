@@ -7,7 +7,7 @@ import type { Db } from "./db";
 import { parseRef } from "./fracidx";
 import { placeTopLevel } from "./order";
 import { projectRefPrefixes } from "./itemRef";
-import { assigneeLabel, getItem, listSubItems } from "./items";
+import { assigneeLabel, getItem, getItemWithSubItems } from "./items";
 import { ensureLabels, type LabelEmoji } from "./labels";
 import { listAssignees } from "./members";
 import { getProject } from "./projects";
@@ -21,8 +21,8 @@ export type MissingLabelChoice = MissingLabels | Record<string, MissingLabels>;
 
 /**
  * What moving an item to another list will do, for the person to confirm
- * before it happens: every item that moves (the item, then its sub-items,
- * which go with it) and the ref it gets, how its labels carry over, and who
+ * before it happens: every item that moves (the item, then everything under
+ * it, which goes with it) and the ref it gets, how its labels carry over, and who
  * comes off it.
  */
 export interface MovePlan {
@@ -65,7 +65,7 @@ function plan(db: Db, userId: string, id: string, projectId: string): Planned {
   if (target.status === "archived") throw new Error("can't move an item into an archived list");
   const source = getProject(db, userId, item.projectId);
   if (!source) throw new Error(`list not found: ${item.projectId}`);
-  const moving = [item, ...listSubItems(db, userId, item.id)];
+  const moving = getItemWithSubItems(db, userId, item.id);
 
   // An item moving back to a list it was in gets its old number there back.
   const restored = new Map<string, number>();
@@ -166,7 +166,7 @@ function describe(userId: string, p: Planned): MovePlan {
 }
 
 /**
- * Move an item, with its sub-items, to another list the user can see: at
+ * Move an item, with everything under it, to another list the user can see: at
  * `position` among its top-level items (top | end | after:<id> |
  * before:<id>, top by default). A sub-item moves out of its checklist on its
  * own. Each gets the next
@@ -265,7 +265,7 @@ export function moveItem(
           }),
         ),
       ];
-      const isTop = it === p.item;
+      const isTop = it.id === p.item.id;
       tx.update(items)
         .set({
           projectId: p.target.id,
@@ -304,7 +304,7 @@ export function moveItem(
           ...moved,
           projectId: p.source.id,
           side: "out",
-          parentId: isTop ? it.parentId : p.item.id,
+          parentId: it.parentId,
           other: { projectId: p.target.id, name: p.target.name },
         },
       });
@@ -315,7 +315,7 @@ export function moveItem(
           ...moved,
           projectId: p.target.id,
           side: "in",
-          parentId: isTop ? null : p.item.id,
+          parentId: isTop ? null : it.parentId,
           other: { projectId: p.source.id, name: p.source.name },
         },
       });
