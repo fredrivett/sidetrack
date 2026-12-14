@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { derivePrefix, dedupePrefix, validatePrefix } from "../lib/itemRef";
 import { inheritedParent, inTreeOrder } from "../lib/itemTree";
@@ -257,6 +257,30 @@ export function listToday(
 }
 
 /**
+ * `rows` by id, with the items above them that the read left out but
+ * `userId` sees, such as a parent finished long ago with open work left
+ * under it: its sub-items still take their dates, labels and people from it
+ * (inheritedParent).
+ */
+export function withItemsAbove(db: Db, userId: string, rows: Item[]): Map<string, Item> {
+  const byId = new Map(rows.map((it) => [it.id, it]));
+  for (let level = rows; level.length; ) {
+    const missing = [...new Set(level.flatMap((it) => (it.parentId && !byId.has(it.parentId) ? [it.parentId] : [])))];
+    level = missing.length
+      ? db
+          .select({ items })
+          .from(items)
+          .innerJoin(projects, eq(projects.id, items.projectId))
+          .where(and(hasItemAccess(userId), inArray(items.id, missing)))
+          .all()
+          .map((row) => row.items)
+      : [];
+    for (const it of level) byId.set(it.id, it);
+  }
+  return byId;
+}
+
+/**
  * The Agenda view's No date section, across every active list the user can see: tasks with no
  * due date that are open (see isOnNoDate; finished today, they're on Today), grouped by
  * list in board order, each list's items in list order (a parent, then its
@@ -272,7 +296,7 @@ export function listNoDate(
   const today = opts.today ?? dayOf(opts.now ?? Date.now(), opts.timeZone);
   // Dated items too: a sub-item's place here depends on its parent's date.
   const rows = activeItemsForDay(db, userId, today);
-  const byId = new Map(rows.map((it) => [it.id, it]));
+  const byId = withItemsAbove(db, userId, rows);
   const undated = rows.filter((it) =>
     isOnNoDate(it, inheritedParent(it, byId)),
   );

@@ -987,7 +987,8 @@ export function completeItem(
   db.transaction((tx) => {
     const t = tx as unknown as Db;
     // Read inside the transaction, so a sub-item added meanwhile counts.
-    const below = subItems === "close" ? descendantsOf(t, id).filter((c) => c.completedAt === null) : [];
+    const under = subItems === "close" ? descendantsOf(t, id) : [];
+    const below = under.filter((c) => c.completedAt === null);
     const branch = [existing, ...below];
     const above = finishedAbove(t, existing, new Set(branch.map((it) => it.id)));
     const close = (it: Item) => {
@@ -1014,9 +1015,10 @@ export function completeItem(
     // The branch closes before any of it is logged, so who hears about it
     // (notifications.ts) sees what's still open above.
     branch.forEach(close);
-    const byId = new Map(branch.map((it) => [it.id, it]));
+    // Its whole tree, for each one's parent: one finished before stays as it was.
+    const byId = new Map([existing, ...under].map((it) => [it.id, it]));
     log(existing);
-    // Each with its parent, which closed with it.
+    // Each with its parent, which closed with it or was done already.
     for (const it of below) log(it, { item: byId.get(it.parentId ?? "") ?? existing, as: "parent" });
     // Each with the item whose ticking finished it.
     for (const it of above) {
@@ -1137,6 +1139,8 @@ export function setCompletedOn(
   day: string,
   timeZone: string,
   source: AuditOrigin,
+  /** For an open item, what ticking it does to the open work under it (completeItem). */
+  subItems: SubItemsChoice = "close",
 ): Item {
   const found = getItem(db, userId, id);
   if (!found) throw new Error(`item not found: ${id}`);
@@ -1145,7 +1149,7 @@ export function setCompletedOn(
   const now = Date.now();
   const today = dayOf(now, timeZone);
   if (!isDay(day) || day > today) throw new Error(`not a day it could have been done: ${day}`);
-  const existing = found.completedAt === null ? completeItem(db, userId, id, source) : found;
+  const existing = found.completedAt === null ? completeItem(db, userId, id, source, undefined, subItems) : found;
   if (existing.completedAt === null) throw new Error(`item not done: ${id}`);
   // Already done that day, it stays as it is.
   if (dayOf(existing.completedAt, timeZone) === day) return existing;
@@ -1624,6 +1628,7 @@ export function setItemParent(
         : oldParent
           ? { after: oldParent.id }
           : "last",
+      id,
     );
     event = {
       type: "item.unnested",

@@ -957,13 +957,25 @@ describe("checklists (sub-items)", () => {
     const train = add("train", { parentId: book.id });
     completeItem(db, userId, trip.id, "web");
     expect(getItem(db, userId, train.id)?.completedAt).not.toBeNull();
-    expect(
+    // Rows logged in the same millisecond have no order: compare them as a set.
+    const completions = (...titles: string[]) =>
       listAudit(db, userId, { projectId })
-        .filter((e) => e.action === "complete")
-        .slice(0, 3)
+        .filter((e) => e.action === "complete" && titles.some((t) => e.detail?.startsWith(`completed "${t}"`)))
         .map((e) => e.detail)
-        .reverse(),
-    ).toEqual(['completed "trip"', 'completed "book" with "trip"', 'completed "train" with "book"']);
+        .sort();
+    expect(completions("trip", "book", "train")).toEqual([
+      'completed "book" with "trip"',
+      'completed "train" with "book"',
+      'completed "trip"',
+    ]);
+
+    // Work left open under a step finished before is logged with that step.
+    const tour = add("tour");
+    const plan = add("plan", { parentId: tour.id });
+    add("map", { parentId: plan.id });
+    completeItem(db, userId, plan.id, "web", undefined, "leave");
+    completeItem(db, userId, tour.id, "web");
+    expect(completions("tour", "map")).toEqual(['completed "map" with "plan"', 'completed "tour"']);
   });
 
   it("reopens the finished items an open item nests under, not those it was under already", () => {
@@ -1246,6 +1258,15 @@ describe("checklists (sub-items)", () => {
     );
     expect(getItem(db, userId, c.id)?.parentId).toBeNull();
     expect(updates()).toBe(4);
+  });
+
+  it("won't place an item moving out next to something under it, which moves with it", () => {
+    const { db, userId, add } = setup();
+    const a = add("a");
+    const b = add("b", { parentId: a.id });
+    const c = add("c", { parentId: b.id });
+    expect(() => setItemParent(db, userId, b.id, null, "web", `after:${c.id}`)).toThrow(/anchor not found/);
+    expect(getItem(db, userId, b.id)?.parentId).toBe(a.id);
   });
 
   it("reorders a sub-item only among its siblings", () => {
@@ -2112,6 +2133,18 @@ describe("Someday", () => {
     updateItem(db, userId, garden.id, { someday: true }, "web");
     const { lists } = listNoDate(db, userId, { timeZone: "UTC" });
     expect(lists.flatMap((l) => l.items.map((i) => i.title))).toEqual(["tidy flat"]);
+  });
+
+  it("keeps open work dated by a parent finished long ago, left open under it", () => {
+    const { db, userId, projectId } = seedProject();
+    const trip = addItem(db, userId, { projectId, title: "trip", dueDate: "2026-11-01" }, "web");
+    const book = addItem(db, userId, { projectId, title: "book", parentId: trip.id }, "web");
+    addItem(db, userId, { projectId, title: "trains", parentId: book.id }, "web");
+    completeItem(db, userId, trip.id, "web", undefined, "leave");
+    // A month on, the trip is long out of the day's read, but its date still holds.
+    db.update(items).set({ completedAt: Date.parse("2026-11-01T12:00:00Z") }).where(eq(items.id, trip.id)).run();
+    const { lists } = listNoDate(db, userId, { timeZone: "UTC", now: Date.parse("2026-12-01T12:00:00Z") });
+    expect(lists.flatMap((l) => l.items.map((i) => i.title))).toEqual([]);
   });
 });
 

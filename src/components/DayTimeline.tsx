@@ -114,10 +114,10 @@ export function DayTimeline({
       const to = side === "after" ? at + 1 : at;
       return [...rest.slice(0, to), moved, ...rest.slice(to)];
     };
-    // A step moves among its siblings.
-    return cur.some((g) => g.id === m.id)
-      ? move(cur)
-      : cur.map((g) => (g.children.some((c) => c.id === m.id) ? { ...g, children: move(g.children) } : g));
+    // A step moves among its siblings, at any depth.
+    const within = (gs: Group[]): Group[] =>
+      gs.some((g) => g.id === m.id) ? move(gs) : gs.map((g) => ({ ...g, children: within(g.children) }));
+    return within(cur);
   });
   // The row being dragged, and the band it's over while it's dragged.
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -133,16 +133,30 @@ export function DayTimeline({
 
   // Before the browser says what time it is, everything sits in the morning.
   const now = nowPart ?? "morning";
-  const parentOf = new Map(order.flatMap((g) => g.children.map((c) => [c.id, g] as const)));
-  const steps = order.flatMap((g) => g.children);
+  // Every step, at any depth, with the item it's under.
+  const under = (g: Group): Group[] => g.children.flatMap((c) => [c, ...under(c)]);
+  const withParent = (g: Group): [string, Group][] => g.children.flatMap((c) => [[c.id, g], ...withParent(c)]);
+  const parentOf = new Map(order.flatMap(withParent));
+  const steps = order.flatMap(under);
+  // A step under a step goes where that one goes: only a top-level item's
+  // steps are put in parts of their own.
+  const deep = (id: string) => {
+    const parent = parentOf.get(id);
+    return !!parent && parentOf.has(parent.id);
+  };
+  const topOf = (id: string): string => {
+    const parent = parentOf.get(id);
+    return parent ? topOf(parent.id) : id;
+  };
   const doneAt = new Map([...order, ...steps].map((i) => [i.id, i.completedAt] as const));
   // The part an item is in as it's dragged, or, `resting`, where it sits. A
   // dragged step stays put until it's dropped, its band outlined: moving it
   // live would bring its parent's heading too, and the layout shifting under
   // the pointer would move it straight back.
   const partOf = (id: string, resting = false): DayPart => {
-    if (!resting && id === activeId && overPart && !parentOf.has(id)) return overPart;
     const parent = parentOf.get(id);
+    if (parent && deep(id)) return partOf(parent.id, resting);
+    if (!resting && id === activeId && overPart && !parentOf.has(id)) return overPart;
     // Ticked off, it stays in the part it was in then: only what's left
     // moves on with the day. Once the browser knows the time, as for now.
     const done = nowPart && doneAt.get(id);
@@ -153,7 +167,7 @@ export function DayTimeline({
   const inPart = (part: DayPart): Entry[] =>
     order.flatMap((g): Entry[] => {
       // Its steps in this part show here; its checklist still counts them all.
-      const shown = new Set(g.children.filter((c) => partOf(c.id) === part).map((c) => c.id));
+      const shown = new Set(under(g).filter((c) => partOf(c.id) === part).map((c) => c.id));
       if (partOf(g.id) === part) {
         // A heading with none of its steps here has nothing to head.
         return isContextParent(g) && shown.size === 0 && g.children.length > 0 ? [] : [{ group: g, head: true, shown }];
@@ -180,7 +194,7 @@ export function DayTimeline({
 
   function onDragOver({ over }: DragOverEvent) {
     const part = partFor(over?.id);
-    if (!part || !activeId) return;
+    if (!part || !activeId || deep(activeId)) return;
     if (parentOf.has(activeId)) setOverPart(part);
     else if (part !== partOf(activeId)) setOverPart(part);
   }
@@ -199,7 +213,7 @@ export function DayTimeline({
     // the item heading the step it's over.
     const band = heads(part);
     const from = band.findIndex((i) => i.id === id);
-    const to = band.findIndex((i) => i.id === (parentOf.get(String(over.id))?.id ?? over.id));
+    const to = band.findIndex((i) => i.id === topOf(String(over.id)));
     const placed = to === -1 || from === -1 ? band : arrayMove(band, from, to);
     const k = placed.findIndex((i) => i.id === id);
     const ref =

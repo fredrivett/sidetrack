@@ -2,6 +2,7 @@
 
 import type { BoardItem } from "@/core/boardItems";
 import type { SubItemsChoice } from "@/core/items";
+import { useState } from "react";
 import { Button } from "./ui/button";
 import {
   ResponsiveDialog,
@@ -23,14 +24,18 @@ export function CompleteParentDialog({
   asking: { item: BoardItem; open: number } | null;
   onAnswer: (choice: SubItemsChoice | null) => void;
 }) {
-  const open = asking?.open ?? 0;
+  // The last question asked, so it still reads the same as it fades out.
+  const [shown, setShown] = useState(asking);
+  if (asking && asking !== shown) setShown(asking);
+  const last = asking ?? shown;
+  const open = last?.open ?? 0;
   return (
     <ResponsiveDialog open={asking !== null} onOpenChange={(next) => !next && onAnswer(null)}>
       {/* A question to answer, with nothing to type. */}
       <ResponsiveDialogContent initialFocus={null}>
         <div className="flex shrink-0 items-start gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
           <div className="min-w-0 flex-1">
-            <ResponsiveDialogTitle>Complete “{asking?.item.title}”?</ResponsiveDialogTitle>
+            <ResponsiveDialogTitle>Complete “{last?.item.title}”?</ResponsiveDialogTitle>
             <ResponsiveDialogDescription className="text-sm text-neutral-500">
               {open === 1 ? "1 item under it is still open." : `${open} items under it are still open.`}
             </ResponsiveDialogDescription>

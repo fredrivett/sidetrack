@@ -11,7 +11,8 @@ import {
 } from "@/app/actions";
 import type { BoardItem } from "@/core/boardItems";
 import { nestItems } from "@/lib/itemTree";
-import { type ItemChanges, useOptimisticItems, useSavedItems } from "./use-optimistic-items";
+import type { BoardAgentSession } from "@/core/agentSessions";
+import { applyItemChange, type ItemChanges, useOptimisticItems, useSavedItems } from "./use-optimistic-items";
 
 vi.mock("@/app/actions", () => ({
   completeItemAction: vi.fn(),
@@ -345,6 +346,25 @@ describe("useOptimisticItems: deletes and moves", () => {
       tick.resolve();
       save.resolve();
     });
+  });
+});
+
+describe("applyItemChange", () => {
+  it("ends the agent sessions on everything a tick closes, as the server does", () => {
+    const working = (item: BoardItem) => ({ ...item, agentSessions: [{ id: item.id, finishedAt: null } as BoardAgentSession] });
+    const ticked = applyItemChange([working(parent), working(open), working(other)], {
+      kind: "complete",
+      item: parent,
+      done: true,
+      at: 5,
+    });
+    expect(ticked.map((i) => i.agentSessions[0].finishedAt)).toEqual([5, 5, null]);
+  });
+
+  it("clears a cancelled parent's cancellation when open work nests under it, as the server does", () => {
+    const cancelled = { ...parent, completedAt: 1, cancelled: true, cancelReason: "Not needed" };
+    const moved = applyItemChange([cancelled, other], { kind: "parent", item: other, parentId: "parent" });
+    expect(moved.find((i) => i.id === "parent")).toMatchObject({ completedAt: null, cancelled: false, cancelReason: null });
   });
 });
 

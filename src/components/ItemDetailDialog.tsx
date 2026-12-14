@@ -472,11 +472,15 @@ function StepMenu({
               Cancel item…
             </ContextMenuItem>
           )}
-          <ContextMenuSeparator />
-          <ContextMenuItem onClick={() => changes.setParent(child, moveOutTo)}>
-            <IndentDecrease />
-            <span className="truncate">Move out of “{parentTitle}”</span>
-          </ContextMenuItem>
+          {changes.canMoveOut(child, moveOutTo) && (
+            <>
+              <ContextMenuSeparator />
+              <ContextMenuItem onClick={() => changes.setParent(child, moveOutTo)}>
+                <IndentDecrease />
+                <span className="truncate">Move out of “{parentTitle}”</span>
+              </ContextMenuItem>
+            </>
+          )}
           <ContextMenuSeparator />
           <ContextMenuItem
             variant="destructive"
@@ -832,8 +836,8 @@ type ItemDetailProps = {
   parentTitle?: string;
   /** This item's sub-items, in order. */
   checklist: BoardItem[];
-  /** Tasks this item can become a sub-item of: the list's other open
-   * top-level tasks, in order. */
+  /** Items this item can become a sub-item of: the list's other open
+   * items with room for it under them (nestTargetsFor), in order. */
   nestTargets: BoardItem[];
   /** Switch to another item (a sub-item or the parent). */
   onOpenItem: (item: BoardItem) => void;
@@ -1363,10 +1367,28 @@ export function ItemDetailView({
                   <CornerLeftUp />
                   Open parent
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => changes.setParent(item, parent.parentId)}>
-                  <IndentDecrease />
-                  Move out
-                </DropdownMenuItem>
+                {changes.canMoveOut(item, parent.parentId) && (
+                  <DropdownMenuItem onClick={() => changes.setParent(item, parent.parentId)}>
+                    <IndentDecrease />
+                    Move out
+                  </DropdownMenuItem>
+                )}
+                {/* The touch way to move it under another item, where there's room. */}
+                {nestTargets.length > 0 && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Sub-item of…</DropdownMenuLabel>
+                  </>
+                )}
+                {nestTargets.map((t) => (
+                  <DropdownMenuItem
+                    key={t.id}
+                    data-item-ref={formatItemRef(prefix, t.number)}
+                    onClick={() => changes.setParent(item, t.id)}
+                  >
+                    <span className="truncate">{t.title}</span>
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : parentTitle ? (

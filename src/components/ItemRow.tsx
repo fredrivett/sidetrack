@@ -974,7 +974,7 @@ function ItemRowView({
                 <span className="truncate">Sub-item of “{nestUnder.title}”</span>
               </ContextMenuItem>
             )}
-            {parentTitle && (
+            {parentTitle && changes.canMoveOut(item, moveOutTo) && (
               <ContextMenuItem onClick={() => setParent(moveOutTo)}>
                 <IndentDecrease />
                 <span className="truncate">Move out of “{parentTitle}”</span>

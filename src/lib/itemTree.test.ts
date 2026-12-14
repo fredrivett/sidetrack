@@ -63,11 +63,11 @@ describe("projectDrop", () => {
       task("g1", { depth: 2, parentId: "a1" }),
       task("g2", { depth: 2, parentId: "a1" }),
       task("B", { levels: 2 }),
-      sub("b1", "B"),
     ];
+    // B's sub-item moves with it, so it isn't among the rows.
     expect(drop("B", "g2", 0, deep)).toBeNull();
     // A plain row fits, as a third-level step.
-    expect(drop("b1", "g2", 0, deep)).toEqual({ parentId: "a1", position: "after:g1" });
+    expect(drop("b1", "g2", 0, [...deep, sub("b1", "B")])).toEqual({ parentId: "a1", position: "after:g1" });
     // Out of a third-level checklist one indent at a time.
     expect(drop("g2", "g2", -1, deep)).toEqual({ parentId: "A", position: "after:a1" });
   });

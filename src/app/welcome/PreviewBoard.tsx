@@ -38,6 +38,7 @@ import {
   applyItemChange,
   type ItemChanges,
   ItemChangesContext,
+  openUnder,
 } from "@/components/use-optimistic-items";
 import { UserMenu } from "@/components/UserMenu";
 import { type ViewTab, ViewTabs } from "@/components/ViewTabs";
@@ -804,6 +805,7 @@ export function PreviewBoard({
   const changes: ItemChanges = {
     // The preview closes a checklist whole, without asking.
     openUnder: () => 0,
+    canMoveOut: () => true,
     setCompleted: (item, done) => {
       setItems((list) => applyItemChange(list, { kind: "complete", item, done, at: Date.now() }));
       record(done ? "complete" : "uncomplete", item.projectId, [
@@ -821,9 +823,11 @@ export function PreviewBoard({
     },
     cancel: async (item, opts) => {
       const at = Date.now();
-      setItems((list) =>
-        applyItemChange(list, { kind: "complete", item, done: true, at }).map((i) =>
-          i.id === item.id || (i.parentId === item.id && i.completedAt === at)
+      setItems((list) => {
+        // Everything open under it, at any depth, is cancelled with it.
+        const closing = new Set([item.id, ...openUnder(list, item.id).map((i) => i.id)]);
+        return applyItemChange(list, { kind: "complete", item, done: true, at }).map((i) =>
+          closing.has(i.id)
             ? {
                 ...i,
                 cancelled: true,
@@ -832,8 +836,8 @@ export function PreviewBoard({
                 replacedById: null,
               }
             : i,
-        ),
-      );
+        );
+      });
       record("cancel", item.projectId, [said("cancelled "), named(item)]);
       return true;
     },

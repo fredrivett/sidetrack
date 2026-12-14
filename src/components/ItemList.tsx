@@ -663,12 +663,15 @@ export function ItemGroupView({
   reason,
   drag,
   parentTitle,
+  moveOutTo = null,
   ...row
 }: RowProps & {
   /** Its sub-items drag to reorder. */
   sortable?: boolean;
   /** For a sub-item with sub-items of its own, shown as a group under its parent: the parent's title. */
   parentTitle?: string;
+  /** Where its own row's "Move out of …" puts it: its parent's parent, or null for the top level. */
+  moveOutTo?: string | null;
   /** Its own row's drag wiring, where the rows it's among reorder (the Brief's Today). */
   drag?: RowDrag;
   group: ItemGroup;
@@ -738,9 +741,10 @@ export function ItemGroupView({
         reason={reason}
         drag={childDrag}
         parentTitle={group.title}
+        moveOutTo={group.parentId}
       />
     ) : (
-      rowFor(row, child, { parentTitle: group.title, reason: reason?.(child), drag: childDrag })
+      rowFor(row, child, { parentTitle: group.title, moveOutTo: group.parentId, reason: reason?.(child), drag: childDrag })
     );
   return (
     <div ref={groupEl} className="space-y-1.5">
@@ -749,6 +753,7 @@ export function ItemGroupView({
         reason: reason?.(group),
         drag,
         parentTitle,
+        moveOutTo,
         checklist:
           all.length > 0
             ? {

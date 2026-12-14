@@ -55,6 +55,12 @@ export interface ItemChanges {
   answer?: (choice: SubItemsChoice | null) => void;
   /** How many open items are under it, at any depth, as the board shows them now. */
   openUnder: (item: BoardItem) => number;
+  /**
+   * Whether Move out can put the item under `to`, its parent's parent: the
+   * top level always, an item only where the viewer sees it, not someone
+   * else's they see just the title of.
+   */
+  canMoveOut: (item: BoardItem, to: string | null) => boolean;
 }
 
 /**
@@ -106,6 +112,7 @@ export const ItemChangesContext = createContext<ItemChanges>({
   addParent: (item, title) => unheld.addParent(item, title),
   // Outside the board there are no rows to count: cancelling takes everything under it.
   openUnder: () => 0,
+  canMoveOut: () => true,
 });
 export const useItemChanges = () => useContext(ItemChangesContext);
 
@@ -134,7 +141,7 @@ export function openUnder(list: BoardItem[], id: string): BoardItem[] {
  * The same change completeItem / uncompleteItem make on the server
  * (src/core/items.ts): completing an item ticks everything open under it,
  * unless `subItems` says to leave it; an open item above completes once
- * nothing under it is open; reopening an item reopens the finished items
+ * nothing under it is open, each ending its agents' sessions; reopening an item reopens the finished items
  * above it.
  */
 function complete(
@@ -155,8 +162,11 @@ function complete(
     if (below(a.id).some((d) => d.completedAt === null && !closing.has(d.id))) break;
     closing.add(a.id);
   }
+  // Finished work needs no agent: its open sessions end with it, as on the server.
   return list.map((i) =>
-    closing.has(i.id) && (i.id === item.id || i.completedAt === null) ? { ...i, completedAt: at } : i,
+    closing.has(i.id) && (i.id === item.id || i.completedAt === null)
+      ? { ...i, completedAt: at, agentSessions: i.agentSessions.map((s) => ({ ...s, finishedAt: s.finishedAt ?? at })) }
+      : i,
   );
 }
 
@@ -182,7 +192,7 @@ function reparent(list: BoardItem[], item: BoardItem, parentId: string | null): 
   }
   const rest = list
     .filter((i) => i.id !== item.id)
-    .map((i) => (reopens.has(i.id) ? { ...i, completedAt: null } : i));
+    .map((i) => (reopens.has(i.id) ? { ...i, ...reopened } : i));
   // Nesting: after the parent's last sub-item (or the parent itself).
   // Moving out: right after the old parent.
   const after = parentId && parentId !== list.find((i) => i.id === current.parentId)?.parentId
@@ -425,6 +435,7 @@ export function useOptimisticItems(
       cancel: (item, opts) => save.cancel(item, opts),
       addParent: (item, title) => save.addParent(item, title),
       openUnder: (item) => openUnder(latest.current[item.projectId] ?? [], item.id).length,
+      canMoveOut: (item, to) => to === null || (latest.current[item.projectId] ?? []).some((i) => i.id === to),
     };
     // `ask` only sets state and a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps

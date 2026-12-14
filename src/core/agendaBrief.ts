@@ -17,7 +17,7 @@ import type { Db } from "./db";
 import { getDayNote } from "./dayNotes";
 import { getWrapUp } from "./dayWrapUps";
 import { listAssignees } from "./members";
-import { listProjects } from "./projects";
+import { listProjects, withItemsAbove } from "./projects";
 import { auditLog, type Item, items, projects } from "./schema";
 
 /** At most this many items in each look-back list, however long the viewer was away. */
@@ -182,7 +182,7 @@ export function buildAgendaBrief(
     );
   // Positions are scoped to the parent, so list each parent, then its sub-items.
   const rows = inTreeOrder(found);
-  const byId = new Map(rows.map((i) => [i.id, i]));
+  const byId = withItemsAbove(db, viewerId, rows);
   const parentOf = (i: Item) => inheritedParent(i, byId);
   // Lists nobody else can be assigned on, where unassigned items are the viewer's.
   const aloneOn = new Map<string, boolean>();

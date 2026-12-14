@@ -641,6 +641,11 @@ describe("error results", () => {
     // Completing just the top item leaves the work under it open.
     await call("complete_item", { id: "HOM-1", sub_items: "leave" });
     expect(listItems(db, fred, list.id).map((i) => i.title).sort()).toEqual(["Card for Gran", "Card for Mum", "Write cards"]);
+
+    // Marked done on a past day, it still leaves the work under it open.
+    setTimeZone(db, fred, "Europe/London");
+    await call("complete_item", { id: "HOM-2", on: dayOf(Date.now() - 86_400_000, "Europe/London"), sub_items: "leave" });
+    expect(listItems(db, fred, list.id).map((i) => i.title).sort()).toEqual(["Card for Gran", "Card for Mum"]);
   });
 
   it("refuses conflicting inputs before changing anything", async () => {

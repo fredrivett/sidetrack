@@ -44,8 +44,9 @@ export function CancelItemDialog({
   const reasonDraft = useDraft(`item:${item.id}:cancel-reason`);
   const replacedByDraft = useDraft(`item:${item.id}:replaced-by`);
 
-  // Counted as it opens: what the choice below is about.
-  const [openUnder] = useState(() => changes.openUnder(item));
+  // Counted as it opens: what the choice below is about. A finished item
+  // cancels on its own, leaving what's under it as it is.
+  const [openUnder] = useState(() => (item.completedAt === null ? changes.openUnder(item) : 0));
   const change = (next: boolean) => {
     if (!saving) onOpenChange(next);
   };

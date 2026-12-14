@@ -1660,7 +1660,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         );
       }
       try {
-        return json(withItemRef(db, userId, setCompletedOn(db, userId, item.id, on, timeZone, SOURCE), ctx.baseUrl));
+        return json(withItemRef(db, userId, setCompletedOn(db, userId, item.id, on, timeZone, SOURCE, sub_items), ctx.baseUrl));
       } catch (e) {
         return errorText(`${e instanceof Error ? e.message : String(e)}. Nothing was changed.`);
       }
