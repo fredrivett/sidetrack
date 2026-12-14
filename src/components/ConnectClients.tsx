@@ -360,8 +360,8 @@ function CustomSetup({ mcp, agentForm }: { mcp: string; agentForm: React.ReactNo
       <p className="text-sm text-muted-foreground">
         Anything else that speaks MCP, such as Amp, a script, or a server built with the Claude Agent SDK.
       </p>
-      {reach === "you" ? (
-        <>
+      {/* Both stay mounted, so a half-made agent or a key shown once survives switching. */}
+      <div hidden={reach !== "you"} className="space-y-4">
           <Steps>
             {choice}
             <StepItem
@@ -419,9 +419,8 @@ function CustomSetup({ mcp, agentForm }: { mcp: string; agentForm: React.ReactNo
             It acts as you, so what it does shows as yours, and it can&apos;t be given items. A client that can&apos;t
             send headers can add <code className={mono}>?key=</code> and the key to the URL instead.
           </Note>
-        </>
-      ) : (
-        <>
+      </div>
+      <div hidden={reach !== "agent"} className="space-y-4">
           <Steps>
             {choice}
             <StepItem
@@ -472,8 +471,7 @@ function CustomSetup({ mcp, agentForm }: { mcp: string; agentForm: React.ReactNo
             />
           </Steps>
           <Note>It joins your own lists at once. On someone else&apos;s, their admin is asked first.</Note>
-        </>
-      )}
+      </div>
     </div>
   );
 }

@@ -1721,8 +1721,10 @@ export async function actAsYouAction(app: OAuthAppName) {
 export async function setAgentUrlAction(agentId: string, url: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  setAgentUrlCore(db, userId, agentId, url, await origin(userId));
+  const set = setAgentUrlCore(db, userId, agentId, url, await origin(userId));
   revalidatePath("/settings/agents");
+  // A first delivery URL comes with a new signing secret, shown once.
+  return set;
 }
 
 /** A new API key for the agent; the old one stops working. Shown once. */

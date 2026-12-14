@@ -336,14 +336,25 @@ export function createAppAgent(
   return { ...made, agent };
 }
 
-/** Send the agent's requests to a new URL. Its secret stays as it was. */
-export function setAgentUrl(db: Db, ownerId: string, agentId: string, rawUrl: string, source: AuditOrigin): void {
+/**
+ * Send the agent's requests to a new URL. A changed URL keeps its secret. A
+ * first one gets a new secret, returned once: one made without a URL never
+ * had its secret shown, so whatever receives the requests couldn't check them.
+ */
+export function setAgentUrl(
+  db: Db,
+  ownerId: string,
+  agentId: string,
+  rawUrl: string,
+  source: AuditOrigin,
+): { secret: string | null } {
   const agent = ownAgent(db, ownerId, agentId);
   const url = cleanUrl(rawUrl);
-  if (url === agent.url) return;
+  if (url === agent.url) return { secret: null };
+  const secret = agent.url === null ? newSecret() : null;
   db.transaction((tx) => {
     tx.update(agents)
-      .set({ url, lastDeliveryAt: null, lastDeliveryOk: null, lastDeliveryStatus: null })
+      .set({ url, ...(secret && { secret }), lastDeliveryAt: null, lastDeliveryOk: null, lastDeliveryStatus: null })
       .where(eq(agents.userId, agentId))
       .run();
     recordAudit(tx as unknown as Db, {
@@ -352,6 +363,7 @@ export function setAgentUrl(db: Db, ownerId: string, agentId: string, rawUrl: st
       event: { type: "agent.changed", agentId, name: agent.name, what: "url" },
     });
   });
+  return { secret };
 }
 
 /** Replace the agent's API key: the old one stops working at once. Returns the new one, once. */

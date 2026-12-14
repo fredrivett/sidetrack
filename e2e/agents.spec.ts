@@ -31,10 +31,11 @@ test("makes an agent of your own with no delivery URL, showing only its key", as
   await page.goto("/settings/agents");
   await page.getByRole("button", { name: "Custom" }).click();
   await page.getByRole("radio", { name: /As its own agent/ }).click();
-  await page.getByLabel("Name").fill("Amp");
+  await page.getByLabel("Name", { exact: true }).fill("Amp");
   await page.getByLabel("Handle").fill("amp");
   await page.getByRole("button", { name: "Make agent" }).click();
   await expect(page.getByText("Copy Amp's key now. It won't be shown again.")).toBeVisible();
+  await expect(page.getByText(/^sk_[0-9a-f]{64}$/)).toBeVisible();
   await expect(page.getByText(/^Signing secret/)).toBeHidden();
   await page.getByRole("button", { name: "I've copied it" }).click();
   await expect(page.getByRole("listitem", { name: "Amp" })).toContainText("calls in with its key");
@@ -45,7 +46,7 @@ test("makes an agent, shows its key once, and joins it to a list", async ({ page
   await page.goto("/settings/agents");
   await page.getByRole("button", { name: "Custom" }).click();
   await page.getByRole("radio", { name: /As its own agent/ }).click();
-  await page.getByLabel("Name").fill("Claude");
+  await page.getByLabel("Name", { exact: true }).fill("Claude");
   await page.getByLabel("Handle").fill("claude");
   await page.getByLabel("Delivery URL").fill("https://hooks.example.com/claude");
   await page.getByRole("button", { name: "Make agent" }).click();

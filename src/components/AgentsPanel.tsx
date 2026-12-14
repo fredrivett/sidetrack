@@ -435,9 +435,16 @@ function AgentCard({
             action={() => {
               if (!url.trim()) return;
               hold(async () => {
-                await setAgentUrlAction(agent.id, url);
+                const { secret } = await setAgentUrlAction(agent.id, url);
                 setEditingUrl(false);
                 setUrl("");
+                if (secret) {
+                  setShown({
+                    title: `Copy ${agent.name}'s signing secret now. Requests to its delivery URL are signed with it.`,
+                    label: "Signing secret",
+                    value: secret,
+                  });
+                }
               }, "Couldn't change the URL.");
             }}
           >
