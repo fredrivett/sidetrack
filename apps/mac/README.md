@@ -52,8 +52,8 @@ Run `xcodegen generate` again after adding or removing files, or editing
 Pull requests and pushes to `main` that change `apps/mac/` build on GitHub
 Actions (`Mac app` workflow). The latest build from `main` is always at
 <https://github.com/fredrivett/sidetrack/releases/download/mac-dev/Sidetrack.zip>
-(the `mac-dev` pre-release, which each build moves); a pull request's is
-the run's `Sidetrack.zip` artifact. Open it and move `Sidetrack.app` to
+(the `mac-dev` pre-release, which each build moves); the build for a pull
+request is the run's `Sidetrack.zip` artifact. Open it and move `Sidetrack.app` to
 Applications.
 
 It isn't notarized, so macOS blocks it the first time: open it, then allow

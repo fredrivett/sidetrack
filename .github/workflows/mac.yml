@@ -143,11 +143,13 @@ jobs:
       - name: Move mac-dev to this build
         run: |
           notes="The Mac app as built from main at $GITHUB_SHA, ad-hoc signed and not notarized: see apps/mac/README.md, \"Trying a CI build\", to open it."
-          if gh release view mac-dev > /dev/null 2>&1; then
-            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/mac-dev" -f sha="$GITHUB_SHA" -F force=true > /dev/null
-            gh release edit mac-dev --notes "$notes"
-          else
+          if ! gh release view mac-dev > /dev/null 2>&1; then
             gh release create mac-dev --target "$GITHUB_SHA" --prerelease --latest=false \
               --title "Mac app (latest dev build)" --notes "$notes"
           fi
+          # The zip first, then the tag and notes that say which build it
+          # is, so a failed upload doesn't leave them naming a build the
+          # link doesn't serve.
           gh release upload mac-dev build/Sidetrack.zip --clobber
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/mac-dev" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+          gh release edit mac-dev --notes "$notes"
