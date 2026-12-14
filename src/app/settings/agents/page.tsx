@@ -14,6 +14,7 @@ import { listSpaces } from "@/core/spaces";
 import { getProfile } from "@/core/users";
 import { requireUserId } from "@/auth/session";
 import { RowList } from "@/components/ui/row-list";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 export const metadata: Metadata = { title: "Agents" };
 
@@ -79,11 +80,7 @@ export default async function AgentsPage() {
         signIn={signIn}
         custom={<NewAgent ownerHandle={getProfile(db, userId)?.displayUsername ?? ""} />}
       />
-      <section aria-labelledby="your-agents" className="space-y-3">
-        <h2 id="your-agents" className="flex items-baseline gap-2 text-sm font-medium">
-          Your agents
-          {count > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>}
-        </h2>
+      <SettingsSection title="Your agents" count={count}>
         {count === 0 ? (
           <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
             Nothing connected yet. Apps and agents you add show here.
@@ -99,7 +96,7 @@ export default async function AgentsPage() {
             />
           </RowList>
         )}
-      </section>
+      </SettingsSection>
     </>
   );
 }

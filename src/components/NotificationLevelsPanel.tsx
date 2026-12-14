@@ -15,6 +15,7 @@ import {
 import type { NotificationLevel } from "@/core/schema";
 import { LEVELS, levelLabel } from "./notification-levels";
 import { RowList } from "@/components/ui/row-list";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 /**
  * How much the viewer hears: their level for everything, and the Spaces and
@@ -100,13 +101,10 @@ export function NotificationLevelsPanel({
   ];
 
   return (
-    <div
-      className="space-y-4 rounded-lg border border-border p-4 aria-disabled:opacity-60"
-      aria-disabled={pending || undefined}
-    >
-      <ul className="divide-y divide-border">
+    <SettingsSection className="space-y-4 aria-disabled:opacity-60" aria-disabled={pending || undefined}>
+      <RowList>
         {rows.map((r) => (
-          <li key={r.scope} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+          <li key={r.scope} className="flex items-center gap-3 px-3 py-3">
             <div className="min-w-0 flex-1 space-y-0.5">
               <p className="text-sm font-medium">{r.title}</p>
               <p className="text-xs text-muted-foreground">
@@ -145,7 +143,7 @@ export function NotificationLevelsPanel({
             </DropdownMenu>
           </li>
         ))}
-      </ul>
+      </RowList>
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -183,6 +181,6 @@ export function NotificationLevelsPanel({
       <p className="text-xs text-muted-foreground">
         Set a Space or list apart in its ⋯ menu, under Notifications.
       </p>
-    </div>
+    </SettingsSection>
   );
 }

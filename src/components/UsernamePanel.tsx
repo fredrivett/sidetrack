@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { setUsernameAction } from "@/app/actions";
 import { authClient } from "@/auth/client";
 import { USERNAME_MAX, USERNAME_MIN, validateUsername } from "@/lib/username";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 type Status =
   | { kind: "idle" }
@@ -117,7 +118,7 @@ export function UsernamePanel({ initial }: { initial: string }) {
       status.kind === "recase");
 
   return (
-    <div className="space-y-3 rounded-lg border border-border p-4">
+    <SettingsSection>
       <label htmlFor="username" className="block text-sm font-medium">
         Username
       </label>
@@ -193,6 +194,6 @@ export function UsernamePanel({ initial }: { initial: string }) {
           </Button>
         </div>
       )}
-    </div>
+    </SettingsSection>
   );
 }

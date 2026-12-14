@@ -17,6 +17,8 @@ import type { CalendarAccountView } from "@/core/calendars";
 import { formatRelative } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
+import { RowList } from "@/components/ui/row-list";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 /** The form that signs in to iCloud: a first connect, or signing in again with a new password. */
 function ConnectForm({ username: known, onDone }: { username?: string; onDone?: () => void }) {
@@ -110,9 +112,7 @@ function Account({ account }: { account: CalendarAccountView }) {
   }
 
   return (
-    <section
-      className={cn("space-y-3 rounded-lg border p-4", pending && saving === null && "opacity-60")}
-    >
+    <SettingsSection className={cn(pending && saving === null && "opacity-60")}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">iCloud · {account.username}</p>
@@ -152,11 +152,11 @@ function Account({ account }: { account: CalendarAccountView }) {
       {account.calendars.length === 0 ? (
         <p className="text-sm text-muted-foreground">This account has no calendars with events.</p>
       ) : (
-        <ul className="divide-y divide-border">
+        <RowList>
           {account.calendars.map((c) => (
             <li
               key={c.id}
-              className={cn("flex items-center gap-3 py-2", saving === c.id && "opacity-60")}
+              className={cn("flex items-center gap-3 px-3 py-2", saving === c.id && "opacity-60")}
             >
               <Checkbox
                 checked={c.included}
@@ -177,22 +177,21 @@ function Account({ account }: { account: CalendarAccountView }) {
               </span>
             </li>
           ))}
-        </ul>
+        </RowList>
       )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </section>
+    </SettingsSection>
   );
 }
 
 export function CalendarsPanel({ accounts }: { accounts: CalendarAccountView[] }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {accounts.map((a) => (
         <Account key={a.id} account={a} />
       ))}
 
-      <section className="space-y-3 rounded-lg border border-border p-4">
-        <h2 className="text-sm font-medium">{accounts.length ? "Connect another iCloud account" : "Connect iCloud"}</h2>
+      <SettingsSection title={accounts.length ? "Connect another iCloud account" : "Connect iCloud"}>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>
             Go to{" "}
@@ -216,7 +215,7 @@ export function CalendarsPanel({ accounts }: { accounts: CalendarAccountView[] }
           at account.apple.com whenever you like; Sidetrack stops at once.
         </p>
         <ConnectForm />
-      </section>
+      </SettingsSection>
     </div>
   );
 }

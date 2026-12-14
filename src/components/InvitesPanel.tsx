@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { InvitePerson } from "@/core/invitations";
 import { UserAvatar } from "./UserAvatar";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 const joined = (at: number) =>
   new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -26,10 +27,7 @@ function Person({ person, note }: { person: InvitePerson; note: string }) {
 /** Who invited the user to Sidetrack, and who joined through their invites. */
 export function InvitesPanel({ invitedBy, invited }: { invitedBy: InvitePerson | null; invited: InvitePerson[] }) {
   return (
-    <section aria-labelledby="invites-heading" className="space-y-4 rounded-lg border border-border p-4">
-      <h2 id="invites-heading" className="text-sm font-medium">
-        Invites
-      </h2>
+    <SettingsSection title="Invites" className="space-y-4">
       {invitedBy && (
         <div className="space-y-2">
           <h3 className="text-xs text-muted-foreground">Invited by</h3>
@@ -60,6 +58,6 @@ export function InvitesPanel({ invitedBy, invited }: { invitedBy: InvitePerson |
           </p>
         )}
       </div>
-    </section>
+    </SettingsSection>
   );
 }

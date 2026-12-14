@@ -16,6 +16,7 @@ import { isInstalled, isIos } from "@/lib/device";
 import { inMacApp } from "./native-bridge";
 import { formatRelative } from "@/lib/time";
 import { RowList } from "@/components/ui/row-list";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 // What this browser can do about push, worked out once it has loaded.
 type Support =
@@ -179,10 +180,7 @@ export function NotificationsPanel({
   }
 
   return (
-    <div
-      className="space-y-4 rounded-lg border border-border p-4 aria-disabled:opacity-60"
-      aria-disabled={pending || undefined}
-    >
+    <SettingsSection className="space-y-4 aria-disabled:opacity-60" aria-disabled={pending || undefined}>
       <div className="space-y-1">
         <h2 className="text-sm font-medium">Push notifications</h2>
         {support.kind !== "mac-app" && (
@@ -284,6 +282,6 @@ export function NotificationsPanel({
           </RowList>
         </div>
       )}
-    </div>
+    </SettingsSection>
   );
 }

@@ -11,6 +11,7 @@ import { UserAvatar, type AvatarUser } from "@/components/UserAvatar";
 import { setAvatarUrlAction, uploadAvatarAction } from "@/app/actions";
 import { isUploadedAvatar } from "@/lib/avatar";
 import { normalizeWebUrl } from "@/lib/url";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 // Uploads are cropped to a centred square this many pixels wide before they
 // leave the browser: avatars show at 40px at most, and it keeps each stored
@@ -134,7 +135,7 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
   const shown = trimmed ? preview : uploaded ? user.image : null;
 
   return (
-    <div className="space-y-3 rounded-lg border border-border p-4">
+    <SettingsSection>
       <span className="block text-sm font-medium">Avatar</span>
       <div className="flex items-center gap-3">
         <UserAvatar user={{ ...user, image: shown }} size={40} />
@@ -229,6 +230,6 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
           {error}
         </p>
       )}
-    </div>
+    </SettingsSection>
   );
 }

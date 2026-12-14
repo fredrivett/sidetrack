@@ -16,7 +16,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
         <SettingsBack />
         <div className="md:grid md:grid-cols-[12rem_minmax(0,1fr)] md:gap-10">
           <SettingsNav hasDevices={hasDevices} />
-          <div className="max-w-2xl space-y-6">{children}</div>
+          <div className="max-w-2xl space-y-8">{children}</div>
         </div>
       </div>
     </main>

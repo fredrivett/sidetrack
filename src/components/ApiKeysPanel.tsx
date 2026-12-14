@@ -12,6 +12,7 @@ import { ARMED_BUTTON, ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-con
 import { createApiKeyAction, revokeApiKeyAction } from "@/app/actions";
 import { RelativeTime } from "./RelativeTime";
 import { RowList } from "@/components/ui/row-list";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 type KeyRow = {
   id: string;
@@ -81,9 +82,8 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-3 rounded-lg border border-border p-4">
-        <h2 className="text-sm font-medium">Create a new key</h2>
+    <div className="space-y-8">
+      <SettingsSection title="Create a new key">
         <form
           action={onCreate}
           className="flex gap-2"
@@ -103,7 +103,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
           </Button>
         </form>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      </section>
+      </SettingsSection>
 
       {justCreated && (
         <section className="rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40 p-3 space-y-2">
@@ -127,8 +127,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
         </section>
       )}
 
-      <section className="space-y-3 rounded-lg border border-border p-4">
-        <h2 className="text-sm font-medium">Existing keys</h2>
+      <SettingsSection title="Existing keys" count={initial.length}>
         {revokeError && (
           <p role="alert" className="text-sm text-destructive">{revokeError}</p>
         )}
@@ -183,7 +182,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
             ))}
           </RowList>
         )}
-      </section>
+      </SettingsSection>
     </div>
   );
 }

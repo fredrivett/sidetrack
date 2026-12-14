@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
 import { Input } from "@/components/ui/input";
 import { changePassword } from "@/auth/client";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 /**
  * Change the signed-in user's password. Better Auth checks the current one
@@ -63,11 +64,8 @@ export function PasswordPanel({ email }: { email: string }) {
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="space-y-3 rounded-lg border border-border p-4"
-    >
-      <h2 className="text-sm font-medium">Password</h2>
+    <SettingsSection title="Password">
+    <form onSubmit={onSubmit} className="space-y-3">
       {/* Lets password managers file the change against this account. */}
       <input
         type="text"
@@ -130,5 +128,6 @@ export function PasswordPanel({ email }: { email: string }) {
         </PendingLabel>
       </Button>
     </form>
+    </SettingsSection>
   );
 }

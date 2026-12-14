@@ -11,6 +11,7 @@ import { PendingLabel } from "@/components/ui/pending-label";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { twoFactor } from "@/auth/client";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 // One state per screen of the panel, each holding only what that screen
 // needs, so no flag combination can show half of two screens.
@@ -155,23 +156,20 @@ export function TwoFactorPanel({
   }
 
   return (
-    <section
+    <SettingsSection
       ref={sectionRef}
-      aria-labelledby="two-factor-heading"
       aria-busy={pending || undefined}
-      className="space-y-3 rounded-lg border border-border p-4"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="two-factor-heading" className="text-sm font-medium">
-          Two-factor sign-in
-        </h2>
-        {enabled && view.kind !== "codes" && (
+      title="Two-factor sign-in"
+      action={
+        enabled &&
+        view.kind !== "codes" && (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-500">
             <ShieldCheck className="size-3.5" />
             On
           </span>
-        )}
-      </div>
+        )
+      }
+    >
 
       {view.kind === "idle" &&
         (enabled ? (
@@ -301,7 +299,7 @@ export function TwoFactorPanel({
       )}
 
       {view.kind === "codes" && <BackupCodes codes={view.backupCodes} onDone={() => go({ kind: "idle" })} />}
-    </section>
+    </SettingsSection>
   );
 }
 

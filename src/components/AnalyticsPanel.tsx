@@ -4,6 +4,7 @@ import Link from "next/link";
 import posthog from "posthog-js";
 import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 // PostHog doesn't announce a change of mind, so the panel does, and the
 // storage event brings one made in another tab (PostHog keeps it in localStorage).
@@ -36,17 +37,11 @@ export function AnalyticsPanel({ showPolicy }: { showPolicy: boolean }) {
   };
 
   return (
-    <section
+    <SettingsSection
       id="usage-analytics"
-      aria-labelledby="usage-analytics-heading"
-      className="space-y-3 rounded-lg border border-border p-4"
+      title="Usage analytics"
+      action={<span className="text-xs text-muted-foreground">{on ? "On in this browser" : "Off in this browser"}</span>}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="usage-analytics-heading" className="text-sm font-medium">
-          Usage analytics
-        </h2>
-        <span className="text-xs text-muted-foreground">{on ? "On in this browser" : "Off in this browser"}</span>
-      </div>
       <p className="text-sm text-muted-foreground">
         Which pages you open and what you click, and replays with your text hidden, so we can see what&apos;s
         confusing or broken.
@@ -62,6 +57,6 @@ export function AnalyticsPanel({ showPolicy }: { showPolicy: boolean }) {
       <Button variant="outline" size="sm" onClick={toggle}>
         {on ? "Turn off" : "Turn on"}
       </Button>
-    </section>
+    </SettingsSection>
   );
 }

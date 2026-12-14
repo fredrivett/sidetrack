@@ -9,6 +9,7 @@ import { PendingLabel } from "@/components/ui/pending-label";
 import { CopyButton } from "@/components/ui/copy-button";
 import { formatRelative } from "@/lib/time";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 export function EmailInPanel({
   address,
@@ -39,8 +40,7 @@ export function EmailInPanel({
 
   if (!address) {
     return (
-      <section className="space-y-3 rounded-lg border border-border p-4">
-        <h2 className="text-sm font-medium">Your address</h2>
+      <SettingsSection title="Your address">
         <p className="text-sm text-muted-foreground">
           Get a private address to forward emails to.
         </p>
@@ -50,13 +50,12 @@ export function EmailInPanel({
           </PendingLabel>
         </Button>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      </section>
+      </SettingsSection>
     );
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
-      <h2 className="text-sm font-medium">Your address</h2>
+    <SettingsSection title="Your address">
       <div className="flex items-center gap-2">
         <code className="min-w-0 flex-1 break-all rounded border bg-background px-2 py-1.5 font-mono text-xs select-all">
           {address.email}
@@ -96,6 +95,6 @@ export function EmailInPanel({
         </Button>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </section>
+    </SettingsSection>
   );
 }

@@ -17,6 +17,7 @@ import { GitHubMark } from "./GitHubMark";
 import { RelativeTime } from "./RelativeTime";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
 import { RowList } from "@/components/ui/row-list";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 /** A labelled value to paste into GitHub's form, with a copy button. */
 function CopyField({ label, value }: { label: string; value: string }) {
@@ -112,8 +113,7 @@ export function GithubWebhookPanel({
 
   if (!webhook || !payloadUrl) {
     return (
-      <section className="space-y-3 rounded-lg border border-border p-4">
-        <h2 className="text-sm font-medium">Set up</h2>
+      <SettingsSection title="Set up">
         <p className="text-sm text-muted-foreground">
           Name a first secret, say for the repository it&apos;s for, to get a
           payload URL and secret. Then add them to a repository under Settings →
@@ -121,14 +121,13 @@ export function GithubWebhookPanel({
         </p>
         {addForm}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      </section>
+      </SettingsSection>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-3 rounded-lg border border-border p-4">
-        <h2 className="text-sm font-medium">Add it to a repository</h2>
+    <div className="space-y-8">
+      <SettingsSection title="Add it to a repository">
         <p className="text-sm text-muted-foreground">
           On GitHub, open the repository&apos;s Settings → Webhooks → Add webhook,
           and fill it in as below. Under &ldquo;Which events&rdquo;, pick &ldquo;Let me
@@ -177,10 +176,9 @@ export function GithubWebhookPanel({
             Add a new one and paste that into GitHub instead.
           </p>
         )}
-      </section>
+      </SettingsSection>
 
-      <section className="space-y-3 rounded-lg border border-border p-4">
-        <h2 className="text-sm font-medium">Secrets</h2>
+      <SettingsSection title="Secrets">
         <p className="text-sm text-muted-foreground">
           GitHub&apos;s deliveries are accepted when signed with any of these. Give
           each repository its own, or rotate one by adding a new secret, pasting
@@ -216,7 +214,7 @@ export function GithubWebhookPanel({
           </RowList>
         )}
         {addForm}
-      </section>
+      </SettingsSection>
 
       <section className="space-y-3">
         <Button

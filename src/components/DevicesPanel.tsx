@@ -9,6 +9,7 @@ import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
 import { removeDeviceAction } from "@/app/actions";
 import { RelativeTime } from "./RelativeTime";
 import { RowList } from "@/components/ui/row-list";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 type DeviceRow = {
   id: string;
@@ -46,7 +47,7 @@ export function DevicesPanel({ initial }: { initial: DeviceRow[] }) {
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
+    <SettingsSection>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <RowList>
         {initial.map((d) => {
@@ -78,6 +79,6 @@ export function DevicesPanel({ initial }: { initial: DeviceRow[] }) {
           );
         })}
       </RowList>
-    </section>
+    </SettingsSection>
   );
 }
