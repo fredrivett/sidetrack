@@ -21,7 +21,8 @@ function RowList({ className, ...props }: React.ComponentProps<"ul">) {
  * The button heading a row that folds open to more (a `Fold` below it, named
  * by `aria-controls`), its chevron at the end turning as it opens.
  * `chevronClassName` sizes the chevron's slot, to line it up with rows
- * around it.
+ * around it. `open` alone sets `aria-expanded`, so the chevron and what a
+ * screen reader announces can't disagree.
  */
 function FoldRowButton({
   open,
@@ -29,8 +30,6 @@ function FoldRowButton({
   chevronClassName,
   children,
   ...props
-  // \`open\` alone says whether it's expanded, so the chevron and what a
-  // screen reader announces can't disagree.
 }: Omit<React.ComponentProps<"button">, "aria-expanded"> & { open: boolean; chevronClassName?: string }) {
   return (
     <button
