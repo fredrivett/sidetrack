@@ -234,17 +234,25 @@ const newSecret = () => randomBytes(32).toString("hex");
 
 /**
  * Make an agent for `ownerId`, reached at `url`, and return it with its API
- * key and signing secret: the only time either is handed out. It's on no
- * list until its owner joins it to one. Without a `url` it only calls
- * Sidetrack, such as Claude Code with its key, and is never started.
+ * key and signing secret: the only time either is handed out. Without a
+ * `url` it only calls Sidetrack, such as Claude Code with its key, and is
+ * never started. It joins each of `projectIds` with as much as its owner can
+ * do there (an editor where they edit); on someone else's list, their admin
+ * is asked first. With none, it's on no list until its owner joins it to one.
  */
 export function createAgent(
   db: Db,
   ownerId: string,
-  input: { name: string; handle: string; url?: string | null; app?: AgentApp | null },
+  input: { name: string; handle: string; url?: string | null; app?: AgentApp | null; projectIds?: string[] },
   source: AuditOrigin,
 ): { agent: AgentView; key: string; secret: string } {
   assertPerson(db, ownerId, "make agents");
+  // Checked first, so a list it can't join never leaves an agent half made.
+  const reach = [...new Set(input.projectIds ?? [])].map((projectId) => {
+    const mine = ownerReach(db, ownerId, projectId);
+    if (!mine) throw new Error(`list not found: ${projectId}`);
+    return { projectId, role: ACCESS_ROLE[mine] };
+  });
   const name = cleanName(input.name);
   const handle = cleanHandle(input.handle);
   const url = input.url?.trim() ? cleanUrl(input.url) : null;
@@ -292,6 +300,7 @@ export function createAgent(
     });
     return created.plaintext;
   });
+  for (const { projectId, role } of reach) joinList(db, ownerId, id, projectId, role, source);
   const agent = listAgents(db, ownerId).find((a) => a.id === id);
   // Guaranteed by the committed transaction; a miss means an invariant broke.
   if (!agent) throw new Error(`agent not found after create: ${id}`);
@@ -318,22 +327,13 @@ export function createAppAgent(
   const signsIn = (OAUTH_APPS as readonly string[]).includes(app);
   if (!signsIn && !(KEY_APPS as readonly string[]).includes(app)) throw new Error("unknown app");
   if (signsIn && appAgent(db, ownerId, app as OAuthAppName)) throw new Error(`${app} already acts as its own agent`);
-  // Checked first, so a list it can't join never leaves an agent half made.
-  const reach = [...new Set(projectIds)].map((id) => {
-    const mine = ownerReach(db, ownerId, id);
-    if (!mine) throw new Error(`list not found: ${id}`);
-    return { id, role: ACCESS_ROLE[mine] };
-  });
   const base = app.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
   const taken = new Set(
     db.select({ handle: agents.handle }).from(agents).where(eq(agents.ownerId, ownerId)).all().map((a) => a.handle),
   );
   let handle = base;
   for (let n = 2; taken.has(handle); n++) handle = `${base}${n}`;
-  const made = createAgent(db, ownerId, { name: app, handle, app }, source);
-  for (const { id, role } of reach) joinList(db, ownerId, made.agent.id, id, role, source);
-  const agent = listAgents(db, ownerId).find((a) => a.id === made.agent.id) ?? made.agent;
-  return { ...made, agent };
+  return createAgent(db, ownerId, { name: app, handle, app, projectIds }, source);
 }
 
 /**

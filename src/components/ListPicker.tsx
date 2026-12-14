@@ -119,3 +119,12 @@ export function ListPicker({
     </div>
   );
 }
+
+/** How many lists are picked, under the checklist while an agent is being made. */
+export function PickedCount({ n }: { n: number }) {
+  return (
+    <p className="text-xs text-muted-foreground">
+      {n === 0 ? "Pick at least one: an agent on no lists sees nothing." : `${n} ${n === 1 ? "list" : "lists"} picked.`}
+    </p>
+  );
+}

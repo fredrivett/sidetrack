@@ -80,7 +80,7 @@ export default async function AgentsPage() {
         baseUrl={await appBaseUrl()}
         lists={lists}
         signIn={signIn}
-        custom={<NewAgent ownerHandle={getProfile(db, userId)?.displayUsername ?? ""} />}
+        custom={<NewAgent ownerHandle={getProfile(db, userId)?.displayUsername ?? ""} lists={lists} />}
       />
       <section aria-labelledby="your-agents" className="space-y-3">
         <h2 id="your-agents" className="flex items-baseline gap-2 text-sm font-medium">
