@@ -115,3 +115,41 @@ jobs:
           path: apps/mac/build/icon
           retention-days: 14
           if-no-files-found: error
+
+  # main's latest build at one link that never changes or expires, and
+  # needs no GitHub sign-in: the mac-dev pre-release, moved to each new
+  # build (README, "Trying a CI build"). Its own job, so only these few
+  # steps, not the build and its packages, can write to the repo. A
+  # pre-release, so it never becomes the repo's Latest release; and not a
+  # vX.Y.Z tag, so the image workflow ignores it.
+  publish:
+    name: publish dev build
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Sidetrack.zip
+          path: build
+          skip-decompress: true
+
+      - name: Move mac-dev to this build
+        run: |
+          notes="The Mac app as built from main at $GITHUB_SHA, ad-hoc signed and not notarized: see apps/mac/README.md, \"Trying a CI build\", to open it."
+          if ! gh release view mac-dev > /dev/null 2>&1; then
+            gh release create mac-dev --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Mac app (latest dev build)" --notes "$notes"
+          fi
+          # The zip first, then the tag and notes that say which build it
+          # is, so a failed upload doesn't leave them naming a build the
+          # link doesn't serve.
+          gh release upload mac-dev build/Sidetrack.zip --clobber
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/mac-dev" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+          gh release edit mac-dev --notes "$notes"
