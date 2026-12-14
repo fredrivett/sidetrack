@@ -11,7 +11,7 @@ import { PendingLabel } from "@/components/ui/pending-label";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { twoFactor } from "@/auth/client";
-import { SettingsSection } from "@/components/ui/settings-section";
+import { SettingsRow } from "@/components/ui/settings-section";
 
 // One state per screen of the panel, each holding only what that screen
 // needs, so no flag combination can show half of two screens.
@@ -61,7 +61,7 @@ export function TwoFactorPanel({
   const [view, setView] = useState<View>(
     startSetup && !initialEnabled ? { kind: "confirm", action: "enable" } : { kind: "idle" },
   );
-  const sectionRef = useRef<HTMLElement>(null);
+  const sectionRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (startSetup && !initialEnabled) sectionRef.current?.scrollIntoView({ block: "center" });
   }, [startSetup, initialEnabled]);
@@ -156,52 +156,46 @@ export function TwoFactorPanel({
   }
 
   return (
-    <SettingsSection
+    <SettingsRow
       ref={sectionRef}
       aria-busy={pending || undefined}
-      title="Two-factor sign-in"
-      action={
-        enabled &&
-        view.kind !== "codes" && (
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-500">
-            <ShieldCheck className="size-3.5" />
-            On
-          </span>
-        )
+      label={
+        <>
+          Two-factor sign-in
+          {enabled && view.kind !== "codes" && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-500">
+              <ShieldCheck className="size-3.5" />
+              On
+            </span>
+          )}
+        </>
       }
-    >
-
-      {view.kind === "idle" &&
+      hint={
+        enabled
+          ? "Signing in asks for a code from your authenticator app after your password. Lost your phone? Use a backup code."
+          : "Protect your account with a code from an authenticator app, such as 1Password, Google Authenticator or your phone’s Passwords app, as well as your password."
+      }
+      control={
+        view.kind === "idle" &&
         (enabled ? (
           <>
-            <p className="text-sm text-muted-foreground">
-              Signing in asks for a code from your authenticator app after your password. Lost your
-              phone? Use a backup code.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => go({ kind: "confirm", action: "codes" })}>
-                <KeyRound data-icon="inline-start" />
-                New backup codes
-              </Button>
-              <Button size="sm" variant="destructive" onClick={() => go({ kind: "confirm", action: "disable" })}>
-                <ShieldOff data-icon="inline-start" />
-                Turn off
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="text-sm text-muted-foreground">
-              Protect your account with a code from an authenticator app, such as 1Password, Google
-              Authenticator or your phone&apos;s Passwords app, as well as your password.
-            </p>
-            <Button size="sm" onClick={() => go({ kind: "confirm", action: "enable" })}>
-              <ShieldCheck data-icon="inline-start" />
-              Set up
+            <Button size="sm" variant="outline" onClick={() => go({ kind: "confirm", action: "codes" })}>
+              <KeyRound data-icon="inline-start" />
+              New backup codes
+            </Button>
+            <Button size="sm" variant="destructive" onClick={() => go({ kind: "confirm", action: "disable" })}>
+              <ShieldOff data-icon="inline-start" />
+              Turn off
             </Button>
           </>
-        ))}
-
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => go({ kind: "confirm", action: "enable" })}>
+            <ShieldCheck data-icon="inline-start" />
+            Set up
+          </Button>
+        ))
+      }
+    >
       {view.kind === "confirm" && (
         <form onSubmit={(e) => onConfirm(e, view.action)} className="space-y-3">
           <p className="text-sm">{PASSWORD_PROMPT[view.action].title}</p>
@@ -299,7 +293,7 @@ export function TwoFactorPanel({
       )}
 
       {view.kind === "codes" && <BackupCodes codes={view.backupCodes} onDone={() => go({ kind: "idle" })} />}
-    </SettingsSection>
+    </SettingsRow>
   );
 }
 

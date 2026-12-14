@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
 import { Input } from "@/components/ui/input";
 import { changePassword } from "@/auth/client";
-import { SettingsSection } from "@/components/ui/settings-section";
+import { SettingsRow } from "@/components/ui/settings-section";
 
 /**
  * Change the signed-in user's password. Better Auth checks the current one
@@ -17,6 +17,8 @@ import { SettingsSection } from "@/components/ui/settings-section";
  * device stays signed in with a fresh session.
  */
 export function PasswordPanel({ email }: { email: string }) {
+  // Closed to one line until asked for: most visits don't change it.
+  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,6 +55,7 @@ export function PasswordPanel({ email }: { email: string }) {
         return;
       }
       form.reset();
+      setOpen(false);
       toast.success("Password changed", {
         description: "Your other devices are signed out.",
       });
@@ -64,7 +67,18 @@ export function PasswordPanel({ email }: { email: string }) {
   }
 
   return (
-    <SettingsSection title="Password">
+    <SettingsRow
+      label="Password"
+      hint="Changing it signs you out on your other devices."
+      control={
+        !open && (
+          <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+            Change password
+          </Button>
+        )
+      }
+    >
+    {open && (
     <form onSubmit={onSubmit} className="space-y-3">
       {/* Lets password managers file the change against this account. */}
       <input
@@ -82,6 +96,7 @@ export function PasswordPanel({ email }: { email: string }) {
         <Input
           id="password-current"
           name="current"
+          autoFocus
           type="password"
           autoComplete="current-password"
           required
@@ -113,21 +128,33 @@ export function PasswordPanel({ email }: { email: string }) {
           minLength={8}
         />
       </div>
-      <p className="text-xs text-muted-foreground">
-        At least 8 characters. Changing it signs you out on your other
-        devices.
-      </p>
+      <p className="text-xs text-muted-foreground">At least 8 characters.</p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-      <Button type="submit" size="sm" disabled={pending}>
-        <PendingLabel pending={pending} icon={KeyRound} pendingLabel="Changing password">
-          Change password
-        </PendingLabel>
-      </Button>
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          onClick={() => {
+            setOpen(false);
+            setError(null);
+          }}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={pending}>
+          <PendingLabel pending={pending} icon={KeyRound} pendingLabel="Changing password">
+            Change password
+          </PendingLabel>
+        </Button>
+      </div>
     </form>
-    </SettingsSection>
+    )}
+    </SettingsRow>
   );
 }

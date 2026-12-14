@@ -55,7 +55,7 @@ export function DevicesPanel({ initial }: { initial: DeviceRow[] }) {
           return (
             <li
               key={d.id}
-              className={cn("flex items-center gap-3 p-3 transition-opacity", busy && "pointer-events-none opacity-50")}
+              className={cn("flex items-center gap-3 px-4 py-3 transition-opacity", busy && "pointer-events-none opacity-50")}
             >
               <Laptop className="size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">

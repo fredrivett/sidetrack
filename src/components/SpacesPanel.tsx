@@ -39,7 +39,8 @@ import { SpaceColorPicker, spaceTint } from "./SpaceColor";
 import { runAction } from "./run-action";
 import { ARMED_BUTTON, ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 import { EmptyState } from "@/components/ui/empty-state";
-import { SettingsSection } from "@/components/ui/settings-section";
+import { RowList } from "@/components/ui/row-list";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
 
 // The roles someone can be invited with: admins are made from members.
 const INVITE_ROLES = SPACE_ROLES.filter(
@@ -102,6 +103,8 @@ export function SpacesPanel({
   return (
     <div className="space-y-8">
       <SettingsSection title="New space">
+        <RowList>
+        <SettingsRow>
         <form onSubmit={create} className="space-y-3">
           <div className="flex gap-2">
             <IconPicker
@@ -123,7 +126,7 @@ export function SpacesPanel({
               disabled={pending}
               className="flex-1"
             />
-            <Button type="submit" disabled={!name.trim() || pending}>
+            <Button type="submit" size="sm" className="h-8" disabled={!name.trim() || pending}>
               <PendingLabel pending={pending} icon={Plus} pendingLabel="Creating">
                 Create
               </PendingLabel>
@@ -136,6 +139,8 @@ export function SpacesPanel({
             disabled={pending}
           />
         </form>
+        </SettingsRow>
+        </RowList>
       </SettingsSection>
 
       {spaces.length === 0 ? (

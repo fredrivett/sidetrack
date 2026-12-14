@@ -13,7 +13,7 @@ import { createApiKeyAction, revokeApiKeyAction } from "@/app/actions";
 import { RelativeTime } from "./RelativeTime";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RowList } from "@/components/ui/row-list";
-import { SettingsSection } from "@/components/ui/settings-section";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
 
 type KeyRow = {
   id: string;
@@ -85,6 +85,8 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
   return (
     <div className="space-y-8">
       <SettingsSection title="Create a new key">
+        <RowList>
+        <SettingsRow>
         <form
           action={onCreate}
           className="flex gap-2"
@@ -97,13 +99,15 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
             className="flex-1"
             autoComplete="off"
           />
-          <Button type="submit" disabled={pending || !name.trim()}>
+          <Button type="submit" size="sm" className="h-8" disabled={pending || !name.trim()}>
             <PendingLabel pending={pending && busy === "create"} icon={Plus} pendingLabel="Creating">
               Create
             </PendingLabel>
           </Button>
         </form>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        </SettingsRow>
+        </RowList>
       </SettingsSection>
 
       {justCreated && (
@@ -147,7 +151,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
               >
               <ContextMenuTrigger
                 render={<li />}
-                className="flex items-start justify-between gap-3 p-3"
+                className="flex items-center justify-between gap-3 px-4 py-3"
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium truncate">{k.name}</p>

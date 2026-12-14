@@ -18,7 +18,8 @@ import { formatRelative } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
 import { RowList } from "@/components/ui/row-list";
-import { SettingsSection } from "@/components/ui/settings-section";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
+import { EmptyState } from "@/components/ui/empty-state";
 
 /** The form that signs in to iCloud: a first connect, or signing in again with a new password. */
 function ConnectForm({ username: known, onDone }: { username?: string; onDone?: () => void }) {
@@ -112,14 +113,15 @@ function Account({ account }: { account: CalendarAccountView }) {
   }
 
   return (
-    <SettingsSection className={cn(pending && saving === null && "opacity-60")}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">iCloud · {account.username}</p>
-          <p className="text-xs text-muted-foreground">
-            {account.lastSyncedAt ? `Synced ${formatRelative(account.lastSyncedAt)}` : "Not synced yet"}
-          </p>
-        </div>
+    <SettingsSection
+      className={cn(pending && saving === null && "opacity-60")}
+      title={
+        <span className="min-w-0 truncate">
+          iCloud · {account.username} ·{" "}
+          {account.lastSyncedAt ? `synced ${formatRelative(account.lastSyncedAt)}` : "not synced yet"}
+        </span>
+      }
+      action={
         <div className="flex shrink-0 gap-2">
           {!account.needsReconnect && (
             <Button
@@ -144,19 +146,20 @@ function Account({ account }: { account: CalendarAccountView }) {
             {tap.isArmed("disconnect") ? "Confirm?" : "Disconnect"}
           </Button>
         </div>
-      </div>
+      }
+    >
 
       {account.lastError && <p className="text-sm text-destructive">{account.lastError}</p>}
       {account.needsReconnect && <ConnectForm username={account.username} />}
 
       {account.calendars.length === 0 ? (
-        <p className="text-sm text-muted-foreground">This account has no calendars with events.</p>
+        <EmptyState>This account has no calendars with events.</EmptyState>
       ) : (
         <RowList>
           {account.calendars.map((c) => (
             <li
               key={c.id}
-              className={cn("flex items-center gap-3 px-3 py-2", saving === c.id && "opacity-60")}
+              className={cn("flex items-center gap-3 px-4 py-3", saving === c.id && "opacity-60")}
             >
               <Checkbox
                 checked={c.included}
@@ -192,6 +195,8 @@ export function CalendarsPanel({ accounts }: { accounts: CalendarAccountView[] }
       ))}
 
       <SettingsSection title={accounts.length ? "Connect another iCloud account" : "Connect iCloud"}>
+        <RowList>
+        <SettingsRow>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>
             Go to{" "}
@@ -215,6 +220,8 @@ export function CalendarsPanel({ accounts }: { accounts: CalendarAccountView[] }
           at account.apple.com whenever you like; Sidetrack stops at once.
         </p>
         <ConnectForm />
+        </SettingsRow>
+        </RowList>
       </SettingsSection>
     </div>
   );

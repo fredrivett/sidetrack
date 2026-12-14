@@ -17,7 +17,7 @@ import { GitHubMark } from "./GitHubMark";
 import { RelativeTime } from "./RelativeTime";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
 import { RowList } from "@/components/ui/row-list";
-import { SettingsSection } from "@/components/ui/settings-section";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
 
 /** A labelled value to paste into GitHub's form, with a copy button. */
 function CopyField({ label, value }: { label: string; value: string }) {
@@ -103,7 +103,7 @@ export function GithubWebhookPanel({
         className="flex-1"
         autoComplete="off"
       />
-      <Button type="submit" disabled={pending || !name.trim()}>
+      <Button type="submit" size="sm" className="h-8" disabled={pending || !name.trim()}>
         <PendingLabel pending={pending && busy === "add"} icon={webhook ? Plus : Webhook} pendingLabel={webhook ? "Adding secret" : "Setting up webhook"}>
           {webhook ? "Add secret" : "Set up webhook"}
         </PendingLabel>
@@ -114,6 +114,8 @@ export function GithubWebhookPanel({
   if (!webhook || !payloadUrl) {
     return (
       <SettingsSection title="Set up">
+        <RowList>
+        <SettingsRow>
         <p className="text-sm text-muted-foreground">
           Name a first secret, say for the repository it&apos;s for, to get a
           payload URL and secret. Then add them to a repository under Settings →
@@ -121,6 +123,8 @@ export function GithubWebhookPanel({
         </p>
         {addForm}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        </SettingsRow>
+        </RowList>
       </SettingsSection>
     );
   }
@@ -128,6 +132,8 @@ export function GithubWebhookPanel({
   return (
     <div className="space-y-8">
       <SettingsSection title="Add it to a repository">
+        <RowList>
+        <SettingsRow>
         <p className="text-sm text-muted-foreground">
           On GitHub, open the repository&apos;s Settings → Webhooks → Add webhook,
           and fill it in as below. Under &ldquo;Which events&rdquo;, pick &ldquo;Let me
@@ -176,6 +182,8 @@ export function GithubWebhookPanel({
             Add a new one and paste that into GitHub instead.
           </p>
         )}
+        </SettingsRow>
+        </RowList>
       </SettingsSection>
 
       <SettingsSection title="Secrets">
@@ -191,7 +199,7 @@ export function GithubWebhookPanel({
         ) : (
           <RowList>
             {webhook.secrets.map((s) => (
-              <li key={s.id} className="flex items-center justify-between gap-3 p-3">
+              <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{s.name}</p>
                   <p className="text-xs text-muted-foreground">

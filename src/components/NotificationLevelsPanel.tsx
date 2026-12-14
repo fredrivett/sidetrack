@@ -101,10 +101,11 @@ export function NotificationLevelsPanel({
   ];
 
   return (
-    <SettingsSection className="space-y-4 aria-disabled:opacity-60" aria-disabled={pending || undefined}>
+    <div className="space-y-8 aria-disabled:opacity-60" aria-disabled={pending || undefined}>
+    <SettingsSection title="What you hear about">
       <RowList>
         {rows.map((r) => (
-          <li key={r.scope} className="flex items-center gap-3 px-3 py-3">
+          <li key={r.scope} className="flex items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1 space-y-0.5">
               <p className="text-sm font-medium">{r.title}</p>
               <p className="text-xs text-muted-foreground">
@@ -151,12 +152,13 @@ export function NotificationLevelsPanel({
         </p>
       )}
 
+    </SettingsSection>
+
       {overrides.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-xs font-medium text-muted-foreground">Set apart</h3>
+        <SettingsSection title="Set apart" count={overrides.length}>
           <RowList>
             {overrides.map((o) => (
-              <li key={o.scope} className="flex items-center gap-3 px-3 py-2">
+              <li key={o.scope} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">{o.name}</p>
                   <p className="text-xs text-muted-foreground">
@@ -175,12 +177,12 @@ export function NotificationLevelsPanel({
               </li>
             ))}
           </RowList>
-        </div>
+        </SettingsSection>
       )}
 
-      <p className="text-xs text-muted-foreground">
+      <p className="-mt-6 px-1 text-xs text-muted-foreground">
         Set a Space or list apart in its ⋯ menu, under Notifications.
       </p>
-    </SettingsSection>
+    </div>
   );
 }
