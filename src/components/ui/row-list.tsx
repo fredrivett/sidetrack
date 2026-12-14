@@ -29,7 +29,9 @@ function FoldRowButton({
   chevronClassName,
   children,
   ...props
-}: React.ComponentProps<"button"> & { open: boolean; chevronClassName?: string }) {
+  // \`open\` alone says whether it's expanded, so the chevron and what a
+  // screen reader announces can't disagree.
+}: Omit<React.ComponentProps<"button">, "aria-expanded"> & { open: boolean; chevronClassName?: string }) {
   return (
     <button
       type="button"
