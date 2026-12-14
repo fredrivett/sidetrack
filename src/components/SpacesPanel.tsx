@@ -126,7 +126,7 @@ export function SpacesPanel({
               disabled={pending}
               className="flex-1"
             />
-            <Button type="submit" size="sm" className="h-8" disabled={!name.trim() || pending}>
+            <Button type="submit" disabled={!name.trim() || pending}>
               <PendingLabel pending={pending} icon={Plus} pendingLabel="Creating">
                 Create
               </PendingLabel>

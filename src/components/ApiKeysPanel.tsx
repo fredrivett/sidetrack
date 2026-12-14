@@ -99,7 +99,7 @@ export function ApiKeysPanel({ initial }: { initial: KeyRow[] }) {
             className="flex-1"
             autoComplete="off"
           />
-          <Button type="submit" size="sm" className="h-8" disabled={pending || !name.trim()}>
+          <Button type="submit" disabled={pending || !name.trim()}>
             <PendingLabel pending={pending && busy === "create"} icon={Plus} pendingLabel="Creating">
               Create
             </PendingLabel>

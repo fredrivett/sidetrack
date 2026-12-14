@@ -15,7 +15,7 @@ import {
 import type { NotificationLevel } from "@/core/schema";
 import { LEVELS, levelLabel } from "./notification-levels";
 import { RowList } from "@/components/ui/row-list";
-import { SettingsSection } from "@/components/ui/settings-section";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
 
 /**
  * How much the viewer hears: their level for everything, and the Spaces and
@@ -105,13 +105,11 @@ export function NotificationLevelsPanel({
     <SettingsSection title="What you hear about">
       <RowList>
         {rows.map((r) => (
-          <li key={r.scope} className="flex items-center gap-3 px-4 py-3">
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <p className="text-sm font-medium">{r.title}</p>
-              <p className="text-xs text-muted-foreground">
-                {r.options.find((o) => o.level === r.value)?.hint}
-              </p>
-            </div>
+          <SettingsRow
+            key={r.scope}
+            label={r.title}
+            hint={r.options.find((o) => o.level === r.value)?.hint}
+            control={
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={r.title}
@@ -142,7 +140,8 @@ export function NotificationLevelsPanel({
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-          </li>
+            }
+          />
         ))}
       </RowList>
 
@@ -158,13 +157,11 @@ export function NotificationLevelsPanel({
         <SettingsSection title="Set apart" count={overrides.length}>
           <RowList>
             {overrides.map((o) => (
-              <li key={o.scope} className="flex items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm">{o.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {o.kind} · {levelLabel(o.level)}
-                  </p>
-                </div>
+              <SettingsRow
+                key={o.scope}
+                label={<span className="truncate">{o.name}</span>}
+                hint={`${o.kind} · ${levelLabel(o.level)}`}
+                control={
                 <Button
                   type="button"
                   size="sm"
@@ -174,7 +171,8 @@ export function NotificationLevelsPanel({
                 >
                   Reset
                 </Button>
-              </li>
+                }
+              />
             ))}
           </RowList>
         </SettingsSection>

@@ -71,6 +71,8 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
   const [value, setValue] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
+  // Cancel hides the URL field it's in; focus goes back to Use a URL.
+  const refocus = useRef(false);
 
   function run(op: "upload" | "remove" | "save", work: () => Promise<string | null>, message: string) {
     setError(null);
@@ -170,7 +172,19 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
             </PendingLabel>
           </Button>
           {!showUrl && (
-            <Button type="button" size="sm" variant="ghost" onClick={() => setPasting(true)} disabled={pending}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              ref={(el) => {
+                if (el && refocus.current) {
+                  refocus.current = false;
+                  el.focus();
+                }
+              }}
+              onClick={() => setPasting(true)}
+              disabled={pending}
+            >
               Use a URL
             </Button>
           )}
@@ -213,8 +227,6 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
             {value !== initial && (
               <Button
                 type="button"
-                size="sm"
-                className="h-8"
                 onClick={() =>
                   preview
                     ? saveUrl(preview, "Avatar updated")
@@ -230,14 +242,15 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
             {(value !== initial || initial === "") && (
               <Button
                 type="button"
-                size="sm"
                 variant="ghost"
-                className="h-8"
                 disabled={pending}
                 onClick={() => {
                   setValue(initial);
                   setError(null);
                   setPasting(false);
+                  // A pasted avatar keeps its field; else the field goes.
+                  if (initial) urlInput.current?.focus();
+                  else refocus.current = true;
                 }}
               >
                 Cancel

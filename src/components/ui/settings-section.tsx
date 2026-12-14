@@ -23,7 +23,7 @@ function SettingsSection({
 }) {
   const headingId = useId()
   const heading = title !== undefined && (
-    <h2 id={headingId} className="flex items-baseline gap-2 text-xs font-medium text-muted-foreground">
+    <h2 id={headingId} className="flex min-w-0 items-baseline gap-2 text-xs font-medium text-muted-foreground">
       {title}
       {!!count && <span className="font-normal tabular-nums">{count}</span>}
     </h2>
@@ -77,7 +77,7 @@ function SettingsRow({
   const labelId = useId()
   // Without a label it's a box for a form that doesn't fit a row, such as
   // naming a new key.
-  if (label === undefined)
+  if (label == null || label === false)
     return (
       <li data-slot="settings-row" className={cn("space-y-3 px-4 py-3", className)} {...props}>
         {children}

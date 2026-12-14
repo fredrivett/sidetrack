@@ -103,7 +103,7 @@ export function GithubWebhookPanel({
         className="flex-1"
         autoComplete="off"
       />
-      <Button type="submit" size="sm" className="h-8" disabled={pending || !name.trim()}>
+      <Button type="submit" disabled={pending || !name.trim()}>
         <PendingLabel pending={pending && busy === "add"} icon={webhook ? Plus : Webhook} pendingLabel={webhook ? "Adding secret" : "Setting up webhook"}>
           {webhook ? "Add secret" : "Set up webhook"}
         </PendingLabel>

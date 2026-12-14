@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,13 @@ import { SettingsRow } from "@/components/ui/settings-section";
 export function PasswordPanel({ email }: { email: string }) {
   // Closed to one line until asked for: most visits don't change it.
   const [open, setOpen] = useState(false);
+  // Closing removes the focused form; focus goes back to Change password,
+  // as it comes back.
+  const refocus = useRef(false);
+  const close = () => {
+    refocus.current = true;
+    setOpen(false);
+  };
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +62,7 @@ export function PasswordPanel({ email }: { email: string }) {
         return;
       }
       form.reset();
-      setOpen(false);
+      close();
       toast.success("Password changed", {
         description: "Your other devices are signed out.",
       });
@@ -72,7 +79,17 @@ export function PasswordPanel({ email }: { email: string }) {
       hint="Changing it signs you out on your other devices."
       control={
         !open && (
-          <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+          <Button
+            size="sm"
+            variant="outline"
+            ref={(el) => {
+              if (el && refocus.current) {
+                refocus.current = false;
+                el.focus();
+              }
+            }}
+            onClick={() => setOpen(true)}
+          >
             Change password
           </Button>
         )
@@ -141,7 +158,7 @@ export function PasswordPanel({ email }: { email: string }) {
           variant="ghost"
           disabled={pending}
           onClick={() => {
-            setOpen(false);
+            close();
             setError(null);
           }}
         >
