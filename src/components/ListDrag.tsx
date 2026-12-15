@@ -2,23 +2,19 @@
 
 import { type Active, getClientRect, useDndMonitor, useDraggable } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import { ArrowRight, Boxes, LogOut, TriangleAlert, User, UserMinus, UserPlus, Users } from "lucide-react";
+import { ArrowRight, Boxes, LogOut, User, Users } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { listMembersAction, listSpaceMembersAction } from "@/app/actions";
 import type { SpaceColor, SpaceRole } from "@/core/schema";
 import { flushSync } from "react-dom";
-import { Button } from "@/components/ui/button";
-import { PendingLabel } from "@/components/ui/pending-label";
 import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
 import {
-  ResponsiveDialog,
-  ResponsiveDialogCloseButton,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-} from "@/components/ui/responsive-dialog";
+  AccessChange,
+  ACCESS_CHANGE,
+  ConfirmSheet,
+  ConfirmSheetSection,
+  ConfirmSheetWarning,
+} from "@/components/ui/confirm-sheet";
 import { ColumnCard } from "./BoardLayout";
 import { columnEl, LIST_SOURCE, useBoardDrag } from "./BoardDrag";
 import { ProjectIcon } from "./ProjectIcon";
@@ -393,44 +389,37 @@ export function MoveListDialog({
   const [shown, setShown] = useState(request);
   if (request && request !== shown) setShown(request);
   const [pending, start] = useTransition();
+  const leaving = shown?.to.spaceId === null;
   return (
-    <ResponsiveDialog open={request !== null} onOpenChange={(open) => !open && !pending && onCancel()}>
-      <ResponsiveDialogContent
-        // A confirmation: nothing to type.
-        initialFocus={null}
-      >
-        {shown && (
-          <MoveListSheet
-            key={`${shown.list.id}:${shown.to.spaceId}`}
-            request={shown}
-            viewerId={viewerId}
-            pending={pending}
-            onConfirm={() =>
-              start(async () => {
-                await onConfirm();
-              })
-            }
-            onCancel={onCancel}
-          />
-        )}
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+    <ConfirmSheet
+      open={request !== null}
+      onClose={onCancel}
+      title={
+        shown && (
+          <>
+            <span className="shrink-0 text-box-cap">{leaving ? "Remove from" : "Move to"}</span>{" "}
+            <TrayBadge tray={leaving ? shown.from : shown.to} />
+          </>
+        )
+      }
+      description="Check who gains and loses this list before it moves."
+      confirm={leaving ? "Remove" : "Move"}
+      pendingLabel={leaving ? "Removing" : "Moving"}
+      icon={leaving ? LogOut : Boxes}
+      destructive={leaving}
+      pending={pending}
+      onConfirm={() =>
+        start(async () => {
+          await onConfirm();
+        })
+      }
+    >
+      {shown && <MoveListBody key={`${shown.list.id}:${shown.to.spaceId}`} request={shown} viewerId={viewerId} />}
+    </ConfirmSheet>
   );
 }
 
-function MoveListSheet({
-  request: { list, from, to },
-  viewerId,
-  pending,
-  onConfirm,
-  onCancel,
-}: {
-  request: ListMoveRequest;
-  viewerId: string;
-  pending: boolean;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
+function MoveListBody({ request: { list, from, to }, viewerId }: { request: ListMoveRequest; viewerId: string }) {
   // Who gains and loses it: the Spaces' people, less anyone who has it
   // another way (its owner, its own members, or both Spaces), and the viewer.
   const [people, setPeople] = useState<{
@@ -482,107 +471,62 @@ function MoveListSheet({
 
   const leaving = to.spaceId === null;
   return (
-    // Held: the whole sheet dims while the move saves (closing is ignored
-    // meanwhile, see MoveListDialog).
-    <div
-      aria-busy={pending}
-      className={`flex min-h-0 flex-1 flex-col transition-opacity ${pending ? "opacity-60" : ""}`}
-    >
-      <ResponsiveDialogHeader>
-        <ResponsiveDialogTitle className="flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0 text-box-cap">{leaving ? "Remove from" : "Move to"}</span>{" "}
-          <TrayBadge tray={leaving ? from : to} />
-        </ResponsiveDialogTitle>
-        <ResponsiveDialogDescription className="sr-only">
-          Check who gains and loses this list before it moves.
-        </ResponsiveDialogDescription>
-        <ResponsiveDialogCloseButton className="ml-auto" />
-      </ResponsiveDialogHeader>
+    <>
+      {/* Where it goes: the list leaving one tray for the other. */}
+      <section aria-label="Where it goes" className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2">
+        <TrayCard label="From" tray={from} size={people?.fromSize}>
+          <ListChip list={list} leaving />
+        </TrayCard>
+        <div className="flex items-center">
+          <span className="flex size-7 items-center justify-center rounded-full border border-input bg-background">
+            <ArrowRight className="size-3.5 text-muted-foreground" />
+          </span>
+        </div>
+        <TrayCard label="To" tray={to} size={people?.toSize}>
+          <ListChip list={list} />
+        </TrayCard>
+      </section>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 text-sm">
-        {/* Where it goes: the list leaving one tray for the other. */}
-        <section aria-label="Where it goes" className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2">
-          <TrayCard label="From" tray={from} size={people?.fromSize}>
-            <ListChip list={list} leaving />
-          </TrayCard>
-          <div className="flex items-center">
-            <span className="flex size-7 items-center justify-center rounded-full border border-input bg-background">
-              <ArrowRight className="size-3.5 text-muted-foreground" />
-            </span>
-          </div>
-          <TrayCard label="To" tray={to} size={people?.toSize}>
-            <ListChip list={list} />
-          </TrayCard>
-        </section>
-
-        {/* Who it changes things for. */}
-        <section aria-label="Access" className="space-y-2">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 className="text-xs font-medium text-muted-foreground">Access</h3>
-            {people && (
-              <span className="ml-auto flex gap-1.5">
-                {!leaving && <AccessCount change="gains" n={people.gaining.length} />}
-                {from.spaceId && <AccessCount change="loses" n={people.losing.length} />}
-              </span>
+      {/* Who it changes things for. */}
+      <ConfirmSheetSection
+        title="Access"
+        aside={
+          people && (
+            <>
+              {!leaving && <AccessCount change="gains" n={people.gaining.length} />}
+              {from.spaceId && <AccessCount change="loses" n={people.losing.length} />}
+            </>
+          )
+        }
+      >
+        {!people ? (
+          <p className="text-muted-foreground">
+            {failed ? (
+              "Couldn't check who has this list."
+            ) : (
+              <>
+                Checking
+                <LoadingEllipsis />
+              </>
             )}
-          </div>
-          {!people ? (
-            <p className="text-muted-foreground">
-              {failed ? (
-                "Couldn't check who has this list."
-              ) : (
-                <>
-                  Checking
-                  <LoadingEllipsis />
-                </>
-              )}
-            </p>
-          ) : people.gaining.length + people.losing.length === 0 ? (
-            <EmptyState variant="inline">No one gains or loses it: everyone who has it now keeps it.</EmptyState>
-          ) : (
-            <RowList>
-              {people.gaining.map((p) => (
-                <PersonRow key={p.userId} person={p} you={p.userId === viewerId} change="gains" via={to.name} />
-              ))}
-              {people.losing.map((p) => (
-                <PersonRow key={p.userId} person={p} you={p.userId === viewerId} change="loses" via={from.name} />
-              ))}
-            </RowList>
-          )}
-          {people && people.losing.length > 0 && (
-            <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-              <TriangleAlert className="mt-px size-3.5 shrink-0" />
-              Anyone losing access comes off any of its items they’re on.
-            </p>
-          )}
-        </section>
-      </div>
-
-      <ResponsiveDialogFooter>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-disabled={pending}
-          onClick={() => !pending && onCancel()}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          // Solid red, not the menus' pale destructive: it's the sheet's
-          // one action, and it takes the list away from people.
-          className={leaving ? "bg-red-700 text-white hover:bg-red-800 dark:bg-red-600 dark:hover:bg-red-500" : undefined}
-          aria-disabled={pending}
-          onClick={() => !pending && onConfirm()}
-        >
-          <PendingLabel pending={pending} icon={leaving ? LogOut : Boxes} pendingLabel={leaving ? "Removing" : "Moving"}>
-            {leaving ? "Remove" : "Move"}
-          </PendingLabel>
-        </Button>
-      </ResponsiveDialogFooter>
-    </div>
+          </p>
+        ) : people.gaining.length + people.losing.length === 0 ? (
+          <EmptyState variant="inline">No one gains or loses it: everyone who has it now keeps it.</EmptyState>
+        ) : (
+          <RowList>
+            {people.gaining.map((p) => (
+              <PersonRow key={p.userId} person={p} you={p.userId === viewerId} change="gains" via={to.name} />
+            ))}
+            {people.losing.map((p) => (
+              <PersonRow key={p.userId} person={p} you={p.userId === viewerId} change="loses" via={from.name} />
+            ))}
+          </RowList>
+        )}
+        {people && people.losing.length > 0 && (
+          <ConfirmSheetWarning>Anyone losing access comes off any of its items they’re on.</ConfirmSheetWarning>
+        )}
+      </ConfirmSheetSection>
+    </>
   );
 }
 
@@ -656,20 +600,6 @@ function ListChip({ list, leaving = false }: { list: ListMoveRequest["list"]; le
   );
 }
 
-/** Gaining or losing access, as a pill: here, and on People's confirmation. */
-export const ACCESS_CHANGE = {
-  gains: {
-    Icon: UserPlus,
-    label: "Gains access",
-    pill: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400",
-  },
-  loses: {
-    Icon: UserMinus,
-    label: "Loses access",
-    pill: "bg-destructive/10 text-destructive dark:bg-destructive/20",
-  },
-} as const;
-
 /** "+2 gain access", "1 loses access", for the section's header. */
 function AccessCount({ change, n }: { change: keyof typeof ACCESS_CHANGE; n: number }) {
   const { Icon, pill } = ACCESS_CHANGE[change];
@@ -705,7 +635,6 @@ function PersonRow({
   /** The Space they gain it through or lose it with. */
   via: string;
 }) {
-  const { Icon, label, pill } = ACCESS_CHANGE[change];
   return (
     <li className="flex items-center gap-2.5 px-2.5 py-2">
       <UserAvatar user={person} size={24} />
@@ -718,12 +647,7 @@ function PersonRow({
           {change === "gains" ? `Through ${via}: ${CAN[person.role]}` : `Only had it through ${via}`}
         </span>
       </span>
-      <span
-        className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${pill}`}
-      >
-        <Icon className="size-3.5" />
-        {label}
-      </span>
+      <AccessChange change={change} />
     </li>
   );
 }
