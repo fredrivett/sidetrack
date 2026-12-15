@@ -1,0 +1,50 @@
+import { Linter } from "eslint";
+import { describe, expect, it } from "vitest";
+import { sharedUiPlugin } from "./shared-ui.mjs";
+
+const linter = new Linter();
+
+/** Run the rule over a snippet and return what each message says to use. */
+function uses(code) {
+  return linter
+    .verify(code, {
+      plugins: { ui: sharedUiPlugin },
+      rules: { "ui/shared-ui": "error" },
+      languageOptions: { ecmaVersion: 2022, sourceType: "module", parserOptions: { ecmaFeatures: { jsx: true } } },
+    })
+    .map((m) => m.message.match(/what (\w+)/)?.[1] ?? m.message);
+}
+
+describe("shared-ui", () => {
+  it("flags a copied dialog bar whatever the order, among other classes", () => {
+    expect(
+      uses(`<div className="flex shrink-0 py-3 items-center px-4 border-neutral-200 gap-2 border-b dark:border-neutral-800" />`),
+    ).toEqual(["ResponsiveDialogHeader"]);
+    expect(uses(`<div className="flex justify-end border-t border-neutral-200 px-4 py-3" />`)).toEqual([
+      "ResponsiveDialogFooter",
+    ]);
+  });
+
+  it("passes a string missing one of the pattern's classes", () => {
+    // The admin page's bars use the theme border, not a dialog's.
+    expect(uses(`<div className="border-b border-border px-4 py-3" />`)).toEqual([]);
+    expect(uses(`<ul className="divide-y rounded-lg" />`)).toEqual([]);
+    // A dashed edge on one side isn't an empty state's box.
+    expect(uses(`<div className="border-r-[1.5px] border-dashed text-center" />`)).toEqual([]);
+  });
+
+  it("doesn't read a variant's class as the plain one", () => {
+    expect(uses(`<div className="border-b dark:border-neutral-200 px-4 py-3" />`)).toEqual([]);
+    expect(uses(`<button className="hover:bg-red-700 text-white" />`)).toEqual([]);
+  });
+
+  it("reads classes outside className and across interpolations", () => {
+    expect(uses("const ROWS = `divide-y ${tone} rounded-lg border`;")).toEqual(["RowList"]);
+    expect(uses(`cn("rounded-lg border border-dashed py-6 text-center", className)`)).toEqual(["EmptyState"]);
+    expect(uses(`const red = "bg-red-700 text-white hover:bg-red-800";`)).toEqual(["ConfirmSheet"]);
+  });
+
+  it("flags a hand-built settings card", () => {
+    expect(uses(`<section className="space-y-3 rounded-lg border border-border p-4" />`)).toEqual(["SettingsSection"]);
+  });
+});

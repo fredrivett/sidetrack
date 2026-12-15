@@ -185,7 +185,7 @@ export function InviteDialog({
           data-pending={pending || undefined}
           className="flex min-h-0 flex-1 flex-col data-pending:opacity-60"
         >
-          <div className="shrink-0 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <ResponsiveDialogHeader stack>
             <PeopleInput
               inputRef={personRef}
               people={people}
@@ -194,7 +194,7 @@ export function InviteDialog({
               onTypedChange={draft.set}
               disabled={pending}
             />
-          </div>
+          </ResponsiveDialogHeader>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3">
             <PlacePicker

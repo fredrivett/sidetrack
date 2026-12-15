@@ -180,7 +180,7 @@ export function ShareDayDialog({
           data-pending={pending || undefined}
           className="flex min-h-0 flex-1 flex-col data-pending:opacity-60"
         >
-          <div className="shrink-0 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <ResponsiveDialogHeader stack>
             <Input
               ref={personRef}
               value={draft.value}
@@ -194,7 +194,7 @@ export function ShareDayDialog({
               aria-label="Who to share your day with"
               autoComplete="off"
             />
-          </div>
+          </ResponsiveDialogHeader>
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-2 py-3">
             <div role="radiogroup" aria-label="How much" className="flex gap-2 px-2">
