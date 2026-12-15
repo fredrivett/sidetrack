@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
 import { removeDeviceAction } from "@/app/actions";
 import { RelativeTime } from "./RelativeTime";
+import { RowList } from "@/components/ui/row-list";
 
 type DeviceRow = {
   id: string;
@@ -47,7 +48,7 @@ export function DevicesPanel({ initial }: { initial: DeviceRow[] }) {
   return (
     <section className="space-y-3 rounded-lg border border-border p-4">
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <ul className="divide-y divide-border rounded-lg border">
+      <RowList>
         {initial.map((d) => {
           const busy = removing === d.id;
           return (
@@ -76,7 +77,7 @@ export function DevicesPanel({ initial }: { initial: DeviceRow[] }) {
             </li>
           );
         })}
-      </ul>
+      </RowList>
     </section>
   );
 }

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { NotificationLevel } from "@/core/schema";
 import { LEVELS, levelLabel } from "./notification-levels";
+import { RowList } from "@/components/ui/row-list";
 
 /**
  * How much the viewer hears: their level for everything, and the Spaces and
@@ -155,7 +156,7 @@ export function NotificationLevelsPanel({
       {overrides.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-xs font-medium text-muted-foreground">Set apart</h3>
-          <ul className="divide-y divide-border rounded-md border border-border">
+          <RowList>
             {overrides.map((o) => (
               <li key={o.scope} className="flex items-center gap-3 px-3 py-2">
                 <div className="min-w-0 flex-1">
@@ -175,7 +176,7 @@ export function NotificationLevelsPanel({
                 </Button>
               </li>
             ))}
-          </ul>
+          </RowList>
         </div>
       )}
 

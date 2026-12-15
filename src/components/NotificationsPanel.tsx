@@ -15,6 +15,7 @@ import type { PushDevice } from "@/core/push";
 import { isInstalled, isIos } from "@/lib/device";
 import { inMacApp } from "./native-bridge";
 import { formatRelative } from "@/lib/time";
+import { RowList } from "@/components/ui/row-list";
 
 // What this browser can do about push, worked out once it has loaded.
 type Support =
@@ -246,7 +247,7 @@ export function NotificationsPanel({
       {devices.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-xs font-medium text-muted-foreground">Devices</h3>
-          <ul className="divide-y divide-border rounded-md border border-border">
+          <RowList>
             {devices.map((device) => (
               // Right-click removes it too.
               <ContextMenu key={device.endpoint} onOpenChange={(open, details) => open && pending && details.cancel()}>
@@ -280,7 +281,7 @@ export function NotificationsPanel({
               </ContextMenuContent>
               </ContextMenu>
             ))}
-          </ul>
+          </RowList>
         </div>
       )}
     </div>
