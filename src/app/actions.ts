@@ -923,11 +923,12 @@ export async function removeSmartMatchAction(id: string, anchorId: string) {
   return it;
 }
 
-export async function completeItemAction(id: string) {
+/** Complete an item; `subItems: "leave"` leaves the open work under it open. */
+export async function completeItemAction(id: string, subItems?: "close" | "leave") {
   const userId = await requireUserId();
   const { db } = getDb();
   const from = changeSeq();
-  completeItemCore(db, userId, id, await origin(userId));
+  completeItemCore(db, userId, id, await origin(userId), undefined, subItems === "leave" ? "leave" : "close");
   return savedRows(db, userId, from, groupIdsCore(db, userId, id));
 }
 
@@ -938,7 +939,7 @@ export async function completeItemAction(id: string) {
  */
 export async function cancelItemAction(
   id: string,
-  opts: { reason?: string | null; replacedBy?: string | null },
+  opts: { reason?: string | null; replacedBy?: string | null; subItems?: "close" | "leave" },
 ) {
   const userId = await requireUserId();
   const { db } = getDb();
@@ -954,7 +955,13 @@ export async function cancelItemAction(
     replacedById = found.item.id;
   }
   const from = changeSeq();
-  cancelItemCore(db, userId, id, { reason: opts.reason, replacedById }, await origin(userId));
+  cancelItemCore(
+    db,
+    userId,
+    id,
+    { reason: opts.reason, replacedById, subItems: opts.subItems === "leave" ? "leave" : "close" },
+    await origin(userId),
+  );
   return savedRows(db, userId, from, groupIdsCore(db, userId, id));
 }
 
@@ -967,13 +974,13 @@ export async function uncompleteItemAction(id: string) {
 }
 
 /** Change which day, in the user's time zone, a finished item was done (setCompletedOn). */
-export async function setCompletedOnAction(id: string, day: string) {
+export async function setCompletedOnAction(id: string, day: string, subItems?: "close" | "leave") {
   const userId = await requireUserId();
   const { db } = getDb();
   const timeZone = getTimeZoneCore(db, userId);
   if (!timeZone) throw new Error("time zone not known yet");
   const from = changeSeq();
-  setCompletedOnCore(db, userId, String(id), String(day), timeZone, await origin(userId));
+  setCompletedOnCore(db, userId, String(id), String(day), timeZone, await origin(userId), subItems === "leave" ? "leave" : "close");
   // Ticking an open item off ticks its checklist, and maybe its parent.
   return savedRows(db, userId, from, groupIdsCore(db, userId, String(id)));
 }
@@ -1540,7 +1547,7 @@ export async function createApiKeyAction(name: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   const { record, plaintext } = createApiKeyCore(db, userId, name, await origin(userId));
-  revalidatePath("/settings/keys");
+  revalidatePath("/settings/agents");
   // plaintext is returned to the caller exactly once, then never persisted.
   return { record, plaintext };
 }
@@ -1550,7 +1557,6 @@ export async function createAppKeyAction(app: KeyApp) {
   const userId = await requireUserId();
   const { db } = getDb();
   const { record, plaintext } = createApiKeyCore(db, userId, app, await origin(userId), app);
-  revalidatePath("/settings/keys");
   revalidatePath("/settings/agents");
   // plaintext is returned to the caller exactly once, then never persisted.
   return { record, plaintext };
@@ -1660,7 +1666,6 @@ export async function revokeApiKeyAction(id: string) {
   const userId = await requireUserId();
   const { db } = getDb();
   const removed = revokeApiKeyCore(db, userId, id, await origin(userId));
-  revalidatePath("/settings/keys");
   revalidatePath("/settings/agents");
   return { removed };
 }
@@ -1723,8 +1728,10 @@ export async function actAsYouAction(app: OAuthAppName) {
 export async function setAgentUrlAction(agentId: string, url: string) {
   const userId = await requireUserId();
   const { db } = getDb();
-  setAgentUrlCore(db, userId, agentId, url, await origin(userId));
+  const set = setAgentUrlCore(db, userId, agentId, url, await origin(userId));
   revalidatePath("/settings/agents");
+  // A first delivery URL comes with a new signing secret, shown once.
+  return set;
 }
 
 /** A new API key for the agent; the old one stops working. Shown once. */

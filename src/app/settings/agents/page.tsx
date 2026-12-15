@@ -40,11 +40,15 @@ export default async function AgentsPage() {
       space: (p.spaceId && spaces.get(p.spaceId)) || null,
     }));
   const connections = listOAuthApps(db, userId);
-  const keys = listApiKeys(db, userId).flatMap((k) =>
-    k.app
-      ? [{ id: k.id, app: k.app, prefix: k.prefix, createdAt: k.createdAt.getTime(), lastUsedAt: k.lastUsedAt?.getTime() ?? null }]
-      : [],
-  );
+  // Every key that acts as them, made for an app or named under Custom.
+  const keys = listApiKeys(db, userId).map((k) => ({
+    id: k.id,
+    name: k.name,
+    app: k.app,
+    prefix: k.prefix,
+    createdAt: k.createdAt.getTime(),
+    lastUsedAt: k.lastUsedAt?.getTime() ?? null,
+  }));
   const agents = listAgents(db, userId);
   // An app that acts as its own agent is that agent's row, not one of its own.
   const apps = connections.filter((a) => !a.app || !agents.some((ag) => ag.app === a.app));

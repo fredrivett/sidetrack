@@ -20,7 +20,7 @@ must be callable from both Server Actions (`src/app`) and MCP tools (`src/mcp`).
 - **Positions are fractional-index strings.** Never compute one by hand. Use
   `resolvePosition` from `fracidx.ts` (items and lists alike), and order by
   `(position, id)` so ties stay stable. An item's position orders it among its
-  siblings: top-level items, or one parent's sub-items (`parentId`, one level
+  siblings: top-level items, or one parent's sub-items (`parentId`, up to three levels
   deep). `position` is only "where it sits in the list": completing or
   reopening an item never moves it — the UI decides where finished items show (in place today, Done for the rest of the
   week, then off the board; see `startOfDay` and `startOfWeek` in

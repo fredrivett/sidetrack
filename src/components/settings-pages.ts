@@ -3,7 +3,6 @@ import {
   Bot,
   Boxes,
   CalendarDays,
-  KeyRound,
   Laptop,
   Mail,
   Sunrise,
@@ -39,7 +38,7 @@ export const AGENTS_PAGE: SettingsPage = {
   label: "Agents",
   Icon: Bot,
   about: "Connect Claude, ChatGPT or Cursor, or your own agents",
-  keywords: ["ai", "bots", "automation", "claude", "claude code", "chatgpt", "cursor", "mcp", "connect"],
+  keywords: ["ai", "bots", "automation", "claude", "claude code", "chatgpt", "cursor", "mcp", "connect", "api keys", "tokens", "integrations"],
 };
 
 export const PEOPLE_PAGE: SettingsPage = {
@@ -112,13 +111,6 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
     label: "Connections",
     pages: [
       AGENTS_PAGE,
-      {
-        href: "/settings/keys",
-        label: "API keys",
-        Icon: KeyRound,
-        about: "Let MCP clients and agents use your board",
-        keywords: ["tokens", "integrations"],
-      },
       {
         href: "/settings/github",
         label: "GitHub",

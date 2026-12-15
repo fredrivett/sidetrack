@@ -345,8 +345,8 @@ export const items = sqliteTable(
     // null for items from before it was kept that had no audit row to fill
     // it from.
     createdBy: text("created_by"),
-    // Checklists: a sub-item points at its parent, one level deep (a parent
-    // has no parent of its own). Positions are scoped to the parent, so a
+    // Checklists: a sub-item points at its parent, up to three levels deep
+    // (MAX_LEVELS, src/lib/itemTree.ts; enforced in core/tree.ts). Positions are scoped to the parent, so a
     // sub-item's position only orders it among its siblings.
     parentId: text("parent_id").references((): AnySQLiteColumn => items.id, {
       onDelete: "cascade",

@@ -2,6 +2,7 @@ import { and, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import { users } from "./auth-schema";
 import type { Db } from "./db";
 import { validZone } from "./db-functions";
+import { inTree, rootOf } from "./tree";
 import { dayOf, nextDayStartIn, startOfDayIn, startOfWeekIn } from "../lib/time";
 import {
   items,
@@ -126,9 +127,9 @@ export function inDayOf(person: string, within: OnlyWithin) {
  * place it (hiddenParentTitles). (Losing edit there ends the share, revokeListAccess.)
  */
 function limitedSees(person: SQL, within: SQL) {
-  // The item's group: its parent's, for a sub-item.
-  const group = sql`coalesce(${items.parentId}, ${items.id})`;
-  const onGroup = sql`exists (select 1 from items g, json_each(g.assignee_ids) a where (g.id = ${group} or g.parent_id = ${group}) and a.value = ${person})`;
+  // The item's group: its whole checklist tree, by its top-level item.
+  const group = rootOf(sql`"items"`);
+  const onGroup = sql`exists (select 1 from items g, json_each(g.assignee_ids) a where ${inTree(sql`g`, group)} and a.value = ${person})`;
   // An unassigned item, where nobody else can be assigned, is theirs too
   // (isYours); in their day only, so a limit kept from before every limit
   // had one ("only my items") still shows just what's assigned to them.
@@ -150,12 +151,16 @@ function aloneOn(person: SQL) {
 
 /**
  * Whether the item (`row`, an alias of `items`) is `person`'s: assigned to
- * them, or an unassigned sub-item of an item assigned to them, which goes
- * with its item as on the Brief (isYours).
+ * them, or an unassigned sub-item whose nearest assigned item above it is
+ * assigned to them, as it goes with that item on the Brief (isYours).
  */
 function theirs(row: SQL, person: SQL) {
-  const assigned = (ids: SQL) => sql`exists (select 1 from json_each(${ids}) a where a.value = ${person})`;
-  return sql`(${assigned(sql`${row}.assignee_ids`)} or (${row}.parent_id is not null and json_array_length(${row}.assignee_ids) = 0 and exists (select 1 from items p where p.id = ${row}.parent_id and ${assigned(sql`p.assignee_ids`)})))`;
+  const assigned = (r: SQL) => sql`exists (select 1 from json_each(${r}.assignee_ids) a where a.value = ${person})`;
+  const unassigned = (r: SQL) => sql`json_array_length(${r}.assignee_ids) = 0`;
+  // Checklists go three levels deep, so there are at most two items above.
+  const viaGrandparent = sql`(${unassigned(sql`p`)} and exists (select 1 from items gp where gp.id = p.parent_id and ${assigned(sql`gp`)}))`;
+  const viaParent = sql`exists (select 1 from items p where p.id = ${row}.parent_id and (${assigned(sql`p`)} or ${viaGrandparent}))`;
+  return sql`(${assigned(row)} or (${unassigned(row)} and ${viaParent}))`;
 }
 
 /**
@@ -174,7 +179,7 @@ function inWindow(group: SQL, person: SQL, within: SQL, onlyTheirs = false) {
     sql`((w.completed_at is null and coalesce(w.due_from, w.due_date) <= ${to}) or (w.completed_at is not null and st_day(w.completed_at, ${tz}) between ${from} and ${to}))`;
   // Only by their own items, where someone else's in the group are hidden.
   const mine = onlyTheirs ? sql` and ${theirs(sql`w`, person)}` : sql``;
-  return sql`(${within} is null or exists (select 1 from items w where (w.id = ${group} or w.parent_id = ${group})${mine} and w.due_date is not null and (case ${within} when 'today' then ${lands(today, today)} else ${lands(monday, sql`date(${monday}, '+6 days')`)} end)))`;
+  return sql`(${within} is null or exists (select 1 from items w where ${inTree(sql`w`, group)}${mine} and w.due_date is not null and (case ${within} when 'today' then ${lands(today, today)} else ${lands(monday, sql`date(${monday}, '+6 days')`)} end)))`;
 }
 
 /**

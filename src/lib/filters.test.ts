@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Nested } from "./itemTree";
 import { type ItemFilters, matchesFilters, NO_FILTERS, parseItemFilters, shownInGroups } from "./filters";
 
 // Saturday 14 November 2026: this week is 9–15 Nov, next week 16–22 Nov.
@@ -68,15 +69,40 @@ describe("matchesFilters", () => {
 });
 
 describe("shownInGroups", () => {
-  it("keeps a parent for a matching sub-item, and not its other sub-items", () => {
-    type Row = { id: string; mine: boolean };
-    const groups: Array<Row & { children: Row[] }> = [
-      { id: "p", mine: false, children: [{ id: "a", mine: true }, { id: "b", mine: false }] },
-      { id: "q", mine: false, children: [{ id: "c", mine: false }] },
-      { id: "r", mine: true, children: [] },
+  it("keeps the items above a matching sub-item, at any level, and not its other sub-items", () => {
+    type Row = { id: string; parentId: string | null; mine: boolean };
+    const row = (id: string, parentId: string | null, mine: boolean, children: Nested<Row>[] = []) => ({
+      id,
+      parentId,
+      mine,
+      children,
+    });
+    const groups: Nested<Row>[] = [
+      row("p", null, false, [row("a", "p", true), row("b", "p", false)]),
+      row("q", null, false, [row("c", "q", false)]),
+      row("r", null, true),
+      // A third-level match keeps both items above it, and nothing beside it.
+      row("s", null, false, [row("s1", "s", false, [row("g", "s1", true), row("h", "s1", false)]), row("s2", "s", false)]),
     ];
     const shown = shownInGroups(groups, (i) => i.mine);
-    expect([...shown].sort()).toEqual(["a", "p", "r"]);
+    expect([...shown].sort()).toEqual(["a", "g", "p", "r", "s", "s1"]);
+  });
+
+  it("matches a third-level item by the date it inherits from the top", () => {
+    const today = "2026-11-18";
+    type Row = { id: string; parentId: string | null; dueDate: string | null; dueFrom: null; labels: string[]; assigneeIds: string[] };
+    const row = (id: string, parentId: string | null, dueDate: string | null, children: Nested<Row>[] = []) => ({
+      id,
+      parentId,
+      dueDate,
+      dueFrom: null,
+      labels: [],
+      assigneeIds: [],
+      children,
+    });
+    const groups: Nested<Row>[] = [row("t", null, today, [row("m", "t", null, [row("g", "m", null)])])];
+    const shown = shownInGroups(groups, (i, parent) => matchesFilters(i, parent, f({ due: ["today"] }), today));
+    expect([...shown].sort()).toEqual(["g", "m", "t"]);
   });
 });
 

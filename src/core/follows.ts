@@ -8,8 +8,8 @@ import { itemFollows, items, projects } from "./schema";
 // notifications.ts). People follow automatically when they create an item,
 // are assigned to it, comment on it or are mentioned in a comment on it;
 // anyone who can open it can also follow or unfollow it themselves. An
-// unfollow sticks: those automatic follows never undo it. Following a
-// parent covers its sub-items. Per person and seen by nobody else, so not
+// unfollow sticks: those automatic follows never undo it. Following an
+// item covers everything under it. Per person and seen by nobody else, so not
 // audited, like a list's position.
 
 /**
@@ -38,34 +38,52 @@ export function setFollowing(db: Db, userId: string, itemId: string, following: 
     .run();
 }
 
+/** The item's id, then those of the items above it, nearest first. */
+function chainOf(db: Db, itemId: string): string[] {
+  const chain = [itemId];
+  for (let at: string | null = itemId; at; ) {
+    at = db.select({ parentId: items.parentId }).from(items).where(eq(items.id, at)).get()?.parentId ?? null;
+    if (at) chain.push(at);
+  }
+  return chain;
+}
+
 /**
- * Who follows `itemId`: those following it, and those following its parent
- * who haven't unfollowed it.
+ * Who follows `itemId`: each person whose nearest choice, on it or an item
+ * above it, is to follow. Following an item covers everything under it,
+ * except what they've unfollowed on the way down.
  */
 export function followersOf(db: Db, itemId: string): string[] {
-  const parentId =
-    db.select({ parentId: items.parentId }).from(items).where(eq(items.id, itemId)).get()
-      ?.parentId ?? null;
+  const chain = chainOf(db, itemId);
   const rows = db
     .select({ itemId: itemFollows.itemId, userId: itemFollows.userId, following: itemFollows.following })
     .from(itemFollows)
-    .where(
-      parentId
-        ? or(eq(itemFollows.itemId, itemId), eq(itemFollows.itemId, parentId))
-        : eq(itemFollows.itemId, itemId),
-    )
+    .where(inArray(itemFollows.itemId, chain))
     .all();
-  const own = new Map(rows.filter((r) => r.itemId === itemId).map((r) => [r.userId, r.following]));
-  const viaParent = rows.filter((r) => r.itemId !== itemId && r.following && !own.has(r.userId));
-  return [
-    ...[...own].flatMap(([userId, following]) => (following ? [userId] : [])),
-    ...viaParent.map((r) => r.userId),
-  ];
+  const nearest = new Map<string, { at: number; following: boolean }>();
+  for (const r of rows) {
+    const at = chain.indexOf(r.itemId);
+    const was = nearest.get(r.userId);
+    if (!was || at < was.at) nearest.set(r.userId, { at, following: r.following });
+  }
+  return [...nearest].flatMap(([userId, n]) => (n.following ? [userId] : []));
+}
+
+/** Follow rows on `ids` or the items above them: checklists go three levels deep. */
+function aboveOrAt(db: Db, ids: string[]) {
+  const parents = db.select({ id: items.parentId }).from(items).where(inArray(items.id, ids));
+  const grandparents = db.select({ id: items.parentId }).from(items).where(inArray(items.id, parents));
+  return or(
+    inArray(itemFollows.itemId, ids),
+    inArray(itemFollows.itemId, parents),
+    inArray(itemFollows.itemId, grandparents),
+  );
 }
 
 /**
  * The items `userId` follows, among those they can open: their own follows,
- * and sub-items of those they haven't unfollowed. With `itemIds`, among those only.
+ * and what's under those, where their nearest choice is to follow. With
+ * `itemIds`, among those only.
  */
 export function listFollowedItemIds(db: Db, userId: string, itemIds?: string[]): string[] {
   const own = db
@@ -77,27 +95,32 @@ export function listFollowedItemIds(db: Db, userId: string, itemIds?: string[]):
       and(
         eq(itemFollows.userId, userId),
         hasItemAccess(userId),
-        // Just theirs and their parents', when that's all that's asked.
-        itemIds &&
-          or(
-            inArray(itemFollows.itemId, itemIds),
-            inArray(
-              itemFollows.itemId,
-              db.select({ id: items.parentId }).from(items).where(inArray(items.id, itemIds)),
-            ),
-          ),
+        // Just theirs and those above them, when that's all that's asked.
+        itemIds && aboveOrAt(db, itemIds),
       ),
     )
     .all();
   const choice = new Map(own.map((r) => [r.itemId, r.following]));
   const followed = own.filter((r) => r.following).map((r) => r.itemId);
-  const subItems = followed.length
-    ? db
-        .select({ id: items.id })
-        .from(items)
-        .where(and(inArray(items.parentId, followed), itemIds && inArray(items.id, itemIds)))
-        .all()
-    : [];
-  const all = new Set([...followed, ...subItems.flatMap((c) => (choice.get(c.id) === false ? [] : [c.id]))]);
+  // What's under them, two levels down, with the item each is under.
+  const under: { id: string; parentId: string | null }[] = [];
+  for (let level = followed; level.length; ) {
+    const next = db
+      .select({ id: items.id, parentId: items.parentId })
+      .from(items)
+      .where(inArray(items.parentId, level))
+      .all();
+    under.push(...next);
+    level = next.map((c) => c.id);
+  }
+  const parentOf = new Map(under.map((c) => [c.id, c.parentId]));
+  // Nearest choice wins: its own, else the one of the item above it.
+  const follows = (id: string): boolean => {
+    const own = choice.get(id);
+    if (own !== undefined) return own;
+    const parent = parentOf.get(id);
+    return parent ? follows(parent) : false;
+  };
+  const all = new Set([...followed, ...under.map((c) => c.id).filter(follows)]);
   return itemIds ? itemIds.filter((id) => all.has(id)) : [...all];
 }

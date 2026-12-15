@@ -1,5 +1,7 @@
 "use client";
 
+import { nestTargetsFor } from "@/lib/itemTree";
+import { CompleteParentDialog } from "./CompleteParentDialog";
 import type { DayPart } from "@/lib/dayParts";
 import { toast } from "sonner";
 import { unstable_rethrow, useRouter } from "next/navigation";
@@ -456,7 +458,7 @@ export function Kanban({
   );
   // Every view reads items and lists from here, so a change shown ahead of the
   // server (a tick, a delete, a move) shows at once wherever it appears.
-  const [itemsByProject, itemChanges] = useOptimisticItems(saved.items, mergeSave);
+  const [itemsByProject, itemChanges, askingToComplete] = useOptimisticItems(saved.items, mergeSave);
   const itemSaves = useMemo<ItemSaves>(() => {
     const merged =
       <A extends unknown[]>(save: (...args: A) => Promise<unknown>) =>
@@ -935,13 +937,7 @@ export function Kanban({
     checklist: detailItems.filter((i) => i.parentId === item.id),
     // The same rule as the board's dialog (ProjectColumn), within the
     // item's own list.
-    nestTargets: boardItems.filter(
-      (i) =>
-        i.projectId === item.projectId &&
-        i.parentId === null &&
-        i.completedAt === null &&
-        i.id !== item.id,
-    ),
+    nestTargets: nestTargetsFor(boardItems, item),
     prefix: projects.find((p) => p.id === item.projectId)?.refPrefix ?? "",
     assignees: assigneesByProject[item.projectId] ?? [],
     viewerId,
@@ -1639,6 +1635,7 @@ export function Kanban({
     </ListAccessContext>
     </LabelsContext>
     </ItemSavesContext>
+    <CompleteParentDialog asking={askingToComplete} onAnswer={(choice) => itemChanges.answer?.(choice)} />
     </ItemChangesContext>
     </PostsProvider>
     </NotificationLevelsProvider>
