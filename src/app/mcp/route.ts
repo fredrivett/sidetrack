@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 // Auth happens here, not in the proxy, which lets every /mcp request
 // through. Two ways in:
 //   - An API key (sk_…), as a Bearer header or ?key=, made in Settings →
-//     API keys. verifyApiKey is a DB lookup (sha256 hash match).
+//     Agents. verifyApiKey is a DB lookup (sha256 hash match).
 //   - An OAuth access token from an app connected by signing in (Better
 //     Auth's mcp plugin, src/auth/better-auth.ts). requireMcpAuth checks its
 //     signature, issuer, audience and expiry; this route then checks the user

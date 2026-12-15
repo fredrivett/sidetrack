@@ -44,15 +44,18 @@ test("turns mention emails off, and keeps it off", async ({ page, user }) => {
   await expect(page.getByRole("button", { name: "Mention emails" })).toHaveText(/Off/);
 });
 
-test("revokes an API key from its right-click menu", async ({ page, user }) => {
+test("lists an API key made before Agents under Your agents, and revokes it", async ({ page, user }) => {
   createApiKey(getDb().db, user.id, "Laptop script", "web");
+  // The old API keys page sends people to Agents.
   await page.goto("/settings/keys");
-  await page.getByText("Laptop script").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Revoke key" }).click();
-  await page.getByRole("menuitem", { name: "Confirm revoke?" }).click();
-  await expect(page.getByText("Laptop script")).toBeHidden();
+  await expect(page).toHaveURL(/\/settings\/agents$/);
+  const row = page.getByRole("listitem", { name: "Laptop script" });
+  await expect(row).toContainText("acts as you");
+  await row.getByRole("button", { name: "Revoke key" }).click();
+  await row.getByRole("button", { name: "Confirm?" }).click();
+  await expect(row).toBeHidden();
   await page.reload();
-  await expect(page.getByText("No keys yet.")).toBeVisible();
+  await expect(page.getByText("Nothing connected yet.")).toBeVisible();
 });
 
 test("switches to the dark theme from ⌘K, and keeps it", async ({ page, user }) => {

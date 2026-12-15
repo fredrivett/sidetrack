@@ -12,6 +12,7 @@ import {
   getItem,
   listDoneBefore,
   listItems,
+  listSubItems,
   readItems,
   reopenDueRepeats,
   reorderItem,
@@ -598,9 +599,10 @@ describe("checklists (sub-items)", () => {
         dueDate?: string;
       } = {},
     ) => addItem(db, userId, { projectId, title, positionRef: "end", ...opts }, "web");
+    // Each top-level item with its sub-items: a title, or [title, its own].
     const tree = () =>
       nestItems(listItems(db, userId, projectId, { includeCompleted: true })).map(
-        (i) => [i.title, i.children.map((c) => c.title)],
+        (i) => [i.title, i.children.map((c) => (c.children.length ? [c.title, c.children.map((g) => g.title)] : c.title))],
       );
     return { db, userId, projectId, add, tree };
   }
@@ -741,16 +743,25 @@ describe("checklists (sub-items)", () => {
     ]);
     expect(created()).toEqual(logged);
 
-    // A sub-item can't have its own, and a bad title adds nothing.
-    expect(() => add("hall", { parentId: p.id, subItems: ["rug"] })).toThrow(
-      "already a sub-item",
+    // A sub-item can have its own, three levels in all.
+    const hall = add("hall", { parentId: p.id, subItems: ["rug"] });
+    logged.push('added "hall" to "tidy"', 'added "rug" to "hall"');
+    expect(tree()).toEqual([
+      ["a", []],
+      ["tidy", ["lounge", "kitchen", ["hall", ["rug"]]]],
+    ]);
+    expect(created()).toEqual(logged);
+
+    // A fourth level, or a bad title, adds nothing, not even the item itself.
+    expect(() => add("cupboard", { parentId: hall.id, subItems: ["shelf"] })).toThrow(
+      "checklists go 3 levels deep",
     );
     expect(() => add("garden", { subItems: ["weed", "  "] })).toThrow(
       "item title cannot be empty",
     );
     expect(tree()).toEqual([
       ["a", []],
-      ["tidy", ["lounge", "kitchen"]],
+      ["tidy", ["lounge", "kitchen", ["hall", ["rug"]]]],
     ]);
     expect(created()).toEqual(logged);
   });
@@ -900,6 +911,136 @@ describe("checklists (sub-items)", () => {
     expect(getItem(db, userId, p.id)?.completedAt).not.toBeNull();
   });
 
+  it("finishes up the tree only once nothing under each item is open", () => {
+    const { db, userId, add } = setup();
+    const cards = add("cards");
+    const fred = add("fred's", { parentId: cards.id });
+    const mum = add("mum", { parentId: fred.id });
+    const gran = add("gran", { parentId: fred.id });
+    const stamps = add("stamps", { parentId: cards.id });
+    const done = (id: string) => getItem(db, userId, id)?.completedAt !== null;
+
+    completeItem(db, userId, mum.id, "web");
+    expect([done(fred.id), done(cards.id)]).toEqual([false, false]);
+    // gran was fred's last open line, but stamps keeps cards open.
+    completeItem(db, userId, gran.id, "web");
+    expect([done(fred.id), done(cards.id)]).toEqual([true, false]);
+    completeItem(db, userId, stamps.id, "web");
+    expect(done(cards.id)).toBe(true);
+
+    // Reopening a line at the bottom reopens everything above it.
+    uncompleteItem(db, userId, mum.id, "web");
+    expect([done(fred.id), done(cards.id), done(gran.id)]).toEqual([false, false, true]);
+  });
+
+  it("completes just the item when asked, leaving its tree open and on the board", () => {
+    const { db, userId, projectId, add } = setup();
+    const cards = add("cards");
+    const fred = add("fred's", { parentId: cards.id });
+    const mum = add("mum", { parentId: fred.id });
+
+    completeItem(db, userId, cards.id, "web", undefined, "leave");
+    expect(getItem(db, userId, cards.id)?.completedAt).not.toBeNull();
+    expect(getItem(db, userId, fred.id)?.completedAt).toBeNull();
+    expect(getItem(db, userId, mum.id)?.completedAt).toBeNull();
+    // Long after, the tree still shows whole while any of it is open.
+    const shown = listItems(db, userId, projectId, { includeCompleted: true, completedSince: Date.now() + 60_000 });
+    expect(shown.map((i) => i.title).sort()).toEqual(["cards", "fred's", "mum"]);
+
+    // Finishing what was left open completes fred's, and passes over the finished cards.
+    completeItem(db, userId, mum.id, "web");
+    expect(getItem(db, userId, fred.id)?.completedAt).not.toBeNull();
+
+    // Closing everything under it is the default, all the way down.
+    const trip = add("trip");
+    const book = add("book", { parentId: trip.id });
+    const train = add("train", { parentId: book.id });
+    completeItem(db, userId, trip.id, "web");
+    expect(getItem(db, userId, train.id)?.completedAt).not.toBeNull();
+    // Rows logged in the same millisecond have no order: compare them as a set.
+    const completions = (...titles: string[]) =>
+      listAudit(db, userId, { projectId })
+        .filter((e) => e.action === "complete" && titles.some((t) => e.detail?.startsWith(`completed "${t}"`)))
+        .map((e) => e.detail)
+        .sort();
+    expect(completions("trip", "book", "train")).toEqual([
+      'completed "book" with "trip"',
+      'completed "train" with "book"',
+      'completed "trip"',
+    ]);
+
+    // Work left open under a step finished before is logged with that step.
+    const tour = add("tour");
+    const plan = add("plan", { parentId: tour.id });
+    add("map", { parentId: plan.id });
+    completeItem(db, userId, plan.id, "web", undefined, "leave");
+    completeItem(db, userId, tour.id, "web");
+    expect(completions("tour", "map")).toEqual(['completed "map" with "plan"', 'completed "tour"']);
+  });
+
+  it("reopens the finished items an open item nests under, not those it was under already", () => {
+    const { db, userId, add } = setup();
+    const cards = add("cards");
+    const stamps = add("stamps", { parentId: cards.id });
+    const post = add("post", { parentId: cards.id });
+    completeItem(db, userId, cards.id, "web", undefined, "leave");
+    completeItem(db, userId, stamps.id, "web");
+
+    // Under stamps, still in cards: stamps reopens, the finished cards doesn't.
+    setItemParent(db, userId, post.id, stamps.id, "web");
+    expect(getItem(db, userId, stamps.id)?.completedAt).toBeNull();
+    expect(getItem(db, userId, cards.id)?.completedAt).not.toBeNull();
+
+    // Into a finished tree it wasn't in, every finished item above it reopens.
+    const trip = add("trip");
+    const book = add("book", { parentId: trip.id });
+    completeItem(db, userId, trip.id, "web");
+    setItemParent(db, userId, post.id, book.id, "web");
+    expect(getItem(db, userId, book.id)?.completedAt).toBeNull();
+    expect(getItem(db, userId, trip.id)?.completedAt).toBeNull();
+  });
+
+  it("cancels a whole branch, or just the item, and only finishes what had work done", () => {
+    const { db, userId, add } = setup();
+    const cards = add("cards");
+    const fred = add("fred's", { parentId: cards.id });
+    const mum = add("mum", { parentId: fred.id });
+    const gran = add("gran", { parentId: fred.id });
+
+    cancelItem(db, userId, fred.id, { subItems: "leave" }, "web");
+    expect(getItem(db, userId, mum.id)?.completedAt).toBeNull();
+    uncompleteItem(db, userId, fred.id, "web");
+
+    // Cancelling the last open line, after one was done, finishes it all the way up.
+    completeItem(db, userId, mum.id, "web");
+    cancelItem(db, userId, gran.id, {}, "web");
+    expect(getItem(db, userId, fred.id)).toMatchObject({ cancelled: false });
+    expect(getItem(db, userId, fred.id)?.completedAt).not.toBeNull();
+    expect(getItem(db, userId, cards.id)?.completedAt).not.toBeNull();
+
+    // Cancelling every step of a branch finishes nothing above it.
+    const trip = add("trip");
+    const book = add("book", { parentId: trip.id });
+    add("train", { parentId: book.id });
+    cancelItem(db, userId, book.id, {}, "web");
+    expect(getItem(db, userId, trip.id)?.completedAt).toBeNull();
+  });
+
+  it("deletes everything under an item, each logged", () => {
+    const { db, userId, projectId, add } = setup();
+    const cards = add("cards");
+    const fred = add("fred's", { parentId: cards.id });
+    add("mum", { parentId: fred.id });
+    deleteItem(db, userId, cards.id, "web");
+    expect(listItems(db, userId, projectId, { includeCompleted: true })).toEqual([]);
+    expect(
+      listAudit(db, userId, { projectId })
+        .filter((e) => e.action === "delete")
+        .map((e) => e.detail)
+        .reverse(),
+    ).toEqual(['deleted "mum" with "cards"', 'deleted "fred\'s" with "cards"', 'deleted "cards"']);
+  });
+
   it("reopening or adding a sub-item reopens a finished parent", () => {
     const { db, userId, projectId, add } = setup();
     const p = add("tidy");
@@ -961,11 +1102,12 @@ describe("checklists (sub-items)", () => {
     expect(getItem(db, userId, c.id)?.completedAt).not.toBeNull();
   });
 
-  it("is one level deep and within one list", () => {
+  it("is three levels deep and within one list", () => {
     const { db, userId, add } = setup();
     const p = add("tidy");
     const c = add("lounge", { parentId: p.id });
-    expect(() => add("rug", { parentId: c.id })).toThrow(/already a sub-item/);
+    const g = add("rug", { parentId: c.id });
+    expect(() => add("fringe", { parentId: g.id })).toThrow(/3 levels deep/);
 
     const other = createProject(db, userId, { name: "Other" }, "web");
     expect(() =>
@@ -997,9 +1139,48 @@ describe("checklists (sub-items)", () => {
     setItemParent(db, userId, b.id, null, "web");
     expect(listAudit(db, userId, { projectId })).toHaveLength(before);
 
-    // An item with sub-items can't become one, and nothing nests under itself.
-    expect(() => setItemParent(db, userId, a.id, b.id, "web")).toThrow(/has sub-items/);
+    // Nothing nests under itself, nor under anything under it.
     expect(() => setItemParent(db, userId, b.id, b.id, "web")).toThrow(/own sub-item/);
+    const a1 = listSubItems(db, userId, a.id)[0];
+    expect(() => setItemParent(db, userId, a.id, a1.id, "web")).toThrow(/under itself/);
+  });
+
+  it("nests an item with everything under it, as long as it fits in three levels", () => {
+    const { db, userId, projectId, add, tree } = setup();
+    const cards = add("cards");
+    const fred = add("fred's");
+    const mum = add("mum", { parentId: fred.id });
+    const gran = add("gran", { parentId: fred.id });
+    const post = add("post");
+
+    // fred's goes under cards with its own sub-items.
+    setItemParent(db, userId, fred.id, cards.id, "web");
+    expect(tree()).toEqual([
+      ["cards", [["fred's", ["mum", "gran"]]]],
+      ["post", []],
+    ]);
+    // A fourth level, for the branch or a single item, is refused.
+    expect(() => setItemParent(db, userId, cards.id, post.id, "web")).toThrow(
+      /3 levels deep: no room under "post" for this and its sub-items/,
+    );
+    expect(() => setItemParent(db, userId, post.id, mum.id, "web")).toThrow(/3 levels deep/);
+
+    // Out one level, it goes straight after the item it left, logged as moving out of it.
+    setItemParent(db, userId, mum.id, cards.id, "web");
+    expect(tree()).toEqual([
+      ["cards", [["fred's", ["gran"]], "mum"]],
+      ["post", []],
+    ]);
+    expect(listAudit(db, userId, { projectId })[0].detail).toBe('moved "mum" out of "fred\'s"');
+
+    // Moving a branch out to the top level takes what's under it along.
+    setItemParent(db, userId, fred.id, null, "web");
+    expect(tree()).toEqual([
+      ["cards", ["mum"]],
+      ["fred's", ["gran"]],
+      ["post", []],
+    ]);
+    expect(getItem(db, userId, gran.id)?.parentId).toBe(fred.id);
   });
 
   it("adds a parent in an item's place, with the item as its first sub-item", () => {
@@ -1023,11 +1204,20 @@ describe("checklists (sub-items)", () => {
       "create",
     ]);
 
-    // A sub-item can't have one, nor can an item with sub-items, and nothing is added.
+    // A sub-item can have one, in its place in the checklist.
+    const trains = addParentItem(db, userId, b.id, "Trains", "web");
+    expect(trains.parentId).toBe(trip.id);
+    expect(tree()).toEqual([
+      ["a", []],
+      ["Trip", [["Trains", ["b"]]]],
+      ["c", []],
+    ]);
+
+    // Not where it'd push anything past three levels, and then nothing is added.
     const count = () => listItems(db, userId, projectId).length;
     const before = count();
-    expect(() => addParentItem(db, userId, b.id, "x", "web")).toThrow(/already a sub-item/);
-    expect(() => addParentItem(db, userId, trip.id, "x", "web")).toThrow(/has sub-items/);
+    expect(() => addParentItem(db, userId, b.id, "x", "web")).toThrow(/3 levels deep/);
+    expect(() => addParentItem(db, userId, trip.id, "x", "web")).toThrow(/3 levels deep/);
     expect(count()).toBe(before);
   });
 
@@ -1068,6 +1258,15 @@ describe("checklists (sub-items)", () => {
     );
     expect(getItem(db, userId, c.id)?.parentId).toBeNull();
     expect(updates()).toBe(4);
+  });
+
+  it("won't place an item moving out next to something under it, which moves with it", () => {
+    const { db, userId, add } = setup();
+    const a = add("a");
+    const b = add("b", { parentId: a.id });
+    const c = add("c", { parentId: b.id });
+    expect(() => setItemParent(db, userId, b.id, null, "web", `after:${c.id}`)).toThrow(/anchor not found/);
+    expect(getItem(db, userId, b.id)?.parentId).toBe(a.id);
   });
 
   it("reorders a sub-item only among its siblings", () => {
@@ -1934,6 +2133,18 @@ describe("Someday", () => {
     updateItem(db, userId, garden.id, { someday: true }, "web");
     const { lists } = listNoDate(db, userId, { timeZone: "UTC" });
     expect(lists.flatMap((l) => l.items.map((i) => i.title))).toEqual(["tidy flat"]);
+  });
+
+  it("keeps open work dated by a parent finished long ago, left open under it", () => {
+    const { db, userId, projectId } = seedProject();
+    const trip = addItem(db, userId, { projectId, title: "trip", dueDate: "2026-11-01" }, "web");
+    const book = addItem(db, userId, { projectId, title: "book", parentId: trip.id }, "web");
+    addItem(db, userId, { projectId, title: "trains", parentId: book.id }, "web");
+    completeItem(db, userId, trip.id, "web", undefined, "leave");
+    // A month on, the trip is long out of the day's read, but its date still holds.
+    db.update(items).set({ completedAt: Date.parse("2026-11-01T12:00:00Z") }).where(eq(items.id, trip.id)).run();
+    const { lists } = listNoDate(db, userId, { timeZone: "UTC", now: Date.parse("2026-12-01T12:00:00Z") });
+    expect(lists.flatMap((l) => l.items.map((i) => i.title))).toEqual([]);
   });
 });
 

@@ -33,24 +33,33 @@ export function inDayOf<T extends Row>(
 ): T[] {
   const last = d.within === "week" ? addDays(d.day, 6) : d.today;
   const byId = new Map(rows.map((r) => [r.id, r]));
+  // A group is a whole checklist tree, by its top-level item (or the parent
+  // above that isn't among the rows).
+  const rootId = (r: T): string => {
+    if (r.parentId === null) return r.id;
+    const parent = byId.get(r.parentId);
+    return parent ? rootId(parent) : r.parentId;
+  };
   const groups = new Map<string, T[]>();
   for (const r of rows) {
-    const key = r.parentId ?? r.id;
+    const key = rootId(r);
     const group = groups.get(key);
     if (group) group.push(r);
     else groups.set(key, [r]);
   }
   const lands = (w: T) =>
     w.dueDate !== null && (w.completedAt === null ? (w.dueFrom ?? w.dueDate) <= last : w.completedAt >= d.startsAt);
-  // Assigned to them, or an unassigned step of an item that is.
-  const theirs = (r: T): boolean =>
-    r.assigneeIds.includes(person) ||
-    (r.parentId !== null && r.assigneeIds.length === 0 && !!byId.get(r.parentId)?.assigneeIds.includes(person));
+  // Assigned to them, or unassigned with the nearest assigned item above it theirs.
+  const theirs = (r: T): boolean => {
+    if (r.assigneeIds.length > 0) return r.assigneeIds.includes(person);
+    const parent = r.parentId === null ? undefined : byId.get(r.parentId);
+    return !!parent && theirs(parent);
+  };
   return rows.filter((r) => {
-    const group = groups.get(r.parentId ?? r.id) ?? [];
+    const group = groups.get(rootId(r)) ?? [];
     const on = members(r.projectId);
     if (on.find((m) => m.isOwner)?.userId === person) {
-      const root = byId.get(r.parentId ?? r.id);
+      const root = byId.get(rootId(r));
       const alone = on.every((m) => m.userId === person || !m.canEdit);
       const yours = group.some((g) => g.assigneeIds.includes(person)) || (root?.assigneeIds.length === 0 && alone);
       return yours && group.some(lands);

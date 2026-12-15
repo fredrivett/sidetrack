@@ -162,6 +162,8 @@ type ItemRowProps = {
   nestUnder?: { id: string; title: string };
   /** For a sub-item, its parent's title (offers "Move out of …"). */
   parentTitle?: string;
+  /** Where "Move out of …" puts it: its parent's parent, or null for the top level. */
+  moveOutTo?: string | null;
   /** A sub-item's parent title, shown below its title in views across lists. */
   context?: string;
   /** The item's list, as the first tag, in views that don't group by list. */
@@ -212,6 +214,7 @@ function ItemRowView({
   checklist,
   nestUnder,
   parentTitle,
+  moveOutTo = null,
   context,
   list,
   reason,
@@ -306,8 +309,9 @@ function ItemRowView({
   // A right-click on its dot opens the dot's own menu, for someone who can
   // change it; a cancelled item's dot, like a row, has the row's.
   const dotMenu = menu?.part === "check" && canEdit && !cancelled;
-  // Sub-items go one level deep, so only a plain top-level task can get one.
-  const canAddParent = onOpenItem !== undefined && item.parentId === null && !checklist;
+  // Where it's offered (onOpenItem), the list has checked there's room for
+  // a new level above it.
+  const canAddParent = onOpenItem !== undefined;
   const repeat = repeatOf(item);
   const listLabels = useListLabels(item.projectId);
   // Its labels ahead of the server, as the dialog's (rule 3).
@@ -387,10 +391,14 @@ function ItemRowView({
   }
   // Which day it was done (ticking it off first when it's open): held, like
   // a date. Moved off today, it leaves the Brief once it lands.
-  function setDoneOn(day: string) {
+  // Open, it's ticked off first, which asks about the open work under it as
+  // a tick does.
+  async function setDoneOn(day: string) {
     closeMenu();
+    const subItems = item.completedAt === null ? await changes.askSubItems(item) : "close";
+    if (!subItems) return;
     start(async () => {
-      await runAction(saves.setCompletedOn(item.id, day), `change when “${item.title}” was done`);
+      await runAction(saves.setCompletedOn(item.id, day, subItems), `change when “${item.title}” was done`);
     });
   }
   // Held like a date, since it is one: an answer to "when".
@@ -970,8 +978,8 @@ function ItemRowView({
                 <span className="truncate">Sub-item of “{nestUnder.title}”</span>
               </ContextMenuItem>
             )}
-            {parentTitle && (
-              <ContextMenuItem onClick={() => setParent(null)}>
+            {parentTitle && changes.canMoveOut(item, moveOutTo) && (
+              <ContextMenuItem onClick={() => setParent(moveOutTo)}>
                 <IndentDecrease />
                 <span className="truncate">Move out of “{parentTitle}”</span>
               </ContextMenuItem>

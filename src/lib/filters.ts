@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { inheritedParent, type Nested } from "./itemTree";
 import { isDay, weekSpan } from "./time";
 
 /**
@@ -168,25 +169,31 @@ export function matchesFilters(
 }
 
 /**
- * The ids to show from top-level items and their checklists: every sub-item
- * that matches, and every parent that matches or has a sub-item that does, so
- * a sub-item always shows under its own parent (and drags within the list
- * it's really in).
+ * The ids to show from top-level items and their checklists, at every
+ * level: every sub-item that matches, and every item that matches or has
+ * something under it that does, so a sub-item always shows under its own
+ * parent (and drags within the list it's really in). A sub-item is matched
+ * with the parent it inherits from (inheritedParent).
  */
-export function shownInGroups<T extends { id: string }>(
-  groups: Array<T & { children: T[] }>,
+export function shownInGroups<T extends { id: string; parentId: string | null }>(
+  groups: Nested<T>[],
   matches: (item: T, parent?: T) => boolean,
 ): Set<string> {
+  const byId = new Map<string, T>();
+  const index = ({ children, ...g }: Nested<T>) => {
+    byId.set(g.id, g as unknown as T);
+    children.forEach(index);
+  };
+  groups.forEach(index);
   const shown = new Set<string>();
-  for (const { children, ...g } of groups) {
-    const parent = g as unknown as T;
+  const visit = ({ children, ...g }: Nested<T>): boolean => {
+    const item = g as unknown as T;
     let any = false;
-    for (const child of children) {
-      if (!matches(child, parent)) continue;
-      shown.add(child.id);
-      any = true;
-    }
-    if (any || matches(parent)) shown.add(parent.id);
-  }
+    for (const child of children) if (visit(child)) any = true;
+    if (!any && !matches(item, inheritedParent(item, byId))) return false;
+    shown.add(item.id);
+    return true;
+  };
+  groups.forEach(visit);
   return shown;
 }

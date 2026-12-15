@@ -1,5 +1,6 @@
 "use client";
 
+import { nestTargetsFor } from "@/lib/itemTree";
 import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, MessageSquare, Plus } from "lucide-react";
 import { memo, type ReactNode, useState } from "react";
 import { updateProjectAction } from "@/app/actions";
@@ -96,10 +97,12 @@ export const ProjectColumn = memo(function ProjectColumn({
   const doneBefore = Math.max(dayStart, project.doneClearedAt ?? -Infinity);
   // Someone else's item holding sub-items the viewer sees shows by its title alone.
   const groups = nestItems(withHiddenParents(items, parentTitles));
-  const active = groups.filter((i) => i.completedAt === null);
+  // Open work anywhere under a finished item keeps it in the list, as when
+  // "Just this item" finished it on an earlier day: it stays until that's done.
+  const openWithin = (g: (typeof groups)[number]): boolean => g.completedAt === null || g.children.some(openWithin);
   const inList = groups.filter(
     (i) =>
-      i.completedAt === null || (filters.doneToday && i.completedAt >= doneBefore),
+      openWithin(i) || (filters.doneToday && i.completedAt !== null && i.completedAt >= doneBefore),
   );
   // What's not for now folds away under Later at the foot of the list:
   // Someday, and anything due to start after next week (isLaterGroup), the
@@ -213,7 +216,8 @@ export const ProjectColumn = memo(function ProjectColumn({
     isOwner: project.isOwner,
     spaceId: project.spaceId,
     spaces,
-    doneInList: inList.length - active.length,
+    // Tidied away, only what has no open work left in it goes.
+    doneInList: inList.filter((g) => !openWithin(g)).length,
     onShowActivity,
     onShowDetails: () => setDetailsOpen(true),
     onAddItem,
@@ -411,12 +415,7 @@ export const ProjectColumn = memo(function ProjectColumn({
           item={detail.item}
           parent={items.find((i) => i.id === detail.item?.parentId) ?? null}
           checklist={items.filter((i) => i.parentId === detail.item?.id)}
-          nestTargets={items.filter(
-            (i) =>
-              i.parentId === null &&
-              i.completedAt === null &&
-              i.id !== detail.item?.id,
-          )}
+          nestTargets={nestTargetsFor(items, detail.item)}
           onOpenItem={detail.goTo}
           history={detail.history}
           prefix={project.refPrefix}
