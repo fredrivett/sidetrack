@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Check } from "lucide-react";
+import { Check, Upload } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { UserAvatar, type AvatarUser } from "@/components/UserAvatar";
 import { setAvatarUrlAction, uploadAvatarAction } from "@/app/actions";
 import { isUploadedAvatar } from "@/lib/avatar";
 import { normalizeWebUrl } from "@/lib/url";
+import { SettingsRow } from "@/components/ui/settings-section";
 
 // Uploads are cropped to a centred square this many pixels wide before they
 // leave the browser: avatars show at 40px at most, and it keeps each stored
@@ -69,6 +70,9 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
   const initial = uploaded ? "" : (user.image ?? "");
   const [value, setValue] = useState(initial);
   const [error, setError] = useState<string | null>(null);
+  const [pasting, setPasting] = useState(false);
+  // Cancel hides the URL field it's in; focus goes back to Use a URL.
+  const refocus = useRef(false);
 
   function run(op: "upload" | "remove" | "save", work: () => Promise<string | null>, message: string) {
     setError(null);
@@ -117,6 +121,7 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
         return "Couldn't upload that image.";
       }
       setValue("");
+      setPasting(false);
       return null;
     }, "Avatar updated");
   }
@@ -133,102 +138,132 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
   // An empty field over an uploaded image keeps the upload.
   const shown = trimmed ? preview : uploaded ? user.image : null;
 
+  // The URL field shows for a pasted avatar, or once asked for: most people
+  // upload one, so it's a second choice, not a second field.
+  const showUrl = pasting || initial !== "";
+
   return (
-    <div className="space-y-3 rounded-lg border border-border p-4">
-      <span className="block text-sm font-medium">Avatar</span>
-      <div className="flex items-center gap-3">
-        <UserAvatar user={{ ...user, image: shown }} size={40} />
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = ""; // so choosing the same file again still fires
-            if (file) upload(file);
-          }}
-        />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => fileInput.current?.click()}
-          disabled={pending}
-        >
-          <PendingLabel pending={pending && busy === "upload"} pendingLabel="Uploading">
-            Upload image
-          </PendingLabel>
-        </Button>
-        {user.image && (
+    <SettingsRow
+      label="Avatar"
+      hint="Shown next to items assigned to you. Remove it to show your initials."
+      control={
+        <>
+          <UserAvatar user={{ ...user, image: shown }} size={32} />
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = ""; // so choosing the same file again still fires
+              if (file) upload(file);
+            }}
+          />
           <Button
             type="button"
             size="sm"
-            variant="ghost"
-            onClick={() => saveUrl(null, "Avatar removed")}
+            variant="outline"
+            onClick={() => fileInput.current?.click()}
             disabled={pending}
           >
-            <PendingLabel pending={pending && busy === "remove"} pendingLabel="Removing">
-              Remove
+            <PendingLabel pending={pending && busy === "upload"} icon={Upload} pendingLabel="Uploading">
+              Upload image
             </PendingLabel>
           </Button>
-        )}
-      </div>
-      <label htmlFor="avatar" className="block text-xs text-muted-foreground">
-        Or paste an image URL
-      </label>
-      <div className="flex gap-2">
-        <Input
-          ref={urlInput}
-          id="avatar"
-          name="avatar"
-          type="url"
-          inputMode="url"
-          placeholder="https://…"
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-          }}
-        />
-        {/* Only once the URL differs from what's saved. */}
-        {value !== initial && (
-          <>
+          {!showUrl && (
             <Button
               type="button"
-              onClick={() =>
-                preview
-                  ? saveUrl(preview, "Avatar updated")
-                  : setError("Avatar must be an http(s) image URL.")
-              }
-              disabled={pending || !trimmed || preview === initial}
+              size="sm"
+              variant="ghost"
+              ref={(el) => {
+                if (el && refocus.current) {
+                  refocus.current = false;
+                  el.focus();
+                }
+              }}
+              onClick={() => setPasting(true)}
+              disabled={pending}
             >
-              <PendingLabel pending={pending && busy === "save"} icon={Check} pendingLabel="Saving">
-                Save
+              Use a URL
+            </Button>
+          )}
+          {user.image && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => saveUrl(null, "Avatar removed")}
+              disabled={pending}
+            >
+              <PendingLabel pending={pending && busy === "remove"} pendingLabel="Removing">
+                Remove
               </PendingLabel>
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => {
-                setValue(initial);
-                setError(null);
-                urlInput.current?.focus();
+          )}
+        </>
+      }
+    >
+      {showUrl && (
+        <div className="space-y-1.5">
+          <label htmlFor="avatar" className="block text-xs text-muted-foreground">
+            Image URL
+          </label>
+          <div className="flex gap-2">
+            <Input
+              ref={urlInput}
+              id="avatar"
+              name="avatar"
+              type="url"
+              inputMode="url"
+              placeholder="https://…"
+              autoFocus={pasting}
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
               }}
-            >
-              Cancel
-            </Button>
-          </>
-        )}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Shown next to items assigned to you. Remove it to show your initials.
-      </p>
+            />
+            {/* Only once the URL differs from what's saved. */}
+            {value !== initial && (
+              <Button
+                type="button"
+                onClick={() =>
+                  preview
+                    ? saveUrl(preview, "Avatar updated")
+                    : setError("Avatar must be an http(s) image URL.")
+                }
+                disabled={pending || !trimmed || preview === initial}
+              >
+                <PendingLabel pending={pending && busy === "save"} icon={Check} pendingLabel="Saving">
+                  Save
+                </PendingLabel>
+              </Button>
+            )}
+            {(value !== initial || initial === "") && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => {
+                  setValue(initial);
+                  setError(null);
+                  setPasting(false);
+                  // A pasted avatar keeps its field; else the field goes.
+                  if (initial) urlInput.current?.focus();
+                  else refocus.current = true;
+                }}
+              >
+                Cancel
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-    </div>
+    </SettingsRow>
   );
 }

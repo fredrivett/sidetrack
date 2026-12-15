@@ -9,7 +9,7 @@ test("sets up two-factor sign-in, then signs in with a code", async ({ page, use
   const getStarted = page.getByRole("region", { name: "Get started" });
   await getStarted.getByRole("button", { name: "Secure your account" }).click();
   await getStarted.getByRole("link", { name: "Set up two-factor" }).click();
-  const panel = page.getByRole("region", { name: "Two-factor sign-in" });
+  const panel = page.getByRole("listitem", { name: "Two-factor sign-in" });
   await panel.getByRole("textbox", { name: "Your password" }).fill(user.password);
   await panel.getByRole("button", { name: "Continue" }).click();
 
@@ -34,7 +34,7 @@ test("sets up two-factor sign-in, then signs in with a code", async ({ page, use
   // Signed in, back where they were headed, and it's still on.
   await expect(page).toHaveURL(/\/settings\/profile$/);
   await expect(
-    page.getByRole("region", { name: "Two-factor sign-in" }).getByText("On", { exact: true }),
+    page.getByRole("listitem", { name: "Two-factor sign-in" }).getByText("On", { exact: true }),
   ).toBeVisible();
   // And Get started has ticked it.
   await page.goto("/brief");

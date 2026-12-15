@@ -7,6 +7,8 @@ import { InvitesPanel } from "@/components/InvitesPanel";
 import { PasswordPanel } from "@/components/PasswordPanel";
 import { TwoFactorPanel } from "@/components/TwoFactorPanel";
 import { UsernamePanel } from "@/components/UsernamePanel";
+import { RowList } from "@/components/ui/row-list";
+import { SettingsSection } from "@/components/ui/settings-section";
 import { getCurrentSession } from "@/auth/session";
 import { getDb } from "@/core/db";
 import { invitedBy, invitedPeople } from "@/core/invitations";
@@ -50,23 +52,27 @@ export default async function ProfilePage({
           {founding.batch.member} #{userNumber}
         </p>
       )}
-      <UsernamePanel initial={current} />
-      <AvatarPanel
-        user={{
-          userId: user.id,
-          displayUsername: user.displayUsername ?? null,
-          name: user.name,
-          email: user.email,
-          image: user.image ?? null,
-        }}
-      />
+      <SettingsSection title="Account">
+        <RowList>
+          <UsernamePanel initial={current} />
+          <AvatarPanel
+            user={{
+              userId: user.id,
+              displayUsername: user.displayUsername ?? null,
+              name: user.name,
+              email: user.email,
+              image: user.image ?? null,
+            }}
+          />
+          <PasswordPanel email={user.email} />
+          <TwoFactorPanel
+            email={user.email}
+            enabled={user.twoFactorEnabled ?? false}
+            startSetup={setup === "two-factor"}
+          />
+        </RowList>
+      </SettingsSection>
       <InvitesPanel invitedBy={invitedBy(getDb().db, user.id)} invited={invitedPeople(getDb().db, user.id)} />
-      <PasswordPanel email={user.email} />
-      <TwoFactorPanel
-        email={user.email}
-        enabled={user.twoFactorEnabled ?? false}
-        startSetup={setup === "two-factor"}
-      />
       <AnalyticsPanel showPolicy={showsPrivacyPolicy()} />
     </>
   );

@@ -14,6 +14,8 @@ import {
   type GreetingPrefs,
   NOTE_MAX,
 } from "@/lib/greetingPrefs";
+import { RowList } from "@/components/ui/row-list";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
 
 const LENGTH: Record<GreetingLength, { label: string; hint: string }> = {
   short: { label: "Short", hint: "Just the main thing." },
@@ -68,12 +70,16 @@ export function GreetingPrefsPanel({ initial }: { initial: GreetingPrefs }) {
   const h2 = "text-sm font-medium";
 
   return (
-    <div
-      className="space-y-5 rounded-lg border border-border p-4 aria-disabled:opacity-60"
+    <SettingsSection
+      title="Your greeting"
+      className="aria-disabled:opacity-60"
       aria-disabled={pending || undefined}
     >
-      <fieldset className="space-y-2">
-        <legend className={h2}>Length</legend>
+      <RowList>
+      <SettingsRow
+        label="Length"
+        hint={LENGTH[saved.length].hint}
+        control={
         <div role="radiogroup" aria-label="Length" className="flex gap-1.5">
           {GREETING_LENGTHS.map((l) => (
             <button
@@ -93,9 +99,9 @@ export function GreetingPrefsPanel({ initial }: { initial: GreetingPrefs }) {
             </button>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">{LENGTH[saved.length].hint}</p>
-      </fieldset>
-
+        }
+      />
+      <SettingsRow>
       <form
         className="space-y-2"
         onSubmit={(e) => {
@@ -158,15 +164,17 @@ export function GreetingPrefsPanel({ initial }: { initial: GreetingPrefs }) {
           </div>
         )}
       </form>
+      </SettingsRow>
+      </RowList>
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">
+      <p className="px-1 text-xs text-muted-foreground">
         Changes apply from your next greeting: each morning, afternoon and evening has its own.
       </p>
-    </div>
+    </SettingsSection>
   );
 }

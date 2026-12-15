@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { setUsernameAction } from "@/app/actions";
 import { authClient } from "@/auth/client";
 import { USERNAME_MAX, USERNAME_MIN, validateUsername } from "@/lib/username";
+import { SettingsRow } from "@/components/ui/settings-section";
 
 type Status =
   | { kind: "idle" }
@@ -116,83 +117,77 @@ export function UsernamePanel({ initial }: { initial: string }) {
       status.kind === "error" ||
       status.kind === "recase");
 
+  const note =
+    status.kind === "checking" ? (
+      "Checking…"
+    ) : status.kind === "available" ? (
+      <span className="text-emerald-600 dark:text-emerald-500">{value} is available.</span>
+    ) : status.kind === "taken" ? (
+      <span className="text-destructive">{value} is taken.</span>
+    ) : status.kind === "invalid" ? (
+      <span className="text-destructive">{status.message}</span>
+    ) : status.kind === "recase" ? (
+      "Updates how your username is capitalized."
+    ) : status.kind === "error" ? (
+      "Couldn’t check availability — you can still try to save."
+    ) : (
+      "Prefixes the references of items you share."
+    );
+
   return (
-    <div className="space-y-3 rounded-lg border border-border p-4">
-      <label htmlFor="username" className="block text-sm font-medium">
-        Username
-      </label>
-      <Input
-        ref={inputRef}
-        id="username"
-        name="username"
-        autoComplete="username"
-        value={value}
-        onChange={(e) => {
-          setValue(e.target.value);
-        }}
-        minLength={USERNAME_MIN}
-        maxLength={USERNAME_MAX}
-        aria-invalid={status.kind === "taken" || status.kind === "invalid"}
-      />
-      {status.kind === "checking" && (
-        <p className="text-xs text-muted-foreground">Checking…</p>
-      )}
-      {status.kind === "available" && (
-        <p className="text-xs text-emerald-600 dark:text-emerald-500">
-          {value} is available.
-        </p>
-      )}
-      {status.kind === "taken" && (
-        <p className="text-xs text-destructive">{value} is taken.</p>
-      )}
-      {status.kind === "invalid" && (
-        <p className="text-xs text-destructive">{status.message}</p>
-      )}
-      {status.kind === "current" && (
-        <p className="text-xs text-muted-foreground">
-          This is your current username.
-        </p>
-      )}
-      {status.kind === "recase" && (
-        <p className="text-xs text-muted-foreground">
-          Updates how your username is capitalized.
-        </p>
-      )}
-      {status.kind === "error" && (
-        <p className="text-xs text-muted-foreground">
-          Couldn&apos;t check availability — you can still try to save.
-        </p>
-      )}
+    <SettingsRow
+      label="Username"
+      labelFor="username"
+      hint={note}
+      control={
+        <>
+          <Input
+            ref={inputRef}
+            id="username"
+            name="username"
+            autoComplete="username"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+            }}
+            minLength={USERNAME_MIN}
+            maxLength={USERNAME_MAX}
+            aria-invalid={status.kind === "taken" || status.kind === "invalid"}
+            className="sm:w-48"
+          />
+          {/* Only once there's something to save, so an untouched field has no
+              grey button that looks broken. */}
+          {!identical && (
+            <>
+              {/* aria-disabled while saving, not disabled, so focus stays put. */}
+              <Button type="button" size="sm" onClick={onSave} disabled={!canSave && !pending} aria-disabled={pending || undefined}>
+                <PendingLabel pending={pending} icon={Check} pendingLabel="Saving">
+                  Save
+                </PendingLabel>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => {
+                  setValue(initial);
+                  setError(null);
+                  inputRef.current?.focus();
+                }}
+              >
+                Cancel
+              </Button>
+            </>
+          )}
+        </>
+      }
+    >
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-      {/* Only once there's something to save, so an untouched field has no
-          grey button that looks broken. */}
-      {!identical && (
-        <div className="flex gap-2">
-          {/* aria-disabled while saving, not disabled, so focus stays put. */}
-          <Button type="button" size="sm" onClick={onSave} disabled={!canSave && !pending} aria-disabled={pending || undefined}>
-            <PendingLabel pending={pending} icon={Check} pendingLabel="Saving">
-              Save
-            </PendingLabel>
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={pending}
-            onClick={() => {
-              setValue(initial);
-              setError(null);
-              inputRef.current?.focus();
-            }}
-          >
-            Cancel
-          </Button>
-        </div>
-      )}
-    </div>
+    </SettingsRow>
   );
 }

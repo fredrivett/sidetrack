@@ -24,6 +24,7 @@ import { runAction } from "./run-action";
 import { spaceSwatch, spaceTint } from "./SpaceColor";
 import { assigneeName, type AvatarUser, UserAvatar } from "./UserAvatar";
 import type { ListMove } from "./use-list-saves";
+import { EmptyState } from "@/components/ui/empty-state";
 import { RowList } from "@/components/ui/row-list";
 
 // Dragging a whole list by its header: along its tray to reorder it, or
@@ -535,9 +536,7 @@ function MoveListSheet({
               )}
             </p>
           ) : people.gaining.length + people.losing.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-input px-3 py-2.5 text-muted-foreground">
-              No one gains or loses it: everyone who has it now keeps it.
-            </p>
+            <EmptyState variant="inline">No one gains or loses it: everyone who has it now keeps it.</EmptyState>
           ) : (
             <RowList>
               {people.gaining.map((p) => (

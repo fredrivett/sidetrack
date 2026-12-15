@@ -43,6 +43,7 @@ import { useCardMenu } from "./RowMenu";
 import { useItemDetailDialog } from "./use-item-detail-dialog";
 import { Reactions } from "./Reactions";
 import type { ReactionView } from "@/core/reactions";
+import { EmptyState } from "@/components/ui/empty-state";
 
 /** Someone who shares their today or week with the viewer, and the lists it covers. */
 export type CheckIn = {
@@ -299,9 +300,10 @@ export function CheckInsView({
             <DayShareInviteRow key={d.personId} invite={d} />
           ))}
           {checkIns.length === 0 && dayShareInvites.length > 0 ? null : checkIns.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-stone-200 px-4 py-8 text-center text-sm text-neutral-500 dark:border-stone-800">
+            // Rounded and tall like the day cards it stands in for.
+            <EmptyState className="rounded-2xl py-8">
               Nobody shares their day with you yet. When someone does, it shows here.
-            </div>
+            </EmptyState>
           ) : (
             <div className="space-y-4">
               {checkIns.map((c) => {

@@ -38,6 +38,9 @@ import { IconPicker } from "./ProjectIconPicker";
 import { SpaceColorPicker, spaceTint } from "./SpaceColor";
 import { runAction } from "./run-action";
 import { ARMED_BUTTON, ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
+import { EmptyState } from "@/components/ui/empty-state";
+import { RowList } from "@/components/ui/row-list";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
 
 // The roles someone can be invited with: admins are made from members.
 const INVITE_ROLES = SPACE_ROLES.filter(
@@ -98,9 +101,10 @@ export function SpacesPanel({
   }
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-3 rounded-lg border border-border p-4">
-        <h2 className="text-sm font-medium">New space</h2>
+    <div className="space-y-8">
+      <SettingsSection title="New space">
+        <RowList>
+        <SettingsRow>
         <form onSubmit={create} className="space-y-3">
           <div className="flex gap-2">
             <IconPicker
@@ -135,12 +139,12 @@ export function SpacesPanel({
             disabled={pending}
           />
         </form>
-      </section>
+        </SettingsRow>
+        </RowList>
+      </SettingsSection>
 
       {spaces.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No spaces yet. Create one, then move lists into it from a list&rsquo;s ⋯ menu.
-        </p>
+        <EmptyState>No spaces yet. Create one, then move lists into it from a list&rsquo;s ⋯ menu.</EmptyState>
       ) : (
         spaces.map((s) => (
           <SpaceCard
