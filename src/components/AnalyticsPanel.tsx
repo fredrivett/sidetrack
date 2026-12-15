@@ -4,6 +4,8 @@ import Link from "next/link";
 import posthog from "posthog-js";
 import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
+import { RowList } from "@/components/ui/row-list";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
 
 // PostHog doesn't announce a change of mind, so the panel does, and the
 // storage event brings one made in another tab (PostHog keeps it in localStorage).
@@ -36,32 +38,31 @@ export function AnalyticsPanel({ showPolicy }: { showPolicy: boolean }) {
   };
 
   return (
-    <section
-      id="usage-analytics"
-      aria-labelledby="usage-analytics-heading"
-      className="space-y-3 rounded-lg border border-border p-4"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="usage-analytics-heading" className="text-sm font-medium">
-          Usage analytics
-        </h2>
-        <span className="text-xs text-muted-foreground">{on ? "On in this browser" : "Off in this browser"}</span>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        Which pages you open and what you click, and replays with your text hidden, so we can see what&apos;s
-        confusing or broken.
-        {showPolicy && (
-          <>
-            {" "}
-            <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">
-              Privacy policy
-            </Link>
-          </>
-        )}
-      </p>
-      <Button variant="outline" size="sm" onClick={toggle}>
-        {on ? "Turn off" : "Turn on"}
-      </Button>
-    </section>
+    <SettingsSection id="usage-analytics" title="Privacy">
+      <RowList>
+        <SettingsRow
+          label="Usage analytics"
+          hint={
+            <>
+              Which pages you open and what you click, and replays with your text hidden, so we can see
+              what&apos;s confusing or broken. {on ? "On" : "Off"} in this browser.
+              {showPolicy && (
+                <>
+                  {" "}
+                  <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">
+                    Privacy policy
+                  </Link>
+                </>
+              )}
+            </>
+          }
+          control={
+            <Button variant="outline" size="sm" onClick={toggle}>
+              {on ? "Turn off" : "Turn on"}
+            </Button>
+          }
+        />
+      </RowList>
+    </SettingsSection>
   );
 }

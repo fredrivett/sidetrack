@@ -547,8 +547,8 @@ export function NewItemDialog({
   const listFromTitle = !picked.projectId && Boolean(listPartId);
   const listSuggested = !fixedProjectId && !listPartId && Boolean(projectId);
   const project = projects.find((p) => p.id === projectId);
-  // Sub-items go one level deep, so an item with its own checklist can't
-  // go under a parent: neither offer one nor keep one while it has steps.
+  // An item with its own checklist stays at the top level here, so it never
+  // goes past three levels: neither offer a parent nor keep one while it has steps.
   const hasChecklist = subItems.length > 0 || Boolean(subDraft.trim());
   const chosenParent =
     !hasChecklist && parent?.projectId === projectId ? parent.item : null;

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
 import { Input } from "@/components/ui/input";
 import { changePassword } from "@/auth/client";
+import { SettingsRow } from "@/components/ui/settings-section";
 
 /**
  * Change the signed-in user's password. Better Auth checks the current one
@@ -16,6 +17,15 @@ import { changePassword } from "@/auth/client";
  * device stays signed in with a fresh session.
  */
 export function PasswordPanel({ email }: { email: string }) {
+  // Closed to one line until asked for: most visits don't change it.
+  const [open, setOpen] = useState(false);
+  // Closing removes the focused form; focus goes back to Change password,
+  // as it comes back.
+  const refocus = useRef(false);
+  const close = () => {
+    refocus.current = true;
+    setOpen(false);
+  };
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,6 +62,7 @@ export function PasswordPanel({ email }: { email: string }) {
         return;
       }
       form.reset();
+      close();
       toast.success("Password changed", {
         description: "Your other devices are signed out.",
       });
@@ -63,11 +74,29 @@ export function PasswordPanel({ email }: { email: string }) {
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="space-y-3 rounded-lg border border-border p-4"
+    <SettingsRow
+      label="Password"
+      hint="Changing it signs you out on your other devices."
+      control={
+        !open && (
+          <Button
+            size="sm"
+            variant="outline"
+            ref={(el) => {
+              if (el && refocus.current) {
+                refocus.current = false;
+                el.focus();
+              }
+            }}
+            onClick={() => setOpen(true)}
+          >
+            Change password
+          </Button>
+        )
+      }
     >
-      <h2 className="text-sm font-medium">Password</h2>
+    {open && (
+    <form onSubmit={onSubmit} className="space-y-3">
       {/* Lets password managers file the change against this account. */}
       <input
         type="text"
@@ -84,6 +113,7 @@ export function PasswordPanel({ email }: { email: string }) {
         <Input
           id="password-current"
           name="current"
+          autoFocus
           type="password"
           autoComplete="current-password"
           required
@@ -115,20 +145,33 @@ export function PasswordPanel({ email }: { email: string }) {
           minLength={8}
         />
       </div>
-      <p className="text-xs text-muted-foreground">
-        At least 8 characters. Changing it signs you out on your other
-        devices.
-      </p>
+      <p className="text-xs text-muted-foreground">At least 8 characters.</p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-      <Button type="submit" size="sm" disabled={pending}>
-        <PendingLabel pending={pending} icon={KeyRound} pendingLabel="Changing password">
-          Change password
-        </PendingLabel>
-      </Button>
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          onClick={() => {
+            close();
+            setError(null);
+          }}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={pending}>
+          <PendingLabel pending={pending} icon={KeyRound} pendingLabel="Changing password">
+            Change password
+          </PendingLabel>
+        </Button>
+      </div>
     </form>
+    )}
+    </SettingsRow>
   );
 }

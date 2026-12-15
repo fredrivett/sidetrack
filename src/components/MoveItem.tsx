@@ -52,6 +52,7 @@ import type { ProjectView } from "./Kanban";
 import { LabelBadge, useListLabels } from "./Labels";
 import { ProjectIcon, SpaceIcon } from "./ProjectIcon";
 import { runAction } from "./run-action";
+import { RowList } from "@/components/ui/row-list";
 
 /** A list an item can move to: what the picker shows of it. */
 type MoveTarget = Pick<ProjectView, "id" | "name" | "icon" | "homepageUrl">;
@@ -474,7 +475,7 @@ function MoveSheet({
                     </span>
                   )}
                 </div>
-                <ul className="divide-y divide-neutral-200 rounded-lg border border-input dark:divide-neutral-800">
+                <RowList>
                   {plan.missingLabels.map((l) => (
                     <li
                       key={l.name}
@@ -498,7 +499,7 @@ function MoveSheet({
                       />
                     </li>
                   ))}
-                </ul>
+                </RowList>
               </section>
             )}
 

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { MAX_LEVELS } from "../lib/itemTree";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, notExists } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { sniffImageType } from "../lib/favicon";
@@ -13,6 +14,7 @@ import type { LabelEmoji } from "./labels";
 import { listAssignees } from "./members";
 import { getProject } from "./projects";
 import { type SourceKind, type SourceRegion, sourceLines, sources } from "./schema";
+import { ancestorsOf } from "./tree";
 
 // "Add these to Sidetrack": an agent reads a photo of a handwritten page and
 // proposes a line per item (proposeFromPhoto), then uploads the photo to the
@@ -82,6 +84,14 @@ export function proposeFromPhoto(
   if (lines.length === 0) throw new Error("no lines: propose at least one item");
   if (lines.length > MAX_LINES) throw new Error(`too many lines: at most ${MAX_LINES}`);
   const canEdit = (projectId: string) => listAccess(db, userId, projectId) === "edit";
+  // How many items a line sits under: earlier lines, then the existing
+  // item the top one goes under and that item's own parents.
+  const depthOf = (k: number): number => {
+    const { parent, parentItemId } = lines[k];
+    if (parent !== undefined) return depthOf(parent) + 1;
+    const under = parentItemId ? getItem(db, userId, parentItemId) : undefined;
+    return under ? ancestorsOf(db, under).length + 1 : 0;
+  };
   const rows = lines.map((line, i) => {
     const title = line.title.trim();
     if (!title) throw new Error(`line ${i}: title is empty`);
@@ -91,8 +101,9 @@ export function proposeFromPhoto(
     if (line.parent !== undefined && (line.parent < 0 || line.parent >= i)) {
       throw new Error(`line ${i}: parent must be the index of an earlier line`);
     }
-    if (line.parent !== undefined && lines[line.parent].parent !== undefined) {
-      throw new Error(`line ${i}: sub-items are one level deep; its parent is a sub-item`);
+    // Checklists go MAX_LEVELS deep, counting any existing item it goes under.
+    if (depthOf(i) >= MAX_LEVELS) {
+      throw new Error(`line ${i}: checklists go ${MAX_LEVELS} levels deep; its parent is already a third-level sub-item`);
     }
     if (line.parent !== undefined && lines[line.parent].projectId !== line.projectId) {
       throw new Error(`line ${i}: a sub-item goes in its parent's list`);

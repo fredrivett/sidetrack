@@ -26,6 +26,8 @@ import { runAction } from "./run-action";
 import { spaceSwatch, spaceTint } from "./SpaceColor";
 import { assigneeName, type AvatarUser, UserAvatar } from "./UserAvatar";
 import type { ListMove } from "./use-list-saves";
+import { EmptyState } from "@/components/ui/empty-state";
+import { RowList } from "@/components/ui/row-list";
 
 // Dragging a whole list by its header: along its tray to reorder it, or
 // onto another Space's tray to move it there, which asks first. The list's
@@ -536,18 +538,16 @@ function MoveListSheet({
               )}
             </p>
           ) : people.gaining.length + people.losing.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-input px-3 py-2.5 text-muted-foreground">
-              No one gains or loses it: everyone who has it now keeps it.
-            </p>
+            <EmptyState variant="inline">No one gains or loses it: everyone who has it now keeps it.</EmptyState>
           ) : (
-            <ul className="divide-y divide-neutral-200 rounded-lg border border-input dark:divide-neutral-800">
+            <RowList>
               {people.gaining.map((p) => (
                 <PersonRow key={p.userId} person={p} you={p.userId === viewerId} change="gains" via={to.name} />
               ))}
               {people.losing.map((p) => (
                 <PersonRow key={p.userId} person={p} you={p.userId === viewerId} change="loses" via={from.name} />
               ))}
-            </ul>
+            </RowList>
           )}
           {people && people.losing.length > 0 && (
             <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">

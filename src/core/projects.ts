@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { derivePrefix, dedupePrefix, validatePrefix } from "../lib/itemRef";
-import { nestItems } from "../lib/itemTree";
+import { inheritedParent, inTreeOrder } from "../lib/itemTree";
 import { normalizeProjectIcon } from "../lib/projectIcon";
 import { addDays, dayOf, isOnNoDate, isOnToday } from "../lib/time";
 import { normalizeRepository } from "../lib/repository";
@@ -10,6 +10,7 @@ import { hasItemAccess, hasProjectAccess, isListAdmin, listMemberIds, requireLis
 import { assertPerson } from "./agents";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
+import { itemsAbove } from "./tree";
 import type { ListChanges } from "./events";
 import { parseProjectRef, resolvePosition } from "./fracidx";
 import { deleteItemScreenshots, listItems } from "./items";
@@ -257,6 +258,16 @@ export function listToday(
 }
 
 /**
+ * `rows` by id, with the items above them that the read left out but
+ * `userId` sees, such as a parent finished long ago with open work left
+ * under it: its sub-items still take their dates, labels and people from it
+ * (inheritedParent).
+ */
+export function withItemsAbove(db: Db, userId: string, rows: Item[]): Map<string, Item> {
+  return new Map([...rows, ...itemsAbove(db, rows, hasItemAccess(userId))].map((it) => [it.id, it]));
+}
+
+/**
  * The Agenda view's No date section, across every active list the user can see: tasks with no
  * due date that are open (see isOnNoDate; finished today, they're on Today), grouped by
  * list in board order, each list's items in list order (a parent, then its
@@ -272,9 +283,9 @@ export function listNoDate(
   const today = opts.today ?? dayOf(opts.now ?? Date.now(), opts.timeZone);
   // Dated items too: a sub-item's place here depends on its parent's date.
   const rows = activeItemsForDay(db, userId, today);
-  const byId = new Map(rows.map((it) => [it.id, it]));
+  const byId = withItemsAbove(db, userId, rows);
   const undated = rows.filter((it) =>
-    isOnNoDate(it, it.parentId ? byId.get(it.parentId) : undefined),
+    isOnNoDate(it, inheritedParent(it, byId)),
   );
   const lists = listProjects(db, userId)
     .filter((p) => p.status === "active")
@@ -282,9 +293,7 @@ export function listNoDate(
       project,
       // Sub-item positions are scoped to their parent, so list each parent
       // followed by its sub-items.
-      items: nestItems(undated.filter((it) => it.projectId === project.id)).flatMap(
-        ({ children, ...it }) => [it, ...children],
-      ),
+      items: inTreeOrder(undated.filter((it) => it.projectId === project.id)),
     }))
     .filter((l) => l.items.length > 0);
   return { today, lists };

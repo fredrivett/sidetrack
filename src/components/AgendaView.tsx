@@ -16,7 +16,7 @@ import type { Greeting } from "@/core/agendaGreeting";
 import type { AssigneeView } from "@/core/members";
 import type { BoardItem } from "@/core/boardItems";
 import { formatItemRef } from "@/lib/itemRef";
-import { nestItems } from "@/lib/itemTree";
+import { inheritedParent, nestItems, nestTargetsFor } from "@/lib/itemTree";
 import { agendaSection, agendaSections, type AgendaSection, weekday } from "@/lib/time";
 import { isYours } from "@/lib/filters";
 import { useAgendaSaves } from "./agenda-saves";
@@ -26,7 +26,7 @@ import { PostStack } from "./PostCard";
 import type { GetStarted } from "@/lib/getStarted";
 import type { FeedbackAbout } from "./FeedbackDialog";
 import { ItemDetailDialog, ItemDetailView } from "./ItemDetailDialog";
-import { ChecklistDragContext, ItemGroupView, useVirtualRows, VIRTUAL_FROM, withContextParents } from "./ItemList";
+import { ChecklistDragContext, type ItemGroup, ItemGroupView, useVirtualRows, VIRTUAL_FROM, withContextParents } from "./ItemList";
 import { DayTimeline } from "./DayTimeline";
 import type { DayPart } from "@/lib/dayParts";
 import { ItemRow, type RowDrag } from "./ItemRow";
@@ -292,10 +292,12 @@ export function AgendaView({
   const detail = useItemDetailDialog(all);
   const openDetail = preview ? preview.onOpenItem : detail.openDetail;
 
+  // What a sub-item takes from the items above it, at any depth.
+  const above = (i: BoardItem) => inheritedParent(i, byId);
   const sectionOf = new Map<string, AgendaSection>();
   if (today) {
     for (const i of all) {
-      const parent = i.parentId ? byId.get(i.parentId) : undefined;
+      const parent = above(i);
       // An undated sub-item of a dated parent is planned with it: it shows
       // under the parent, in the parent's section.
       const s = agendaSection(
@@ -314,16 +316,19 @@ export function AgendaView({
   const alone = (projectId: string) =>
     (assigneesByProject[projectId] ?? []).every((a) => a.userId === viewerId || !a.canEdit);
   // A sub-item sorts by its parent's day when it has none of its own.
-  const dueOf = (i: BoardItem) => i.dueDate ?? (i.parentId ? byId.get(i.parentId)?.dueDate : null) ?? "";
+  const dueOf = (i: BoardItem) => i.dueDate ?? above(i)?.dueDate ?? "";
   // Within a day, the one order shared across lists (core/order.ts), where
   // a sub-item stands for its parent and keeps its checklist's order.
-  const topOf = (i: BoardItem) => (i.parentId ? byId.get(i.parentId)?.position : undefined) ?? i.position;
+  const topOf = (i: BoardItem): string => {
+    const parent = i.parentId ? byId.get(i.parentId) : undefined;
+    return parent ? topOf(parent) : i.position;
+  };
   // Each item's place: its due day to sort by, then its section, as one
   // string, so an unchanged place is the same value from render to render.
   const yours = new Map<string, string>();
   for (const i of all) {
     const s = sectionOf.get(i.id);
-    if (s && isYours(i, i.parentId ? byId.get(i.parentId) : undefined, viewerId, alone)) {
+    if (s && isYours(i, above(i), viewerId, alone)) {
       yours.set(i.id, `${dueOf(i)} ${s}`);
     }
   }
@@ -357,13 +362,7 @@ export function AgendaView({
     checklist: all.filter((i) => i.parentId === item.id),
     // The same rule as the board's dialog (ProjectColumn), within the
     // item's own list.
-    nestTargets: all.filter(
-      (i) =>
-        i.projectId === item.projectId &&
-        i.parentId === null &&
-        i.completedAt === null &&
-        i.id !== item.id,
-    ),
+    nestTargets: nestTargetsFor(all, item),
     prefix: projectOf.get(item.projectId)?.refPrefix ?? "",
     assignees: assigneesByProject[item.projectId] ?? [],
     viewerId,
@@ -380,7 +379,7 @@ export function AgendaView({
   // `drag` is the row's drag wiring; `still` for the lifted copy, whose
   // checklist needn't be sortable.
   const datedRow = (
-    item: BoardItem & { children: BoardItem[] },
+    item: ItemGroup,
     drag?: RowDrag,
     still = false,
     shown?: ReadonlySet<string>,

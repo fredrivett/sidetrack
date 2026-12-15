@@ -1,5 +1,6 @@
 "use client";
 
+import { nestTargetsFor } from "@/lib/itemTree";
 import { ArrowRightToLine, ChevronDown, ChevronLeft, ChevronRight, Minus, Moon, Quote, Sun, User } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { AssigneeView } from "@/core/members";
@@ -279,13 +280,7 @@ export function RewindView({
           checklist={all.filter((i) => i.parentId === detailDialog.item?.id)}
           // The same rule as the board's dialog (ProjectColumn), within the
           // item's own list.
-          nestTargets={all.filter(
-            (i) =>
-              i.projectId === detailDialog.item?.projectId &&
-              i.parentId === null &&
-              i.completedAt === null &&
-              i.id !== detailDialog.item?.id,
-          )}
+          nestTargets={nestTargetsFor(all, detailDialog.item)}
           onOpenItem={detailDialog.goTo}
           history={detailDialog.history}
           prefix={detailProject.refPrefix}

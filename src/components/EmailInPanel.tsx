@@ -9,6 +9,8 @@ import { PendingLabel } from "@/components/ui/pending-label";
 import { CopyButton } from "@/components/ui/copy-button";
 import { formatRelative } from "@/lib/time";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
+import { RowList } from "@/components/ui/row-list";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
 
 export function EmailInPanel({
   address,
@@ -39,24 +41,30 @@ export function EmailInPanel({
 
   if (!address) {
     return (
-      <section className="space-y-3 rounded-lg border border-border p-4">
-        <h2 className="text-sm font-medium">Your address</h2>
-        <p className="text-sm text-muted-foreground">
-          Get a private address to forward emails to.
-        </p>
-        <Button disabled={pending} onClick={() => run("create", createEmailAddressAction)}>
-          <PendingLabel pending={pending && busy === "create"} icon={Mail} pendingLabel="Getting an address">
-            Get an address
-          </PendingLabel>
-        </Button>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      </section>
+      <SettingsSection title="Your address">
+        <RowList>
+          <SettingsRow
+            label="Forwarding address"
+            hint="Get a private address to forward emails to."
+            control={
+              <Button size="sm" disabled={pending} onClick={() => run("create", createEmailAddressAction)}>
+                <PendingLabel pending={pending && busy === "create"} icon={Mail} pendingLabel="Getting an address">
+                  Get an address
+                </PendingLabel>
+              </Button>
+            }
+          >
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          </SettingsRow>
+        </RowList>
+      </SettingsSection>
     );
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
-      <h2 className="text-sm font-medium">Your address</h2>
+    <SettingsSection title="Your address">
+      <RowList>
+      <SettingsRow>
       <div className="flex items-center gap-2">
         <code className="min-w-0 flex-1 break-all rounded border bg-background px-2 py-1.5 font-mono text-xs select-all">
           {address.email}
@@ -96,6 +104,8 @@ export function EmailInPanel({
         </Button>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </section>
+      </SettingsRow>
+      </RowList>
+    </SettingsSection>
   );
 }
