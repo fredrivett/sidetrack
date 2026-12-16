@@ -714,7 +714,7 @@ function ItemRowView({
               className={`inline-flex h-5 items-center gap-1 px-1 text-[11px] font-medium tabular-nums ${
                 checklist.done === checklist.total
                   ? "text-green-600 dark:text-green-500"
-                  : "text-neutral-500 dark:text-neutral-400"
+                  : "text-muted-foreground"
               }`}
             >
               <ListChecks aria-hidden className="size-3.5" />
