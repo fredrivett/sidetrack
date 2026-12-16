@@ -33,6 +33,7 @@ const PATTERNS = [
     elements: ["h2", "h3", "h4"],
     use: "SectionLabel",
   },
+  { classes: ["text-sm", "text-destructive"], use: "FormError (an alert, so screen readers read it out)" },
 ];
 
 /** The pattern a class string hand-builds, if any, given the element whose className it is. */

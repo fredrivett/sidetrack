@@ -15,6 +15,7 @@ const GET_STARTED_DONE: GetStarted = {
   steps: [...GET_STARTED_STEPS],
   done: Object.fromEntries(GET_STARTED_STEPS.map((s) => [s, true])) as GetStarted["done"],
   queue: [],
+  later: [],
   collapsed: true,
   pendingInvites: [],
 };

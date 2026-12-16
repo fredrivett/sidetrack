@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { authClient } from "@/auth/client";
 import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
+import { FormError } from "@/components/ui/form-error";
 
 /**
  * Allow or Cancel on the Allow page. Either one goes back to the app: the auth
@@ -54,9 +55,9 @@ export function ConsentButtons({ name }: { name: string }) {
         </Button>
       </div>
       {error && (
-        <p role="alert" className="text-center text-sm text-destructive">
+        <FormError className="text-center">
           {error}
-        </p>
+        </FormError>
       )}
     </div>
   );

@@ -20,6 +20,7 @@ import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
 import { RowList } from "@/components/ui/row-list";
 import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FormError } from "@/components/ui/form-error";
 
 /** The form that signs in to iCloud: a first connect, or signing in again with a new password. */
 function ConnectForm({ username: known, onDone }: { username?: string; onDone?: () => void }) {
@@ -83,7 +84,7 @@ function ConnectForm({ username: known, onDone }: { username?: string; onDone?: 
           {known ? "Sign in again" : "Connect iCloud"}
         </PendingLabel>
       </Button>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <FormError>{error}</FormError>}
     </form>
   );
 }
@@ -149,7 +150,7 @@ function Account({ account }: { account: CalendarAccountView }) {
       }
     >
 
-      {account.lastError && <p className="text-sm text-destructive">{account.lastError}</p>}
+      {account.lastError && <FormError role="status">{account.lastError}</FormError>}
       {account.needsReconnect && <ConnectForm username={account.username} />}
 
       {account.calendars.length === 0 ? (
@@ -182,7 +183,7 @@ function Account({ account }: { account: CalendarAccountView }) {
           ))}
         </RowList>
       )}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <FormError>{error}</FormError>}
     </SettingsSection>
   );
 }

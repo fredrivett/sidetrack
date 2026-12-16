@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PendingLabel } from "@/components/ui/pending-label";
 import { requestPasswordReset } from "@/auth/client";
+import { FormError } from "@/components/ui/form-error";
 
 export function ForgotPasswordForm({
   emailEnabled,
@@ -65,7 +66,7 @@ export function ForgotPasswordForm({
         className="h-9"
         autoFocus
       />
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <FormError>{error}</FormError>}
       <Button type="submit" size="lg" disabled={pending} className="w-full">
         <PendingLabel pending={pending} icon={Send} pendingLabel="Sending">
           Send reset link
