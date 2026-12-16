@@ -186,7 +186,7 @@ export function CloseDayPanel({
                 }
                 if (e.key === "Escape") discard();
               }}
-              className="min-h-14 resize-none border-transparent bg-background text-sm"
+              className="min-h-14 resize-none border-transparent bg-background text-sm dark:bg-background"
             />
             <div role="group" aria-label="How today went" className="mt-2.5 flex flex-wrap gap-1.5">
               {WRAP_UP_TAGS.map((tag) => {

@@ -731,7 +731,7 @@ export function AgendaGreeting({
                     }
                     if (e.key === "Escape") cancelNote();
                   }}
-                  className={`min-h-14 resize-none border-transparent bg-background text-sm transition-opacity ${savingNote ? "opacity-60" : ""}`}
+                  className={`min-h-14 resize-none border-transparent bg-background text-sm transition-opacity dark:bg-background ${savingNote ? "opacity-60" : ""}`}
                 />
                 {/* Quick words for the note, toggled as they're tapped: the
                     presets, their own, then new ones Claude suggests from what
