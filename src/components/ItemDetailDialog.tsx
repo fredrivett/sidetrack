@@ -545,8 +545,9 @@ function Checklist({
   // Adds run one after another, so lines typed quickly land in typed order.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Lines still saving: each shows at once, faded, until the refreshed
-  // checklist has it (it has no ref or controls until then).
-  type Adding = { key: number; title: string; done: boolean; known: string[] };
+  // checklist has it (it has no ref or controls until then). One from a
+  // pasted list (`pasted`, as pasted) stays in that list's box meanwhile.
+  type Adding = { key: number; title: string; done: boolean; known: string[]; pasted?: string };
   const [addingAll, showAdding] = useOptimistic<Adding[], Adding>([], (cur, line) => [
     ...cur,
     line,
@@ -630,13 +631,27 @@ function Checklist({
     flushSync(() => pasted.clear());
     input.current?.focus();
   }
+  // Added, a paste's lines stay in its box, faded, as it reads "Adding...",
+  // each leaving it as it lands in the checklist, where it already sits.
   function addPasted() {
     // A line that fails goes back in the box, however many do.
     for (const { text, done = false } of pasted.lines) {
-      save(text, readLine(text, editors, labelNames), () => pasted.add([{ text, done }]), done);
+      save(text, readLine(text, editors, labelNames), () => pasted.add([{ text, done }]), done, true);
     }
-    closePasted();
+    pasted.clear();
   }
+  const landing = adding.flatMap((a) =>
+    a.pasted === undefined ? [] : [{ id: `adding-${a.key}`, text: a.pasted, done: a.done }],
+  );
+  const boxLines = landing.length ? landing : pasted.lines;
+  // Once they've all landed, the input's back, focused for the next line,
+  // if the box had the focus: before the dialog takes it back.
+  const boxed = boxLines.length > 0;
+  const wasBoxed = useRef(boxed);
+  useLayoutEffect(() => {
+    if (wasBoxed.current && !boxed && document.activeElement === document.body) input.current?.focus();
+    wasBoxed.current = boxed;
+  }, [boxed]);
   function save(
     typed: string,
     read: { saved: string; assigneeIds: string[]; labels: string[] },
@@ -644,6 +659,8 @@ function Checklist({
     putBack = () => setDraft((cur) => cur || typed),
     // Ticked off in a pasted list's box: added done.
     done = false,
+    // From a pasted list: it waits in the box, not under the list.
+    fromPaste = false,
   ) {
     const { saved: title, assigneeIds, labels } = read;
     const saving = queue.current.then(async () => {
@@ -655,7 +672,13 @@ function Checklist({
     });
     queue.current = saving;
     startTransition(async () => {
-      showAdding({ key: nextKey.current++, title, done, known: items.map((i) => i.id) });
+      showAdding({
+        key: nextKey.current++,
+        title,
+        done,
+        known: items.map((i) => i.id),
+        ...(fromPaste && { pasted: typed }),
+      });
       await saving;
     });
   }
@@ -768,7 +791,7 @@ function Checklist({
       >
         {(child, drag) => step(child, drag)}
       </SortableChecklist>
-      {adding.map(({ key, title, done }) => (
+      {adding.filter((a) => a.pasted === undefined).map(({ key, title, done }) => (
         <div
           key={`adding-${key}`}
           aria-busy
@@ -780,9 +803,9 @@ function Checklist({
       ))}
       {readOnly ? (
         items.length === 0 && <p className="px-1 text-sm text-neutral-400">No steps.</p>
-      ) : pasted.lines.length ? (
+      ) : boxLines.length ? (
         <PastedLines
-          lines={pasted.lines}
+          lines={boxLines}
           people={editors}
           labels={labelNames}
           onAdd={addPasted}
@@ -790,6 +813,7 @@ function Checklist({
           onTick={pasted.tick}
           onCancel={closePasted}
           disabled={false}
+          adding={landing.length > 0}
         />
       ) : (
       <TitleField
