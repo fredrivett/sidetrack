@@ -63,10 +63,13 @@ export function FilterMenu({
   labels,
   viewerId,
   phoneAnchor,
+  shortcut = false,
 }: {
-  /** Set by the board, whose F shortcut opens the menu; the button shows the key. */
+  /** Set where something else opens the menu: the F shortcut, or the account menu on phones. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Whether F opens the menu (the board), which the button then shows. */
+  shortcut?: boolean;
   filters: ItemFilters;
   onChange: (filters: ItemFilters) => void;
   people: AssigneeView[];
@@ -105,7 +108,7 @@ export function FilterMenu({
               variant="ghost"
               size="sm"
               aria-label={count > 0 ? `Filter (${count} on)` : "Filter"}
-              aria-keyshortcuts={onOpenChange && "F"}
+              aria-keyshortcuts={shortcut ? "F" : undefined}
               className={cn(
                 "relative",
                 phoneAnchor && "max-sm:hidden",
@@ -119,7 +122,7 @@ export function FilterMenu({
                   {count}
                 </span>
               )}
-              {onOpenChange && <Kbd className="max-sm:hidden">F</Kbd>}
+              {shortcut && <Kbd className="max-sm:hidden">F</Kbd>}
             </Button>
           }
         />

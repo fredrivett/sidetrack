@@ -42,7 +42,7 @@ import {
 } from "@/components/use-optimistic-items";
 import { UserMenu } from "@/components/UserMenu";
 import { type ViewTab, ViewTabs } from "@/components/ViewTabs";
-import { type ItemFilters, matchesFilters, NO_FILTERS, shownInGroups } from "@/lib/filters";
+import { activeFilterCount, type ItemFilters, matchesFilters, NO_FILTERS, shownInGroups } from "@/lib/filters";
 import { nestItems } from "@/lib/itemTree";
 import { countHistory } from "@/lib/history";
 import { useStory } from "./use-story";
@@ -740,6 +740,10 @@ export function PreviewBoard({
   const [log, setLog] = useState(initial.log);
   const [collapsedTrays, setCollapsedTrays] = useState<ReadonlySet<string>>(new Set());
   const [filters, setFilters] = useState(NO_FILTERS);
+  // On phones, as on the board, Filter opens from the account menu, beside
+  // the avatar: the preview's header has no room for its button.
+  const [filterOpen, setFilterOpen] = useState(false);
+  const accountButton = useRef<HTMLButtonElement>(null);
   const [view, setView] = useState<ViewTab>("brief");
   // Twelve weeks on phones, as on the board (Kanban's historyWeeks).
   const [historyWeeks, setHistoryWeeks] = useState<number | null>(null);
@@ -1209,6 +1213,9 @@ export function PreviewBoard({
               {/* On the board only, as on the real one (Kanban's filtersApply). */}
               {view === "board" && (
                 <FilterMenu
+                  open={filterOpen}
+                  onOpenChange={setFilterOpen}
+                  phoneAnchor={accountButton}
                   filters={filters}
                   onChange={setFilters}
                   people={PEOPLE}
@@ -1216,16 +1223,24 @@ export function PreviewBoard({
                   viewerId={VIEWER}
                 />
               )}
+              {/* On phones it's in the account menu, as on the board: the
+                  preview's header has no room. */}
               <button
                 type="button"
                 onClick={() => setActivityOpen(true)}
-                className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-muted-foreground")}
+                className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-muted-foreground max-sm:hidden")}
               >
                 <History />
                 <span className="hidden sm:inline">Activity</span>
               </button>
               <UserMenu
+                ref={accountButton}
                 user={FRED}
+                filter={
+                  view === "board"
+                    ? { count: activeFilterCount(filters), onOpen: () => setFilterOpen(true) }
+                    : undefined
+                }
                 archivedCount={0}
                 onShowArchived={askToSignUp}
                 onShowActivity={() => setActivityOpen(true)}
