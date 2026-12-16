@@ -760,7 +760,7 @@ function Checklist({
                   ? `${child.title}: assigned to ${assigneeNames(assigned)}. Change assignees`
                   : `Assign ${child.title}`
               }
-              className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full touch:h-8 touch:min-w-8 text-neutral-300 transition hover:bg-neutral-100 hover:text-neutral-600 dark:text-neutral-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
+              className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full touch:h-8 touch:min-w-8 text-neutral-300 transition hover:bg-muted hover:text-neutral-600 dark:text-neutral-600 dark:hover:text-neutral-300"
             >
               {assigned.length ? (
                 <AvatarStack users={assigned} size={18} ringClassName="ring-popover" />
@@ -1196,7 +1196,7 @@ export function ItemDetailView({
           type="button"
           onClick={() => void copy()}
           title={`Copy ID (${modifierSymbol()}.)`}
-          className={`${back ? "" : "-ml-1.5 "}inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] tracking-wide touch:py-1.5 touch:text-xs text-muted-foreground transition hover:bg-neutral-100 dark:hover:bg-neutral-800`}
+          className={`${back ? "" : "-ml-1.5 "}inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] tracking-wide touch:py-1.5 touch:text-xs text-muted-foreground transition hover:bg-muted`}
         >
           {copied ? (
             <Check className="size-3 opacity-70" />
@@ -1210,7 +1210,7 @@ export function ItemDetailView({
           onClick={() => void copyLink()}
           title="Copy link"
           aria-label="Copy link"
-          className="inline-flex shrink-0 items-center rounded p-1 text-muted-foreground transition hover:bg-neutral-100 touch:p-1.5 dark:hover:bg-neutral-800"
+          className="inline-flex shrink-0 items-center rounded p-1 text-muted-foreground transition hover:bg-muted touch:p-1.5"
         >
           {linkCopied ? <Check className="size-3 opacity-70" /> : <Link2 className="size-3 opacity-70" />}
         </button>
@@ -1593,7 +1593,7 @@ export function ItemDetailView({
             <DropdownMenuTrigger
               aria-disabled={pending || undefined}
               title="Change when it was done"
-              className="-mx-1.5 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 transition hover:bg-neutral-100 hover:text-neutral-600 aria-disabled:opacity-50 dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
+              className="-mx-1.5 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 transition hover:bg-muted hover:text-neutral-600 aria-disabled:opacity-50 dark:hover:text-neutral-300"
             >
               Completed {dayLabel(item.completedAt)}
               <ChevronDown className="size-3" />

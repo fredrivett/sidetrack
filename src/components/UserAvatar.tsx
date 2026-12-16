@@ -174,7 +174,7 @@ export function AvatarStack({
         <span
           aria-hidden
           className={cn(
-            "inline-flex shrink-0 items-center justify-center rounded-full bg-neutral-100 font-medium text-muted-foreground ring-2 dark:bg-neutral-800 dark:text-neutral-300",
+            "inline-flex shrink-0 items-center justify-center rounded-full bg-muted font-medium text-muted-foreground ring-2 dark:text-neutral-300",
             ringClassName,
           )}
           style={{ marginLeft: -overlap, width: size, height: size, fontSize: Math.round(size * 0.45) }}
@@ -185,7 +185,7 @@ export function AvatarStack({
       {unfurl && avatars.length > 1 && (
         <span
           aria-hidden
-          className="pointer-events-none absolute -inset-y-1 -right-1 z-50 flex items-center rounded-full bg-white pr-1 pl-1.5 opacity-0 transition-opacity duration-150 ease-out group-hover/stack:pointer-events-auto group-hover/stack:opacity-100 in-focus-visible:opacity-100 motion-reduce:transition-none dark:bg-neutral-900"
+          className="pointer-events-none absolute -inset-y-1 -right-1 z-50 flex items-center rounded-full bg-card pr-1 pl-1.5 opacity-0 transition-opacity duration-150 ease-out group-hover/stack:pointer-events-auto group-hover/stack:opacity-100 in-focus-visible:opacity-100 motion-reduce:transition-none"
           // Bleeds past the stack on every side, so the collapsed avatars' rings
           // and dots, which overhang their box, stay covered.
           style={{ gap }}

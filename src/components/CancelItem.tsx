@@ -167,7 +167,7 @@ export function CancelledChip({ item }: { item: BoardItem }) {
   const replacement = found && found.for === replacedById ? found : null;
 
   const chip =
-    "inline-flex items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] text-muted-foreground dark:bg-neutral-800";
+    "inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground";
   return (
     <>
       <span className={chip} title={item.cancelReason ?? undefined}>

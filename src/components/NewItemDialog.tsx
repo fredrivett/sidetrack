@@ -138,7 +138,7 @@ function AddedToast({
         type="button"
         onClick={() => void copy()}
         title="Copy ID"
-        className="relative inline-flex shrink-0 items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[11px] tracking-wide text-neutral-600 transition hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
+        className="relative inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] tracking-wide text-neutral-600 transition hover:bg-neutral-200 dark:text-neutral-300 dark:hover:bg-neutral-700"
       >
         {copied ? (
           <Check className="size-3 opacity-70" />
@@ -1597,7 +1597,7 @@ export function NewItemDialog({
                         {sub.labels?.map((name) => (
                           <span
                             key={name}
-                            className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground dark:bg-neutral-800"
+                            className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
                           >
                             {name}
                           </span>

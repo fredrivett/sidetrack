@@ -46,6 +46,24 @@ describe("theme-tokens", () => {
   });
 });
 
+describe("theme-tokens surface pairs", () => {
+  it("flags a light surface with the dark twin the token draws, at the same variant and opacity", () => {
+    expect(greys(`<div className="rounded-lg bg-white p-4 dark:bg-neutral-900" />`)).toEqual(["bg-white"]);
+    expect(greys("const ROW = `hover:bg-neutral-100 ${x} dark:hover:bg-neutral-800`;")).toEqual(["hover:bg-neutral-100"]);
+    expect(greys(`<div className="bg-white/60 dark:bg-neutral-900/60" />`)).toEqual(["bg-white/60"]);
+    expect(greys(`<main className="bg-white dark:bg-neutral-950" />`)).toEqual(["bg-white"]);
+  });
+
+  it("passes a surface alone or with a dark shade the token doesn't draw", () => {
+    expect(greys(`<div className="bg-white" />`)).toEqual([]);
+    expect(greys("const pad = ` px-2 ${y} `; const url = 'https://x.dev/';")).toEqual([]);
+    expect(greys(`<div className="bg-white dark:bg-black" />`)).toEqual([]);
+    // Another opacity or another variant in dark mode isn't the token.
+    expect(greys(`<li className="hover:bg-neutral-100 dark:hover:bg-neutral-800/70" />`)).toEqual([]);
+    expect(greys(`<li className="hover:bg-neutral-100 dark:bg-neutral-800" />`)).toEqual([]);
+  });
+});
+
 describe("shared-ui", () => {
   it("flags a copied dialog bar whatever the order, among other classes", () => {
     expect(

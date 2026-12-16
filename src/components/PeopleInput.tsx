@@ -69,7 +69,7 @@ export function PeopleInput({
           {people.map((p) => (
             <li
               key={p}
-              className="flex items-center gap-1 rounded-full bg-neutral-100 py-0.5 pr-1 pl-2.5 text-xs dark:bg-neutral-800"
+              className="flex items-center gap-1 rounded-full bg-muted py-0.5 pr-1 pl-2.5 text-xs"
             >
               {p}
               <button

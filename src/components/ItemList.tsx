@@ -644,7 +644,7 @@ export function SortableChecklist<T extends BoardItem>({
             {active && (
               <div className={indent}>
                 {/* Lifted off the list, as the board's dragged rows are. */}
-                <div className="cursor-grabbing rounded-lg **:cursor-grabbing! bg-white shadow-xl transition-[scale,box-shadow] duration-200 ease-out in-[.dnd-dropping]:scale-100! in-[.dnd-dropping]:shadow-none motion-safe:scale-[1.03] motion-safe:animate-[lift_150ms_ease-out] dark:bg-neutral-900">
+                <div className="cursor-grabbing rounded-lg **:cursor-grabbing! bg-card shadow-xl transition-[scale,box-shadow] duration-200 ease-out in-[.dnd-dropping]:scale-100! in-[.dnd-dropping]:shadow-none motion-safe:scale-[1.03] motion-safe:animate-[lift_150ms_ease-out]">
                   {lifted(active)}
                 </div>
               </div>
@@ -1473,7 +1473,7 @@ export function DraggableItemList({
               // The column's own background, so rows under a parent's checklist
               // don't show through the gaps between its rows.
               // Grabbing over everything in it, overriding the row's pointer.
-              className="cursor-grabbing rounded-lg **:cursor-grabbing! bg-white shadow-xl transition-[scale,box-shadow] duration-200 ease-out in-[.dnd-dropping]:scale-100! in-[.dnd-dropping]:shadow-none motion-safe:scale-[1.03] motion-safe:animate-[lift_150ms_ease-out] dark:bg-neutral-900"
+              className="cursor-grabbing rounded-lg **:cursor-grabbing! bg-card shadow-xl transition-[scale,box-shadow] duration-200 ease-out in-[.dnd-dropping]:scale-100! in-[.dnd-dropping]:shadow-none motion-safe:scale-[1.03] motion-safe:animate-[lift_150ms_ease-out]"
             >
               {ownBranch(active.item.id).length === 0 ? (
                 rowFor(row, active.item)

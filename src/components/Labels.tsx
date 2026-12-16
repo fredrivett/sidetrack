@@ -46,7 +46,7 @@ export function LabelBadge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300 ${className}`}
+      className={`inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] text-neutral-600 dark:text-neutral-300 ${className}`}
     >
       {emoji && <span className="text-[11px] leading-none">{emoji}</span>}
       {name}

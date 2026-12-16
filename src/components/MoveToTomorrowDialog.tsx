@@ -106,7 +106,7 @@ export function MoveToTomorrowDialog({
                     aria-pressed={!stays}
                     aria-disabled={saving || undefined}
                     onClick={() => !saving && toggle(item.id)}
-                    className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:hover:bg-neutral-800 dark:focus-visible:ring-neutral-600"
+                    className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600"
                   >
                     <span className="min-w-0 flex-1">
                       <span

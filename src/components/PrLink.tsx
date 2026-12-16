@@ -54,7 +54,7 @@ export function PrLink({
       className={cn(
         "inline-flex min-w-0 items-center gap-1 rounded text-muted-foreground transition hover:text-neutral-900 dark:hover:text-neutral-100",
         chip
-          ? "bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium tabular-nums hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700"
+          ? "bg-muted px-1.5 py-0.5 text-[10px] font-medium tabular-nums hover:bg-neutral-200 dark:hover:bg-neutral-700"
           : "hover:underline",
         className,
       )}

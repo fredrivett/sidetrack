@@ -455,7 +455,7 @@ export function AgendaGreeting({
   const chip =
     "relative -top-px rounded-md border px-1.5 py-px font-sans text-[0.8em] font-medium leading-normal box-decoration-clone";
   // One that opens its item: a small white card, like the item rows beside it.
-  const card = `${chip} border-neutral-300 bg-white text-neutral-900 shadow-xs dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100`;
+  const card = `${chip} border-neutral-300 bg-card text-neutral-900 shadow-xs dark:border-neutral-700 dark:text-neutral-100`;
   const link =
     "rounded-sm text-neutral-900 underline decoration-neutral-500 decoration-[1.5px] underline-offset-4 outline-none hover:decoration-neutral-900 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:text-neutral-100 dark:decoration-neutral-500 dark:hover:decoration-neutral-300 dark:focus-visible:ring-neutral-600";
   const others = greeting?.others ?? [];
@@ -571,7 +571,7 @@ export function AgendaGreeting({
                   type="button"
                   onClick={() => !asking && askAgain(true)}
                   aria-disabled={asking || undefined}
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-neutral-700 outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-neutral-300 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-neutral-200 dark:hover:bg-neutral-800 dark:focus-visible:ring-neutral-600"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-neutral-700 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-neutral-300 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-neutral-200 dark:focus-visible:ring-neutral-600"
                 >
                   <RefreshCw aria-hidden className={`size-3 ${asking ? "animate-spin motion-reduce:animate-none" : ""}`} />
                   Rewrite now
@@ -593,7 +593,7 @@ export function AgendaGreeting({
                       aria-label={rating === "up" ? "Good greeting" : "Not quite right"}
                       title={rating === "up" ? "Good greeting" : "Not quite right"}
                       onClick={() => onFeedback({ area: "greeting", rating, context: plainText(greeting) })}
-                      className="rounded-md p-1.5 text-neutral-300 outline-none hover:bg-neutral-100 hover:text-neutral-600 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 dark:text-neutral-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
+                      className="rounded-md p-1.5 text-neutral-300 outline-none hover:bg-muted hover:text-neutral-600 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 dark:text-neutral-600 dark:hover:text-neutral-300"
                     >
                       <Icon className="size-3.5" />
                     </button>
@@ -604,7 +604,7 @@ export function AgendaGreeting({
                   href="/settings/greeting"
                   aria-label="Greeting settings"
                   title="Greeting settings"
-                  className="rounded-md p-1.5 text-neutral-300 outline-none hover:bg-neutral-100 hover:text-neutral-600 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 dark:text-neutral-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
+                  className="rounded-md p-1.5 text-neutral-300 outline-none hover:bg-muted hover:text-neutral-600 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 dark:text-neutral-600 dark:hover:text-neutral-300"
                 >
                   <Settings className="size-3.5" />
                 </Link>}
@@ -612,7 +612,7 @@ export function AgendaGreeting({
                   <button
                     type="button"
                     onClick={() => openDialog("explain")}
-                    className="rounded-md px-1.5 py-1 text-xs text-neutral-400 outline-none hover:bg-neutral-100 hover:text-neutral-600 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
+                    className="rounded-md px-1.5 py-1 text-xs text-neutral-400 outline-none hover:bg-muted hover:text-neutral-600 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 dark:text-neutral-500 dark:hover:text-neutral-300"
                   >
                     What is this?
                   </button>
@@ -649,7 +649,7 @@ export function AgendaGreeting({
               {!noteOpen && dayNote.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="shrink-0 rounded-full border border-stone-200 bg-white px-1.5 text-[11px] leading-4 text-neutral-600 dark:border-stone-700 dark:bg-neutral-900 dark:text-neutral-300"
+                  className="shrink-0 rounded-full border border-stone-200 bg-card px-1.5 text-[11px] leading-4 text-neutral-600 dark:border-stone-700 dark:text-neutral-300"
                 >
                   {tag}
                 </span>
@@ -731,7 +731,7 @@ export function AgendaGreeting({
                     }
                     if (e.key === "Escape") cancelNote();
                   }}
-                  className={`min-h-14 resize-none border-transparent bg-white text-sm transition-opacity dark:bg-neutral-950 ${savingNote ? "opacity-60" : ""}`}
+                  className={`min-h-14 resize-none border-transparent bg-background text-sm transition-opacity dark:bg-background ${savingNote ? "opacity-60" : ""}`}
                 />
                 {/* Quick words for the note, toggled as they're tapped: the
                     presets, their own, then new ones Claude suggests from what
@@ -770,8 +770,8 @@ export function AgendaGreeting({
                             ? // Picked: a stone fill, so Save stays the one solid thing in the panel.
                             "border-stone-400 bg-stone-200 text-stone-900 hover:bg-stone-300/70 dark:border-stone-500 dark:bg-stone-700 dark:text-stone-50 dark:hover:bg-stone-600"
                             : hint
-                              ? "border-stone-400 border-dashed bg-white text-neutral-800 hover:border-stone-500 dark:border-stone-500 dark:bg-neutral-900 dark:text-neutral-100"
-                              : "border-stone-200 bg-white text-muted-foreground hover:border-stone-300 hover:text-neutral-800 dark:border-stone-800 dark:bg-neutral-900 dark:hover:border-stone-700 dark:hover:text-neutral-100"
+                              ? "border-stone-400 border-dashed bg-card text-neutral-800 hover:border-stone-500 dark:border-stone-500 dark:text-neutral-100"
+                              : "border-stone-200 bg-card text-muted-foreground hover:border-stone-300 hover:text-neutral-800 dark:border-stone-800 dark:hover:border-stone-700 dark:hover:text-neutral-100"
                         }`}
                       >
                         {hint && <Sparkles aria-hidden className="size-3" />}
@@ -792,8 +792,8 @@ export function AgendaGreeting({
                           onClick={() => removeTag(tag)}
                           className={`inline-flex items-center rounded-r-full border border-l-0 py-0.5 pr-1.5 pl-0.5 text-neutral-400 outline-none transition-colors hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-neutral-300 aria-disabled:pointer-events-none aria-disabled:opacity-40 touch:py-1 dark:text-neutral-500 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-600 ${
                             hint
-                              ? "border-stone-400 border-dashed bg-white dark:border-stone-500 dark:bg-neutral-900"
-                              : "border-stone-200 bg-white dark:border-stone-800 dark:bg-neutral-900"
+                              ? "border-stone-400 border-dashed bg-card dark:border-stone-500"
+                              : "border-stone-200 bg-card dark:border-stone-800"
                           }`}
                         >
                           <X aria-hidden className="size-3" />

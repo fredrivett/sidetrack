@@ -108,7 +108,7 @@ export function CloseDayPanel({
           {!open && saved.tags.map((tag) => (
             <span
               key={tag}
-              className="shrink-0 rounded-full border border-stone-200 bg-white px-1.5 text-[11px] leading-4 text-neutral-600 dark:border-stone-700 dark:bg-neutral-900 dark:text-neutral-300"
+              className="shrink-0 rounded-full border border-stone-200 bg-card px-1.5 text-[11px] leading-4 text-neutral-600 dark:border-stone-700 dark:text-neutral-300"
             >
               {tag}
             </span>
@@ -186,7 +186,7 @@ export function CloseDayPanel({
                 }
                 if (e.key === "Escape") discard();
               }}
-              className="min-h-14 resize-none border-transparent bg-white text-sm dark:bg-neutral-950"
+              className="min-h-14 resize-none border-transparent bg-background text-sm dark:bg-background"
             />
             <div role="group" aria-label="How today went" className="mt-2.5 flex flex-wrap gap-1.5">
               {WRAP_UP_TAGS.map((tag) => {
@@ -201,7 +201,7 @@ export function CloseDayPanel({
                     className={`rounded-full border px-2 py-0.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-300 aria-disabled:pointer-events-none touch:py-1 dark:focus-visible:ring-neutral-600 ${
                       on
                         ? "border-stone-400 bg-stone-200 text-stone-900 hover:bg-stone-300/70 dark:border-stone-500 dark:bg-stone-700 dark:text-stone-50 dark:hover:bg-stone-600"
-                        : "border-stone-200 bg-white text-muted-foreground hover:border-stone-300 hover:text-neutral-800 dark:border-stone-800 dark:bg-neutral-900 dark:hover:border-stone-700 dark:hover:text-neutral-100"
+                        : "border-stone-200 bg-card text-muted-foreground hover:border-stone-300 hover:text-neutral-800 dark:border-stone-800 dark:hover:border-stone-700 dark:hover:text-neutral-100"
                     }`}
                   >
                     {tag}

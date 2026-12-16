@@ -22,7 +22,7 @@ function LetterIcon({
       aria-hidden
       className={cn(
         BOX,
-        "rounded-[4px] bg-neutral-100 font-semibold text-muted-foreground dark:bg-neutral-800",
+        "rounded-[4px] bg-muted font-semibold text-muted-foreground",
         className,
       )}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.55) }}
@@ -66,7 +66,7 @@ function ImageIcon({
       className={cn(
         BOX,
         "rounded-[4px] transition-colors duration-150",
-        !loaded && "bg-neutral-100 dark:bg-neutral-800",
+        !loaded && "bg-muted",
         className,
       )}
       style={{ width: size, height: size }}

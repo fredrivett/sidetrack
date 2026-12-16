@@ -172,7 +172,7 @@ export function GreetingDialog({
                               autoFocus={o.id === cameFrom}
                               onClick={() => openFromList(o.id)}
                               data-item-ref={refOf(live)}
-                              className={`${row} text-neutral-800 outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:text-neutral-200 dark:hover:bg-neutral-800`}
+                              className={`${row} text-neutral-800 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-neutral-300 dark:text-neutral-200`}
                             >
                               <span
                                 className={
@@ -383,7 +383,7 @@ function Explanation({
                       autoFocus={i.id === cameFrom}
                       onClick={() => onOpen(i.id)}
                       data-item-ref={refOf(live)}
-                      className="-mx-2 -my-0.5 flex w-[calc(100%+1rem)] gap-3 rounded-md px-2 py-0.5 text-left outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:hover:bg-neutral-800 dark:focus-visible:ring-neutral-600"
+                      className="-mx-2 -my-0.5 flex w-[calc(100%+1rem)] gap-3 rounded-md px-2 py-0.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600"
                     >
                       {row}
                     </button>

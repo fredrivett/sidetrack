@@ -298,7 +298,7 @@ export const ProjectColumn = memo(function ProjectColumn({
               className={`mt-1 flex h-6 shrink-0 items-center gap-0.5 rounded-full px-2 text-xs font-medium tabular-nums transition-colors ${
                 showDone
                   ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                  : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-700"
+                  : "bg-muted text-neutral-600 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-700"
               }`}
             >
               <Check className="size-3.5" />
@@ -315,7 +315,7 @@ export const ProjectColumn = memo(function ProjectColumn({
                 // it comes back to the list.
                 setCollapsed(parents, !allCollapsed)
               }
-              className="flex h-8 items-center rounded px-1 text-muted-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="flex h-8 items-center rounded px-1 text-muted-foreground hover:bg-muted"
             >
               {allCollapsed ? (
                 <ChevronsUpDown className="size-4" />
@@ -332,7 +332,7 @@ export const ProjectColumn = memo(function ProjectColumn({
             aria-label={`Add item to ${project.name}`}
             title="Add item"
             onClick={() => onAddItem(project.id)}
-            className="flex h-8 items-center rounded px-1 text-muted-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            className="flex h-8 items-center rounded px-1 text-muted-foreground hover:bg-muted"
           >
             <Plus className="size-4" />
           </button>

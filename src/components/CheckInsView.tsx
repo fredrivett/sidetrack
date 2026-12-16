@@ -438,7 +438,7 @@ function DayCard({
       aria-label={label}
       aria-busy={saving || undefined}
       data-menu={menu ? menuKey : undefined}
-      className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition-opacity aria-busy:opacity-60 dark:border-stone-800 dark:bg-neutral-950"
+      className="overflow-hidden rounded-2xl border border-stone-200 bg-background shadow-sm transition-opacity aria-busy:opacity-60 dark:border-stone-800"
     >
       <header className="flex items-center gap-3 bg-gradient-to-br from-amber-50 via-stone-50 to-rose-50 px-4 pt-4 pb-3 dark:from-amber-950/30 dark:via-neutral-900 dark:to-rose-950/30">
         <UserAvatar user={person} size={44} className="ring-2 ring-white dark:ring-neutral-900" />
@@ -689,7 +689,7 @@ function ShareRow({
           <DropdownMenuTrigger
             aria-label={`What ${s.name} sees`}
             aria-disabled={saving || undefined}
-            className="rounded p-1 text-muted-foreground hover:bg-neutral-100 aria-disabled:pointer-events-none dark:hover:bg-neutral-800"
+            className="rounded p-1 text-muted-foreground hover:bg-muted aria-disabled:pointer-events-none"
           >
             <Ellipsis aria-hidden className="size-4" />
           </DropdownMenuTrigger>
@@ -743,7 +743,7 @@ export function InvitedRow({ invitation: i }: { invitation: InvitationView }) {
           />
         }
       >
-        <span className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-neutral-100 text-muted-foreground dark:bg-neutral-800">
+        <span className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
           <Mail aria-hidden className="size-3" />
         </span>
         <span className="min-w-0 flex-1 leading-tight">
@@ -754,7 +754,7 @@ export function InvitedRow({ invitation: i }: { invitation: InvitationView }) {
           <DropdownMenuTrigger
             aria-label={`Invite to ${i.email}`}
             aria-disabled={saving || undefined}
-            className="rounded p-1 text-muted-foreground hover:bg-neutral-100 aria-disabled:pointer-events-none dark:hover:bg-neutral-800"
+            className="rounded p-1 text-muted-foreground hover:bg-muted aria-disabled:pointer-events-none"
           >
             <Ellipsis aria-hidden className="size-4" />
           </DropdownMenuTrigger>

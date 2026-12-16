@@ -21,7 +21,7 @@ function Bone({ className }: { className: string }) {
 /** An item row (ItemRow): checkbox, a 20px title line, then the space of the assignee avatar. */
 function RowBone({ width }: { width: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-border bg-white p-2 dark:bg-neutral-900">
+    <div className="flex items-start gap-2 rounded-lg border border-border bg-card p-2">
       <Bone className="mt-0.5 size-4 shrink-0 rounded-full!" />
       <span className="block flex-1 space-y-0.5">
         <span className="block py-1">
@@ -156,7 +156,7 @@ function CheckInsBody() {
       <div className="mx-auto grid w-full max-w-5xl items-start gap-6 px-3 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] min-[900px]:grid-cols-2 min-[900px]:pt-12">
         <div className="min-w-0 space-y-2">
           <LabelBone width="w-28" />
-          <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-800 dark:bg-neutral-950">
+          <div className="overflow-hidden rounded-2xl border border-stone-200 bg-background shadow-sm dark:border-stone-800">
             <div className="flex items-center gap-3 px-4 pt-4 pb-3">
               <Bone className="size-11 shrink-0 rounded-full" />
               <span className="block space-y-2">
