@@ -114,8 +114,6 @@ export function RepeatPicker({
         ? `${rule}.`
         : `${rule}: finish it late and the next one moves too.`;
 
-  const pressed =
-    "border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800 hover:text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900";
   return (
     // Its choices and rule are the app's words, shown in replays.
     <div data-replay-safe className="space-y-1.5">
@@ -124,7 +122,7 @@ export function RepeatPicker({
           <Button
             key={label}
             type="button"
-            variant="outline"
+            variant="choice"
             size="xs"
             disabled={disabled}
             aria-pressed={!editing && sameGap(r, repeat)}
@@ -134,19 +132,17 @@ export function RepeatPicker({
               const next = withGap(r.every, r.unit, repeat);
               if (!sameRepeat(next, repeat)) onChange(next);
             }}
-            className={!editing && sameGap(r, repeat) ? pressed : ""}
           >
             {label}
           </Button>
         ))}
         <Button
           type="button"
-          variant="outline"
+          variant="choice"
           size="xs"
           disabled={disabled}
           aria-pressed={editing}
           onClick={() => setCustom(true)}
-          className={editing ? pressed : ""}
         >
           Custom
         </Button>

@@ -129,7 +129,7 @@ export function SmartDuePanel({
               <Button
                 key={days}
                 type="button"
-                variant="outline"
+                variant="choice"
                 size="xs"
                 aria-pressed={lead === days}
                 aria-disabled={busy || undefined}
@@ -137,11 +137,6 @@ export function SmartDuePanel({
                   !busy &&
                   lead !== days &&
                   save({ rule: item.smartRule ?? "", lead: days }, `change when “${item.title}” is due`)
-                }
-                className={
-                  lead === days
-                    ? "border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800 hover:text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900"
-                    : ""
                 }
               >
                 {label}
