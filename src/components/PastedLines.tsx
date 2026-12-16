@@ -89,18 +89,20 @@ export function PastedLines({
           if (!disabled) onCancel();
         }
       }}
-      // 6px inside on every side, to the ✕s and Add: the rows' own 2px
-      // included above and below, and on touch, where rows pad 8px and the
-      // ✕ reaches 4px into it, less above and more under Add. It reaches 3px past the checklist on each side for the room,
-      // so its circles and ✕s sit where the added lines' will (4px in).
-      className="-mx-[3px] flex flex-col gap-0.5 rounded-md border border-dashed border-neutral-300 bg-neutral-50 px-1.5 py-1 touch:py-0.5 dark:border-neutral-600 dark:bg-neutral-800/50"
+      // Its lines sit exactly where they'll be once added, so Add moves
+      // none of them: 28px rows (36px on touch) 4px apart, the first in the
+      // slot the first added line takes, and its Add row in the input's,
+      // so the dialog keeps its height too. The box reaches 4px past those
+      // above and below, into the gaps, and 2px past the checklist on each
+      // side, leaving 5px inside on every side, to the ✕s and Add.
+      className="-mx-[2px] -my-1 flex flex-col gap-1 rounded-md border border-dashed border-neutral-300 bg-neutral-50 px-[5px] py-[3px] dark:border-neutral-600 dark:bg-neutral-800/50"
     >
       {lines.map(({ id, text }, i) => (
-        <div key={id} data-line-id={id} className="flex items-start gap-2 py-0.5 touch:py-2">
+        <div key={id} data-line-id={id} className="flex items-start gap-2 py-0.5 touch:py-1.5">
           {/* The circle the line will have, fainter: a stand-in, not a control.
               It and the ✕ sit level with a wrapped line's first line (24px):
               the circle 4px down, the ✕ (32px on touch) 4px up and down, the
-              row's touch padding doubled to keep its 40px. */}
+              row's touch padding 6px to keep an added line's 36px. */}
           <span
             aria-hidden
             className="mt-1 size-4 shrink-0 rounded-full border-[1.5px] border-neutral-200 dark:border-neutral-700"
@@ -120,7 +122,7 @@ export function PastedLines({
           </button>
         </div>
       ))}
-      <div className="flex items-center justify-end gap-1.5 py-0.5 touch:pb-1">
+      <div className="flex items-center justify-end gap-1.5 py-0.5">
         <button
           type="button"
           onClick={() => {
