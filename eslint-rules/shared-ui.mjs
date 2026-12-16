@@ -23,6 +23,9 @@ const PATTERNS = [
   { classes: ["divide-y", "rounded-lg", "border"], use: "RowList" },
   { classes: ["border", "border-dashed", "text-center"], use: "EmptyState" },
   { classes: ["bg-red-700", "text-white"], use: "ConfirmSheet with `destructive`" },
+  // A picker's chosen option. Count badges and remove buttons share the
+  // black fill, but not the matching border an outline button needs.
+  { classes: ["border-neutral-900", "bg-neutral-900", "text-white"], use: "Button with variant=\"choice\" and aria-pressed" },
   { classes: ["rounded-lg", "border", "p-4"], use: "SettingsSection with a RowList of SettingsRows" },
   // Small buttons and chips share these classes, so only a heading counts,
   // and only a muted one: a heading around a fold button colours the button.

@@ -184,16 +184,11 @@ export function DueDatePicker({
         <Button
           key={label}
           type="button"
-          variant="outline"
+          variant="choice"
           size="xs"
           disabled={disabled}
           aria-pressed={sameDue(due, q)}
           onClick={() => onChange(q)}
-          className={
-            sameDue(due, q)
-              ? "border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800 hover:text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900"
-              : ""
-          }
         >
           {label}
         </Button>
@@ -202,16 +197,11 @@ export function DueDatePicker({
       {onSomeday && (
         <Button
           type="button"
-          variant="outline"
+          variant="choice"
           size="xs"
           disabled={disabled}
           aria-pressed={someday ?? false}
           onClick={() => !someday && onSomeday()}
-          className={
-            someday
-              ? "border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800 hover:text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900"
-              : ""
-          }
         >
           <Rainbow />
           Someday

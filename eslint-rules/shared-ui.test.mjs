@@ -97,6 +97,11 @@ describe("shared-ui", () => {
     expect(uses(`<p role="alert" className="text-destructive">{error}</p>`)).toEqual([]);
   });
 
+  it("flags a hand-built chosen option, but not a count badge", () => {
+    expect(uses(`const pressed = "border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800";`)).toEqual(["Button"]);
+    expect(uses(`<span className="rounded-full bg-neutral-900 px-1 text-white dark:bg-neutral-100" />`)).toEqual([]);
+  });
+
   it("flags a hand-built settings card", () => {
     expect(uses(`<section className="space-y-3 rounded-lg border border-border p-4" />`)).toEqual(["SettingsSection"]);
   });

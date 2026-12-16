@@ -83,21 +83,18 @@ export function GreetingPrefsPanel({ initial }: { initial: GreetingPrefs }) {
         control={
         <div role="radiogroup" aria-label="Length" className="flex gap-1.5">
           {GREETING_LENGTHS.map((l) => (
-            <button
+            <Button
               key={l}
               type="button"
               role="radio"
+              variant="choice"
+              size="sm"
               aria-checked={saved.length === l}
               aria-disabled={pending || undefined}
               onClick={() => saved.length !== l && save({ ...saved, length: l })}
-              className={`rounded-md border px-3 py-1.5 text-sm transition ${
-                saved.length === l
-                  ? "border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900"
-                  : "border-border hover:bg-accent"
-              }`}
             >
               {LENGTH[l].label}
-            </button>
+            </Button>
           ))}
         </div>
         }

@@ -212,7 +212,7 @@ export function ShareDayDialog({
                   role="radio"
                   aria-checked={kept.within === w}
                   aria-disabled={pending || undefined}
-                  variant={kept.within === w ? "default" : "outline"}
+                  variant="choice"
                   size="sm"
                   onClick={() => !pending && setKept((c) => ({ ...c, within: w }))}
                 >
