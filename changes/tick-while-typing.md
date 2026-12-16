@@ -1,6 +1,6 @@
 ---
 date: 2026-12-16
-type: new
+type: improved
 pr: [660]
 written: ai
 ---
