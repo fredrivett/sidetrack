@@ -89,10 +89,11 @@ export function PastedLines({
           if (!disabled) onCancel();
         }
       }}
-      // 6px inside on every side (the rows' own 2px included above and
-      // below). It reaches 3px past the checklist on each side for the room,
+      // 6px inside on every side, to the ✕s and Add: the rows' own 2px
+      // included above and below, and on touch, where rows pad 8px and the
+      // ✕ reaches 4px into it, less above and more under Add. It reaches 3px past the checklist on each side for the room,
       // so its circles and ✕s sit where the added lines' will (4px in).
-      className="-mx-[3px] flex flex-col gap-0.5 rounded-md border border-dashed border-neutral-300 bg-neutral-50 px-1.5 py-1 dark:border-neutral-600 dark:bg-neutral-800/50"
+      className="-mx-[3px] flex flex-col gap-0.5 rounded-md border border-dashed border-neutral-300 bg-neutral-50 px-1.5 py-1 touch:py-0.5 dark:border-neutral-600 dark:bg-neutral-800/50"
     >
       {lines.map(({ id, text }, i) => (
         <div key={id} data-line-id={id} className="flex items-start gap-2 py-0.5 touch:py-2">
@@ -119,7 +120,7 @@ export function PastedLines({
           </button>
         </div>
       ))}
-      <div className="flex items-center justify-end gap-1.5 py-0.5">
+      <div className="flex items-center justify-end gap-1.5 py-0.5 touch:pb-1">
         <button
           type="button"
           onClick={() => {
