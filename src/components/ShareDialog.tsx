@@ -247,41 +247,43 @@ export function ShareDialog({
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            invite(everyone, true);
-          }}
-          className="shrink-0 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <PeopleInput
-                inputRef={personRef}
-                people={people}
-                onPeopleChange={setPeople}
-                typed={person}
-                onTypedChange={draft.set}
+        <ResponsiveDialogHeader stack>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              invite(everyone, true);
+            }}
+          >
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <PeopleInput
+                  inputRef={personRef}
+                  people={people}
+                  onPeopleChange={setPeople}
+                  typed={person}
+                  onTypedChange={draft.set}
+                  disabled={pending}
+                />
+              </div>
+              <RoleSelect
+                label="What they can do"
+                value={role}
+                roles={LIST_ROLES}
+                scope="list"
                 disabled={pending}
+                onChange={setRole}
               />
+              <Button type="submit" size="sm" aria-disabled={everyone.length === 0 || pending || undefined}>
+                <PendingLabel pending={pending && busy === "invite"} icon={UserPlus} pendingLabel="Inviting">
+                  Invite
+                </PendingLabel>
+              </Button>
             </div>
-            <RoleSelect
-              label="What they can do"
-              value={role}
-              roles={LIST_ROLES}
-              scope="list"
-              disabled={pending}
-              onChange={setRole}
-            />
-            <Button type="submit" size="sm" aria-disabled={everyone.length === 0 || pending || undefined}>
-              <PendingLabel pending={pending && busy === "invite"} icon={UserPlus} pendingLabel="Inviting">
-                Invite
-              </PendingLabel>
-            </Button>
-          </div>
-          {error && (
-            <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>
-          )}
-        </form>
+            {error && (
+              <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>
+            )}
+          </form>
+        </ResponsiveDialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
           {members.length === 0 && suggestions.length === 0 && joinLinks.length === 0 && (

@@ -9,6 +9,7 @@ import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "./ui/responsive-dialog";
 
@@ -33,7 +34,7 @@ export function CompleteParentDialog({
     <ResponsiveDialog open={asking !== null} onOpenChange={(next) => !next && onAnswer(null)}>
       {/* A question to answer, with nothing to type. */}
       <ResponsiveDialogContent initialFocus={null}>
-        <div className="flex shrink-0 items-start gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+        <ResponsiveDialogHeader className="items-start">
           <div className="min-w-0 flex-1">
             <ResponsiveDialogTitle>Complete “{last?.item.title}”?</ResponsiveDialogTitle>
             <ResponsiveDialogDescription className="text-sm text-neutral-500">
@@ -41,7 +42,7 @@ export function CompleteParentDialog({
             </ResponsiveDialogDescription>
           </div>
           <ResponsiveDialogCloseButton className="shrink-0" />
-        </div>
+        </ResponsiveDialogHeader>
         <div className="flex shrink-0 flex-col-reverse gap-2 px-4 py-3 sm:flex-row sm:justify-end">
           <Button type="button" variant="ghost" onClick={() => onAnswer(null)}>
             Cancel

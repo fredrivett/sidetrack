@@ -5,6 +5,7 @@ import nextTs from "eslint-config-next/typescript";
 import { auditPlugin } from "./eslint-rules/audit-in-transaction.mjs";
 // Local rule: catches around Server Actions let Next's redirects through.
 import { rethrowRedirectPlugin } from "./eslint-rules/rethrow-redirect.mjs";
+import { sharedUiPlugin } from "./eslint-rules/shared-ui.mjs";
 
 const AI_READ =
   "Asking an AI in a Server Action holds up every save behind it. Add an AI read in src/app/api/ai/reads.ts instead.";
@@ -99,6 +100,16 @@ const eslintConfig = defineConfig([
     ignores: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     plugins: { redirect: rethrowRedirectPlugin },
     rules: { "redirect/rethrow-redirect": "error" },
+  },
+  // Pages use the shared components in src/components/ui/ (dialog bars,
+  // RowList, EmptyState, ConfirmSheet, SettingsSection) instead of copying
+  // their classes, so they look the same everywhere. The components
+  // themselves are where those classes live.
+  {
+    files: ["src/**/*.ts", "src/**/*.tsx"],
+    ignores: ["src/**/*.test.ts", "src/**/*.test.tsx", "src/components/ui/**"],
+    plugins: { ui: sharedUiPlugin },
+    rules: { "ui/shared-ui": "error" },
   },
   // A read that asks an AI is an AI read (src/app/api/ai/reads.ts), not a
   // Server Action: Next runs Server Actions one at a time, so a slow model

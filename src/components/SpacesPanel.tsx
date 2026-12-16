@@ -238,6 +238,8 @@ function SpaceCard({
       // The board's Edit space links here, by #space-<id>.
       id={`space-${space.id}`}
       aria-busy={saving}
+      // A card in its Space's tint, not a section: each Space is a thing of its own.
+      // eslint-disable-next-line ui/shared-ui
       className={`scroll-mt-6 space-y-3 rounded-lg border p-4 transition-opacity ${spaceTint(space.color)} ${saving ? "pointer-events-none opacity-60" : ""}`}
     >
       <header className="flex items-center gap-2">
