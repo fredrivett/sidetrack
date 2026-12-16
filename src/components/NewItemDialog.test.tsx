@@ -187,6 +187,33 @@ describe("NewItemDialog", () => {
     ]);
   });
 
+  it("ticks the line being typed to add it done, entered or still in its input", async () => {
+    render(dialog());
+    fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Pack" } });
+    const step = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Add a sub-item" });
+    const tick = () => screen.getByRole("checkbox", { name: "Add it done" });
+    fireEvent.change(step(), { target: { value: "Toothbrush" } });
+    fireEvent.click(tick());
+    fireEvent.keyDown(step(), { key: "Enter" });
+    // The tick goes with the line: the next starts open.
+    expect(tick().getAttribute("aria-checked")).toBe("false");
+    fireEvent.change(step(), { target: { value: "Charger" } });
+    fireEvent.keyDown(step(), { key: "Enter" });
+    // Ticked, typed and never entered: added done too.
+    fireEvent.change(step(), { target: { value: "Boots" } });
+    fireEvent.click(tick());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add item" }));
+    });
+    expect(
+      vi.mocked(addItemAction).mock.lastCall?.[0].subItems?.map(({ title, completed }) => [title, completed]),
+    ).toEqual([
+      ["Toothbrush", true],
+      ["Charger", false],
+      ["Boots", true],
+    ]);
+  });
+
   it("adds a line with what its title and its own view set, not the item's", async () => {
     const travel = { name: "travel", emoji: null } as unknown as Label;
     render(

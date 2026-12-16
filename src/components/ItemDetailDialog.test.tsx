@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { addSubItemAction, setItemParentAction, updateItemAction } from "@/app/actions";
@@ -571,41 +571,45 @@ describe("ItemDetailDialog checklist", () => {
     ]);
   });
 
-  it("keeps the pasted lines in their box while they save, each leaving it as it lands", async () => {
+  it("shows lines saving, typed or pasted, faded in the box over a live input, each leaving as it lands", async () => {
     const answers: (() => void)[] = [];
     const later = () => new Promise<never>((resolve) => answers.push(() => resolve(undefined as never)));
     vi.mocked(addSubItemAction).mockImplementationOnce(later).mockImplementationOnce(later).mockImplementationOnce(later);
     const { refresh } = renderDialog();
     await opened();
-    fireEvent.paste(screen.getByRole("textbox", { name: "Add a sub-item" }), {
-      clipboardData: { getData: () => "Milk\nEggs\nBread" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Add 3" }));
+    const input = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Add a sub-item" });
+    // One typed, ticked off first, then a pasted pair.
+    fireEvent.change(input(), { target: { value: "Milk" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Add it done" }));
+    fireEvent.keyDown(input(), { key: "Enter" });
     await act(async () => {});
-    // The same box, held, as pasted: no input below it, nothing listed above it.
-    const box = screen.getByRole("group", { name: "3 pasted sub-items, not added yet" });
-    expect(box.textContent).toContain("Milk");
+    fireEvent.paste(input(), { clipboardData: { getData: () => "Eggs\nBread" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add 2" }));
+    await act(async () => {});
+    // Each saving line shows once, held, its tick as it was; the input's
+    // still there, empty, focused, open for the next, its button saying so.
+    expect(screen.getByRole("checkbox", { name: "Adding Milk" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("checkbox", { name: "Adding Eggs" }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getAllByText("Bread")).toHaveLength(1);
+    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(3);
+    expect(screen.queryByRole("group", { name: /pasted sub-items/ })).toBeNull();
+    expect(input().value).toBe("");
+    expect(document.activeElement).toBe(input());
     const button = screen.getByRole("button", { name: "Adding..." });
     expect(button.getAttribute("aria-disabled")).toBe("true");
-    expect(document.activeElement).toBe(button);
-    expect(screen.queryByRole("textbox", { name: "Add a sub-item" })).toBeNull();
-    // Its lines aren't also listed above it, as saving rows.
-    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(0);
-    // Held: Escape and ✕ drop nothing while it saves.
-    fireEvent.keyDown(button, { key: "Escape" });
-    fireEvent.click(screen.getByRole("button", { name: "Don’t add Eggs" }));
-    expect(screen.getByRole("group", { name: "3 pasted sub-items, not added yet" })).toBeTruthy();
+    // Typing goes on meanwhile; the button's Add again.
+    fireEvent.change(input(), { target: { value: "Jam" } });
+    expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
+    fireEvent.change(input(), { target: { value: "" } });
 
-    // Milk lands in the checklist (its save's refresh comes as it answers),
-    // so it leaves the box.
+    // Milk lands in the checklist, so it leaves the box.
     const milk: BoardItem = { ...item, id: "c1", title: "Milk", parentId: "i1", number: 43 };
     refresh([milk]);
     await act(async () => answers.shift()?.());
-    const left = screen.getByRole("group", { name: "2 pasted sub-items, not added yet" });
-    expect(left.textContent).not.toContain("Milk");
-    expect(screen.getByRole("button", { name: "Adding..." })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Adding Milk" })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Adding Eggs" })).toBeTruthy();
 
-    // The rest land: the box goes, and the input's back, focused.
+    // The rest land: nothing's left saving, and the button goes.
     refresh([
       milk,
       { ...item, id: "c2", title: "Eggs", parentId: "i1", number: 44 },
@@ -613,8 +617,34 @@ describe("ItemDetailDialog checklist", () => {
     ]);
     await act(async () => answers.shift()?.());
     await act(async () => answers.shift()?.());
-    expect(screen.queryByRole("group", { name: /pasted sub-items/ })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Add a sub-item" }));
+    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /^(Add|Adding\.\.\.)$/ })).toBeNull();
+    expect(document.activeElement).toBe(input());
+  });
+
+  it("adds a typed line ticked off first as done, and puts it back ticked when its save fails", async () => {
+    renderDialog();
+    await opened();
+    const input = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Add a sub-item" });
+    const calls = vi.mocked(addSubItemAction).mock.calls.length;
+    fireEvent.change(input(), { target: { value: "Milk" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Add it done" }));
+    fireEvent.keyDown(input(), { key: "Enter" });
+    await act(async () => {});
+    fireEvent.change(input(), { target: { value: "Eggs" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    await act(async () => {});
+    expect(vi.mocked(addSubItemAction).mock.calls.slice(calls).map(([, l]) => [l.title, l.completed])).toEqual([
+      ["Milk", true],
+      ["Eggs", undefined],
+    ]);
+
+    vi.mocked(addSubItemAction).mockRejectedValueOnce(new Error("Failed to fetch"));
+    fireEvent.change(input(), { target: { value: "Jam" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Add it done" }));
+    fireEvent.keyDown(input(), { key: "Enter" });
+    await waitFor(() => expect(input().value).toBe("Jam"));
+    expect(screen.getByRole("checkbox", { name: "Add it done" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("puts every pasted line whose save fails back in the box", async () => {
@@ -628,8 +658,7 @@ describe("ItemDetailDialog checklist", () => {
       clipboardData: { getData: () => "Milk\nEggs\nBread" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Add 3" }));
-    await act(async () => {});
-    const box = screen.getByRole("group", { name: "2 pasted sub-items, not added yet" });
+    const box = await waitFor(() => screen.getByRole("group", { name: "2 pasted sub-items, not added yet" }));
     expect(box.textContent).toContain("Milk");
     expect(box.textContent).toContain("Bread");
     expect(box.textContent).not.toContain("Eggs");
