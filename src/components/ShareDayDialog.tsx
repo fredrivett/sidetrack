@@ -13,12 +13,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { BRANCH, PlacePicker, pickedPlaces, type PlaceGroup, TRUNK } from "./PlacePicker";
 import { ProjectIcon } from "./ProjectIcon";
@@ -197,7 +198,7 @@ export function ShareDayDialog({
             />
           </ResponsiveDialogHeader>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-2 py-3">
+          <ResponsiveDialogBody inset="list" className="space-y-4">
             <div role="radiogroup" aria-label="How much" className="flex gap-2 px-2">
               {(
                 [
@@ -296,7 +297,7 @@ export function ShareDayDialog({
                 ))}
               </ul>
             </section>
-          </div>
+          </ResponsiveDialogBody>
 
           <ResponsiveDialogFooter className="gap-3">
             {error ? (

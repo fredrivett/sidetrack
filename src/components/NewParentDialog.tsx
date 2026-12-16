@@ -7,12 +7,13 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "./ui/responsive-dialog";
 import { useDraft } from "./use-draft";
 import { useItemChanges } from "./use-optimistic-items";
@@ -77,7 +78,7 @@ export function NewParentDialog({
             </div>
             <ResponsiveDialogCloseButton className="shrink-0" />
           </ResponsiveDialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+          <ResponsiveDialogBody>
             <Input
               ref={titleRef}
               value={draft.value}
@@ -86,7 +87,7 @@ export function NewParentDialog({
               aria-label="Title"
               aria-disabled={saving || undefined}
             />
-          </div>
+          </ResponsiveDialogBody>
           <ResponsiveDialogFooter>
             <Button type="button" variant="ghost" onClick={() => change(false)} aria-disabled={saving || undefined}>
               Cancel

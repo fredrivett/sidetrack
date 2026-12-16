@@ -25,6 +25,13 @@ describe("shared-ui", () => {
     ]);
   });
 
+  it("flags a dialog's scrolling body, but not a board column's scroller", () => {
+    expect(uses(`<div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4" />`)).toEqual([
+      "ResponsiveDialogBody",
+    ]);
+    expect(uses(`<div className="flex-1 min-h-0 -mx-3 overflow-y-auto px-3 pb-16" />`)).toEqual([]);
+  });
+
   it("passes a string missing one of the pattern's classes", () => {
     // The admin page's bars use the theme border, not a dialog's.
     expect(uses(`<div className="border-b border-border px-4 py-3" />`)).toEqual([]);

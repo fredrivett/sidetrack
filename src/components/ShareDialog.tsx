@@ -25,11 +25,12 @@ import {
 } from "@/components/ui/context-menu";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { InvitedRow } from "./CheckInsView";
 import { everyoneIn, PeopleInput } from "./PeopleInput";
@@ -287,7 +288,7 @@ export function ShareDialog({
           </form>
         </ResponsiveDialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+        <ResponsiveDialogBody>
           {members.length === 0 && suggestions.length === 0 && joinLinks.length === 0 && (
             <p className="py-6 text-center text-xs text-neutral-500">
               No collaborators yet.
@@ -423,7 +424,7 @@ export function ShareDialog({
               </ul>
             </section>
           )}
-        </div>
+        </ResponsiveDialogBody>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );

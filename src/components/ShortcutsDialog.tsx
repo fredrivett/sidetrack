@@ -3,10 +3,11 @@
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
-  ResponsiveDialogTitle,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { modifierSymbol } from "@/lib/keyboard";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -82,7 +83,7 @@ export function ShortcutsDialog({
           <ResponsiveDialogCloseButton className="ml-auto shrink-0" />
         </ResponsiveDialogHeader>
         {/* Two columns on desktop, so the whole list fits without scrolling. */}
-        <div className="grid min-h-0 flex-1 gap-x-8 gap-y-4 overflow-y-auto px-4 py-3 sm:grid-cols-2">
+        <ResponsiveDialogBody inset="none" className="grid gap-x-8 gap-y-4 px-4 py-3 sm:grid-cols-2">
           {SECTIONS.map((section) => (
             <section key={section.title}>
               <SectionLabel className="mb-1">
@@ -106,7 +107,7 @@ export function ShortcutsDialog({
               </dl>
             </section>
           ))}
-        </div>
+        </ResponsiveDialogBody>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );

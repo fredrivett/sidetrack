@@ -13,12 +13,13 @@ import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { InvitedRow } from "./CheckInsView";
 import { everyoneIn, PeopleInput } from "./PeopleInput";
@@ -196,7 +197,7 @@ export function InviteDialog({
             />
           </ResponsiveDialogHeader>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3">
+          <ResponsiveDialogBody inset="list">
             <PlacePicker
               groups={groups}
               picked={picked}
@@ -226,7 +227,7 @@ export function InviteDialog({
                 ))}
               </section>
             )}
-          </div>
+          </ResponsiveDialogBody>
 
           <ResponsiveDialogFooter className="gap-3">
             {error ? (
