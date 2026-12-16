@@ -571,6 +571,52 @@ describe("ItemDetailDialog checklist", () => {
     ]);
   });
 
+  it("keeps the pasted lines in their box while they save, each leaving it as it lands", async () => {
+    const answers: (() => void)[] = [];
+    const later = () => new Promise<never>((resolve) => answers.push(() => resolve(undefined as never)));
+    vi.mocked(addSubItemAction).mockImplementationOnce(later).mockImplementationOnce(later).mockImplementationOnce(later);
+    const { refresh } = renderDialog();
+    await opened();
+    fireEvent.paste(screen.getByRole("textbox", { name: "Add a sub-item" }), {
+      clipboardData: { getData: () => "Milk\nEggs\nBread" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add 3" }));
+    await act(async () => {});
+    // The same box, held, as pasted: no input below it, nothing listed above it.
+    const box = screen.getByRole("group", { name: "3 pasted sub-items, not added yet" });
+    expect(box.textContent).toContain("Milk");
+    const button = screen.getByRole("button", { name: "Adding..." });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(button);
+    expect(screen.queryByRole("textbox", { name: "Add a sub-item" })).toBeNull();
+    // Its lines aren't also listed above it, as saving rows.
+    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(0);
+    // Held: Escape and ✕ drop nothing while it saves.
+    fireEvent.keyDown(button, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Don’t add Eggs" }));
+    expect(screen.getByRole("group", { name: "3 pasted sub-items, not added yet" })).toBeTruthy();
+
+    // Milk lands in the checklist (its save's refresh comes as it answers),
+    // so it leaves the box.
+    const milk: BoardItem = { ...item, id: "c1", title: "Milk", parentId: "i1", number: 43 };
+    refresh([milk]);
+    await act(async () => answers.shift()?.());
+    const left = screen.getByRole("group", { name: "2 pasted sub-items, not added yet" });
+    expect(left.textContent).not.toContain("Milk");
+    expect(screen.getByRole("button", { name: "Adding..." })).toBeTruthy();
+
+    // The rest land: the box goes, and the input's back, focused.
+    refresh([
+      milk,
+      { ...item, id: "c2", title: "Eggs", parentId: "i1", number: 44 },
+      { ...item, id: "c3", title: "Bread", parentId: "i1", number: 45 },
+    ]);
+    await act(async () => answers.shift()?.());
+    await act(async () => answers.shift()?.());
+    expect(screen.queryByRole("group", { name: /pasted sub-items/ })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Add a sub-item" }));
+  });
+
   it("puts every pasted line whose save fails back in the box", async () => {
     vi.mocked(addSubItemAction)
       .mockRejectedValueOnce(new Error("Failed to fetch"))

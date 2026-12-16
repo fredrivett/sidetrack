@@ -7,6 +7,7 @@ import type { AssigneeView } from "@/core/members";
 import type { PastedLine } from "@/lib/pasteLines";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
 import { PART_TONE, readLine } from "./TitleField";
 import { useStoredState } from "./use-stored-state";
 
@@ -48,7 +49,9 @@ export function usePasted(key: string) {
  * is added yet. Each can be ticked off first, to add it done, as a pasted
  * "[x]" or "✅" line comes ticked. Enter, on its Add button, adds them all;
  * Escape or Cancel drops them, and a line's ✕ drops that one. Its Add button takes focus as
- * it shows, so Enter adds them at once.
+ * it shows, so Enter adds them at once. While they save (`adding`) the box
+ * stays as it is, its lines faded and its Add reading "Adding...", so
+ * nothing on screen moves or changes size.
  */
 export function PastedLines({
   lines,
@@ -58,7 +61,8 @@ export function PastedLines({
   onRemove,
   onTick,
   onCancel,
-  disabled,
+  disabled: held,
+  adding = false,
 }: {
   lines: Pasted[];
   /** Who an @handle can assign: the list's editors. */
@@ -71,7 +75,10 @@ export function PastedLines({
   onTick: (id: string, done: boolean) => void;
   onCancel: () => void;
   disabled: boolean;
+  /** Its lines are saving: held, as `disabled`, and shown so. */
+  adding?: boolean;
 }) {
+  const disabled = held || adding;
   const group = useRef<HTMLDivElement>(null);
   function remove(i: number) {
     if (disabled) return;
@@ -108,7 +115,14 @@ export function PastedLines({
       className="-my-1 -mr-[2px] -ml-[6px] flex flex-col gap-1 rounded-md border border-dashed border-neutral-300 bg-neutral-50 py-[3px] pr-[5px] pl-[9px] dark:border-neutral-600 dark:bg-neutral-800/50"
     >
       {lines.map(({ id, text, done = false }, i) => (
-        <div key={id} data-line-id={id} className="flex items-start gap-2 py-0.5 touch:py-1.5">
+        <div
+          key={id}
+          data-line-id={id}
+          className={cn(
+            "flex items-start gap-2 py-0.5 transition-opacity touch:py-1.5",
+            adding && "opacity-50",
+          )}
+        >
           {/* Its circle, ticked off as an added line's is. It and the ✕ sit
               level with a wrapped line's first line (24px):
               the circle 4px down, the ✕ (32px on touch) 4px up and down, the
@@ -159,10 +173,28 @@ export function PastedLines({
             if (!disabled) onAdd();
           }}
           aria-disabled={disabled || undefined}
-          className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[6px] bg-background px-2 text-xs font-medium text-foreground ring-1 ring-border outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-neutral-400 aria-disabled:opacity-50 touch:h-8"
+          className={cn(
+            "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[6px] bg-background px-2 text-xs font-medium text-foreground ring-1 ring-border outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-neutral-400 touch:h-8",
+            // Held by the dialog it's in, it dims; saving, it says so instead.
+            !adding && "aria-disabled:opacity-50",
+          )}
         >
-          Add {lines.length}
-          <CornerDownLeft aria-hidden className="size-3 touch:hidden" />
+          {/* The same live region either way, so screen readers announce
+              "Adding..." on the button that keeps focus. */}
+          <span aria-live="polite" className="inline-flex items-center gap-1.5">
+            {adding ? (
+              // One span, so the row's gap doesn't split the dots off.
+              <span>
+                Adding
+                <LoadingEllipsis />
+              </span>
+            ) : (
+              <>
+                Add {lines.length}
+                <CornerDownLeft aria-hidden className="size-3 touch:hidden" />
+              </>
+            )}
+          </span>
         </button>
       </div>
     </div>
