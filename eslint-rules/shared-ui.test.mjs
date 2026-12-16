@@ -50,7 +50,7 @@ describe("shared-ui", () => {
     expect(uses(`<button className="flex items-center gap-1 text-xs font-medium text-neutral-500" />`)).toEqual([]);
     expect(uses(`const LABEL = "text-xs font-medium text-neutral-500";`)).toEqual([]);
     // A heading around a fold button, which carries the colour.
-    expect(uses(`<h3 className="text-xs font-medium"><button /></h3>`)).toEqual([]);
+    expect(uses(`<h3 className="text-xs font-medium"><button className="text-neutral-500" /></h3>`)).toEqual([]);
   });
 
   it("flags a hand-built settings card", () => {
