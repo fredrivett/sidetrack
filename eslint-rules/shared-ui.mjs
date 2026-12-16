@@ -18,7 +18,7 @@ const PATTERNS = [
   { classes: ["divide-y", "rounded-lg", "border"], use: "RowList" },
   { classes: ["border", "border-dashed", "text-center"], use: "EmptyState" },
   { classes: ["bg-red-700", "text-white"], use: "ConfirmSheet with `destructive`" },
-  { classes: ["rounded-lg", "border", "p-4"], use: "SettingsSection with SettingsRow" },
+  { classes: ["rounded-lg", "border", "p-4"], use: "SettingsSection with a RowList of SettingsRows" },
 ];
 
 /** The pattern a class string hand-builds, if any. */
@@ -34,7 +34,7 @@ const sharedUi = {
     docs: { description: "Use the shared component in src/components/ui/ instead of copying its classes" },
     schema: [],
     messages: {
-      handBuilt: "These classes hand-build what {{use}} draws ({{classes}}). Use the component from src/components/ui/.",
+      handBuilt: "These classes ({{classes}}) copy a shared component: use {{use}} from src/components/ui/ instead.",
     },
   },
   create(context) {

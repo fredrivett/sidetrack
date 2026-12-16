@@ -12,7 +12,7 @@ function uses(code) {
       rules: { "ui/shared-ui": "error" },
       languageOptions: { ecmaVersion: 2022, sourceType: "module", parserOptions: { ecmaFeatures: { jsx: true } } },
     })
-    .map((m) => m.message.match(/what (\w+)/)?.[1] ?? m.message);
+    .map((m) => m.message.match(/use (\w+)/)?.[1] ?? m.message);
 }
 
 describe("shared-ui", () => {
