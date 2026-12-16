@@ -31,12 +31,12 @@ export function FoundingTicket({ next }: { next: number }) {
   return (
     <section
       aria-label={`${batch.name}, batch ${index + 1}`}
-      className="relative grid w-full max-w-sm grid-cols-[4.75rem_minmax(0,1fr)] rounded-2xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"
+      className="relative grid w-full max-w-sm grid-cols-[4.75rem_minmax(0,1fr)] rounded-2xl border border-border bg-white shadow-sm dark:bg-neutral-900"
       style={{ mask: NOTCHES, maskComposite: "intersect" }}
     >
       <NotchEdge className="-top-2.5" />
       <NotchEdge className="-bottom-2.5" />
-      <div className="flex flex-col items-center justify-center gap-0.5 border-r-[1.5px] border-dashed border-neutral-200 px-1.5 py-4 text-center dark:border-neutral-800">
+      <div className="flex flex-col items-center justify-center gap-0.5 border-r-[1.5px] border-dashed border-border px-1.5 py-4 text-center">
         <span className="text-[11px] leading-3 text-muted-foreground">Next</span>
         <span className="font-mono text-[22px] leading-8 font-medium tracking-wide tabular-nums">
           {padUserNumber(next)}
@@ -87,7 +87,7 @@ function NotchEdge({ className }: { className: string }) {
     <span
       aria-hidden="true"
       className={cn(
-        "absolute left-[calc(4.75rem-10px)] size-[18px] rounded-full border border-neutral-200 dark:border-neutral-800",
+        "absolute left-[calc(4.75rem-10px)] size-[18px] rounded-full border border-border",
         className,
       )}
     />

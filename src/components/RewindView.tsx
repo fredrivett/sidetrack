@@ -394,7 +394,7 @@ function ListsFilter({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Lists: ${labelText}`}
-        className="flex h-6 max-w-44 min-w-0 items-center gap-1 rounded-md border border-neutral-200 px-1.5 text-xs transition hover:bg-accent dark:border-neutral-800"
+        className="flex h-6 max-w-44 min-w-0 items-center gap-1 rounded-md border border-border px-1.5 text-xs transition hover:bg-accent"
       >
         {label}
         <ChevronDown className="size-3 shrink-0 opacity-50" />
@@ -526,7 +526,7 @@ function longDay(day: string, today: string) {
 function CheckIn({ icon, heading, words, tags }: { icon: ReactNode; heading: string; words: string; tags: string[] }) {
   return (
     <div className="space-y-1.5">
-      <p className="flex items-center gap-1.5 text-xs text-neutral-500 [&_svg]:size-3.5 [&_svg]:text-neutral-400">
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:text-neutral-400">
         {icon}
         {heading}
       </p>
@@ -918,7 +918,7 @@ function Readout({ x, width, day, done, added, open }: { x: number; width: numbe
       ref={pill}
       aria-hidden
       style={{ left, visibility: w ? undefined : "hidden" }}
-      className="absolute top-0 flex h-[22px] items-center gap-2.5 rounded-full border border-neutral-200 bg-white px-2.5 text-[11px] whitespace-nowrap tabular-nums text-neutral-500 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-400"
+      className="absolute top-0 flex h-[22px] items-center gap-2.5 rounded-full border border-border bg-white px-2.5 text-[11px] whitespace-nowrap tabular-nums text-muted-foreground dark:bg-neutral-950"
     >
       <span className="font-medium text-neutral-900 dark:text-neutral-100">
         {localDate(day).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}

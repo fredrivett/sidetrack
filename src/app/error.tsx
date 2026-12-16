@@ -25,9 +25,9 @@ export default function Error({
 
   return (
     <main className="min-h-dvh flex items-center justify-center p-6 bg-neutral-50 dark:bg-neutral-950">
-      <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-sm border border-neutral-200 dark:border-neutral-800 text-center">
+      <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-sm border border-border text-center">
         <h1 className="text-lg font-medium">Something went wrong</h1>
-        <p className="text-sm text-neutral-500">
+        <p className="text-sm text-muted-foreground">
           An unexpected error occurred. Try again, or reload the page.
         </p>
         <Button variant="outline" onClick={reset}>

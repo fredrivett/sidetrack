@@ -22,7 +22,7 @@ function LetterIcon({
       aria-hidden
       className={cn(
         BOX,
-        "rounded-[4px] bg-neutral-100 font-semibold text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400",
+        "rounded-[4px] bg-neutral-100 font-semibold text-muted-foreground dark:bg-neutral-800",
         className,
       )}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.55) }}

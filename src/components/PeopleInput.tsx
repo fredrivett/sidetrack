@@ -77,7 +77,7 @@ export function PeopleInput({
                 aria-label={`Don't invite ${p}`}
                 aria-disabled={disabled || undefined}
                 onClick={() => !disabled && onPeopleChange(people.filter((x) => x !== p))}
-                className="rounded-full p-0.5 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 dark:hover:bg-neutral-700 dark:hover:text-neutral-100"
+                className="rounded-full p-0.5 text-muted-foreground hover:bg-neutral-200 hover:text-neutral-900 dark:hover:bg-neutral-700 dark:hover:text-neutral-100"
               >
                 <X className="size-3" />
               </button>

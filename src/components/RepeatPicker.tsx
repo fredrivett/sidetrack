@@ -203,7 +203,7 @@ export function RepeatPicker({
                   }
                 }}
                 aria-label="Repeat every"
-                className="h-6 w-14 rounded-md border border-neutral-200 bg-transparent px-1.5 text-xs dark:border-neutral-800"
+                className="h-6 w-14 rounded-md border border-border bg-transparent px-1.5 text-xs"
               />
               <MenuSelect
                 label="Repeat unit"
@@ -291,7 +291,7 @@ export function MenuSelect<T extends string>({
       <DropdownMenuTrigger
         aria-label={label}
         disabled={disabled}
-        className="flex h-6 items-center gap-0.5 rounded-md border border-neutral-200 px-1.5 text-xs transition hover:bg-accent disabled:opacity-50 dark:border-neutral-800"
+        className="flex h-6 items-center gap-0.5 rounded-md border border-border px-1.5 text-xs transition hover:bg-accent disabled:opacity-50"
       >
         {options.find((o) => o?.[0] === value)?.[1]}
         <ChevronDown className="size-3 opacity-50" />

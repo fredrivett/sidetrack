@@ -1432,7 +1432,7 @@ export function Kanban({
             <MenuViewTitle title="Archived lists" onBack={() => switchView("board")} />
             <BoardRail>
               {archived.length === 0 ? (
-                <div className="m-auto text-sm text-neutral-500">
+                <div className="m-auto text-sm text-muted-foreground">
                   No archived lists — archive one from its ⋯ menu.
                 </div>
               ) : (
@@ -1446,7 +1446,7 @@ export function Kanban({
               {spaces.length === 0 ? (
                 <>
                   {active.length === 0 && (
-                    <div className="m-auto text-sm text-neutral-500">
+                    <div className="m-auto text-sm text-muted-foreground">
                       {archived.length > 0
                         ? "Every list is archived — restore one from Archived lists in the account menu, or tap + Add list."
                         : "No lists yet — tap + Add list to start."}
@@ -1493,7 +1493,7 @@ export function Kanban({
                       onOpenList={openList}
                     >
                       {lists.length === 0 && !tray.canAdd ? (
-                        <p className="m-auto text-sm text-neutral-500">No lists in {tray.name} yet.</p>
+                        <p className="m-auto text-sm text-muted-foreground">No lists in {tray.name} yet.</p>
                       ) : lists.length === 0 ? (
                         <AddProjectButton
                           shortcut={tray.id === "personal"}

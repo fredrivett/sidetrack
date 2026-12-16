@@ -439,7 +439,7 @@ export function AgendaView({
             // and fold away one list at a time.
             <div
               key={project.id}
-              className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-1.5 dark:border-neutral-800 dark:bg-neutral-900/40"
+              className="rounded-xl border border-border bg-neutral-50/70 p-1.5 dark:bg-neutral-900/40"
             >
               <h3 className="text-xs font-medium">
                 <button
@@ -474,7 +474,7 @@ export function AgendaView({
                     key="more"
                     variant="ghost"
                     size="sm"
-                    className="w-full text-neutral-500"
+                    className="w-full text-muted-foreground"
                     aria-label={`Show ${groups.length - NO_DATE_SHOWN} more in ${project.name}`}
                     onClick={(e) => {
                       // The button goes as the rest come in: focus moves on to

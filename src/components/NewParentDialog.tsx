@@ -72,7 +72,7 @@ export function NewParentDialog({
           <ResponsiveDialogHeader className="items-start">
             <div className="min-w-0 flex-1">
               <ResponsiveDialogTitle>New parent</ResponsiveDialogTitle>
-              <ResponsiveDialogDescription className="text-sm text-neutral-500">
+              <ResponsiveDialogDescription className="text-sm text-muted-foreground">
                 It takes the place of “{item.title}”, which becomes its first sub-item.
               </ResponsiveDialogDescription>
             </div>

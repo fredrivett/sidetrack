@@ -211,9 +211,9 @@ const indentStyle = (depth: number) =>
 // Row maths: the gap between rows is 6px (space-y-1.5), and a row's first line
 // is centred 19px into it (1px border + 8px padding + half a 20px line).
 export const BRANCH =
-  "relative before:absolute before:-top-1.5 before:-left-5 before:h-[25px] before:w-5 before:rounded-bl-lg before:border-b-2 before:border-l-2 before:border-neutral-200 dark:before:border-neutral-700";
+  "relative before:absolute before:-top-1.5 before:-left-5 before:h-[25px] before:w-5 before:rounded-bl-lg before:border-b-2 before:border-l-2 before:border-border dark:before:border-neutral-700";
 export const TRUNK =
-  "after:absolute after:top-0 after:-bottom-1.5 after:-left-5 after:border-l-2 after:border-neutral-200 dark:after:border-neutral-700";
+  "after:absolute after:top-0 after:-bottom-1.5 after:-left-5 after:border-l-2 after:border-border dark:after:border-neutral-700";
 
 /**
  * A parent read from its sub-items on view: done once they all are, and
@@ -280,7 +280,7 @@ function HiddenParentRow({ title }: { title: string }) {
   return (
     <div
       title="Someone else’s item: only its title is shared"
-      className="flex items-start gap-2 rounded-lg border border-dashed border-neutral-200 p-2 text-sm text-neutral-500 dark:border-neutral-800"
+      className="flex items-start gap-2 rounded-lg border border-dashed border-border p-2 text-sm text-muted-foreground"
     >
       <span className="min-w-0 flex-1 truncate leading-5">{title}</span>
     </div>
@@ -338,7 +338,7 @@ function ContextParentRow({
       type="button"
       onClick={onOpen}
       title={`Its steps here are part of “${item.title}”`}
-      className="flex w-full items-center gap-2 rounded-lg border border-dashed border-neutral-200 p-2 text-left text-sm text-neutral-500 outline-none hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:border-neutral-800 dark:hover:text-neutral-200 dark:focus-visible:ring-neutral-600"
+      className="flex w-full items-center gap-2 rounded-lg border border-dashed border-border p-2 text-left text-sm text-muted-foreground outline-none hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:hover:text-neutral-200 dark:focus-visible:ring-neutral-600"
     >
       <ListTree aria-hidden className="size-4 shrink-0 text-neutral-400" />
       <span className="min-w-0 flex-1 truncate leading-5">{item.title}</span>
@@ -1656,7 +1656,7 @@ export function DraggableItemList({
                   aria-hidden
                   // Under the checkbox of the item `level` levels in, down
                   // through this row and the gap below it.
-                  className="absolute top-0 -bottom-1.5 border-l-2 border-neutral-200 dark:border-neutral-700"
+                  className="absolute top-0 -bottom-1.5 border-l-2 border-border dark:border-neutral-700"
                   style={{ left: INDENT * (level - depth) }}
                 />
               ))}

@@ -563,7 +563,7 @@ function TrayCard({
 }) {
   return (
     <div className={`flex min-w-0 flex-col gap-2 rounded-xl p-2.5 ${spaceTint(tray.color)}`}>
-      <div className="text-[10px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+      <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </div>
       <div className="flex min-w-0">
@@ -606,8 +606,8 @@ function ListChip({ list, leaving = false }: { list: ListMoveRequest["list"]; le
     <div
       className={`mt-auto flex min-w-0 items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium ${
         leaving
-          ? "border-dashed border-neutral-400/60 text-neutral-500 dark:border-neutral-600"
-          : "border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"
+          ? "border-dashed border-neutral-400/60 text-muted-foreground dark:border-neutral-600"
+          : "border-border bg-white shadow-sm dark:bg-neutral-900"
       }`}
     >
       <span className={leaving ? "opacity-50" : undefined}>

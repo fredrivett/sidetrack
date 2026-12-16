@@ -53,7 +53,7 @@ export function RoleSelect<R extends ListRole | SpaceRole>({
       <DropdownMenuTrigger
         aria-label={label}
         aria-disabled={disabled || undefined}
-        className="flex h-7 shrink-0 items-center gap-0.5 rounded-md border border-neutral-200 px-2 text-xs whitespace-nowrap transition hover:bg-accent aria-disabled:opacity-50 dark:border-neutral-800"
+        className="flex h-7 shrink-0 items-center gap-0.5 rounded-md border border-border px-2 text-xs whitespace-nowrap transition hover:bg-accent aria-disabled:opacity-50"
       >
         {roleName(value)}
         {whose && `, ${whoseWords(whose, within)}`}
@@ -106,7 +106,7 @@ export function RoleOptions<R extends ListRole | SpaceRole>({
           <DropdownMenuRadioItem key={r} value={r} closeOnClick className="items-start">
             <span className="flex flex-col">
               <span>{roleName(r)}</span>
-              <span className="text-xs text-neutral-500">{roleHint(r, scope)}</span>
+              <span className="text-xs text-muted-foreground">{roleHint(r, scope)}</span>
             </span>
           </DropdownMenuRadioItem>
         ))}
@@ -117,7 +117,7 @@ export function RoleOptions<R extends ListRole | SpaceRole>({
           <DropdownMenuCheckboxItem checked onCheckedChange={(on) => !on && onlyMine?.onChange(false)} className="items-start">
             <span className="flex flex-col">
               <span>Only {whoseWords(whose, within)}</span>
-              <span className="text-xs text-neutral-500">Untick to show them everything {scope === "list" ? "on it" : "in it"}</span>
+              <span className="text-xs text-muted-foreground">Untick to show them everything {scope === "list" ? "on it" : "in it"}</span>
             </span>
           </DropdownMenuCheckboxItem>
         </>

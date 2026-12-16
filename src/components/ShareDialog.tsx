@@ -244,7 +244,7 @@ export function ShareDialog({
             </ResponsiveDialogTitle>
             <ResponsiveDialogCloseButton className="ml-auto shrink-0" />
           </div>
-          <ResponsiveDialogDescription className="text-xs text-neutral-500">
+          <ResponsiveDialogDescription className="text-xs text-muted-foreground">
             Invite people by username or email, and they’ll see it once they
             accept. Anyone not on Sidetrack yet gets an email to join.
           </ResponsiveDialogDescription>
@@ -290,7 +290,7 @@ export function ShareDialog({
 
         <ResponsiveDialogBody>
           {members.length === 0 && suggestions.length === 0 && joinLinks.length === 0 && (
-            <p className="py-6 text-center text-xs text-neutral-500">
+            <p className="py-6 text-center text-xs text-muted-foreground">
               No collaborators yet.
             </p>
           )}
@@ -323,7 +323,7 @@ export function ShareDialog({
                   <div className="min-w-0">
                     <span className="block truncate text-sm">{displayName(m)}</span>
                     {m.email && (
-                      <span className="block truncate text-xs text-neutral-500">
+                      <span className="block truncate text-xs text-muted-foreground">
                         {m.email}
                       </span>
                     )}
@@ -341,7 +341,7 @@ export function ShareDialog({
                       className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs aria-disabled:opacity-50 [&_svg]:size-3 ${
                         tap.isArmed(m.userId)
                           ? "bg-destructive font-medium text-white"
-                          : "text-neutral-500 hover:bg-neutral-200 hover:text-red-600 dark:hover:bg-neutral-700"
+                          : "text-muted-foreground hover:bg-neutral-200 hover:text-red-600 dark:hover:bg-neutral-700"
                       }`}
                       aria-label={
                         tap.isArmed(m.userId)
@@ -401,7 +401,7 @@ export function ShareDialog({
                     <div className="min-w-0">
                       <span className="block truncate text-sm">{displayName(s)}</span>
                       {s.email && (
-                        <span className="block truncate text-xs text-neutral-500">
+                        <span className="block truncate text-xs text-muted-foreground">
                           {s.email}
                         </span>
                       )}

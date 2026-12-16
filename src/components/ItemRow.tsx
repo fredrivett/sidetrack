@@ -546,7 +546,7 @@ function ItemRowView({
         // Pointer everywhere, like the title button and controls inside it:
         // a click opens the item, and the lifted card shows grabbing once a
         // drag starts.
-        className={`group relative flex cursor-pointer select-none items-start gap-2 rounded-lg border border-neutral-200 bg-white p-2 outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 data-selected:ring-2 data-selected:ring-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 ${
+        className={`group relative flex cursor-pointer select-none items-start gap-2 rounded-lg border border-border bg-white p-2 outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 data-selected:ring-2 data-selected:ring-neutral-400 dark:bg-neutral-900 ${
           keyDelete ? "ring-2 ring-destructive! " : ""
         }${
           // Leaving the view once the viewer moves on (useLingering): a
@@ -639,7 +639,7 @@ function ItemRowView({
             <div className="flex flex-wrap items-center gap-1">
               {cancelled && <CancelledChip item={item} />}
               {reason && (
-                <span className="rounded px-1.5 py-0.5 text-[10px] text-neutral-500 ring-1 ring-neutral-200 ring-inset dark:ring-neutral-700">
+                <span className="rounded px-1.5 py-0.5 text-[10px] text-muted-foreground ring-1 ring-neutral-200 ring-inset dark:ring-neutral-700">
                   {reason}
                 </span>
               )}
@@ -647,7 +647,7 @@ function ItemRowView({
                 tag(
                   "list",
                   "Move to another list",
-                  <span className="inline-flex max-w-full items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] text-neutral-500 dark:bg-neutral-800">
+                  <span className="inline-flex max-w-full items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] text-muted-foreground dark:bg-neutral-800">
                     <ProjectIcon
                       icon={list.icon}
                       homepageUrl={list.homepageUrl}
@@ -694,7 +694,7 @@ function ItemRowView({
             </div>
           )}
           {update && (
-            <p className="flex min-w-0 items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+            <p className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
               <Sparkles aria-hidden className="size-3 shrink-0 text-violet-500 dark:text-violet-400" />
               <span className="truncate">
                 <span className="text-violet-600 dark:text-violet-300">{update.name}:</span>{" "}
@@ -735,7 +735,7 @@ function ItemRowView({
               className={`inline-flex h-5 items-center gap-1 rounded px-1 text-[11px] font-medium tabular-nums transition hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
                 checklist.done === checklist.total
                   ? "text-green-600 dark:text-green-500"
-                  : "text-neutral-500 dark:text-neutral-400"
+                  : "text-muted-foreground"
               }`}
             >
               <ListChecks className="size-3.5" />

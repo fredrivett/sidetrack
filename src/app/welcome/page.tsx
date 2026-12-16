@@ -95,7 +95,7 @@ export default async function Welcome() {
       href={REPO}
       className={cn(
         className,
-        "flex h-7 items-center gap-1.5 rounded-full border border-neutral-200 bg-white/60 px-2.5 text-xs font-medium text-muted-foreground tabular-nums outline-none transition-colors hover:border-neutral-300 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 dark:border-neutral-800 dark:bg-neutral-900/60 dark:hover:border-neutral-700",
+        "flex h-7 items-center gap-1.5 rounded-full border border-border bg-white/60 px-2.5 text-xs font-medium text-muted-foreground tabular-nums outline-none transition-colors hover:border-neutral-300 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-neutral-900/60 dark:hover:border-neutral-700",
       )}
       aria-label={
         stars === null ? "Sidetrack on GitHub" : `Sidetrack on GitHub, ${stars} ${stars === 1 ? "star" : "stars"}`
@@ -244,7 +244,7 @@ export default async function Welcome() {
         </section>
       </main>
 
-      <footer className="border-t border-neutral-200 dark:border-neutral-800">
+      <footer className="border-t border-border">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground sm:px-8">
           <span className="flex items-center gap-2">
             <LogoMark className="h-[14.25px] w-[13.5px]" />
@@ -304,7 +304,7 @@ function Feature({
 }) {
   return (
     <div className="space-y-2">
-      <div className="mb-3 flex size-9 items-center justify-center rounded-lg border border-neutral-200 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900 [&_svg]:size-4.5">
+      <div className="mb-3 flex size-9 items-center justify-center rounded-lg border border-border bg-white shadow-xs dark:bg-neutral-900 [&_svg]:size-4.5">
         {icon}
       </div>
       <h2 className="font-semibold tracking-tight">{title}</h2>

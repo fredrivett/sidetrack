@@ -201,7 +201,7 @@ export function CloseDayPanel({
                     className={`rounded-full border px-2 py-0.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-300 aria-disabled:pointer-events-none touch:py-1 dark:focus-visible:ring-neutral-600 ${
                       on
                         ? "border-stone-400 bg-stone-200 text-stone-900 hover:bg-stone-300/70 dark:border-stone-500 dark:bg-stone-700 dark:text-stone-50 dark:hover:bg-stone-600"
-                        : "border-stone-200 bg-white text-neutral-500 hover:border-stone-300 hover:text-neutral-800 dark:border-stone-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-stone-700 dark:hover:text-neutral-100"
+                        : "border-stone-200 bg-white text-muted-foreground hover:border-stone-300 hover:text-neutral-800 dark:border-stone-800 dark:bg-neutral-900 dark:hover:border-stone-700 dark:hover:text-neutral-100"
                     }`}
                   >
                     {tag}
@@ -209,7 +209,7 @@ export function CloseDayPanel({
                 );
               })}
             </div>
-            <p id={hintId} className="mt-2.5 text-xs text-neutral-500 dark:text-neutral-400">
+            <p id={hintId} className="mt-2.5 text-xs text-muted-foreground">
               Whoever you share your day with sees this beside your note for today.
             </p>
             {/* What's left of the day, to give new days, closed or not: closing

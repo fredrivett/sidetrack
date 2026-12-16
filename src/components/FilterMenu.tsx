@@ -308,8 +308,8 @@ function DueRange({
         today={today ? localDate(today) : undefined}
         weekStartsOn={1}
       />
-      <div className="flex items-center justify-between gap-2 border-t border-neutral-200 px-3 py-2 dark:border-neutral-800">
-        <span aria-live="polite" className="text-xs text-neutral-500">
+      <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
+        <span aria-live="polite" className="text-xs text-muted-foreground">
           {from && to ? spanDates(from, to, today ?? "") : "Pick the first and last day"}
         </span>
         <Button

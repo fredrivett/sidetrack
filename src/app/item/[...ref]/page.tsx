@@ -39,7 +39,7 @@ export default async function ItemLink({ params }: { params: Promise<{ ref: stri
               <li key={o.item.id}>
                 <Link
                   href={itemPath(o.item.id)}
-                  className="block rounded-lg border border-neutral-200 px-3 py-2 text-sm outline-none hover:bg-neutral-50 focus-visible:ring-3 focus-visible:ring-ring/50 dark:border-neutral-800 dark:hover:bg-neutral-800/50"
+                  className="block rounded-lg border border-border px-3 py-2 text-sm outline-none hover:bg-neutral-50 focus-visible:ring-3 focus-visible:ring-ring/50 dark:hover:bg-neutral-800/50"
                 >
                   <span className="block font-medium">{o.item.title}</span>
                   <span className="block text-xs text-muted-foreground">
