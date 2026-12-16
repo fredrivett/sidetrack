@@ -50,6 +50,7 @@ import { formatItemRef } from "@/lib/itemRef";
 import { itemPath } from "@/lib/links";
 import { modifierSymbol } from "@/lib/keyboard";
 import { repeatOf } from "@/lib/repeat";
+import { cn } from "@/lib/utils";
 import { type Due, dayLabel, dayOf, formatRelative } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
@@ -101,6 +102,7 @@ import { LabelBadge, LabelChips, useListLabels } from "./Labels";
 import { readLine, TitleField, useLineParts } from "./TitleField";
 import { flushSync } from "react-dom";
 import { PastedLines, usePasted } from "./PastedLines";
+import type { PastedLine } from "@/lib/pasteLines";
 import { DueBadge, SomedayBadge, WaitingBadge } from "./DueBadge";
 import { RepeatBadge } from "./RepeatBadge";
 import { SmartDuePanel } from "./SmartDuePanel";
@@ -544,7 +546,7 @@ function Checklist({
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Lines still saving: each shows at once, faded, until the refreshed
   // checklist has it (it has no ref or controls until then).
-  type Adding = { key: number; title: string; known: string[] };
+  type Adding = { key: number; title: string; done: boolean; known: string[] };
   const [addingAll, showAdding] = useOptimistic<Adding[], Adding>([], (cur, line) => [
     ...cur,
     line,
@@ -616,7 +618,7 @@ function Checklist({
   const pasted = usePasted(`draft:item:${parent.id}:pasted`);
   const editors = assignees.filter((a) => a.canEdit);
   const labelNames = listLabels.map((l) => l.name);
-  function paste(lines: string[]) {
+  function paste(lines: PastedLine[]) {
     setDraft("");
     line.reset();
     pasted.add(lines);
@@ -630,8 +632,8 @@ function Checklist({
   }
   function addPasted() {
     // A line that fails goes back in the box, however many do.
-    for (const { text } of pasted.lines) {
-      save(text, readLine(text, editors, labelNames), () => pasted.add([text]));
+    for (const { text, done = false } of pasted.lines) {
+      save(text, readLine(text, editors, labelNames), () => pasted.add([{ text, done }]), done);
     }
     closePasted();
   }
@@ -640,18 +642,20 @@ function Checklist({
     read: { saved: string; assigneeIds: string[]; labels: string[] },
     // Put a failed line back, unless another is already being typed.
     putBack = () => setDraft((cur) => cur || typed),
+    // Ticked off in a pasted list's box: added done.
+    done = false,
   ) {
     const { saved: title, assigneeIds, labels } = read;
     const saving = queue.current.then(async () => {
       const added = await runAction(
-        saves.addSubItem(parent.id, { title, assigneeIds, labels }),
+        saves.addSubItem(parent.id, { title, assigneeIds, labels, ...(done && { completed: true }) }),
         `add “${title}”`,
       );
       if (!added) putBack();
     });
     queue.current = saving;
     startTransition(async () => {
-      showAdding({ key: nextKey.current++, title, known: items.map((i) => i.id) });
+      showAdding({ key: nextKey.current++, title, done, known: items.map((i) => i.id) });
       await saving;
     });
   }
@@ -764,14 +768,14 @@ function Checklist({
       >
         {(child, drag) => step(child, drag)}
       </SortableChecklist>
-      {adding.map(({ key, title }) => (
+      {adding.map(({ key, title, done }) => (
         <div
           key={`adding-${key}`}
           aria-busy
           className="flex items-center gap-2 px-1 py-0.5 text-sm text-neutral-400"
         >
           <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-dashed border-current" />
-          <span className="min-w-0 flex-1 truncate">{title}</span>
+          <span className={cn("min-w-0 flex-1 truncate", done && "line-through")}>{title}</span>
         </div>
       ))}
       {readOnly ? (
@@ -783,6 +787,7 @@ function Checklist({
           labels={labelNames}
           onAdd={addPasted}
           onRemove={(id) => (pasted.lines.length === 1 ? closePasted() : pasted.remove(id))}
+          onTick={pasted.tick}
           onCancel={closePasted}
           disabled={false}
         />

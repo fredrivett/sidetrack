@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { pasteLines } from "./pasteLines";
+import { pasteLines as parse } from "./pasteLines";
 
+// The titles a paste adds, for the tests about the text alone.
+const pasteLines = (...args: Parameters<typeof parse>) => parse(...args)?.map((l) => l.text) ?? null;
 // Pasted into an empty line.
 const paste = (text: string) => pasteLines("", 0, 0, text);
+// Pasted into an empty line, each line's title and whether it's ticked off.
+const ticked = (text: string) => parse("", 0, 0, text)?.map((l) => [l.text, l.done]) ?? null;
 
 describe("pasteLines", () => {
   it("leaves one line to paste as usual", () => {
@@ -120,6 +124,104 @@ describe("pasteLines", () => {
   it("joins a single pasted line to what's typed when the rest is blank", () => {
     // One title in the end: pasted as usual, so the input keeps it to edit.
     expect(pasteLines("Buy ", 4, 4, "milk\n\n")).toBeNull();
+  });
+
+  it("ticks off a line whose Markdown box is ticked, and leaves an empty box's open", () => {
+    expect(ticked("- [x] Milk\n- [ ] Eggs\n* [X] Bread\n[] Jam\nTea")).toEqual([
+      ["Milk", true],
+      ["Eggs", false],
+      ["Bread", true],
+      ["Jam", false],
+      ["Tea", false],
+    ]);
+  });
+
+  it("ticks off a line starting with a tick emoji, with or without a space", () => {
+    expect(
+      ticked("\u2705Donaghy\u2019s\n\u2705 Rivett parents\n\u2714\ufe0f Holz\n\u2611\ufe0fRoss\n\u2713 Begins\nNico"),
+    ).toEqual([
+      ["Donaghy\u2019s", true],
+      ["Rivett parents", true],
+      ["Holz", true],
+      ["Ross", true],
+      ["Begins", true],
+      ["Nico", false],
+    ]);
+  });
+
+  it("takes a cross or an empty box off, leaving the line open", () => {
+    expect(ticked("\u274c Olly & Fran\n\u2610 Barry\n\u2b1c Ji\n\u2717 Pixel\n- \u2718 Noa")).toEqual([
+      ["Olly & Fran", false],
+      ["Barry", false],
+      ["Ji", false],
+      ["Pixel", false],
+      ["Noa", false],
+    ]);
+  });
+
+  it("reads a tick or cross at the end of a line as its box", () => {
+    expect(ticked("Milk \u2705\nEggs\u274c\nBread")).toEqual([
+      ["Milk", true],
+      ["Eggs", false],
+      ["Bread", false],
+    ]);
+  });
+
+  it("keeps a tick inside the title, and only takes one box off", () => {
+    expect(ticked("Check \u2705 works\n\u2705 \u2705 twice")).toEqual([
+      ["Check \u2705 works", false],
+      ["\u2705 twice", true],
+    ]);
+  });
+
+  it("drops lines of only a box", () => {
+    expect(ticked("\u2705 Milk\n\u2705\n- [x]\n\u274c\nEggs")).toEqual([
+      ["Milk", true],
+      ["Eggs", false],
+    ]);
+  });
+
+  it("reads a box after a bullet or a number", () => {
+    expect(ticked("- \u2705 Milk\n1. [x] Eggs\n2) [ ] Bread\n\u2022 \u274c Jam")).toEqual([
+      ["Milk", true],
+      ["Eggs", true],
+      ["Bread", false],
+      ["Jam", false],
+    ]);
+  });
+
+  it("needs a space or the line's end after a Markdown box, so it isn't read in a title", () => {
+    expect(ticked("[x]Milk\n[ ]Eggs")).toEqual([
+      ["[x]Milk", false],
+      ["[ ]Eggs", false],
+    ]);
+  });
+
+  it("reads a tick with its emoji variation selector at either end", () => {
+    expect(ticked("\u2714\ufe0fMilk\nEggs \u2714\ufe0f\nBread \u2611\ufe0f")).toEqual([
+      ["Milk", true],
+      ["Eggs", true],
+      ["Bread", true],
+    ]);
+  });
+
+  it("reads ticks across Windows line breaks and blank lines", () => {
+    expect(ticked("\u2705 Milk\r\n\r\n- [ ] Eggs\r\n")).toEqual([
+      ["Milk", true],
+      ["Eggs", false],
+    ]);
+  });
+
+  it("leaves a single ticked line to paste as usual, box and all", () => {
+    expect(parse("", 0, 0, "\u2705 Milk")).toBeNull();
+    expect(parse("", 0, 0, "- [x] Milk\n\n")).toBeNull();
+  });
+
+  it("joins typed text onto a ticked first line, which stays ticked", () => {
+    expect(parse("Buy ", 4, 4, "\u2705 milk\neggs")).toEqual([
+      { text: "Buy milk", done: true },
+      { text: "eggs", done: false },
+    ]);
   });
 
   it("keeps @handles and #labels for the line to read", () => {

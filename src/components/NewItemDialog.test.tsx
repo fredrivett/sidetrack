@@ -272,6 +272,27 @@ describe("NewItemDialog", () => {
     expect(screen.queryByRole("group", { name: /pasted sub-items/ })).toBeNull();
   });
 
+  it("adds the pasted lines ticked off, by their boxes or in the box, done", async () => {
+    render(dialog());
+    fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Cards" } });
+    fireEvent.paste(screen.getByRole("textbox", { name: "Add a sub-item" }), {
+      clipboardData: { getData: () => "\u2705Donaghy\u2019s\nNico\n\u274c Ross" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Complete Ross" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 3" }));
+    expect(screen.getByText("Checklist · 2/3")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add item" }));
+    });
+    expect(
+      vi.mocked(addItemAction).mock.lastCall?.[0].subItems?.map(({ title, completed }) => [title, completed]),
+    ).toEqual([
+      ["Donaghy\u2019s", true],
+      ["Nico", false],
+      ["Ross", true],
+    ]);
+  });
+
   it("holds the checklist while the item saves, so no line is lost to the add", async () => {
     let finish!: () => void;
     vi.mocked(addItemAction).mockReturnValueOnce(
