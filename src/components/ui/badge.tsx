@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
 /**
  * A small status tag beside a name: Pending, Admin, View only, Shared,
  * Archived, Agent. Colour says what kind: amber for waiting on someone,
- * violet for admins and agents, sky for sharing, neutral for the rest. Item
+ * violet for admins and agents, sky for sharing, emerald for gaining
+ * something and red for losing it, neutral for the rest. Item
  * chips on the board (due dates, repeats, labels) are their own components.
  */
 const badgeVariants = cva(
@@ -17,6 +18,7 @@ const badgeVariants = cva(
         violet: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-400",
         sky: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-400",
         emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
+        red: "bg-destructive/10 text-destructive dark:bg-destructive/20",
       },
     },
     defaultVariants: { tone: "neutral" },

@@ -7,6 +7,7 @@ import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef
 import { listMembersAction, listSpaceMembersAction } from "@/app/actions";
 import type { SpaceColor, SpaceRole } from "@/core/schema";
 import { flushSync } from "react-dom";
+import { Badge } from "@/components/ui/badge";
 import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
 import {
   AccessChange,
@@ -619,16 +620,12 @@ function ListChip({ list, leaving = false }: { list: ListMoveRequest["list"]; le
 
 /** "+2 gain access", "1 loses access", for the section's header. */
 function AccessCount({ change, n }: { change: keyof typeof ACCESS_CHANGE; n: number }) {
-  const { Icon, pill } = ACCESS_CHANGE[change];
+  const { Icon, tone } = ACCESS_CHANGE[change];
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
-        n ? pill : "bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400"
-      }`}
-    >
-      <Icon className="size-3" />
+    <Badge tone={n ? tone : "neutral"} className="tabular-nums">
+      <Icon />
       {n} {change === "gains" ? (n === 1 ? "gains" : "gain") : n === 1 ? "loses" : "lose"}
-    </span>
+    </Badge>
   );
 }
 
