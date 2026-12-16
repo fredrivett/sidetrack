@@ -77,7 +77,9 @@ import type { AttachmentView } from "@/core/attachments";
 import { ATTACHMENT_DRAFT_TTL_MS, MAX_ATTACHMENTS } from "@/lib/attachment";
 import { isVagueTitle, type ScreenshotRead } from "@/lib/screenshotRead";
 import { shortLabel } from "./RepeatBadge";
-import { PART_TONE, PartButton, type ShownPart, TitleField, useLineParts } from "./TitleField";
+import { flushSync } from "react-dom";
+import { PastedLines } from "./PastedLines";
+import { PART_TONE, PartButton, readLine, type ShownPart, TitleField, useLineParts } from "./TitleField";
 import { LINE_DRAFTS, lineDescriptionKey, type NewLine, NewItemLine } from "./NewItemLine";
 import { AvatarStack } from "./UserAvatar";
 import { DueBadge } from "./DueBadge";
@@ -202,8 +204,16 @@ function fitTwoLines(row: HTMLElement, full: string): string {
 }
 
 const NO_SUB_ITEMS: NewLine[] = [];
+const NONE_PASTED: string[] = [];
 const NO_IMAGES: AttachmentView[] = [];
 const newLineId = () => Math.random().toString(36).slice(2, 10);
+/** A checklist line as read (readLine), ready to add with the item. */
+function newLine(read: { saved: string; assigneeIds: string[]; labels: string[] }): NewLine {
+  const next: NewLine = { id: newLineId(), title: read.saved, done: false };
+  if (read.assigneeIds.length) next.assigneeIds = read.assigneeIds;
+  if (read.labels.length) next.labels = read.labels;
+  return next;
+}
 // Drafts saved before lines had fields hold just their titles, or no id.
 const asLine = (s: NewLine | string | Omit<NewLine, "id">, i: number): NewLine =>
   typeof s === "string"
@@ -385,8 +395,11 @@ export function NewItemDialog({
   const subItems = storedSubItems.map(asLine);
   const setSubItems = (update: (cur: NewLine[]) => NewLine[]) =>
     setStoredSubItems((cur) => update(cur.map(asLine)));
+  // A pasted list, waiting in its box for Add or Cancel (PastedLines).
+  const [pasted, setPasted] = useStoredState<string[]>("draft:new-item:pasted", NONE_PASTED);
   const clearSubItems = () => {
     setStoredSubItems(NO_SUB_ITEMS);
+    setPasted(NONE_PASTED);
     clearDrafts(LINE_DRAFTS);
   };
   // The line opened to set its fields, if any, sliding in over the form.
@@ -547,7 +560,7 @@ export function NewItemDialog({
   const project = projects.find((p) => p.id === projectId);
   // An item with its own checklist stays at the top level here, so it never
   // goes past three levels: neither offer a parent nor keep one while it has steps.
-  const hasChecklist = subItems.length > 0 || Boolean(subDraft.trim());
+  const hasChecklist = subItems.length > 0 || pasted.length > 0 || Boolean(subDraft.trim());
   const chosenParent =
     !hasChecklist && parent?.projectId === projectId ? parent.item : null;
   // Hints about items on a list they can't add to are no use here.
@@ -672,6 +685,7 @@ export function NewItemDialog({
   const unsaved =
     Boolean(title.trim() || description.trim() || subDraft.trim() || screenshot || preview) ||
     subItems.length > 0 ||
+    pasted.length > 0 ||
     imageDrafts.length > 0 ||
     uploading.length > 0 ||
     asOpened(picked) !== asOpened(unpicked);
@@ -770,12 +784,29 @@ export function NewItemDialog({
   function addSubItem() {
     // Lines held while the item saves: the add clears the checklist after.
     if (pending || !subDraft.trim()) return;
-    const next: NewLine = { id: newLineId(), title: line.saved, done: false };
-    if (line.assigneeIds.length) next.assigneeIds = line.assigneeIds;
-    if (line.labels.length) next.labels = line.labels;
-    setSubItems((cur) => [...cur, next]);
+    setSubItems((cur) => [...cur, newLine(line)]);
     setSubDraft("");
     line.reset();
+  }
+  // A pasted list: a line for each of its lines, as if typed in turn.
+  function paste(lines: string[]) {
+    if (pending) return;
+    setPasted((cur) => [...cur, ...lines]);
+    setSubDraft("");
+    line.reset();
+  }
+  const pastedLines = () => pasted.map((typed) => newLine(readLine(typed, editors, listLabels.map((l) => l.name))));
+  // The input comes back once the paste is added or dropped, focused for
+  // the next line: at once, before the dialog takes back the focus its
+  // Add button had.
+  function closePasted() {
+    flushSync(() => setPasted(NONE_PASTED));
+    subRef.current?.focus();
+  }
+  function addPasted() {
+    if (pending) return;
+    setSubItems((cur) => [...cur, ...pastedLines()]);
+    closePasted();
   }
 
   /**
@@ -801,7 +832,8 @@ export function NewItemDialog({
     const typed: NewLine[] = subDraft.trim()
       ? [{ id: "", title: line.saved, done: false, assigneeIds: line.assigneeIds, labels: line.labels }]
       : [];
-    const subs = [...subItems, ...typed]
+    // So does a pasted list not yet added.
+    const subs = [...subItems, ...pastedLines(), ...typed]
       .filter((s) => s.title.trim())
       .map((s) => ({
         title: s.title.trim(),
@@ -1586,6 +1618,20 @@ export function NewItemDialog({
                   />
                   );
                 })}
+                {pasted.length ? (
+                  <PastedLines
+                    lines={pasted}
+                    people={editors}
+                    labels={listLabels.map((l) => l.name)}
+                    onAdd={addPasted}
+                    onRemove={(i) => {
+                      if (pasted.length === 1) closePasted();
+                      else setPasted((cur) => cur.filter((_, j) => j !== i));
+                    }}
+                    onCancel={closePasted}
+                    disabled={pending}
+                  />
+                ) : (
                 <TitleField
                   variant="line"
                   inputRef={subRef}
@@ -1606,9 +1652,11 @@ export function NewItemDialog({
                     }
                   }}
                   onAdd={addSubItem}
+                  onPasteLines={paste}
                   placeholder={subItems.length ? "Add another…" : "Add a step…"}
                   label="Add a sub-item"
                 />
+                )}
               </div>
             </Field>
           </div>

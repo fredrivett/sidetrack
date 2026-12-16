@@ -254,6 +254,10 @@ describe("ItemDetailDialog nesting", () => {
   });
 });
 
+// The dialog focuses itself a frame after it opens, as a person can't
+// paste in sooner.
+const opened = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
 describe("ItemDetailDialog checklist", () => {
   it("keeps the task's title out of the add input's label", () => {
     // Regression: Safari reads the label to guess what a field holds, and
@@ -413,6 +417,94 @@ describe("ItemDetailDialog checklist", () => {
       // Not a label the list has: it stays in the title, and makes none.
       ["i1", { title: "Fix #42", assigneeIds: [], labels: [] }],
     ]);
+  });
+
+  it("holds a pasted list in a box until Add, then adds each line in order, read as if typed", async () => {
+    const beach = { name: "Beach", emoji: null } as unknown as Label;
+    render(
+      <LabelsContext.Provider value={{ [item.projectId]: [beach] }}>
+        <ItemDetailDialog
+          item={item}
+          parent={null}
+          checklist={[]}
+          nestTargets={[]}
+          onOpenItem={() => {}}
+          prefix="ENG"
+          assignees={[viewer]}
+          viewerId="u1"
+          open
+          onOpenChange={() => {}}
+        />
+      </LabelsContext.Provider>,
+    );
+    await opened();
+    const calls = vi.mocked(addSubItemAction).mock.calls.length;
+    // Typed before the paste: it starts the first line.
+    fireEvent.change(screen.getByRole("textbox", { name: "Add a sub-item" }), { target: { value: "Buy " } });
+    const pasted = fireEvent.paste(screen.getByRole("textbox", { name: "Add a sub-item" }), {
+      clipboardData: { getData: () => "- sunscreen #beach\r\n\r\n- Fix #42\n   \n" },
+    });
+    expect(pasted).toBe(false);
+    // Nothing's added yet: the lines wait in their box, its Add focused for Enter.
+    const box = screen.getByRole("group", { name: "2 pasted sub-items, not added yet" });
+    expect(box.textContent).toContain("Buy sunscreen #beach");
+    expect(screen.queryByRole("textbox", { name: "Add a sub-item" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add 2" }));
+    expect(vi.mocked(addSubItemAction).mock.calls).toHaveLength(calls);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add 2" }));
+    await act(async () => {});
+    expect(vi.mocked(addSubItemAction).mock.calls.slice(calls)).toEqual([
+      ["i1", { title: "Buy sunscreen", assigneeIds: [], labels: ["Beach"] }],
+      ["i1", { title: "Fix #42", assigneeIds: [], labels: [] }],
+    ]);
+    // The input's back, empty and focused, for the next line.
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Add a sub-item" });
+    expect(input.value).toBe("");
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("drops one pasted line with its ✕, and the whole paste with Escape, leaving the dialog open", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <ItemDetailDialog
+        item={item}
+        parent={null}
+        checklist={[]}
+        nestTargets={[]}
+        onOpenItem={() => {}}
+        prefix="ENG"
+        assignees={[viewer]}
+        viewerId="u1"
+        open
+        onOpenChange={onOpenChange}
+      />,
+    );
+    await opened();
+    const calls = vi.mocked(addSubItemAction).mock.calls.length;
+    fireEvent.paste(screen.getByRole("textbox", { name: "Add a sub-item" }), {
+      clipboardData: { getData: () => "Milk\nEggs\nBread" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Don’t add Eggs" }));
+    expect(screen.getByRole("group", { name: "2 pasted sub-items, not added yet" }).textContent).not.toContain(
+      "Eggs",
+    );
+    fireEvent.keyDown(screen.getByRole("button", { name: "Add 2" }), { key: "Escape" });
+    await act(async () => {});
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Add a sub-item" }));
+    expect(screen.queryByRole("group", { name: /pasted sub-items/ })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Add a sub-item" })).toBeTruthy();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(vi.mocked(addSubItemAction).mock.calls).toHaveLength(calls);
+  });
+
+  it("pastes a single line into the input as usual", () => {
+    renderDialog();
+    const input = screen.getByRole("textbox", { name: "Add a sub-item" });
+    const calls = vi.mocked(addSubItemAction).mock.calls.length;
+    // Not prevented: the browser puts it in the input to edit.
+    expect(fireEvent.paste(input, { clipboardData: { getData: () => "Buy bread\n" } })).toBe(true);
+    expect(vi.mocked(addSubItemAction).mock.calls).toHaveLength(calls);
   });
 
   it("shows a saved line once when it arrives while the next line still saves", async () => {

@@ -238,6 +238,40 @@ describe("NewItemDialog", () => {
     ]);
   });
 
+  it("adds a pasted list after the lines already there, from its box or with the item", async () => {
+    render(dialog(true, true, [me, bob]));
+    fireEvent.change(screen.getByPlaceholderText("Add a task…"), { target: { value: "Trip" } });
+    const step = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Add a sub-item" });
+    fireEvent.change(step(), { target: { value: "Pack" } });
+    fireEvent.keyDown(step(), { key: "Enter" });
+    const paste = (text: string) => fireEvent.paste(step(), { clipboardData: { getData: () => text } });
+
+    paste("1. Book trains @bob\n\n2. Book hotel\r\n");
+    // Held in its box until Add: the checklist has only what was entered.
+    expect(screen.getByText("Checklist · 0/1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add 2" }));
+    expect(screen.getByText("Checklist · 0/3")).toBeTruthy();
+    expect(step().value).toBe("");
+
+    // Not added from its box: Add item adds it too, less the line dropped.
+    paste("Socks\nHat\nScarf");
+    fireEvent.click(screen.getByRole("button", { name: "Don’t add Hat" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add item" }));
+    });
+    expect(
+      vi.mocked(addItemAction).mock.lastCall?.[0].subItems?.map(({ title, assigneeIds }) => ({ title, assigneeIds })),
+    ).toEqual([
+      { title: "Pack", assigneeIds: [] },
+      { title: "Book trains", assigneeIds: ["bob"] },
+      { title: "Book hotel", assigneeIds: [] },
+      { title: "Socks", assigneeIds: [] },
+      { title: "Scarf", assigneeIds: [] },
+    ]);
+    // Added with the item, so gone from the next New item.
+    expect(screen.queryByRole("group", { name: /pasted sub-items/ })).toBeNull();
+  });
+
   it("holds the checklist while the item saves, so no line is lost to the add", async () => {
     let finish!: () => void;
     vi.mocked(addItemAction).mockReturnValueOnce(
