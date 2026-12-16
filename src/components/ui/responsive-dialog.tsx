@@ -225,6 +225,38 @@ function ResponsiveDialogTitle({
   )
 }
 
+// The bar across the top of a dialog, holding its title and close or back
+// button, ruled off from the body: in a row, or `stack`ed for a title over a
+// description or a field.
+function ResponsiveDialogHeader({
+  className,
+  stack = false,
+  ...props
+}: React.ComponentProps<"div"> & { stack?: boolean }) {
+  return (
+    <div
+      data-slot="responsive-dialog-header"
+      className={cn(
+        "flex shrink-0 gap-2 border-b border-border px-4 py-3",
+        stack ? "flex-col" : "items-center",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+// The bar across the bottom of a dialog, its buttons on the right.
+function ResponsiveDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="responsive-dialog-footer"
+      className={cn("flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3", className)}
+      {...props}
+    />
+  )
+}
+
 function ResponsiveDialogDescription({
   className,
   children,
@@ -462,6 +494,8 @@ export {
   ResponsiveDialogContent,
   ResponsiveDialogTitle,
   ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogFooter,
   ResponsiveDialogCloseButton,
   ResponsiveDialogBackButton,
   ResponsiveDialogViews,

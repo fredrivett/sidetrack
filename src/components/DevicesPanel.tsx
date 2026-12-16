@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
 import { removeDeviceAction } from "@/app/actions";
 import { RelativeTime } from "./RelativeTime";
+import { RowList } from "@/components/ui/row-list";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 type DeviceRow = {
   id: string;
@@ -45,15 +47,15 @@ export function DevicesPanel({ initial }: { initial: DeviceRow[] }) {
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
+    <SettingsSection>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <ul className="divide-y divide-border rounded-lg border">
+      <RowList>
         {initial.map((d) => {
           const busy = removing === d.id;
           return (
             <li
               key={d.id}
-              className={cn("flex items-center gap-3 p-3 transition-opacity", busy && "pointer-events-none opacity-50")}
+              className={cn("flex items-center gap-3 px-4 py-3 transition-opacity", busy && "pointer-events-none opacity-50")}
             >
               <Laptop className="size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
@@ -76,7 +78,7 @@ export function DevicesPanel({ initial }: { initial: DeviceRow[] }) {
             </li>
           );
         })}
-      </ul>
-    </section>
+      </RowList>
+    </SettingsSection>
   );
 }

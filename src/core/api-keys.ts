@@ -4,6 +4,8 @@ import { nanoid } from "nanoid";
 import { type ApiKey, apiKeys } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
+import { KEY_APPS, type KeyApp } from "./agent-apps";
+export { type AgentApp, KEY_APPS, type KeyApp, OAUTH_APPS, type OAuthAppName } from "./agent-apps";
 
 // API keys are issued from the web UI, stored as sha256(key), and passed in
 // MCP requests either via Authorization: Bearer <key> or ?key=<key>.
@@ -13,9 +15,6 @@ import type { Db } from "./db";
 
 const KEY_PREFIX = "sk_";
 
-/** The apps Settings → Agents makes keys for, which it lists with the connected apps. */
-export const KEY_APPS = ["Claude Code", "Cursor"] as const;
-export type KeyApp = (typeof KEY_APPS)[number];
 const KEY_BYTES = 32; // 64 hex chars + "sk_" → 67-char key
 
 function hash(key: string): string {

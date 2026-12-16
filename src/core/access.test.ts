@@ -31,7 +31,7 @@ import { resolveItemRef } from "./itemRef";
 import { listLabelUsage } from "./labels";
 import { listNotifications, setNotificationLevel } from "./notifications";
 import { listAllPrLinks } from "./prLinks";
-import { listNoDate, listToday, sampleOpenItemTitles } from "./projects";
+import { listNoDate, listToday, sampleOpenItemTitles, withItemsAbove } from "./projects";
 import {
   createProject,
   getProject,
@@ -614,9 +614,11 @@ describe("a membership shown only someone's today or week", () => {
       for (const list of [own, inSpace, his]) {
         const owner = list.userId;
         const editors = listAssignees(db, owner, list.id).filter((a) => a.canEdit).map((a) => a.userId);
-        const tops: string[] = [];
+        // Any item with room under it: checklists go three levels deep.
+        const roomy: { id: string; depth: number }[] = [];
         for (let i = 0; i < 4 + Math.floor(random() * 6); i++) {
-          const parentId = tops.length && chance(0.4) ? pick(tops) : undefined;
+          const parent = roomy.length && chance(0.4) ? pick(roomy) : undefined;
+          const parentId = parent?.id;
           const dueDate = chance(0.3) ? undefined : day(base, Math.floor(random() * 14) - 5);
           const dueFrom = dueDate && chance(0.2) ? day(Date.parse(dueDate), -1 - Math.floor(random() * 4)) : undefined;
           const added = addItem(
@@ -625,7 +627,8 @@ describe("a membership shown only someone's today or week", () => {
             { projectId: list.id, title: `${list.name} ${i}`, parentId, dueDate, dueFrom, assigneeIds: editors.filter(() => chance(0.4)) },
             "web",
           );
-          if (!parentId) tops.push(added.id);
+          const depth = parent ? parent.depth + 1 : 0;
+          if (depth < 2) roomy.push({ id: added.id, depth });
           // Finished any time in the last ten days, up to now.
           if (chance(0.3)) {
             db.update(items).set({ completedAt: base - Math.floor(random() * 10 * 86_400_000) }).where(eq(items.id, added.id)).run();
@@ -894,6 +897,13 @@ describe("a membership shown only someone's today or week", () => {
     expect(seen()).toEqual(expect.arrayContaining(["Sort the hall", "List what to store"]));
     expect(seen()).not.toContain("Fred's loose step");
     expect(dayOn(db, lorna, myDayView(db, lorna).listIds)).toEqual(expect.arrayContaining(["Sort the hall", "List what to store"]));
+    // A card of hers under Fred's step in her plan: what's read above it
+    // skips the step she can't see, not the plan at the top.
+    const plan = add("Lorna's plan", lorna);
+    const step = add("Fred's step", fred, plan.id);
+    add("Lorna's card", lorna, step.id);
+    const card = listItems(db, jo, home.id).filter((i) => i.title === "Lorna's card");
+    expect([...withItemsAbove(db, jo, card).values()].map((i) => i.title).sort()).toEqual(["Lorna's card", "Lorna's plan"]);
 
     // She manages it like any day share of hers; Fred can still remove Jo.
     expect(listDayShares(db, lorna).find((s) => s.name === "Jo")?.places.map((p) => p.name)).toEqual(["Week", "Home"]);

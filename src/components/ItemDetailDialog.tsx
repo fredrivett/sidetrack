@@ -75,6 +75,8 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogViews,
   pinnedHeader,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import {
   ContextMenuItem,
@@ -332,6 +334,7 @@ function StepMenu({
   child,
   itemRef,
   parentTitle,
+  moveOutTo,
   assignees,
   assigneeIds,
   viewerId,
@@ -345,6 +348,8 @@ function StepMenu({
   child: BoardItem;
   itemRef: string;
   parentTitle: string;
+  /** Where "Move out of …" puts it: its parent's parent, or null for the top level. */
+  moveOutTo: string | null;
   assignees: AssigneeView[];
   assigneeIds: string[];
   viewerId: string;
@@ -468,11 +473,15 @@ function StepMenu({
               Cancel item…
             </ContextMenuItem>
           )}
-          <ContextMenuSeparator />
-          <ContextMenuItem onClick={() => changes.setParent(child, null)}>
-            <IndentDecrease />
-            <span className="truncate">Move out of “{parentTitle}”</span>
-          </ContextMenuItem>
+          {changes.canMoveOut(child, moveOutTo) && (
+            <>
+              <ContextMenuSeparator />
+              <ContextMenuItem onClick={() => changes.setParent(child, moveOutTo)}>
+                <IndentDecrease />
+                <span className="truncate">Move out of “{parentTitle}”</span>
+              </ContextMenuItem>
+            </>
+          )}
           <ContextMenuSeparator />
           <ContextMenuItem
             variant="destructive"
@@ -527,7 +536,7 @@ function Checklist({
   readOnly?: boolean;
 }) {
   const { value: draft, set: setDraft } = useDraft(`item:${parent.id}:step`);
-  const { setCompleted } = useItemChanges();
+  const { setCompleted, askSubItems } = useItemChanges();
   // Adds run one after another, so lines typed quickly land in typed order.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Lines still saving: each shows at once, faded, until the refreshed
@@ -582,10 +591,13 @@ function Checklist({
       );
     });
   }
-  function setDoneOn(child: BoardItem, day: string) {
+  // Open, it's ticked off first, which asks about the open work under it.
+  async function setDoneOn(child: BoardItem, day: string) {
+    const subItems = child.completedAt === null ? await askSubItems(child) : "close";
+    if (!subItems) return;
     startTransition(async () => {
       markDating(child.id);
-      await runAction(saves.setCompletedOn(child.id, day), `change when “${child.title}” was done`);
+      await runAction(saves.setCompletedOn(child.id, day, subItems), `change when “${child.title}” was done`);
     });
   }
   const [cancelling, setCancelling] = useState<BoardItem | null>(null);
@@ -635,6 +647,7 @@ function Checklist({
               child={child}
               itemRef={formatItemRef(prefix, child.number)}
               parentTitle={parent.title}
+              moveOutTo={parent.parentId}
               assignees={assignees}
               assigneeIds={childAssigneeIds}
               viewerId={viewerId}
@@ -827,8 +840,8 @@ type ItemDetailProps = {
   parentTitle?: string;
   /** This item's sub-items, in order. */
   checklist: BoardItem[];
-  /** Tasks this item can become a sub-item of: the list's other open
-   * top-level tasks, in order. */
+  /** Items this item can become a sub-item of: the list's other open
+   * items with room for it under them (nestTargetsFor), in order. */
   nestTargets: BoardItem[];
   /** Switch to another item (a sub-item or the parent). */
   onOpenItem: (item: BoardItem) => void;
@@ -931,10 +944,13 @@ export function ItemDetailView({
   // Which day it was done: held, like a date. Picked from the calendar too,
   // which isn't a menu item, so the menu is closed here.
   const [doneOnOpen, setDoneOnOpen] = useState(false);
-  function setDoneOn(day: string) {
+  // Open, it's ticked off first, which asks about the open work under it.
+  async function setDoneOn(day: string) {
     setDoneOnOpen(false);
+    const subItems = item.completedAt === null ? await changes.askSubItems(item) : "close";
+    if (!subItems) return;
     start(async () => {
-      await runAction(saves.setCompletedOn(item.id, day), `change when “${item.title}” was done`);
+      await runAction(saves.setCompletedOn(item.id, day, subItems), `change when “${item.title}” was done`);
     });
   }
   const [newParentOpen, setNewParentOpen] = useState(false);
@@ -1161,7 +1177,7 @@ export function ItemDetailView({
     >
     {dragging && <DropOverlay label="Drop to attach" />}
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" ref={bodyRef}>
-    <div className="flex flex-col gap-2 border-b border-neutral-200 bg-popover px-4 pb-4 md:sticky md:top-0 md:z-10 data-tall:static dark:border-neutral-800">
+    <ResponsiveDialogHeader stack className="pt-0 bg-popover pb-4 md:sticky md:top-0 md:z-10 data-tall:static">
       <div className="flex items-start gap-2">
         {!canEdit ? (
           <span
@@ -1358,10 +1374,28 @@ export function ItemDetailView({
                   <CornerLeftUp />
                   Open parent
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => changes.setParent(item, null)}>
-                  <IndentDecrease />
-                  Move out
-                </DropdownMenuItem>
+                {changes.canMoveOut(item, parent.parentId) && (
+                  <DropdownMenuItem onClick={() => changes.setParent(item, parent.parentId)}>
+                    <IndentDecrease />
+                    Move out
+                  </DropdownMenuItem>
+                )}
+                {/* The touch way to move it under another item, where there's room. */}
+                {nestTargets.length > 0 && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Sub-item of…</DropdownMenuLabel>
+                  </>
+                )}
+                {nestTargets.map((t) => (
+                  <DropdownMenuItem
+                    key={t.id}
+                    data-item-ref={formatItemRef(prefix, t.number)}
+                    onClick={() => changes.setParent(item, t.id)}
+                  >
+                    <span className="truncate">{t.title}</span>
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : parentTitle ? (
@@ -1371,11 +1405,10 @@ export function ItemDetailView({
             </span>
           ) : (
             // The touch way to nest an existing task, where there's no
-            // row menu, or to give it a new one: an item with sub-items
-            // can't become one.
-            // A sub-item whose parent they can't see lands here too: it can't get one.
-            item.parentId === null &&
-            checklist.length === 0 && (
+            // row menu, or to give it a new one (refused where it'd go
+            // past three levels). A sub-item whose parent they can't see
+            // lands here too: it can't get one.
+            item.parentId === null && (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-disabled={pending || undefined}
@@ -1407,12 +1440,13 @@ export function ItemDetailView({
         </div>
       </div>
       )}
-    </div>
+    </ResponsiveDialogHeader>
 
     <div className="space-y-5 px-4 py-4">
       <AgentWork item={item} assignees={assignees} />
 
-      {!parent && !item.parentId && (
+      {/* Checklists go three levels deep: an item or a sub-item can have one. */}
+      {(!item.parentId || parent?.parentId === null) && (
         <Field
           label={
             checklist.length
@@ -1471,7 +1505,7 @@ export function ItemDetailView({
     </div>
     </div>
 
-    <div className="flex shrink-0 items-center justify-between border-t border-neutral-200 px-4 py-2.5 dark:border-neutral-800">
+    <ResponsiveDialogFooter className="justify-between py-2.5">
       <span data-replay-safe className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-neutral-400">
         {cancelled && item.completedAt ? (
           <>
@@ -1539,7 +1573,7 @@ export function ItemDetailView({
           {access === "comment" ? "Can comment" : "View only"}
         </span>
       )}
-    </div>
+    </ResponsiveDialogFooter>
     {cancelOpen && <CancelItemDialog item={item} open={cancelOpen} onOpenChange={setCancelOpen} />}
     {newParentOpen && (
       // Opens the new parent once it's added, to add the other steps to its checklist.

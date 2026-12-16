@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens } from "./auth-schema";
+import type { OAuthAppName } from "./api-keys";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
 
@@ -12,6 +13,8 @@ import type { Db } from "./db";
 export type OAuthApp = {
   clientId: string;
   name: string;
+  /** Which of the apps Settings → Agents knows it is, if any (oauthAppOf). */
+  app: OAuthAppName | null;
   icon: string | null;
   uri: string | null;
   connectedAt: Date;
@@ -32,7 +35,24 @@ export function listOAuthApps(db: Db, userId: string): OAuthApp[] {
     .where(eq(oauthConsents.userId, userId))
     .orderBy(desc(oauthConsents.createdAt))
     .all()
-    .map((a) => ({ ...a, name: a.name ?? a.clientId }));
+    .map((a) => ({ ...a, name: a.name ?? a.clientId, app: oauthAppOf(a.clientId) }));
+}
+
+const APP_HOSTS: Record<string, OAuthAppName> = { "claude.ai": "claude.ai", "chatgpt.com": "ChatGPT" };
+
+/**
+ * Which app a client is, by the host of its client id: claude.ai and ChatGPT
+ * identify themselves with a metadata document's address there (CIMD), which
+ * only they can serve. By host, not the whole address, so a link to the app
+ * survives it moving the document. Null for any other client.
+ */
+export function oauthAppOf(clientId: string): OAuthAppName | null {
+  try {
+    const url = new URL(clientId);
+    return url.protocol === "https:" && Object.hasOwn(APP_HOSTS, url.host) ? APP_HOSTS[url.host] : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Whether the user still allows the app: false once they disconnect it. */
@@ -51,19 +71,26 @@ export function isConnected(db: Db, userId: string, clientId: string): boolean {
 export function disconnectOAuthApp(db: Db, userId: string, clientId: string, source: AuditOrigin): boolean {
   const app = listOAuthApps(db, userId).find((a) => a.clientId === clientId);
   if (!app) return false;
-  db.transaction((tx) => {
-    const t = tx as unknown as Db;
-    const mine = (table: typeof oauthConsents | typeof oauthAccessTokens | typeof oauthRefreshTokens) =>
-      and(eq(table.userId, userId), eq(table.clientId, clientId));
-    // Access tokens point at refresh tokens, so they go first.
-    t.delete(oauthAccessTokens).where(mine(oauthAccessTokens)).run();
-    t.delete(oauthRefreshTokens).where(mine(oauthRefreshTokens)).run();
-    t.delete(oauthConsents).where(mine(oauthConsents)).run();
-    recordAudit(t, {
-      actor: userId,
-      source,
-      event: { type: "oauth_app.disconnected", clientId, name: app.name },
-    });
-  });
+  db.transaction((tx) => dropOAuthApp(tx as unknown as Db, userId, app, source));
   return true;
+}
+
+/**
+ * Disconnect a connected app inside the caller's transaction, auditing it
+ * there: disconnectOAuthApp's, or deleting the agent it acts as (agents.ts).
+ */
+// audit-exempt: runs inside the caller's transaction, and audits there.
+export function dropOAuthApp(t: Db, userId: string, app: OAuthApp, source: AuditOrigin): void {
+  const { clientId } = app;
+  const mine = (table: typeof oauthConsents | typeof oauthAccessTokens | typeof oauthRefreshTokens) =>
+    and(eq(table.userId, userId), eq(table.clientId, clientId));
+  // Access tokens point at refresh tokens, so they go first.
+  t.delete(oauthAccessTokens).where(mine(oauthAccessTokens)).run();
+  t.delete(oauthRefreshTokens).where(mine(oauthRefreshTokens)).run();
+  t.delete(oauthConsents).where(mine(oauthConsents)).run();
+  recordAudit(t, {
+    actor: userId,
+    source,
+    event: { type: "oauth_app.disconnected", clientId, name: app.name },
+  });
 }

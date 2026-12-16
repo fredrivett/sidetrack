@@ -13,6 +13,7 @@ import {
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
   ResponsiveDialogViews,
+  ResponsiveDialogHeader,
 } from "./ui/responsive-dialog";
 import { useItemTrail } from "./use-item-detail-dialog";
 import { CloseOnOpenItemRef } from "./item-refs";
@@ -139,7 +140,7 @@ export function GreetingDialog({
             })
           ) : (
             <>
-              <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+              <ResponsiveDialogHeader>
                 <div className="min-w-0">
                   <ResponsiveDialogTitle>{TITLE[list]}</ResponsiveDialogTitle>
                   <ResponsiveDialogDescription className="text-left text-xs">
@@ -147,7 +148,7 @@ export function GreetingDialog({
                   </ResponsiveDialogDescription>
                 </div>
                 <ResponsiveDialogCloseButton className="ml-auto shrink-0" />
-              </div>
+              </ResponsiveDialogHeader>
               <ListBody scroll={scroll} restore={cameFrom !== null}>
                 {list === "explain" && trace ? (
                   <Explanation

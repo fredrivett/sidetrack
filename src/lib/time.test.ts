@@ -307,6 +307,12 @@ describe("calendar days", () => {
     expect(isOnToday(span("2026-11-09", "2026-11-15"), today, tz)).toBe(true);
     expect(isOnToday(span("2026-11-14", "2026-11-15"), today, tz)).toBe(true);
     expect(isOnToday(span("2026-11-15", "2026-11-16"), today, tz)).toBe(false);
+    // On the Brief, a span is under Today on its last day, and only then.
+    const sunday = "2026-11-15";
+    expect(agendaSection(span("2026-11-14", "2026-11-15"), undefined, sunday, tz)).toBe("Today");
+    expect(agendaSection(span("2026-11-09", "2026-11-15"), undefined, sunday, tz)).toBe("Today");
+    expect(agendaSection(span("2026-11-14", "2026-11-15"), undefined, "2026-11-14", tz)).toBe("This week");
+    expect(agendaSection(span("2026-11-14", "2026-11-16"), undefined, sunday, tz)).toBe("This week");
   });
 });
 

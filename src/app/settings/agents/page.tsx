@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { SettingsHeader } from "@/components/SettingsHeader";
 import { AgentCards, NewAgent } from "@/components/AgentsPanel";
-import { ConnectClients } from "@/components/ConnectClients";
+import { ConnectClients, type SignInState } from "@/components/ConnectClients";
 import { ConnectedApps } from "@/components/ConnectedApps";
 import { listOAuthApps } from "@/core/oauth-apps";
-import { listApiKeys } from "@/core/api-keys";
+import { listApiKeys, OAUTH_APPS } from "@/core/api-keys";
 import { appBaseUrl } from "@/app/site";
 import { isListAdmin, listAccessById } from "@/core/access";
 import { agentActivity, listAgents, ownerReach } from "@/core/agents";
@@ -13,6 +13,9 @@ import { listProjects } from "@/core/projects";
 import { listSpaces } from "@/core/spaces";
 import { getProfile } from "@/core/users";
 import { requireUserId } from "@/auth/session";
+import { EmptyState } from "@/components/ui/empty-state";
+import { RowList } from "@/components/ui/row-list";
+import { SettingsSection } from "@/components/ui/settings-section";
 
 export const metadata: Metadata = { title: "Agents" };
 
@@ -36,13 +39,37 @@ export default async function AgentsPage() {
       admin: isListAdmin(db, userId, p),
       space: (p.spaceId && spaces.get(p.spaceId)) || null,
     }));
-  const apps = listOAuthApps(db, userId);
-  const keys = listApiKeys(db, userId).flatMap((k) =>
-    k.app
-      ? [{ id: k.id, app: k.app, prefix: k.prefix, createdAt: k.createdAt.getTime(), lastUsedAt: k.lastUsedAt?.getTime() ?? null }]
-      : [],
-  );
+  const connections = listOAuthApps(db, userId);
+  // Every key that acts as them, made for an app or named under Custom.
+  const keys = listApiKeys(db, userId).map((k) => ({
+    id: k.id,
+    name: k.name,
+    app: k.app,
+    prefix: k.prefix,
+    createdAt: k.createdAt.getTime(),
+    lastUsedAt: k.lastUsedAt?.getTime() ?? null,
+  }));
   const agents = listAgents(db, userId);
+  // An app that acts as its own agent is that agent's row, not one of its own.
+  const apps = connections.filter((a) => !a.app || !agents.some((ag) => ag.app === a.app));
+  const signIn = Object.fromEntries(
+    OAUTH_APPS.map((app) => {
+      const agent = agents.find((a) => a.app === app);
+      return [
+        app,
+        {
+          connected: connections.some((c) => c.app === app),
+          agent: agent
+            ? {
+                id: agent.id,
+                on: agent.lists.map((l) => l.projectId),
+                waiting: agent.lists.filter((l) => l.status === "pending").map((l) => l.projectId),
+              }
+            : null,
+        },
+      ];
+    }),
+  ) as Record<(typeof OAUTH_APPS)[number], SignInState>;
   const count = apps.length + keys.length + agents.length;
   const activity = Object.fromEntries(agentActivity(db, userId, agents.map((a) => a.id)));
 
@@ -55,24 +82,24 @@ export default async function AgentsPage() {
       <ConnectClients
         baseUrl={await appBaseUrl()}
         lists={lists}
+        signIn={signIn}
         custom={<NewAgent ownerHandle={getProfile(db, userId)?.displayUsername ?? ""} />}
       />
-      <section aria-labelledby="your-agents" className="space-y-3">
-        <h2 id="your-agents" className="flex items-baseline gap-2 text-sm font-medium">
-          Your agents
-          {count > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>}
-        </h2>
+      <SettingsSection title="Your agents" count={count}>
         {count === 0 ? (
-          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-            Nothing connected yet. Apps and agents you add show here.
-          </p>
+          <EmptyState>Nothing connected yet. Apps and agents you add show here.</EmptyState>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
+          <RowList>
             <ConnectedApps apps={apps} keys={keys} activity={activity} />
-            <AgentCards agents={agents} lists={lists} activity={activity} />
-          </ul>
+            <AgentCards
+              agents={agents}
+              lists={lists}
+              activity={activity}
+              connected={connections.flatMap((c) => (c.app ? [c.app] : []))}
+            />
+          </RowList>
         )}
-      </section>
+      </SettingsSection>
     </>
   );
 }

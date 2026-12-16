@@ -217,6 +217,16 @@ describe("adding a photo's lines", () => {
     expect(propose([{ title: "a", projectId: home.id }, { title: "b", projectId: home.id, parent: 1 }])).toThrow(
       /line 1: parent must be the index of an earlier line/,
     );
+    // Three levels of lines are fine; a fourth is refused.
+    const chain = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ title: `l${i}`, projectId: home.id, ...(i ? { parent: i - 1 } : {}) }));
+    expect(propose(chain(4))).toThrow(/line 3: checklists go 3 levels deep/);
+    // Under an existing sub-item, a line is the third level, so one under it is a fourth.
+    const tidy = addItem(db, fred, { projectId: home.id, title: "Tidy" }, "web");
+    const kitchen = addItem(db, fred, { projectId: home.id, title: "Kitchen", parentId: tidy.id }, "web");
+    expect(
+      propose([{ title: "Sink", projectId: home.id, parentItemId: kitchen.id }, { title: "Taps", projectId: home.id, parent: 0 }]),
+    ).toThrow(/line 1: checklists go 3 levels deep/);
     expect(propose([{ title: "a", projectId: home.id, region: { x: 0.9, y: 0, w: 0.5, h: 0.1 } }])).toThrow(
       /line 0: region/,
     );

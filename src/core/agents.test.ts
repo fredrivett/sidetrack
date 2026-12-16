@@ -12,7 +12,9 @@ import {
   joinList,
   listAgents,
   listJoinRequests,
+  agentTarget,
   rotateAgentKey,
+  setAgentUrl,
   testRequest,
 } from "./agents";
 import { verifyApiKey } from "./api-keys";
@@ -91,6 +93,28 @@ describe("creating an agent", () => {
         [hers.id, "editor", "pending"],
       ]),
     );
+  });
+
+  it("gives a first delivery URL a new signing secret, shown once, and keeps it when the URL changes", () => {
+    const { db, fred } = seed();
+    const made = createAgent(db, fred, { name: "Amp", handle: "amp" }, "web");
+    const first = setAgentUrl(db, fred, made.agent.id, "https://hooks.example.com/a", "web");
+    // The secret made with it was never shown, so it's replaced and returned.
+    expect(first.secret).toMatch(/^[0-9a-f]{64}$/);
+    expect(first.secret).not.toBe(made.secret);
+    expect(agentTarget(db, made.agent.id)?.secret).toBe(first.secret);
+    const changed = () =>
+      db.select().from(auditLog).where(eq(auditLog.actor, fred)).all()
+        .map((r) => r.event as { type: string; what?: string })
+        .filter((e) => e.type === "agent.changed")
+        .map((e) => e.what)
+        // Rows from one transaction share a timestamp, so compare them unordered.
+        .sort();
+    expect(changed()).toEqual(["secret", "url"]);
+    // A changed URL keeps the secret its receiver already checks with.
+    expect(setAgentUrl(db, fred, made.agent.id, "https://hooks.example.com/b", "web").secret).toBeNull();
+    expect(agentTarget(db, made.agent.id)?.secret).toBe(first.secret);
+    expect(changed()).toEqual(["secret", "url", "url"]);
   });
 
   it("refuses a handle the owner already uses, a bad handle, and http", () => {

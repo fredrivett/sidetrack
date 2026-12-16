@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { NotificationLevel } from "@/core/schema";
 import { LEVELS, levelLabel } from "./notification-levels";
+import { RowList } from "@/components/ui/row-list";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
 
 /**
  * How much the viewer hears: their level for everything, and the Spaces and
@@ -99,19 +101,15 @@ export function NotificationLevelsPanel({
   ];
 
   return (
-    <div
-      className="space-y-4 rounded-lg border border-border p-4 aria-disabled:opacity-60"
-      aria-disabled={pending || undefined}
-    >
-      <ul className="divide-y divide-border">
+    <div className="space-y-8 aria-disabled:opacity-60" aria-disabled={pending || undefined}>
+    <SettingsSection title="What you hear about">
+      <RowList>
         {rows.map((r) => (
-          <li key={r.scope} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <p className="text-sm font-medium">{r.title}</p>
-              <p className="text-xs text-muted-foreground">
-                {r.options.find((o) => o.level === r.value)?.hint}
-              </p>
-            </div>
+          <SettingsRow
+            key={r.scope}
+            label={r.title}
+            hint={r.options.find((o) => o.level === r.value)?.hint}
+            control={
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={r.title}
@@ -142,9 +140,10 @@ export function NotificationLevelsPanel({
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-          </li>
+            }
+          />
         ))}
-      </ul>
+      </RowList>
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -152,18 +151,17 @@ export function NotificationLevelsPanel({
         </p>
       )}
 
+    </SettingsSection>
+
       {overrides.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-xs font-medium text-muted-foreground">Set apart</h3>
-          <ul className="divide-y divide-border rounded-md border border-border">
+        <SettingsSection title="Set apart" count={overrides.length}>
+          <RowList>
             {overrides.map((o) => (
-              <li key={o.scope} className="flex items-center gap-3 px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm">{o.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {o.kind} · {levelLabel(o.level)}
-                  </p>
-                </div>
+              <SettingsRow
+                key={o.scope}
+                label={<span className="truncate">{o.name}</span>}
+                hint={`${o.kind} · ${levelLabel(o.level)}`}
+                control={
                 <Button
                   type="button"
                   size="sm"
@@ -173,13 +171,14 @@ export function NotificationLevelsPanel({
                 >
                   Reset
                 </Button>
-              </li>
+                }
+              />
             ))}
-          </ul>
-        </div>
+          </RowList>
+        </SettingsSection>
       )}
 
-      <p className="text-xs text-muted-foreground">
+      <p className="-mt-6 px-1 text-xs text-muted-foreground">
         Set a Space or list apart in its ⋯ menu, under Notifications.
       </p>
     </div>

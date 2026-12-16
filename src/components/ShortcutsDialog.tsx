@@ -6,6 +6,7 @@ import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogTitle,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { modifierSymbol } from "@/lib/keyboard";
 
@@ -75,10 +76,10 @@ export function ShortcutsDialog({
         initialFocus={null}
         className="sm:max-w-2xl"
       >
-        <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+        <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Keyboard shortcuts</ResponsiveDialogTitle>
           <ResponsiveDialogCloseButton className="ml-auto shrink-0" />
-        </div>
+        </ResponsiveDialogHeader>
         {/* Two columns on desktop, so the whole list fits without scrolling. */}
         <div className="grid min-h-0 flex-1 gap-x-8 gap-y-4 overflow-y-auto px-4 py-3 sm:grid-cols-2">
           {SECTIONS.map((section) => (

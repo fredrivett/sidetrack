@@ -202,12 +202,6 @@ describe("ItemDetailDialog nesting", () => {
     expect(setItemParentAction).toHaveBeenCalledWith("i1", "i2");
   });
 
-  it("isn't offered for a task with sub-items, which can't become one", () => {
-    const child: BoardItem = { ...item, id: "c1", title: "Lounge", parentId: "i1", number: 43 };
-    renderDialog(true, [child], [other]);
-    expect(screen.queryByRole("button", { name: /make it a sub-item of/i })).toBeNull();
-  });
-
   /** The Parent chip's menu items, or null when there's no chip. */
   const parentMenu = () => {
     const trigger = screen.queryByRole("button", { name: /make it a sub-item of/i });
@@ -216,6 +210,12 @@ describe("ItemDetailDialog nesting", () => {
     fireEvent.click(trigger);
     return screen.getAllByRole("menuitem").map((m) => m.textContent);
   };
+
+  it("is offered for a task with sub-items, which can take them a level down", () => {
+    const child: BoardItem = { ...item, id: "c1", title: "Lounge", parentId: "i1", number: 43 };
+    renderDialog(true, [child], [other]);
+    expect(parentMenu()).toEqual(["New parent…", "Tidy up flat"]);
+  });
 
   it("offers New parent even with nothing to nest under, as in Check-ins", () => {
     renderDialog(true, [], []);

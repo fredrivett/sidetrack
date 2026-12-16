@@ -1,5 +1,6 @@
 "use client";
 
+import type { SubItemsChoice } from "@/core/items";
 import { createContext, useContext } from "react";
 import {
   addAttachmentAction,
@@ -31,8 +32,8 @@ export interface ItemSaves {
   addSubItem: (parentId: string, line: Parameters<typeof addSubItemAction>[1]) => Promise<unknown>;
   startAgent: (itemId: string, agentId: string) => Promise<unknown>;
   stopAgent: (itemId: string, agentId: string) => Promise<unknown>;
-  /** Which day (YYYY-MM-DD) a finished item was done. */
-  setCompletedOn: (id: string, day: string) => Promise<unknown>;
+  /** Which day (YYYY-MM-DD) a finished item was done; for an open one, what happens to the open work under it. */
+  setCompletedOn: (id: string, day: string, subItems?: SubItemsChoice) => Promise<unknown>;
   /** Attach an image, sent as `image` in a form. */
   addAttachment: (itemId: string, form: FormData) => Promise<unknown>;
   removeAttachment: (itemId: string, id: string) => Promise<unknown>;
@@ -48,7 +49,7 @@ export const defaultItemSaves: ItemSaves = {
   addSubItem: (parentId, line) => addSubItemAction(parentId, line),
   startAgent: (itemId, agentId) => startAgentAction(itemId, agentId),
   stopAgent: (itemId, agentId) => stopAgentAction(itemId, agentId),
-  setCompletedOn: (id, day) => setCompletedOnAction(id, day),
+  setCompletedOn: (id, day, subItems) => setCompletedOnAction(id, day, subItems),
   addAttachment: (itemId, form) => addAttachmentAction(itemId, form),
   removeAttachment: (itemId, id) => removeAttachmentAction(itemId, id),
 };

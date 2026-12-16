@@ -17,6 +17,8 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { InvitedRow } from "./CheckInsView";
 import { everyoneIn, PeopleInput } from "./PeopleInput";
@@ -161,7 +163,7 @@ export function InviteDialog({
     // It stays open while it saves, so a failure shows where they're looking.
     <ResponsiveDialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : !pending && close())}>
       <ResponsiveDialogContent initialFocus={personRef}>
-        <div className="flex shrink-0 flex-col gap-0.5 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+        <ResponsiveDialogHeader stack className="gap-0.5">
           <div className="flex items-center gap-2">
             <ResponsiveDialogTitle className="flex items-center gap-2">
               <UserPlus className="size-4 shrink-0 text-neutral-500" aria-hidden />
@@ -173,7 +175,7 @@ export function InviteDialog({
             Invite them to lists and Spaces, choosing what they can do there,
             or just to Sidetrack. Anyone not on Sidetrack yet gets an email to join.
           </ResponsiveDialogDescription>
-        </div>
+        </ResponsiveDialogHeader>
 
         <form
           onSubmit={(e) => {
@@ -183,7 +185,7 @@ export function InviteDialog({
           data-pending={pending || undefined}
           className="flex min-h-0 flex-1 flex-col data-pending:opacity-60"
         >
-          <div className="shrink-0 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <ResponsiveDialogHeader stack>
             <PeopleInput
               inputRef={personRef}
               people={people}
@@ -192,7 +194,7 @@ export function InviteDialog({
               onTypedChange={draft.set}
               disabled={pending}
             />
-          </div>
+          </ResponsiveDialogHeader>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3">
             <PlacePicker
@@ -226,7 +228,7 @@ export function InviteDialog({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-3 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <ResponsiveDialogFooter className="gap-3">
             {error ? (
               <p role="alert" className="min-w-0 flex-1 text-xs text-red-600 dark:text-red-400">
                 {error}
@@ -254,7 +256,7 @@ export function InviteDialog({
                 Invite
               </PendingLabel>
             </Button>
-          </div>
+          </ResponsiveDialogFooter>
         </form>
       </ResponsiveDialogContent>
     </ResponsiveDialog>

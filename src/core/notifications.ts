@@ -13,11 +13,12 @@ import { agentIdsAmong } from "./agents";
 import { users } from "./auth-schema";
 import { onChanges } from "./changes";
 import type { Db } from "./db";
-import type { KeyApp } from "./api-keys";
+import type { AgentApp } from "./api-keys";
 import { keyApp } from "./keyApp";
 import { SYSTEM_ACTOR } from "./audit";
 import { duePart, type Part, plainText } from "./describe";
 import { autoFollow, followersOf } from "./follows";
+import { ancestorsOf, descendantsOf } from "./tree";
 import type { ChangeEvent, DueAt, ItemAt, PersonAt, Reaction } from "./events";
 import { listReactions, reactionKey, type ReactionRef, type ReactionView, standingReactions } from "./reactions";
 import { isLooking } from "./presence";
@@ -86,7 +87,7 @@ export interface NotificationView {
   /** The agent that made it for them. */
   agentName: string | null;
   /** The app that agent is for, such as Claude Code, for its avatar. */
-  agentApp?: KeyApp | null;
+  agentApp?: AgentApp | null;
   /** For an invite: who was invited (null: the reader) and to where, so a
    * push about one invite to several places or people can say it once. */
   invite?: { who: string | null; place: string };
@@ -106,27 +107,21 @@ const PAGES_MAX = 10;
 type Recipient = { userId: string; reason: NotificationReason };
 
 /**
- * The parent `itemId` is the last open sub-item of, now it's done: the parent
- * completeItem is about to complete with it.
+ * The items above `itemId` that completeItem is about to complete with it,
+ * now it and what closed with it are done: each open one with nothing under
+ * it left open, up to the first that still has open work.
  */
-function finishedParent(db: Db, itemId: string): string | null {
-  const parentId = db
-    .select({ parentId: items.parentId })
-    .from(items)
-    .where(eq(items.id, itemId))
-    .get()?.parentId;
-  if (!parentId) return null;
-  const parentOpen = db
-    .select({ id: items.id })
-    .from(items)
-    .where(and(eq(items.id, parentId), isNull(items.completedAt)))
-    .get();
-  const siblingOpen = db
-    .select({ id: items.id })
-    .from(items)
-    .where(and(eq(items.parentId, parentId), isNull(items.completedAt)))
-    .get();
-  return parentOpen && !siblingOpen ? parentId : null;
+function finishingAbove(db: Db, itemId: string): string[] {
+  const item = db.select().from(items).where(eq(items.id, itemId)).get();
+  if (!item) return [];
+  const finishing: string[] = [];
+  for (const up of ancestorsOf(db, item)) {
+    if (up.completedAt !== null) continue;
+    const open = descendantsOf(db, up.id).some((d) => d.completedAt === null && !finishing.includes(d.id));
+    if (open) break;
+    finishing.push(up.id);
+  }
+  return finishing;
 }
 
 /**
@@ -208,10 +203,9 @@ function rule(
       // Sub-items ticked with their parent are told as the parent, and an
       // item logged as already done asks nothing of anyone.
       if (event.with?.as === "parent" || event.added) return null;
-      // Ticking a parent's last open sub-item completes the parent next:
+      // Ticking the last open work under an item completes the item next:
       // its followers hear that, not this too.
-      const parent = finishedParent(db, event.itemId);
-      const told = new Set(parent ? followersOf(db, parent) : []);
+      const told = new Set(finishingAbove(db, event.itemId).flatMap((id) => followersOf(db, id)));
       return onItem(
         event.itemId,
         event.projectId,
@@ -599,7 +593,7 @@ type Row = {
   auditId: string | null;
   event: ChangeEvent | null;
   agentName: string | null;
-  agentApp: KeyApp | null;
+  agentApp: AgentApp | null;
   actorId: string | null;
   actor: NotificationView["actor"];
 };

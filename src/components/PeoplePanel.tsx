@@ -2,7 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { useEffect, useId, useState, useTransition } from "react";
-import { ArrowRight, ChevronDown, TriangleAlert, UserPlus } from "lucide-react";
+import { ArrowRight, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { previewPersonChangesAction, savePersonChangesAction } from "@/app/actions";
@@ -13,23 +13,18 @@ import { roleName, whoseWords } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Fold } from "@/components/ui/fold";
 import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
-import { PendingLabel } from "@/components/ui/pending-label";
-import {
-  ResponsiveDialog,
-  ResponsiveDialogCloseButton,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
-} from "@/components/ui/responsive-dialog";
 import { InvitedRow } from "./CheckInsView";
 import { InviteDialog } from "./InviteDialog";
-import { ACCESS_CHANGE } from "./ListDrag";
+import { AccessChange, ConfirmSheet, ConfirmSheetSection, ConfirmSheetWarning } from "@/components/ui/confirm-sheet";
 import { placeKey, PlacePicker, type PlaceGroup } from "./PlacePicker";
 import { ProjectIcon, SpaceIcon } from "./ProjectIcon";
 import { RoleSelect } from "./RoleSelect";
 import { runAction } from "./run-action";
 import { assigneeName, UserAvatar } from "./UserAvatar";
 import { useStoredState } from "./use-stored-state";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FoldRowButton, RowList } from "@/components/ui/row-list";
+import { SettingsSection } from "@/components/ui/settings-section";
 // Someone yet to join a Space can't be made an admin: admins are made from members.
 const SPACE_INVITE_ROLES = SPACE_ROLES.filter((r) => r !== "admin");
 
@@ -76,31 +71,26 @@ export function PeoplePanel({
         invited={invited}
       />
 
-      <section aria-labelledby="your-people" className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="your-people" className="flex items-baseline gap-2 text-sm font-medium">
-            Shared with
-            {people.length > 0 && (
-              <span className="text-xs font-normal tabular-nums text-muted-foreground">{people.length}</span>
-            )}
-          </h2>
+      <SettingsSection
+        title="Shared with"
+        count={people.length}
+        action={
           <Button size="sm" variant="outline" onClick={() => setInviting(true)}>
             <UserPlus />
             Invite people
           </Button>
-        </div>
+        }
+      >
         {people.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-            Nobody yet. Invite someone to a list or Space and they&rsquo;ll show here.
-          </p>
+          <EmptyState>Nobody yet. Invite someone to a list or Space and they&rsquo;ll show here.</EmptyState>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
+          <RowList>
             {people.map((p) => (
               <PersonRow key={p.userId} person={p} groups={groups} />
             ))}
-          </ul>
+          </RowList>
         )}
-      </section>
+      </SettingsSection>
 
       {invited.length > 0 && (
         <section aria-labelledby="invited" className="space-y-3">
@@ -168,13 +158,7 @@ function PersonRow({ person, groups: all }: { person: PersonView; groups: PlaceG
 
   return (
     <li aria-label={name}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={() => setOpen(!open)}
-        className="flex w-full min-w-0 items-center gap-3 rounded-md px-4 py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
+      <FoldRowButton open={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
         <UserAvatar user={person} size={32} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{name}</span>
@@ -184,10 +168,7 @@ function PersonRow({ person, groups: all }: { person: PersonView; groups: PlaceG
           </span>
         </span>
         {changes.length > 0 && !open && <span className="shrink-0 text-xs text-amber-700 dark:text-amber-400">Unsaved</span>}
-        <ChevronDown
-          className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
-        />
-      </button>
+      </FoldRowButton>
       <Fold id={bodyId} open={open} className="space-y-3 border-t border-border bg-muted/30 px-2 py-3 sm:px-4">
         <PlacePicker
           groups={groups}
@@ -369,123 +350,99 @@ function ConfirmPersonChanges({
   const inviting = preview?.places.some((p) => p.to && (!p.from || p.from.pending));
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={(o) => !o && !saving && onClose()}>
-      <ResponsiveDialogContent
-        // A confirmation: nothing to type.
-        initialFocus={null}
-      >
-        <div aria-busy={saving} className={`flex min-h-0 flex-1 flex-col transition-opacity ${saving ? "opacity-60" : ""}`}>
-          <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
-            <UserAvatar user={person} size={20} />
-            <ResponsiveDialogTitle className="min-w-0 truncate">Save changes for {name}</ResponsiveDialogTitle>
-            <ResponsiveDialogDescription className="sr-only">
-              Check what they gain and lose before it saves.
-            </ResponsiveDialogDescription>
-            <ResponsiveDialogCloseButton className="ml-auto" />
-          </div>
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 text-sm">
-            {!preview ? (
-              <p className="text-muted-foreground">
-                {failed ? (
-                  "Couldn’t check what this changes."
-                ) : (
-                  <>
-                    Checking
-                    <LoadingEllipsis />
-                  </>
-                )}
-              </p>
+    <ConfirmSheet
+      open={open}
+      onClose={onClose}
+      title={
+        <>
+          <UserAvatar user={person} size={20} />
+          <span className="min-w-0 truncate">Save changes for {name}</span>
+        </>
+      }
+      description="Check what they gain and lose before it saves."
+      confirm="Save changes"
+      pendingLabel="Saving"
+      // Solid red when it takes something away, as moving a list out of its Space does.
+      destructive={losing.length > 0}
+      disabled={!preview}
+      pending={saving}
+      onConfirm={save}
+    >
+      {!preview ? (
+        <p className="text-muted-foreground">
+          {failed ? (
+            "Couldn’t check what this changes."
+          ) : (
+            <>
+              Checking
+              <LoadingEllipsis />
+            </>
+          )}
+        </p>
+      ) : (
+        <>
+          <ConfirmSheetSection title="Changes">
+            <RowList>
+              {preview.places.map((p) => (
+                <li key={`${p.kind}:${p.id}`} className="flex items-center gap-2.5 px-2.5 py-2">
+                  <PlaceIcon place={p} />
+                  <span className="min-w-0 flex-1 truncate">
+                    {p.name}
+                    {p.kind === "space" && <span className="text-muted-foreground"> · Space</span>}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                    {p.from === null ? (
+                      <span className="text-foreground">Invite as {roleName(p.to as Role)}</span>
+                    ) : p.to === null ? (
+                      <span className="text-destructive">{p.from.pending ? "Revoke invite" : "Remove"}</span>
+                    ) : (
+                      <>
+                        {roleName(p.from.role)}
+                        <ArrowRight className="size-3" />
+                        <span className="text-foreground">{roleName(p.to)}</span>
+                      </>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </RowList>
+          </ConfirmSheetSection>
+          <ConfirmSheetSection title="What they can open">
+            {preview.lists.length === 0 ? (
+              <EmptyState variant="inline">
+                {inviting ? "Nothing changes until they accept." : "No list changes for them."}
+              </EmptyState>
             ) : (
-              <>
-                <section aria-label="Changes" className="space-y-2">
-                  <h3 className="text-xs font-medium text-muted-foreground">Changes</h3>
-                  <ul className="divide-y divide-neutral-200 rounded-lg border border-input dark:divide-neutral-800">
-                    {preview.places.map((p) => (
-                      <li key={`${p.kind}:${p.id}`} className="flex items-center gap-2.5 px-2.5 py-2">
-                        <PlaceIcon place={p} />
-                        <span className="min-w-0 flex-1 truncate">
-                          {p.name}
-                          {p.kind === "space" && <span className="text-muted-foreground"> · Space</span>}
+              <RowList>
+                {preview.lists.map((l) => {
+                  const gains = !!l.after && (!l.before || RANK[l.after] > RANK[l.before]);
+                  return (
+                    <li key={l.id} className="flex items-center gap-2.5 px-2.5 py-2">
+                      <ProjectIcon icon={l.icon} homepageUrl={null} name={l.name} size={16} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{l.name}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {l.before ? ACCESS_WORDS[l.before] : "No access"} → {l.after ? ACCESS_WORDS[l.after] : "no access"}
+                          {l.items > 0 && ` · comes off ${l.items} ${l.items === 1 ? "item" : "items"}`}
                         </span>
-                        <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                          {p.from === null ? (
-                            <span className="text-foreground">Invite as {roleName(p.to as Role)}</span>
-                          ) : p.to === null ? (
-                            <span className="text-destructive">{p.from.pending ? "Revoke invite" : "Remove"}</span>
-                          ) : (
-                            <>
-                              {roleName(p.from.role)}
-                              <ArrowRight className="size-3" />
-                              <span className="text-foreground">{roleName(p.to)}</span>
-                            </>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-                <section aria-label="Access" className="space-y-2">
-                  <h3 className="text-xs font-medium text-muted-foreground">What they can open</h3>
-                  {preview.lists.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-input px-3 py-2.5 text-muted-foreground">
-                      {inviting ? "Nothing changes until they accept." : "No list changes for them."}
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-neutral-200 rounded-lg border border-input dark:divide-neutral-800">
-                      {preview.lists.map((l) => {
-                        const gains = !!l.after && (!l.before || RANK[l.after] > RANK[l.before]);
-                        const { Icon, label, pill } = ACCESS_CHANGE[gains ? "gains" : "loses"];
-                        return (
-                          <li key={l.id} className="flex items-center gap-2.5 px-2.5 py-2">
-                            <ProjectIcon icon={l.icon} homepageUrl={null} name={l.name} size={16} />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate">{l.name}</span>
-                              <span className="block truncate text-xs text-muted-foreground">
-                                {l.before ? ACCESS_WORDS[l.before] : "No access"} → {l.after ? ACCESS_WORDS[l.after] : "no access"}
-                                {l.items > 0 && ` · comes off ${l.items} ${l.items === 1 ? "item" : "items"}`}
-                              </span>
-                            </span>
-                            <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${pill}`}>
-                              <Icon className="size-3" />
-                              {label}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                  {items > 0 && (
-                    <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                      <TriangleAlert className="mt-px size-3.5 shrink-0" />
-                      They come off {items} {items === 1 ? "item" : "items"} they’re on, on lists they can no longer change.
-                    </p>
-                  )}
-                  {inviting && preview.lists.length > 0 && (
-                    <p className="text-xs text-muted-foreground">Invites give them access once they accept.</p>
-                  )}
-                </section>
-              </>
+                      </span>
+                      <AccessChange change={gains ? "gains" : "loses"} />
+                    </li>
+                  );
+                })}
+              </RowList>
             )}
-          </div>
-          <div className="flex shrink-0 justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
-            <Button type="button" variant="outline" size="sm" aria-disabled={saving} onClick={() => !saving && onClose()}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              // Solid red when it takes something away, as moving a list out of its Space does.
-              className={losing.length ? "bg-red-700 text-white hover:bg-red-800 dark:bg-red-600 dark:hover:bg-red-500" : undefined}
-              aria-disabled={!preview || saving || undefined}
-              onClick={() => preview && save()}
-            >
-              <PendingLabel pending={saving} pendingLabel="Saving">
-                Save changes
-              </PendingLabel>
-            </Button>
-          </div>
-        </div>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+            {items > 0 && (
+              <ConfirmSheetWarning>
+                They come off {items} {items === 1 ? "item" : "items"} they’re on, on lists they can no longer change.
+              </ConfirmSheetWarning>
+            )}
+            {inviting && preview.lists.length > 0 && (
+              <p className="text-xs text-muted-foreground">Invites give them access once they accept.</p>
+            )}
+          </ConfirmSheetSection>
+        </>
+      )}
+    </ConfirmSheet>
   );
 }

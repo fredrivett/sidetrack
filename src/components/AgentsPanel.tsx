@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { ChevronDown, MoreHorizontal, Plus } from "lucide-react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import {
+  actAsYouAction,
   createAgentAction,
   deleteAgentAction,
   joinListAction,
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import type { AgentView } from "@/core/agents";
+import { type OAuthAppName, signsIn as isSignInApp } from "@/core/agent-apps";
 import type { ListAccess, ListRole } from "@/core/schema";
 import { ActivitySparkline } from "./ActivitySparkline";
 import { ListPicker } from "./ListPicker";
@@ -34,6 +36,7 @@ import { Fold } from "@/components/ui/fold";
 import { AgentAvatar } from "./UserAvatar";
 import { AppTile } from "./ConnectedApps";
 import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
+import { FoldRowButton } from "@/components/ui/row-list";
 
 /** A list the viewer can open, for joining an agent to it. */
 export type JoinableList = {
@@ -48,6 +51,32 @@ export type JoinableList = {
 };
 
 const ACCESS_ROLE: Record<ListAccess, ListRole> = { edit: "editor", comment: "commenter", view: "viewer" };
+
+/**
+ * Put the agent on exactly the lists `ids`, from those it's on (`on`): joins
+ * each added list at the most its owner can do there (createAppAgent's rule),
+ * and takes it off each removed one. One that fails doesn't stop the rest;
+ * the first failure is thrown once they've all run. Used by the agent's row
+ * and by its app's tile on Add an agent, so a tick saves the same from both.
+ */
+export async function saveAgentLists(agentId: string, lists: JoinableList[], on: string[], ids: string[]): Promise<void> {
+  const saves = [
+    ...lists
+      .filter((l) => ids.includes(l.id) && !on.includes(l.id))
+      .map((l) => () => joinListAction(agentId, l.id, ACCESS_ROLE[l.access])),
+    ...on.filter((id) => !ids.includes(id)).map((id) => () => removeMemberAction(id, agentId)),
+  ];
+  let failed: unknown = null;
+  for (const save of saves) {
+    try {
+      await save();
+    } catch (e) {
+      unstable_rethrow(e);
+      failed ??= e;
+    }
+  }
+  if (failed) throw failed;
+}
 
 /** What an action's rejection says, for showing inline. */
 function messageOf(e: unknown, fallback: string): string {
@@ -85,7 +114,8 @@ function OnceBox({
 
 /**
  * Making an agent of your own, under Settings → Agents' Custom: its name,
- * handle and delivery URL, then its key and signing secret, shown once.
+ * handle and, if Sidetrack should send it work, delivery URL; then its key,
+ * and its signing secret if it has a delivery URL, shown once.
  * Holds the form while it saves and reports a failure inline, as the other
  * settings panels do.
  */
@@ -99,8 +129,8 @@ export function NewAgent({
   const [pending, startTransition] = useTransition();
   const [form, setForm] = useState({ name: "", handle: "", url: "" });
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ name: string; key: string; secret: string } | null>(null);
-  const ready = form.name.trim() && form.handle.trim() && form.url.trim();
+  const [created, setCreated] = useState<{ name: string; key: string; secret: string | null } | null>(null);
+  const ready = form.name.trim() && form.handle.trim();
 
   function onCreate() {
     if (!ready || pending) return;
@@ -108,7 +138,8 @@ export function NewAgent({
     startTransition(async () => {
       try {
         const { agent, key, secret } = await createAgentAction(form);
-        setCreated({ name: agent.name, key, secret });
+        // The secret signs what Sidetrack sends it, so one it never sends to has no use for it.
+        setCreated({ name: agent.name, key, secret: agent.reachable ? secret : null });
         setForm({ name: "", handle: "", url: "" });
         router.refresh();
       } catch (e) {
@@ -147,7 +178,7 @@ export function NewAgent({
           value={form.url}
           onChange={(e) => !pending && setForm({ ...form, url: e.target.value })}
           aria-disabled={pending || undefined}
-          placeholder="Delivery URL: https://… (where Sidetrack sends its requests)"
+          placeholder="Delivery URL (optional): https://…"
           aria-label="Delivery URL"
           autoComplete="off"
         />
@@ -168,10 +199,16 @@ export function NewAgent({
 
       {created && (
         <OnceBox
-          title={`Copy ${created.name}'s key and signing secret now. They won't be shown again.`}
+          title={
+            created.secret
+              ? `Copy ${created.name}'s key and signing secret now. They won't be shown again.`
+              : `Copy ${created.name}'s key now. It won't be shown again.`
+          }
           values={[
             { label: "API key: the agent calls Sidetrack's MCP server with it, as itself.", value: created.key },
-            { label: "Signing secret: whatever receives its requests checks them with it.", value: created.secret },
+            ...(created.secret
+              ? [{ label: "Signing secret: whatever receives its requests checks them with it.", value: created.secret }]
+              : []),
           ]}
           onDone={() => setCreated(null)}
         />
@@ -189,13 +226,29 @@ export function AgentCards({
   agents,
   lists,
   activity,
+  connected,
 }: {
   agents: AgentView[];
   lists: JoinableList[];
   /** Changes per day, by agent id (agentActivity). */
   activity: Record<string, number[]>;
+  /** The apps that sign in which are connected, such as claude.ai. */
+  connected: OAuthAppName[];
 }) {
-  return agents.map((a) => <AgentCard key={a.id} agent={a} lists={lists} activity={activity[a.id]} />);
+  return agents.map((a) => (
+    <AgentCard
+      key={a.id}
+      agent={a}
+      lists={lists}
+      activity={activity[a.id]}
+      connected={!!a.app && (connected as string[]).includes(a.app)}
+    />
+  ));
+}
+
+/** The app an agent was made for, when it signs in (claude.ai) rather than calling in with a key. */
+function signsIn(agent: AgentView): OAuthAppName | null {
+  return isSignInApp(agent.app) ? agent.app : null;
 }
 
 /** Its last delivery, in a few words, coloured by how it went. */
@@ -215,16 +268,22 @@ function AgentCard({
   agent,
   lists,
   activity,
+  connected,
 }: {
   agent: AgentView;
   lists: JoinableList[];
   activity: number[] | undefined;
+  connected: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const tap = useTapToConfirm();
   const [error, setError] = useState<string | null>(null);
-  const [shown, setShown] = useState<{ title: string; label: string; value: string } | null>(null);
+  // Credentials shown once, each until it's copied: a new one never hides
+  // another not yet copied, only an older one of the same kind it replaces.
+  type Once = { title: string; label: string; value: string };
+  const [shown, setShownList] = useState<Once[]>([]);
+  const setShown = (once: Once) => setShownList((all) => [...all.filter((o) => o.label !== once.label), once]);
   const [editingUrl, setEditingUrl] = useState(false);
   const [url, setUrl] = useState("");
   const [test, setTest] = useState<string | null>(null);
@@ -249,9 +308,29 @@ function AgentCard({
 
   const on = new Set(agent.lists.map((l) => l.projectId));
   const last = agent.lastDelivery;
+  // claude.ai or ChatGPT, which sign in as it: no key to replace, nowhere to deliver to.
+  const app = signsIn(agent);
 
   // The agent's actions, from its ⋯ and from right-click on its card.
-  const actions = (
+  const actions = app ? (
+    <>
+      <DropdownMenuItem onClick={() => hold(() => actAsYouAction(app), "Couldn't switch it to acting as you.")}>
+        Act as you instead
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        variant="destructive"
+        closeOnClick={tap.isArmed(agent.id)}
+        className={tap.isArmed(agent.id) ? ARMED_MENU_ITEM : undefined}
+        onClick={() =>
+          tap.confirm(() => hold(() => deleteAgentAction(agent.id), "Couldn't delete the agent."), agent.id)
+        }
+      >
+        {/* Deleting it disconnects the app too, so it never falls back to acting as you. */}
+        {tap.isArmed(agent.id) ? "Confirm?" : connected ? "Disconnect and delete" : "Delete agent"}
+      </DropdownMenuItem>
+    </>
+  ) : (
     <>
       <DropdownMenuItem onClick={() => (setEditingUrl(true), setOpen(true))}>
         {agent.reachable ? "Change delivery URL…" : "Add delivery URL…"}
@@ -309,12 +388,13 @@ function AgentCard({
       >
         <div className="flex items-center gap-1 pr-3">
           {/* The row opens to its lists and deliveries, which most visits don't need. */}
-          <button
-            type="button"
-            aria-expanded={open}
+          <FoldRowButton
+            open={open}
             aria-controls={bodyId}
             onClick={() => setOpen(!open)}
-            className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-3 pl-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="w-auto flex-1 pr-0"
+            // With the ⋯ after it, as wide as an app's button (ConnectedApps), so the charts line up.
+            chevronClassName="w-[5.25rem]"
           >
             {/* One made for an app wears its mark, as the app's other rows do; else violet, as agents are wherever they're assigned. */}
             {agent.app ? <AppTile name={agent.app} /> : <AgentAvatar agent={{ id: agent.id, name: agent.name }} size={32} />}
@@ -323,19 +403,19 @@ function AgentCard({
               <span className="block truncate text-xs text-muted-foreground">
                 <span className="font-mono">@{agent.fullHandle}</span> ·{" "}
                 {joined === 0 ? "on no lists" : `on ${joined} ${joined === 1 ? "list" : "lists"}`} ·{" "}
-                {agent.reachable ? <Delivery last={last} /> : "calls in with its key"}
+                {app
+                  ? connected
+                    ? `signed in from ${app === "ChatGPT" ? "chatgpt.com" : "claude.ai"}`
+                    : "not connected yet"
+                  : agent.reachable
+                    ? <Delivery last={last} />
+                    : "calls in with its key"}
               </span>
             </span>
             <span className="hidden sm:block">
               <ActivitySparkline days={activity} />
             </span>
-            {/* With the ⋯ after it, as wide as an app's button (ConnectedApps), so the charts line up. */}
-            <span className="flex w-[5.25rem] shrink-0 justify-end">
-              <ChevronDown
-                className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
-              />
-            </span>
-          </button>
+          </FoldRowButton>
           <DropdownMenu onOpenChange={(o, details) => o && pending && details.cancel()}>
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon-sm" aria-label={`${agent.name}'s options`} />}
@@ -347,7 +427,14 @@ function AgentCard({
         </div>
 
         <Fold id={bodyId} open={open} className="space-y-4 pr-4 pb-4 pl-[60px]">
-        {shown && <OnceBox title={shown.title} values={[shown]} onDone={() => setShown(null)} />}
+        {shown.map((once) => (
+          <OnceBox
+            key={once.label}
+            title={once.title}
+            values={[once]}
+            onDone={() => setShownList((all) => all.filter((o) => o !== once))}
+          />
+        ))}
 
         {editingUrl && (
           <form
@@ -355,9 +442,16 @@ function AgentCard({
             action={() => {
               if (!url.trim()) return;
               hold(async () => {
-                await setAgentUrlAction(agent.id, url);
+                const { secret } = await setAgentUrlAction(agent.id, url);
                 setEditingUrl(false);
                 setUrl("");
+                if (secret) {
+                  setShown({
+                    title: `Copy ${agent.name}'s signing secret now. Requests to its delivery URL are signed with it.`,
+                    label: "Signing secret",
+                    value: secret,
+                  });
+                }
               }, "Couldn't change the URL.");
             }}
           >
@@ -393,37 +487,30 @@ function AgentCard({
             waiting={agent.lists.filter((l) => l.status === "pending").map((l) => l.projectId)}
             locked={pending}
             tall
-            onChange={(ids) => {
+            onChange={(ids) =>
               // One tick, or a Space's Select all or Clear: every list it changed, in turn.
-              const added = lists.filter((l) => ids.includes(l.id) && !on.has(l.id));
-              const removed = [...on].filter((id) => !ids.includes(id));
-              hold(async () => {
-                // One that fails doesn't stop the rest; the first failure is said on the card.
-                const saves = [
-                  ...added.map((l) => () => joinListAction(agent.id, l.id, ACCESS_ROLE[l.access])),
-                  ...removed.map((id) => () => removeMemberAction(id, agent.id)),
-                ];
-                let failed: unknown = null;
-                for (const save of saves) {
-                  try {
-                    await save();
-                  } catch (e) {
-                    unstable_rethrow(e);
-                    failed ??= e;
-                  }
-                }
-                if (failed) throw failed;
-              }, added.length ? "Couldn't add it to the list." : "Couldn't take it off the list.");
-            }}
+              hold(
+                () => saveAgentLists(agent.id, lists, [...on], ids),
+                ids.some((id) => !on.has(id)) ? "Couldn't add it to the list." : "Couldn't take it off the list.",
+              )
+            }
           />
         </div>
 
           {/* What it's called in with and, for one Sidetrack starts, how that last went. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
-            <span>
-              Key <span className="font-mono">{agent.keyPrefix ?? "none"}…</span> · last used{" "}
-              <RelativeTime ts={agent.keyLastUsedAt} />
-            </span>
+            {app ? (
+              <span>
+                {connected
+                  ? `${app} signs in as this agent. Changes to its lists take effect on its next request.`
+                  : `Connect ${app} from Add an agent above, and it works as this agent.`}
+              </span>
+            ) : (
+              <span>
+                Key <span className="font-mono">{agent.keyPrefix ?? "none"}…</span> · last used{" "}
+                <RelativeTime ts={agent.keyLastUsedAt} />
+              </span>
+            )}
             {agent.reachable && (
               <>
                 <span>

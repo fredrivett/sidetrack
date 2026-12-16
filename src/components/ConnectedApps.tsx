@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plug } from "lucide-react";
+import { KeyRound, Plug } from "lucide-react";
+import Link from "next/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { disconnectOAuthAppAction, revokeApiKeyAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -12,8 +13,19 @@ import { ActivitySparkline } from "./ActivitySparkline";
 import { RelativeTime } from "./RelativeTime";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
 
-/** A key made for an app on Settings → Agents (api-keys.ts KEY_APPS). */
-export type AppKey = { id: string; app: string; prefix: string; createdAt: number; lastUsedAt: number | null };
+/**
+ * A key that acts as the person: one made for an app (api-keys.ts KEY_APPS),
+ * or one they named themselves under Custom (or, before that, on the old API
+ * keys page), which has no app.
+ */
+export type AppKey = {
+  id: string;
+  name: string;
+  app: string | null;
+  prefix: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+};
 
 /** A URL's host, which is where an app's request came from. */
 function hostOf(value: string): string {
@@ -39,11 +51,15 @@ function AppMark({ name }: { name: string }) {
   return <Plug className={`${MARK} text-muted-foreground`} />;
 }
 
-/** The app's mark on a tile, at the head of its row here and of its agent's (AgentsPanel). */
-export function AppTile({ name }: { name: string }) {
+/**
+ * The app's mark on a tile, at the head of its row here and of its agent's
+ * (AgentsPanel). A key someone named themselves (`name` null) gets a plain
+ * key: its name says nothing sure about the app, so no mark is guessed.
+ */
+export function AppTile({ name }: { name: string | null }) {
   return (
     <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-background">
-      <AppMark name={name} />
+      {name === null ? <KeyRound className={`${MARK} text-muted-foreground`} /> : <AppMark name={name} />}
     </span>
   );
 }
@@ -51,7 +67,8 @@ export function AppTile({ name }: { name: string }) {
 /**
  * The apps someone connected, as rows of Settings → Agents' list: those that
  * signed in and were allowed, such as claude.ai (one per app, named by the
- * app), and those given a key made here, such as Claude Code (one per key).
+ * app), and those given a key made here, such as Claude Code or one named
+ * under Custom (one per key).
  * Each acts as the person, so it has no lists of its own, only a way to cut
  * it off, which holds its row until it's done; it then stops working at once.
  */
@@ -90,23 +107,28 @@ export function ConnectedApps({
     ...apps.map((app) => ({
       id: app.clientId,
       name: app.name,
+      mark: app.name as string | null,
       detail: (
         <>
           Signed in from {hostOf(app.clientId)} · <RelativeTime ts={app.connectedAt.getTime()} />
         </>
       ),
+      // claude.ai and ChatGPT can switch to an agent of their own, on Add an agent.
+      change: app.app,
       action: "Disconnect",
       run: () => disconnectOAuthAppAction(app.clientId),
       fallback: "Couldn't disconnect it. Please try again.",
     })),
     ...keys.map((k) => ({
       id: k.id,
-      name: k.app,
+      name: k.app ?? k.name,
+      mark: k.app,
       detail: (
         <>
           Key <span className="font-mono">{k.prefix}…</span> · last used <RelativeTime ts={k.lastUsedAt} />
         </>
       ),
+      change: null,
       action: "Revoke key",
       run: () => revokeApiKeyAction(k.id),
       fallback: "Couldn't revoke the key. Please try again.",
@@ -127,11 +149,30 @@ export function ConnectedApps({
           aria-busy={(pending && busy === row.id) || undefined}
           className="flex items-center gap-3 px-4 py-3 transition-opacity aria-busy:opacity-60"
         >
-          <AppTile name={row.name} />
+          <AppTile name={row.mark} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{row.name}</p>
             <p className="truncate text-xs text-muted-foreground">
               {row.detail} · acts as you
+              {row.change && (
+                <>
+                  {" · "}
+                  <Link
+                    href={`?app=${encodeURIComponent(row.change)}#add-agent`}
+                    // A fresh `at` each click, so a second one still reopens its tile (ConnectClients).
+                    onClick={(e) => {
+                      // A modified or middle click opens a new tab, as links do.
+                      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                      e.preventDefault();
+                      const app = encodeURIComponent(row.change ?? "");
+                      router.replace(`?app=${app}&at=${Date.now()}#add-agent`);
+                    }}
+                    className="underline underline-offset-2"
+                  >
+                    Change
+                  </Link>
+                </>
+              )}
             </p>
           </div>
           <span className="hidden sm:block">

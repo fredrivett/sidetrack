@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens } from "./auth-schema";
 import { auditLog } from "./schema";
-import { disconnectOAuthApp, isConnected, listOAuthApps } from "./oauth-apps";
+import { appAgent, createAppAgent, deleteAgent, listAgents } from "./agents";
+import { listAccess } from "./access";
+import { createProject } from "./projects";
+import { disconnectOAuthApp, isConnected, listOAuthApps, oauthAppOf } from "./oauth-apps";
 import { createTestDb, createTestUser } from "./test-helpers";
 
 const CLAUDE = "https://claude.ai/oauth/mcp-oauth-client-metadata";
@@ -69,5 +72,60 @@ describe("apps connected by OAuth", () => {
     const fred = createTestUser(db);
     expect(disconnectOAuthApp(db, fred, CLAUDE, "web")).toBe(false);
     expect(events(db, fred)).toEqual([]);
+  });
+});
+
+describe("an app that signs in, acting as its own agent", () => {
+  const CHATGPT = "https://chatgpt.com/oauth/client.json";
+
+  it("knows claude.ai and ChatGPT by their client id's host, and nothing else", () => {
+    expect(oauthAppOf(CLAUDE)).toBe("claude.ai");
+    // Moving its metadata document on the same host keeps the link.
+    expect(oauthAppOf("https://claude.ai/somewhere/else")).toBe("claude.ai");
+    expect(oauthAppOf(CHATGPT)).toBe("ChatGPT");
+    expect(oauthAppOf("https://claude.ai.example.com/oauth")).toBeNull();
+    expect(oauthAppOf("https://example.com/claude.ai")).toBeNull();
+    expect(oauthAppOf("http://claude.ai/oauth")).toBeNull();
+    expect(oauthAppOf("e2e-app-1")).toBeNull();
+  });
+
+  it("acts as the agent made for it, on its lists only, one agent per app", () => {
+    const { db } = createTestDb();
+    const fred = createTestUser(db, { username: "fred" });
+    const garden = createProject(db, fred, { name: "Garden" }, "web");
+    createProject(db, fred, { name: "Taxes" }, "web");
+    allow(db, fred);
+    expect(appAgent(db, fred, "claude.ai")).toBeNull();
+
+    const made = createAppAgent(db, fred, "claude.ai", "web", [garden.id]).agent;
+    expect(made).toMatchObject({ name: "claude.ai", app: "claude.ai", fullHandle: "fred/claude_ai" });
+    const agent = appAgent(db, fred, "claude.ai");
+    expect(agent).toMatchObject({ userId: made.id, name: "claude.ai" });
+    // Logged under its own key, which the board draws with claude.ai's mark.
+    expect(agent?.keyId).toEqual(expect.any(String));
+    expect(listAccess(db, made.id, garden.id)).toBe("edit");
+    // ChatGPT still acts as Fred, and claude.ai can't have two.
+    expect(appAgent(db, fred, "ChatGPT")).toBeNull();
+    expect(() => createAppAgent(db, fred, "claude.ai", "web")).toThrow(/already acts as its own agent/);
+  });
+
+  it("switching back to acting as you keeps the app connected; deleting its agent disconnects it", () => {
+    const { db } = createTestDb();
+    const fred = createTestUser(db);
+    allow(db, fred);
+    allow(db, fred, CHATGPT, "ChatGPT");
+
+    const claude = createAppAgent(db, fred, "claude.ai", "web").agent;
+    deleteAgent(db, fred, claude.id, "web", { actAsOwner: true });
+    expect(appAgent(db, fred, "claude.ai")).toBeNull();
+    expect(isConnected(db, fred, CLAUDE)).toBe(true);
+
+    // Deleting it outright never leaves ChatGPT acting as Fred instead.
+    const gpt = createAppAgent(db, fred, "ChatGPT", "web").agent;
+    deleteAgent(db, fred, gpt.id, "web");
+    expect(listAgents(db, fred)).toEqual([]);
+    expect(isConnected(db, fred, CHATGPT)).toBe(false);
+    expect(isConnected(db, fred, CLAUDE)).toBe(true);
+    expect(events(db, fred)).toContainEqual({ type: "oauth_app.disconnected", clientId: CHATGPT, name: "ChatGPT" });
   });
 });

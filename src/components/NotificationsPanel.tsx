@@ -15,6 +15,8 @@ import type { PushDevice } from "@/core/push";
 import { isInstalled, isIos } from "@/lib/device";
 import { inMacApp } from "./native-bridge";
 import { formatRelative } from "@/lib/time";
+import { RowList } from "@/components/ui/row-list";
+import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
 
 // What this browser can do about push, worked out once it has loaded.
 type Support =
@@ -178,79 +180,68 @@ export function NotificationsPanel({
   }
 
   return (
-    <div
-      className="space-y-4 rounded-lg border border-border p-4 aria-disabled:opacity-60"
+    <SettingsSection
+      title="Push notifications"
+      className="aria-disabled:opacity-60"
       aria-disabled={pending || undefined}
     >
-      <div className="space-y-1">
-        <h2 className="text-sm font-medium">Push notifications</h2>
-        {support.kind !== "mac-app" && (
-          <p className="text-sm text-muted-foreground">
-            Turn on notifications for this device to hear about activity on your lists, as
-            you choose below.
-          </p>
-        )}
-      </div>
-
-      {!vapidPublicKey ? (
-        <p className="text-sm text-muted-foreground">
-          Push notifications aren&apos;t set up on this server.
-        </p>
-      ) : support.kind === "loading" ? null : support.kind === "needs-install" ? (
-        <p className="text-sm text-muted-foreground">
-          On iPhone and iPad, notifications work in the Sidetrack app. In Safari, tap Share,
-          then Add to Home Screen, and open Sidetrack from your Home Screen.
-        </p>
-      ) : support.kind === "mac-app" ? (
-        <p className="text-sm text-muted-foreground">
-          Notifications on this Mac are coming in a later version of the Sidetrack app.
-        </p>
-      ) : support.kind === "unsupported" ? (
-        <p className="text-sm text-muted-foreground">
-          This browser can&apos;t show notifications.
-        </p>
-      ) : support.kind === "blocked" ? (
-        <p className="text-sm text-muted-foreground">
-          Notifications are blocked for Sidetrack. Allow them in your device&apos;s settings
-          (on iPhone, Settings → Notifications → Sidetrack), then come back here.
-        </p>
-      ) : onHere ? (
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={sendTest}>
-            <Send data-icon="inline-start" />
-            Send a test
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => thisEndpoint && remove(thisEndpoint)}
-          >
-            <BellOff data-icon="inline-start" />
-            Turn off on this device
-          </Button>
-        </div>
-      ) : (
-        <Button type="button" size="sm" onClick={turnOn}>
-          <Bell data-icon="inline-start" />
-          Turn on for this device
-        </Button>
-      )}
-
+      <RowList>
+      <SettingsRow
+        label="This device"
+        hint={
+          !vapidPublicKey
+            ? "Push notifications aren’t set up on this server."
+            : support.kind === "loading"
+              ? null
+              : support.kind === "needs-install"
+                ? "On iPhone and iPad, notifications work in the Sidetrack app. In Safari, tap Share, then Add to Home Screen, and open Sidetrack from your Home Screen."
+                : support.kind === "mac-app"
+                  ? "Notifications on this Mac are coming in a later version of the Sidetrack app."
+                  : support.kind === "unsupported"
+                    ? "This browser can’t show notifications."
+                    : support.kind === "blocked"
+                      ? "Notifications are blocked for Sidetrack. Allow them in your device’s settings (on iPhone, Settings → Notifications → Sidetrack), then come back here."
+                      : onHere
+                        ? "On. You hear about activity on your lists, as you choose below."
+                        : "Turn on notifications for this device to hear about activity on your lists, as you choose below."
+        }
+        control={
+          vapidPublicKey && support.kind !== "loading" && support.kind !== "needs-install" && support.kind !== "mac-app" && support.kind !== "unsupported" && support.kind !== "blocked" &&
+          (onHere ? (
+            <>
+              <Button type="button" size="sm" variant="outline" onClick={sendTest}>
+                <Send data-icon="inline-start" />
+                Send a test
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => thisEndpoint && remove(thisEndpoint)}
+              >
+                <BellOff data-icon="inline-start" />
+                Turn off
+              </Button>
+            </>
+          ) : (
+            <Button type="button" size="sm" onClick={turnOn}>
+              <Bell data-icon="inline-start" />
+              Turn on
+            </Button>
+          ))
+        }
+      >
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
 
-      {devices.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-xs font-medium text-muted-foreground">Devices</h3>
-          <ul className="divide-y divide-border rounded-md border border-border">
+      </SettingsRow>
             {devices.map((device) => (
               // Right-click removes it too.
               <ContextMenu key={device.endpoint} onOpenChange={(open, details) => open && pending && details.cancel()}>
-              <ContextMenuTrigger render={<li />} className="flex items-center gap-3 px-3 py-2">
+              <ContextMenuTrigger render={<li />} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">
                     {device.deviceLabel}
@@ -280,9 +271,7 @@ export function NotificationsPanel({
               </ContextMenuContent>
               </ContextMenu>
             ))}
-          </ul>
-        </div>
-      )}
-    </div>
+      </RowList>
+    </SettingsSection>
   );
 }

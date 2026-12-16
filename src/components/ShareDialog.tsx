@@ -29,6 +29,7 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { InvitedRow } from "./CheckInsView";
 import { everyoneIn, PeopleInput } from "./PeopleInput";
@@ -234,7 +235,7 @@ export function ShareDialog({
       }}
     >
       <ResponsiveDialogContent initialFocus={personRef}>
-        <div className="flex shrink-0 flex-col gap-0.5 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+        <ResponsiveDialogHeader stack className="gap-0.5">
           <div className="flex items-center gap-2">
             <ResponsiveDialogTitle className="min-w-0 break-words">
               Share “{projectName}”
@@ -245,43 +246,45 @@ export function ShareDialog({
             Invite people by username or email, and they’ll see it once they
             accept. Anyone not on Sidetrack yet gets an email to join.
           </ResponsiveDialogDescription>
-        </div>
+        </ResponsiveDialogHeader>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            invite(everyone, true);
-          }}
-          className="shrink-0 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <PeopleInput
-                inputRef={personRef}
-                people={people}
-                onPeopleChange={setPeople}
-                typed={person}
-                onTypedChange={draft.set}
+        <ResponsiveDialogHeader stack>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              invite(everyone, true);
+            }}
+          >
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <PeopleInput
+                  inputRef={personRef}
+                  people={people}
+                  onPeopleChange={setPeople}
+                  typed={person}
+                  onTypedChange={draft.set}
+                  disabled={pending}
+                />
+              </div>
+              <RoleSelect
+                label="What they can do"
+                value={role}
+                roles={LIST_ROLES}
+                scope="list"
                 disabled={pending}
+                onChange={setRole}
               />
+              <Button type="submit" size="sm" aria-disabled={everyone.length === 0 || pending || undefined}>
+                <PendingLabel pending={pending && busy === "invite"} icon={UserPlus} pendingLabel="Inviting">
+                  Invite
+                </PendingLabel>
+              </Button>
             </div>
-            <RoleSelect
-              label="What they can do"
-              value={role}
-              roles={LIST_ROLES}
-              scope="list"
-              disabled={pending}
-              onChange={setRole}
-            />
-            <Button type="submit" size="sm" aria-disabled={everyone.length === 0 || pending || undefined}>
-              <PendingLabel pending={pending && busy === "invite"} icon={UserPlus} pendingLabel="Inviting">
-                Invite
-              </PendingLabel>
-            </Button>
-          </div>
-          {error && (
-            <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>
-          )}
-        </form>
+            {error && (
+              <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>
+            )}
+          </form>
+        </ResponsiveDialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
           {members.length === 0 && suggestions.length === 0 && joinLinks.length === 0 && (
