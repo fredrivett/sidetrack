@@ -2,6 +2,8 @@ import { createAdmin, expect, test } from "./fixtures";
 
 test("only an admin sees everyone's usage", async ({ page, user, browser, baseURL }) => {
   user.addList("Home", ["Water plants", "Fix the gate"]);
+  // Dates put off with Later, so the Home Screen card is in front.
+  user.putOff("date");
 
   // Anyone else has no link to it, and finds nothing there.
   await page.goto("/");
@@ -28,12 +30,15 @@ test("only an admin sees everyone's usage", async ({ page, user, browser, baseUR
   await expect(row.getByRole("img", { name: "3 changes on 1 of the last 90 days" })).toBeVisible();
   // How far through Get started they are: a list, and nothing dated yet.
   await expect(row.getByText("Get started 1 of 9", { exact: true })).toBeVisible();
-  await expect(row.getByText("Next: Give something a date")).toBeVisible();
+  await expect(row.getByText("Next: Add Sidetrack to your Home Screen")).toBeVisible();
   // Opened, each step and where it is for them.
   await row.getByText(/^Get started/).click();
-  await expect(row.getByRole("listitem").filter({ hasText: "Create your first list" })).toContainText("Done");
-  await expect(row.getByRole("listitem").filter({ hasText: "Give something a date" })).toContainText("Showing, in front");
-  await expect(row.getByRole("listitem").filter({ hasText: "Make something repeat" })).toContainText("Not shown yet");
+  const step = (title: string) => row.getByRole("listitem").filter({ hasText: title });
+  await expect(step("Create your first list")).toContainText("· Done");
+  await expect(step("Add Sidetrack to your Home Screen")).toContainText("· Showing, in front");
+  await expect(step("Give something a date")).toContainText("· Showing, put off");
+  await expect(step("Install Sidetrack on your computer")).toHaveText(/· Showing$/);
+  await expect(step("Make something repeat")).toContainText("· Not shown yet");
   await context.close();
 });
 

@@ -371,7 +371,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   // every step this server offers (the Brief only shows them
                   // as they unlock, which would make people hard to compare),
                   // and the card in front of their stack.
-                  const started = getGetStarted(db, user.id, { push });
+                  const started = getGetStarted(db, user.id, { push, invites: false });
                   const completed = offered.filter((s) => started.done[s]).length;
                   const next = started.queue[0];
                   return (
