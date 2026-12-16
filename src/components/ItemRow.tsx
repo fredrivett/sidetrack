@@ -710,6 +710,7 @@ function ItemRowView({
         <div ref={dueAnchor} className="flex h-5 shrink-0 items-center gap-1">
           {checklist && !checklist.onToggle && (
             <span
+              role="img"
               aria-label={`Checklist, ${checklist.done} of ${checklist.total} done`}
               className={`inline-flex h-5 items-center gap-1 px-1 text-[11px] font-medium tabular-nums ${
                 checklist.done === checklist.total
