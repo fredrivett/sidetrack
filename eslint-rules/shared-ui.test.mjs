@@ -51,6 +51,12 @@ describe("shared-ui", () => {
     expect(uses(`const red = "bg-red-700 text-white hover:bg-red-800";`)).toEqual(["ConfirmSheet"]);
   });
 
+  it("flags a hand-built form error", () => {
+    expect(uses(`<p className="text-sm text-destructive">{error}</p>`)).toEqual(["FormError"]);
+    // Red text at another size, such as a step's inherited one, isn't a form error.
+    expect(uses(`<p role="alert" className="text-destructive">{error}</p>`)).toEqual([]);
+  });
+
   it("flags a hand-built settings card", () => {
     expect(uses(`<section className="space-y-3 rounded-lg border border-border p-4" />`)).toEqual(["SettingsSection"]);
   });

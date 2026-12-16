@@ -12,6 +12,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { twoFactor } from "@/auth/client";
 import { SettingsRow } from "@/components/ui/settings-section";
+import { FormError } from "@/components/ui/form-error";
 
 // One state per screen of the panel, each holding only what that screen
 // needs, so no flag combination can show half of two screens.
@@ -300,9 +301,9 @@ export function TwoFactorPanel({
 function ErrorLine({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-sm text-destructive">
+    <FormError>
       {error}
-    </p>
+    </FormError>
   );
 }
 

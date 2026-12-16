@@ -8,6 +8,7 @@ import { PendingLabel } from "@/components/ui/pending-label";
 import { Input } from "@/components/ui/input";
 import { changePassword } from "@/auth/client";
 import { SettingsRow } from "@/components/ui/settings-section";
+import { FormError } from "@/components/ui/form-error";
 
 /**
  * Change the signed-in user's password. Better Auth checks the current one
@@ -147,9 +148,9 @@ export function PasswordPanel({ email }: { email: string }) {
       </div>
       <p className="text-xs text-muted-foreground">At least 8 characters.</p>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <FormError>
           {error}
-        </p>
+        </FormError>
       )}
       <div className="flex justify-end gap-2">
         <Button

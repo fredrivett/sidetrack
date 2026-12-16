@@ -11,6 +11,7 @@ import { setUsernameAction } from "@/app/actions";
 import { authClient } from "@/auth/client";
 import { USERNAME_MAX, USERNAME_MIN, validateUsername } from "@/lib/username";
 import { SettingsRow } from "@/components/ui/settings-section";
+import { FormError } from "@/components/ui/form-error";
 
 type Status =
   | { kind: "idle" }
@@ -184,9 +185,9 @@ export function UsernamePanel({ initial }: { initial: string }) {
       }
     >
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <FormError>
           {error}
-        </p>
+        </FormError>
       )}
     </SettingsRow>
   );

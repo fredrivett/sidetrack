@@ -23,6 +23,7 @@ const PATTERNS = [
   { classes: ["border", "border-dashed", "text-center"], use: "EmptyState" },
   { classes: ["bg-red-700", "text-white"], use: "ConfirmSheet with `destructive`" },
   { classes: ["rounded-lg", "border", "p-4"], use: "SettingsSection with a RowList of SettingsRows" },
+  { classes: ["text-sm", "text-destructive"], use: "FormError (an alert, so screen readers read it out)" },
 ];
 
 /** The pattern a class string hand-builds, if any. */

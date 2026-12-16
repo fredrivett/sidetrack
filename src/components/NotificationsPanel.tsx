@@ -17,6 +17,7 @@ import { inMacApp } from "./native-bridge";
 import { formatRelative } from "@/lib/time";
 import { RowList } from "@/components/ui/row-list";
 import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
+import { FormError } from "@/components/ui/form-error";
 
 // What this browser can do about push, worked out once it has loaded.
 type Support =
@@ -232,9 +233,9 @@ export function NotificationsPanel({
         }
       >
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <FormError>
           {error}
-        </p>
+        </FormError>
       )}
 
       </SettingsRow>
