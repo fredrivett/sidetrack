@@ -18,6 +18,7 @@ import { RelativeTime } from "./RelativeTime";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
 import { RowList } from "@/components/ui/row-list";
 import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
+import { FormError } from "@/components/ui/form-error";
 
 /** A labelled value to paste into GitHub's form, with a copy button. */
 function CopyField({ label, value }: { label: string; value: string }) {
@@ -122,7 +123,7 @@ export function GithubWebhookPanel({
           Webhooks on GitHub.
         </p>
         {addForm}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {error && <FormError>{error}</FormError>}
         </SettingsRow>
         </RowList>
       </SettingsSection>
@@ -236,7 +237,7 @@ export function GithubWebhookPanel({
             {tap.isArmed("remove") ? "Confirm remove?" : "Remove webhook"}
           </PendingLabel>
         </Button>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {error && <FormError>{error}</FormError>}
       </section>
     </div>
   );

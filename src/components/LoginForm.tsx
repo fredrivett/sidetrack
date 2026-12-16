@@ -12,6 +12,7 @@ import { PendingLabel } from "@/components/ui/pending-label";
 import { authClient, isAuthRedirect, signIn, signUp } from "@/auth/client";
 import { sanitizeNext } from "@/lib/safe-next";
 import { USERNAME_MAX, USERNAME_MIN, usernameCandidates, validateUsername } from "@/lib/username";
+import { FormError } from "@/components/ui/form-error";
 
 export type Mode = "sign-in" | "sign-up";
 
@@ -322,7 +323,7 @@ export function LoginForm({
             className="h-9"
           />
         </Field>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <FormError>{error}</FormError>}
         <Button
           type="submit"
           size="lg"

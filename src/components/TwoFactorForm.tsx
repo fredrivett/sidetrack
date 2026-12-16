@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { PendingLabel } from "@/components/ui/pending-label";
 import { isAuthRedirect, twoFactor } from "@/auth/client";
 import { sanitizeNext } from "@/lib/safe-next";
+import { FormError } from "@/components/ui/form-error";
 
 type Method = "totp" | "backup";
 
@@ -149,7 +150,7 @@ export function TwoFactorForm({ next }: { next: string }) {
           </span>
         </label>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <FormError>
             {error.message}
             {error.expired && (
               <>
@@ -159,7 +160,7 @@ export function TwoFactorForm({ next }: { next: string }) {
                 </Link>
               </>
             )}
-          </p>
+          </FormError>
         )}
         <Button
           type="submit"

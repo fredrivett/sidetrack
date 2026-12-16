@@ -37,6 +37,7 @@ import { AgentAvatar } from "./UserAvatar";
 import { AppTile } from "./ConnectedApps";
 import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 import { FoldRowButton } from "@/components/ui/row-list";
+import { FormError } from "@/components/ui/form-error";
 
 /** A list the viewer can open, for joining an agent to it. */
 export type JoinableList = {
@@ -195,7 +196,7 @@ export function NewAgent({
           </PendingLabel>
         </Button>
       </form>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <FormError>{error}</FormError>}
 
       {created && (
         <OnceBox
@@ -537,7 +538,7 @@ function AgentCard({
           </div>
         </Fold>
 
-        {error && <p role="alert" className="px-4 pb-3 text-xs text-destructive">{error}</p>}
+        {error && <FormError className="px-4 pb-3 text-xs">{error}</FormError>}
       </ContextMenuTrigger>
       <ContextMenuContent className="w-48">{actions}</ContextMenuContent>
     </ContextMenu>

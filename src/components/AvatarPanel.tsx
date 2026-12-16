@@ -12,6 +12,7 @@ import { setAvatarUrlAction, uploadAvatarAction } from "@/app/actions";
 import { isUploadedAvatar } from "@/lib/avatar";
 import { normalizeWebUrl } from "@/lib/url";
 import { SettingsRow } from "@/components/ui/settings-section";
+import { FormError } from "@/components/ui/form-error";
 
 // Uploads are cropped to a centred square this many pixels wide before they
 // leave the browser: avatars show at 40px at most, and it keeps each stored
@@ -260,9 +261,9 @@ export function AvatarPanel({ user }: { user: AvatarUser }) {
         </div>
       )}
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <FormError>
           {error}
-        </p>
+        </FormError>
       )}
     </SettingsRow>
   );

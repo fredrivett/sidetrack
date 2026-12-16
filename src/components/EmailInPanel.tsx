@@ -11,6 +11,7 @@ import { formatRelative } from "@/lib/time";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
 import { RowList } from "@/components/ui/row-list";
 import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
+import { FormError } from "@/components/ui/form-error";
 
 export function EmailInPanel({
   address,
@@ -54,7 +55,7 @@ export function EmailInPanel({
               </Button>
             }
           >
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            {error && <FormError>{error}</FormError>}
           </SettingsRow>
         </RowList>
       </SettingsSection>
@@ -103,7 +104,7 @@ export function EmailInPanel({
           </PendingLabel>
         </Button>
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <FormError>{error}</FormError>}
       </SettingsRow>
       </RowList>
     </SettingsSection>

@@ -12,6 +12,7 @@ import { ClaudeCodeMark, ClaudeMark, CursorMark, OpenAIMark } from "./AppMarks";
 import { ActivitySparkline } from "./ActivitySparkline";
 import { RelativeTime } from "./RelativeTime";
 import { ARMED_BUTTON, useTapToConfirm } from "./use-tap-to-confirm";
+import { FormError } from "@/components/ui/form-error";
 
 /**
  * A key that acts as the person: one made for an app (api-keys.ts KEY_APPS),
@@ -138,8 +139,8 @@ export function ConnectedApps({
   return (
     <>
       {error && (
-        <li role="alert" className="px-4 py-2 text-sm text-destructive">
-          {error}
+        <li className="px-4 py-2">
+          <FormError>{error}</FormError>
         </li>
       )}
       {rows.map((row) => (

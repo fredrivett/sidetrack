@@ -16,6 +16,7 @@ import type { NotificationLevel } from "@/core/schema";
 import { LEVELS, levelLabel } from "./notification-levels";
 import { RowList } from "@/components/ui/row-list";
 import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
+import { FormError } from "@/components/ui/form-error";
 
 /**
  * How much the viewer hears: their level for everything, and the Spaces and
@@ -146,9 +147,9 @@ export function NotificationLevelsPanel({
       </RowList>
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <FormError>
           {error}
-        </p>
+        </FormError>
       )}
 
     </SettingsSection>

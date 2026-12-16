@@ -10,6 +10,7 @@ import { removeDeviceAction } from "@/app/actions";
 import { RelativeTime } from "./RelativeTime";
 import { RowList } from "@/components/ui/row-list";
 import { SettingsSection } from "@/components/ui/settings-section";
+import { FormError } from "@/components/ui/form-error";
 
 type DeviceRow = {
   id: string;
@@ -48,7 +49,7 @@ export function DevicesPanel({ initial }: { initial: DeviceRow[] }) {
 
   return (
     <SettingsSection>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <FormError>{error}</FormError>}
       <RowList>
         {initial.map((d) => {
           const busy = removing === d.id;

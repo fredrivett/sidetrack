@@ -16,6 +16,7 @@ import {
 } from "@/lib/greetingPrefs";
 import { RowList } from "@/components/ui/row-list";
 import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
+import { FormError } from "@/components/ui/form-error";
 
 const LENGTH: Record<GreetingLength, { label: string; hint: string }> = {
   short: { label: "Short", hint: "Just the main thing." },
@@ -168,9 +169,9 @@ export function GreetingPrefsPanel({ initial }: { initial: GreetingPrefs }) {
       </RowList>
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <FormError>
           {error}
-        </p>
+        </FormError>
       )}
       <p className="px-1 text-xs text-muted-foreground">
         Changes apply from your next greeting: each morning, afternoon and evening has its own.
