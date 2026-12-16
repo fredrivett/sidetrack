@@ -13,6 +13,8 @@ import {
 } from "@/lib/titleParts";
 import { type PastedLine, pasteLines } from "@/lib/pasteLines";
 import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
+import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
 import { Struck } from "./Struck";
 import { assigneeName } from "./UserAvatar";
 
@@ -176,6 +178,10 @@ export function TitleField({
   onKeyDown,
   onAdd,
   onPasteLines,
+  done,
+  onDone,
+  boxed = false,
+  adding = false,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>;
   title: string;
@@ -202,6 +208,14 @@ export function TitleField({
    * rest (pasteLines), to add each as a line, in order. Pasted on one line,
    * it's pasted as usual. */
   onPasteLines?: (lines: PastedLine[]) => void;
+  /** A line's tick, to add it done: its circle's a checkbox (held without
+   * `onDone`). Without it, the circle's a stand-in. */
+  done?: boolean;
+  onDone?: (done: boolean) => void;
+  /** The line's in a DraftBox, under lines not added yet: the box is its. */
+  boxed?: boolean;
+  /** Lines it added are still saving: with nothing typed, its button says so. */
+  adding?: boolean;
 }) {
   const text = TEXT[variant];
   const [scroll, setScroll] = useState(0);
@@ -250,29 +264,39 @@ export function TitleField({
   return (
     <>
       <div
-        data-typed={(variant === "line" && Boolean(title.trim())) || undefined}
+        data-typed={(variant === "line" && !boxed && Boolean(title.trim())) || undefined}
         className={cn(
           // Laid out as the checklist's rows are, as the line it's about to
           // be, with a faint tint while it's being typed in. Once it has
           // text it's boxed, with its Add button, so a line not yet added
           // can't pass for one that is.
           variant === "line" &&
-            "flex scroll-mb-4 items-center gap-2 rounded-md px-1 py-0.5 ring-inset transition-colors focus-within:bg-neutral-100/70 touch:py-1.5 dark:focus-within:bg-neutral-800/50",
+            "flex scroll-mb-4 items-center gap-2 rounded-md py-0.5 ring-inset transition-colors focus-within:bg-neutral-100/70 touch:py-1.5 dark:focus-within:bg-neutral-800/50",
           // Boxed in the same space it takes while empty, so typing and
           // adding move nothing: the 1px border comes off its padding (its
           // circle stays put), and 1px around the Add button (24px, 32px on
           // touch) keeps the row's 28px (36px).
+          variant === "line" && !boxed && "px-1",
           variant === "line" &&
             "data-typed:border data-typed:border-dashed data-typed:border-neutral-300 data-typed:bg-neutral-50 data-typed:py-px data-typed:pr-px data-typed:pl-[3px] data-typed:touch:py-px dark:data-typed:border-neutral-600 dark:data-typed:bg-neutral-800/50",
         )}
       >
-      {/* The circle the line will have, fainter: a stand-in, not a control. */}
-      {variant === "line" && (
+      {variant === "line" && done !== undefined ? (
+        <Checkbox
+          checked={done}
+          onCheckedChange={(next) => onDone?.(next)}
+          readOnly={!onDone || disabled}
+          aria-label="Add it done"
+        />
+      ) : (
+        // The circle the line will have, fainter: a stand-in, not a control.
+        variant === "line" && (
         <span
           aria-hidden
           data-line-circle
           className="size-4 shrink-0 rounded-full border-[1.5px] border-border dark:border-neutral-700"
         />
+        )
       )}
       <div className={cn("relative", variant === "line" && "min-w-0 flex-1")}>
         <div
@@ -283,6 +307,7 @@ export function TitleField({
             // A line not yet added is a shade lighter than the added ones,
             // still darker than the placeholder.
             variant === "line" && "text-soft-foreground",
+            variant === "line" && done && "text-faint-foreground line-through",
           )}
         >
           <div style={{ transform: `translateX(${-scroll}px)` }}>{runs}</div>
@@ -329,22 +354,40 @@ export function TitleField({
           )}
         />
       </div>
-      {onAdd && title.trim() && (
+      {onAdd && (title.trim() || adding) && (
         <button
           type="button"
           // Keeps the caret in the line, to type the next one.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
-            if (disabled) return;
+            if (disabled || !title.trim()) return;
             onAdd();
             // From the keyboard, focus was here, and the button goes with the text.
             inputRef.current?.focus();
           }}
-          aria-disabled={disabled || undefined}
-          className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[6px] bg-background px-2 text-xs font-medium text-foreground ring-1 ring-border hover:bg-muted aria-disabled:opacity-50 touch:h-8"
+          aria-disabled={disabled || !title.trim() || undefined}
+          className={cn(
+            "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[6px] bg-background px-2 text-xs font-medium text-foreground ring-1 ring-border hover:bg-muted touch:h-8",
+            // Held, it dims; saving, it says so instead.
+            title.trim() && "aria-disabled:opacity-50",
+          )}
         >
-          Add
-          <CornerDownLeft aria-hidden className="size-3 touch:hidden" />
+          {/* The same live region either way, so screen readers announce
+              "Adding..." while focus stays in the input. */}
+          <span aria-live="polite" className="inline-flex items-center gap-1.5">
+            {title.trim() ? (
+              <>
+                Add
+                <CornerDownLeft aria-hidden className="size-3 touch:hidden" />
+              </>
+            ) : (
+              // One span, so the button's gap doesn't split the dots off.
+              <span>
+                Adding
+                <LoadingEllipsis />
+              </span>
+            )}
+          </span>
         </button>
       )}
       </div>

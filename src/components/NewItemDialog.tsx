@@ -81,7 +81,7 @@ import { ATTACHMENT_DRAFT_TTL_MS, MAX_ATTACHMENTS } from "@/lib/attachment";
 import { isVagueTitle, type ScreenshotRead } from "@/lib/screenshotRead";
 import { shortLabel } from "./RepeatBadge";
 import { flushSync } from "react-dom";
-import { PastedLines, usePasted } from "./PastedLines";
+import { DraftBox, PastedLines, usePasted } from "./PastedLines";
 import type { PastedLine } from "@/lib/pasteLines";
 import { PART_TONE, PartButton, readLine, type ShownPart, TitleField, useLineParts } from "./TitleField";
 import { LINE_DRAFTS, lineDescriptionKey, type NewLine, NewItemLine } from "./NewItemLine";
@@ -401,9 +401,12 @@ export function NewItemDialog({
     setStoredSubItems((cur) => update(cur.map(asLine)));
   // A pasted list, waiting in its box for Add or Cancel (PastedLines).
   const pasted = usePasted("draft:new-item:pasted");
+  // The line being typed, ticked off first to add it done.
+  const [subDone, setSubDone] = useStoredState("draft:new-item:step-done", false);
   const clearSubItems = () => {
     setStoredSubItems(NO_SUB_ITEMS);
     pasted.clear();
+    setSubDone(false);
     clearDrafts(LINE_DRAFTS);
   };
   // The line opened to set its fields, if any, sliding in over the form.
@@ -788,8 +791,9 @@ export function NewItemDialog({
   function addSubItem() {
     // Lines held while the item saves: the add clears the checklist after.
     if (pending || !subDraft.trim()) return;
-    setSubItems((cur) => [...cur, newLine(line)]);
+    setSubItems((cur) => [...cur, newLine(line, subDone)]);
     setSubDraft("");
+    setSubDone(false);
     line.reset();
   }
   // A pasted list: a line for each of its lines, as if typed in turn.
@@ -835,7 +839,7 @@ export function NewItemDialog({
     const p = chosenParent?.id ?? null;
     // A sub-item still in its input counts, so it isn't lost to the click.
     const typed: NewLine[] = subDraft.trim()
-      ? [{ id: "", title: line.saved, done: false, assigneeIds: line.assigneeIds, labels: line.labels }]
+      ? [{ id: "", title: line.saved, done: subDone, assigneeIds: line.assigneeIds, labels: line.labels }]
       : [];
     // So does a pasted list not yet added.
     const subs = [...subItems, ...pastedLines(), ...typed]
@@ -1623,6 +1627,7 @@ export function NewItemDialog({
                   />
                   );
                 })}
+                <DraftBox boxed={pasted.lines.length > 0}>
                 {pasted.lines.length ? (
                   <PastedLines
                     lines={pasted.lines}
@@ -1656,10 +1661,14 @@ export function NewItemDialog({
                   }}
                   onAdd={addSubItem}
                   onPasteLines={paste}
+                  // An item added done adds its steps done too.
+                  done={done || subDone}
+                  onDone={done ? undefined : setSubDone}
                   placeholder={subItems.length ? "Add another…" : "Add a step…"}
                   label="Add a sub-item"
                 />
                 )}
+                </DraftBox>
               </div>
             </Field>
           </div>

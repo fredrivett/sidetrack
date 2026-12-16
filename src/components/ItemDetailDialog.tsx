@@ -50,7 +50,6 @@ import { formatItemRef } from "@/lib/itemRef";
 import { itemPath } from "@/lib/links";
 import { modifierSymbol } from "@/lib/keyboard";
 import { repeatOf } from "@/lib/repeat";
-import { cn } from "@/lib/utils";
 import { type Due, dayLabel, dayOf, formatRelative } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
@@ -101,7 +100,8 @@ import { ItemComments } from "./ItemComments";
 import { LabelBadge, LabelChips, useListLabels } from "./Labels";
 import { readLine, TitleField, useLineParts } from "./TitleField";
 import { flushSync } from "react-dom";
-import { PastedLines, usePasted } from "./PastedLines";
+import { DraftBox, DraftLine, PastedLines, usePasted } from "./PastedLines";
+import { useStoredState } from "./use-stored-state";
 import type { PastedLine } from "@/lib/pasteLines";
 import { DueBadge, SomedayBadge, WaitingBadge } from "./DueBadge";
 import { RepeatBadge } from "./RepeatBadge";
@@ -544,10 +544,10 @@ function Checklist({
   const { setCompleted, askSubItems } = useItemChanges();
   // Adds run one after another, so lines typed quickly land in typed order.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  // Lines still saving: each shows at once, faded, until the refreshed
-  // checklist has it (it has no ref or controls until then). One from a
-  // pasted list (`pasted`, as pasted) stays in that list's box meanwhile.
-  type Adding = { key: number; title: string; done: boolean; known: string[]; pasted?: string };
+  // Lines still saving: each shows at once, as written, faded in the box
+  // over the input, until the refreshed checklist has it (it has no ref or
+  // controls until then), right where it showed.
+  type Adding = { key: number; title: string; text: string; done: boolean; known: string[] };
   const [addingAll, showAdding] = useOptimistic<Adding[], Adding>([], (cur, line) => [
     ...cur,
     line,
@@ -607,12 +607,25 @@ function Checklist({
     });
   }
   const [cancelling, setCancelling] = useState<BoardItem | null>(null);
+  // The line being typed can be ticked off first, to add it done.
+  const [stepDone, setStepDone] = useStoredState(`draft:item:${parent.id}:step-done`, false);
+  const typing = useRef(draft);
+  useEffect(() => {
+    typing.current = draft;
+  }, [draft]);
   function add() {
     const typed = draft.trim();
     if (!typed) return;
+    const done = stepDone;
     setDraft("");
+    setStepDone(false);
     line.reset();
-    save(typed, line);
+    // A failed line comes back, ticked as it was, unless another's being typed.
+    save(typed, line, done, () => {
+      if (typing.current.trim()) return;
+      setDraft(typed);
+      setStepDone(done);
+    });
   }
   // A pasted list waits, as a draft, for Add (or Cancel): then each line
   // adds as if typed and entered in turn.
@@ -624,43 +637,37 @@ function Checklist({
     line.reset();
     pasted.add(lines);
   }
-  // The input comes back once the paste is added or dropped, focused for
-  // the next line: at once, before the dialog takes back the focus its
-  // Add button had.
+  // The input comes back once the paste is dropped, focused for the next
+  // line: at once, before the dialog takes back the focus its Add button had.
   function closePasted() {
     flushSync(() => pasted.clear());
     input.current?.focus();
   }
-  // Added, a paste's lines stay in its box, faded, as it reads "Adding...",
-  // each leaving it as it lands in the checklist, where it already sits.
+  // Added, a paste's lines save as typed ones do, each faded in the box,
+  // over the input, where it lands.
   function addPasted() {
     // A line that fails goes back in the box, however many do.
     for (const { text, done = false } of pasted.lines) {
-      save(text, readLine(text, editors, labelNames), () => pasted.add([{ text, done }]), done, true);
+      save(text, readLine(text, editors, labelNames), done, () => pasted.add([{ text, done }]));
     }
     pasted.clear();
   }
-  const landing = adding.flatMap((a) =>
-    a.pasted === undefined ? [] : [{ id: `adding-${a.key}`, text: a.pasted, done: a.done }],
-  );
-  const boxLines = landing.length ? landing : pasted.lines;
-  // Once they've all landed, the input's back, focused for the next line,
-  // if the box had the focus: before the dialog takes it back.
-  const boxed = boxLines.length > 0;
-  const wasBoxed = useRef(boxed);
+  // A paste waiting for Add takes the input's place until it's added or
+  // dropped. Once it's gone, the input's back, focused for the next line, if
+  // the paste had the focus: before the dialog takes it back.
+  const waiting = pasted.lines.length > 0;
+  const wasWaiting = useRef(waiting);
   useLayoutEffect(() => {
-    if (wasBoxed.current && !boxed && document.activeElement === document.body) input.current?.focus();
-    wasBoxed.current = boxed;
-  }, [boxed]);
+    if (wasWaiting.current && !waiting && document.activeElement === document.body) input.current?.focus();
+    wasWaiting.current = waiting;
+  }, [waiting]);
   function save(
     typed: string,
     read: { saved: string; assigneeIds: string[]; labels: string[] },
-    // Put a failed line back, unless another is already being typed.
-    putBack = () => setDraft((cur) => cur || typed),
-    // Ticked off in a pasted list's box: added done.
-    done = false,
-    // From a pasted list: it waits in the box, not under the list.
-    fromPaste = false,
+    // Ticked off before it was added: added done.
+    done: boolean,
+    // Put a failed line back where it came from.
+    putBack: () => void,
   ) {
     const { saved: title, assigneeIds, labels } = read;
     const saving = queue.current.then(async () => {
@@ -672,13 +679,7 @@ function Checklist({
     });
     queue.current = saving;
     startTransition(async () => {
-      showAdding({
-        key: nextKey.current++,
-        title,
-        done,
-        known: items.map((i) => i.id),
-        ...(fromPaste && { pasted: typed }),
-      });
+      showAdding({ key: nextKey.current++, title, text: typed, done, known: items.map((i) => i.id) });
       await saving;
     });
   }
@@ -791,54 +792,54 @@ function Checklist({
       >
         {(child, drag) => step(child, drag)}
       </SortableChecklist>
-      {adding.filter((a) => a.pasted === undefined).map(({ key, title, done }) => (
-        <div
-          key={`adding-${key}`}
-          aria-busy
-          className="flex items-center gap-2 px-1 py-0.5 text-sm text-faint-foreground"
-        >
-          <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-dashed border-current" />
-          <span className={cn("min-w-0 flex-1 truncate", done && "line-through")}>{title}</span>
-        </div>
-      ))}
       {readOnly ? (
         items.length === 0 && <p className="px-1 text-sm text-faint-foreground">No steps.</p>
-      ) : boxLines.length ? (
-        <PastedLines
-          lines={boxLines}
-          people={editors}
-          labels={labelNames}
-          onAdd={addPasted}
-          onRemove={(id) => (pasted.lines.length === 1 ? closePasted() : pasted.remove(id))}
-          onTick={pasted.tick}
-          onCancel={closePasted}
-          disabled={false}
-          adding={landing.length > 0}
-        />
       ) : (
-      <TitleField
-        variant="line"
-        inputRef={input}
-        title={draft}
-        onTitle={setDraft}
-        parts={line.parts}
-        saved={line.saved}
-        struck={line.struck}
-        onKeep={line.onKeep}
-        onDrop={line.onDrop}
-        disabled={false}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            add();
-          }
-        }}
-        onAdd={add}
-        onPasteLines={paste}
-        placeholder={rows ? "Add another…" : "Add a step…"}
-        // Not the task's title (see TitleField's label).
-        label="Add a sub-item"
-      />
+        <DraftBox boxed={adding.length > 0 || waiting}>
+          {adding.map(({ key, text, done }) => (
+            <DraftLine key={key} text={text} done={done} people={editors} labels={labelNames} saving />
+          ))}
+          {waiting ? (
+            <PastedLines
+              lines={pasted.lines}
+              people={editors}
+              labels={labelNames}
+              onAdd={addPasted}
+              onRemove={(id) => (pasted.lines.length === 1 ? closePasted() : pasted.remove(id))}
+              onTick={pasted.tick}
+              onCancel={closePasted}
+              disabled={false}
+            />
+          ) : (
+            <TitleField
+              variant="line"
+              inputRef={input}
+              title={draft}
+              onTitle={setDraft}
+              parts={line.parts}
+              saved={line.saved}
+              struck={line.struck}
+              onKeep={line.onKeep}
+              onDrop={line.onDrop}
+              disabled={false}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  add();
+                }
+              }}
+              onAdd={add}
+              onPasteLines={paste}
+              done={stepDone}
+              onDone={setStepDone}
+              boxed={adding.length > 0}
+              adding={adding.length > 0}
+              placeholder={rows ? "Add another…" : "Add a step…"}
+              // Not the task's title (see TitleField's label).
+              label="Add a sub-item"
+            />
+          )}
+        </DraftBox>
       )}
       {cancelling && (
         <CancelItemDialog item={cancelling} open onOpenChange={(o) => !o && setCancelling(null)} />
