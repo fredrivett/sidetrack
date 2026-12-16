@@ -185,7 +185,7 @@ export function GreetingDialog({
                               </span>
                             </button>
                           ) : (
-                            <span className={`${row} text-neutral-500`}>{o.title}</span>
+                            <span className={`${row} text-muted-foreground`}>{o.title}</span>
                           )}
                         </li>
                       );
@@ -262,7 +262,7 @@ function Explanation({
     ...(l.dayNote ? ["your note for today"] : []),
     ...(l.closed ? ["how you closed today"] : l.lastNight ? ["how last night went"] : []),
   ];
-  const h3 = "text-xs font-medium tracking-wide text-neutral-500 uppercase dark:text-neutral-400";
+  const h3 = "text-xs font-medium tracking-wide text-muted-foreground uppercase";
   return (
     <div className="space-y-5 px-4 py-4 text-sm text-neutral-700 dark:text-neutral-300">
       <p className="text-pretty">
@@ -276,7 +276,7 @@ function Explanation({
       <section className="flex items-center gap-3 rounded-lg bg-neutral-100 px-3 py-2.5 dark:bg-neutral-800/60">
         <p className="min-w-0 flex-1">
           <span className="block font-medium text-neutral-900 dark:text-neutral-100">Your settings</span>
-          <span className="block text-xs text-neutral-500">
+          <span className="block text-xs text-muted-foreground">
             {trace.prefs
               ? `${LENGTH_NAME[trace.prefs.length]}${trace.prefs.note ? ", with your note" : ", no note"}`
               : "Length, and a note in your own words"}
@@ -333,7 +333,7 @@ function Explanation({
                   <span className={m.said ? "font-medium text-neutral-900 dark:text-neutral-100" : ""}>
                     {MOMENT_NAME[m.moment] ?? m.moment}
                   </span>
-                  <span className="text-neutral-500">
+                  <span className="text-muted-foreground">
                     {" "}
                     · {m.said ? (trace.why ? "picked" : "said") : "left out"}: {m.why}
                   </span>
@@ -366,7 +366,7 @@ function Explanation({
                     >
                       {i.title}
                     </span>
-                    <span className="text-neutral-500">
+                    <span className="text-muted-foreground">
                       {" "}
                       · {i.list}
                       {i.named ? " · named" : i.other ? " · in others" : ""}
@@ -397,7 +397,7 @@ function Explanation({
         </section>
       )}
 
-      <p className="text-xs text-neutral-500">
+      <p className="text-xs text-muted-foreground">
         Scores are Jev&rsquo;s sense of how worth saying each one is right now. Slipped items,
         what&rsquo;s left this week and winding down are always said when they apply, as far as
         your length leaves room.

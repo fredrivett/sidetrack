@@ -174,7 +174,7 @@ export function AvatarStack({
         <span
           aria-hidden
           className={cn(
-            "inline-flex shrink-0 items-center justify-center rounded-full bg-neutral-100 font-medium text-neutral-500 ring-2 dark:bg-neutral-800 dark:text-neutral-300",
+            "inline-flex shrink-0 items-center justify-center rounded-full bg-neutral-100 font-medium text-muted-foreground ring-2 dark:bg-neutral-800 dark:text-neutral-300",
             ringClassName,
           )}
           style={{ marginLeft: -overlap, width: size, height: size, fontSize: Math.round(size * 0.45) }}

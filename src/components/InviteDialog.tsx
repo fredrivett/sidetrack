@@ -167,12 +167,12 @@ export function InviteDialog({
         <ResponsiveDialogHeader stack className="gap-0.5">
           <div className="flex items-center gap-2">
             <ResponsiveDialogTitle className="flex items-center gap-2">
-              <UserPlus className="size-4 shrink-0 text-neutral-500" aria-hidden />
+              <UserPlus className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span className="text-box-cap">Invite people</span>
             </ResponsiveDialogTitle>
             <ResponsiveDialogCloseButton className="ml-auto shrink-0" />
           </div>
-          <ResponsiveDialogDescription className="text-xs text-neutral-500">
+          <ResponsiveDialogDescription className="text-xs text-muted-foreground">
             Invite them to lists and Spaces, choosing what they can do there,
             or just to Sidetrack. Anyone not on Sidetrack yet gets an email to join.
           </ResponsiveDialogDescription>
@@ -211,7 +211,7 @@ export function InviteDialog({
                 if (spaceOn) {
                   const space = groups.find((g) => g.lists.some((l) => l.id === p.id));
                   return (
-                    <span className="shrink-0 px-2 text-xs text-neutral-500">
+                    <span className="shrink-0 px-2 text-xs text-muted-foreground">
                       {roleName(spaceRoles[space?.id ?? ""] ?? "member")} via Space
                     </span>
                   );
@@ -220,8 +220,8 @@ export function InviteDialog({
               }}
             />
             {invited.length > 0 && (
-              <section aria-label="Invited, not joined yet" className="mt-3 space-y-1 border-t border-neutral-200 px-2 pt-3 dark:border-neutral-800">
-                <h3 className="pb-1 text-xs text-neutral-500">Invited, not joined yet</h3>
+              <section aria-label="Invited, not joined yet" className="mt-3 space-y-1 border-t border-border px-2 pt-3">
+                <h3 className="pb-1 text-xs text-muted-foreground">Invited, not joined yet</h3>
                 {invited.map((i) => (
                   <InvitedRow key={i.id} invitation={i} />
                 ))}
@@ -237,7 +237,7 @@ export function InviteDialog({
             ) : (
               // Who hears of it: those invited, and those already in each
               // place who can comment or more (notifications.ts).
-              <p className="line-clamp-2 min-w-0 flex-1 text-xs text-neutral-500">
+              <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">
                 {everyone.length === 0
                   ? "Add who to invite."
                   : already.length > 0

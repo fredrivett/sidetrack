@@ -154,7 +154,7 @@ export function GithubWebhookPanel({
                     href={`https://github.com/${repo}/settings/hooks/new`}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex items-center gap-1 text-sm text-neutral-500 transition hover:text-neutral-900 hover:underline dark:text-neutral-400 dark:hover:text-neutral-100"
+                    className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-neutral-900 hover:underline dark:hover:text-neutral-100"
                   >
                     <GitHubMark className="size-3.5 shrink-0" />
                     {repo}

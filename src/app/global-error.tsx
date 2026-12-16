@@ -22,7 +22,7 @@ export default function GlobalError({
       <body className="min-h-dvh flex items-center justify-center p-6 bg-neutral-50 dark:bg-neutral-950">
         <div className="w-full max-w-sm space-y-2 text-center">
           <h1 className="text-lg font-medium">Something went wrong</h1>
-          <p className="text-sm text-neutral-500">Please reload the page.</p>
+          <p className="text-sm text-muted-foreground">Please reload the page.</p>
         </div>
       </body>
     </html>

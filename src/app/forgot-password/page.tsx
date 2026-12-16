@@ -21,7 +21,7 @@ export default function ForgotPasswordPage() {
         Enter your email and we&apos;ll send you a reset link.
       </AuthTitle>
       <ForgotPasswordForm emailEnabled={emailEnabled} />
-      <p className="border-t border-neutral-200 pt-4 text-center text-sm text-muted-foreground dark:border-neutral-800">
+      <p className="border-t border-border pt-4 text-center text-sm text-muted-foreground">
         Remembered it?{" "}
         <Link href="/login" className="font-medium text-foreground hover:underline">
           Back to sign in

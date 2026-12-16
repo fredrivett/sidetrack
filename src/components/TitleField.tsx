@@ -271,7 +271,7 @@ export function TitleField({
         <span
           aria-hidden
           data-line-circle
-          className="size-4 shrink-0 rounded-full border-[1.5px] border-neutral-200 dark:border-neutral-700"
+          className="size-4 shrink-0 rounded-full border-[1.5px] border-border dark:border-neutral-700"
         />
       )}
       <div className={cn("relative", variant === "line" && "min-w-0 flex-1")}>

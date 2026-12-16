@@ -272,7 +272,7 @@ export function CheckInsView({
             empty={myDay.shares.length ? "Nothing of yours is due in it yet." : "Share your day and what’s due on it shows here, as they see it."}
             footer={
               <div className="space-y-1 border-t border-stone-100 px-4 py-3 dark:border-stone-800/60">
-                <h3 className="pb-1 text-xs text-neutral-500">
+                <h3 className="pb-1 text-xs text-muted-foreground">
                   {sharing ? "Who sees your day" : "Only you see this."}
                 </h3>
                 {myDay.shares.map((s) => (
@@ -284,7 +284,7 @@ export function CheckInsView({
                 <Button
                   variant={sharing ? "ghost" : "outline"}
                   size="sm"
-                  className={sharing ? "-ml-2 text-neutral-500" : ""}
+                  className={sharing ? "-ml-2 text-muted-foreground" : ""}
                   onClick={() => onShareDay()}
                 >
                   {sharing ? <Plus aria-hidden className="size-3.5" /> : <HeartHandshake aria-hidden className="size-3.5" />}
@@ -331,7 +331,7 @@ export function CheckInsView({
                     footer={
                       c.username && !sharesBack.has(c.personId) ? (
                         <div className="border-t border-stone-100 px-2 py-1.5 dark:border-stone-800/60">
-                          <Button variant="ghost" size="sm" className="text-neutral-500" onClick={() => onShareDay(c.username ?? undefined)}>
+                          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => onShareDay(c.username ?? undefined)}>
                             <HeartHandshake aria-hidden className="size-3.5" />
                             Share your day with {c.name} too
                           </Button>
@@ -444,7 +444,7 @@ function DayCard({
         <UserAvatar user={person} size={44} className="ring-2 ring-white dark:ring-neutral-900" />
         <div className="min-w-0">
           <p className="truncate font-display text-[22px] leading-tight text-neutral-900 italic dark:text-neutral-100">{title}</p>
-          <p className="text-xs text-neutral-500">{sub}</p>
+          <p className="text-xs text-muted-foreground">{sub}</p>
         </div>
         {menu && (
           <div className="ml-auto shrink-0">
@@ -452,7 +452,7 @@ function DayCard({
               <DropdownMenuTrigger
                 aria-label={`${label} options`}
                 aria-disabled={saving || undefined}
-                className="rounded p-1 text-neutral-500 hover:bg-white/60 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:hover:bg-neutral-800"
+                className="rounded p-1 text-muted-foreground hover:bg-white/60 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:hover:bg-neutral-800"
               >
                 <Ellipsis aria-hidden className="size-4" />
               </DropdownMenuTrigger>
@@ -497,7 +497,7 @@ function DayCard({
           aria-label="How today went"
           className="space-y-2 border-b border-stone-100 px-4 py-3 dark:border-stone-800/60"
         >
-          <p className="flex items-center gap-1.5 text-xs text-neutral-500">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <CircleCheck aria-hidden className="size-3.5 text-emerald-600 dark:text-emerald-400" />
             Wrapped up at{" "}
             {new Date(wrapUp.closedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
@@ -536,7 +536,7 @@ function DayCard({
             <span className="font-medium text-neutral-700 dark:text-neutral-300">
               {planned.length === 0 ? "Nothing planned yet" : done === planned.length ? "All done" : "Progress"}
             </span>
-            <span className="tabular-nums text-neutral-500">
+            <span className="tabular-nums text-muted-foreground">
               {done} of {planned.length} done
             </span>
           </div>
@@ -553,10 +553,10 @@ function DayCard({
               style={{ width: `${planned.length ? Math.round((done / planned.length) * 100) : 0}%` }}
             />
           </div>
-          {scope && <p className="text-xs text-neutral-500">{scope}</p>}
+          {scope && <p className="text-xs text-muted-foreground">{scope}</p>}
         </div>
         {items.length === 0 ? (
-          <p className="text-xs text-neutral-500">{empty}</p>
+          <p className="text-xs text-muted-foreground">{empty}</p>
         ) : (
           <>
             {sections.map(([section, rows]) =>
@@ -683,13 +683,13 @@ function ShareRow({
           size={22}
         />
         <span className="min-w-0 flex-1 truncate">
-          {s.name} <span className="text-xs text-neutral-500">{seesWords(s)}</span>
+          {s.name} <span className="text-xs text-muted-foreground">{seesWords(s)}</span>
         </span>
         <DropdownMenu onOpenChange={(open, details) => open && saving && details.cancel()}>
           <DropdownMenuTrigger
             aria-label={`What ${s.name} sees`}
             aria-disabled={saving || undefined}
-            className="rounded p-1 text-neutral-500 hover:bg-neutral-100 aria-disabled:pointer-events-none dark:hover:bg-neutral-800"
+            className="rounded p-1 text-muted-foreground hover:bg-neutral-100 aria-disabled:pointer-events-none dark:hover:bg-neutral-800"
           >
             <Ellipsis aria-hidden className="size-4" />
           </DropdownMenuTrigger>
@@ -743,18 +743,18 @@ export function InvitedRow({ invitation: i }: { invitation: InvitationView }) {
           />
         }
       >
-        <span className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500 dark:bg-neutral-800">
+        <span className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-full bg-neutral-100 text-muted-foreground dark:bg-neutral-800">
           <Mail aria-hidden className="size-3" />
         </span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate">{i.email}</span>
-          <span className="block text-xs text-neutral-500">{i.expired ? "Invite expired" : "Invited, not joined yet"}</span>
+          <span className="block text-xs text-muted-foreground">{i.expired ? "Invite expired" : "Invited, not joined yet"}</span>
         </span>
         <DropdownMenu onOpenChange={(open, details) => open && saving && details.cancel()}>
           <DropdownMenuTrigger
             aria-label={`Invite to ${i.email}`}
             aria-disabled={saving || undefined}
-            className="rounded p-1 text-neutral-500 hover:bg-neutral-100 aria-disabled:pointer-events-none dark:hover:bg-neutral-800"
+            className="rounded p-1 text-muted-foreground hover:bg-neutral-100 aria-disabled:pointer-events-none dark:hover:bg-neutral-800"
           >
             <Ellipsis aria-hidden className="size-4" />
           </DropdownMenuTrigger>

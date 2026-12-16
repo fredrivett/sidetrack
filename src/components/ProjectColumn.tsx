@@ -315,7 +315,7 @@ export const ProjectColumn = memo(function ProjectColumn({
                 // it comes back to the list.
                 setCollapsed(parents, !allCollapsed)
               }
-              className="flex h-8 items-center rounded px-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="flex h-8 items-center rounded px-1 text-muted-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
               {allCollapsed ? (
                 <ChevronsUpDown className="size-4" />
@@ -332,7 +332,7 @@ export const ProjectColumn = memo(function ProjectColumn({
             aria-label={`Add item to ${project.name}`}
             title="Add item"
             onClick={() => onAddItem(project.id)}
-            className="flex h-8 items-center rounded px-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            className="flex h-8 items-center rounded px-1 text-muted-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800"
           >
             <Plus className="size-4" />
           </button>
@@ -509,7 +509,7 @@ function LaterFold({
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={bodyId}
-          className="flex w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-left text-neutral-500 outline-none hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:text-neutral-400 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-600"
+          className="flex w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-left text-muted-foreground outline-none hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-600"
         >
           <ChevronRight
             className={`size-3.5 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-90" : ""}`}

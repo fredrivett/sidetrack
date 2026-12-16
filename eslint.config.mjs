@@ -111,6 +111,14 @@ const eslintConfig = defineConfig([
     plugins: { ui: sharedUiPlugin },
     rules: { "ui/shared-ui": "error" },
   },
+  // Muted text and borders use the theme's tokens, components included, so
+  // dark mode is set in one place (globals.css).
+  {
+    files: ["src/**/*.{ts,tsx,mts}"],
+    ignores: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    plugins: { ui: sharedUiPlugin },
+    rules: { "ui/theme-tokens": "error" },
+  },
   // A read that asks an AI is an AI read (src/app/api/ai/reads.ts), not a
   // Server Action: Next runs Server Actions one at a time, so a slow model
   // would hold up every save behind it (src/app/AGENTS.md).

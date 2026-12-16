@@ -173,7 +173,7 @@ export function TwoFactorForm({ next }: { next: string }) {
           </PendingLabel>
         </Button>
       </form>
-      <div className="flex items-center justify-between gap-2 border-t border-neutral-200 pt-4 text-sm text-muted-foreground dark:border-neutral-800">
+      <div className="flex items-center justify-between gap-2 border-t border-border pt-4 text-sm text-muted-foreground">
         <button
           type="button"
           onClick={switchMethod}

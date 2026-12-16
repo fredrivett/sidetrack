@@ -83,7 +83,7 @@ export function MoveToTomorrowDialog({
         <ResponsiveDialogHeader className="items-start">
           <div className="min-w-0 flex-1">
             <ResponsiveDialogTitle>Move to tomorrow</ResponsiveDialogTitle>
-            <ResponsiveDialogDescription className="text-sm text-neutral-500">
+            <ResponsiveDialogDescription className="text-sm text-muted-foreground">
               Tap anything that has to stay today.
             </ResponsiveDialogDescription>
           </div>
@@ -110,7 +110,7 @@ export function MoveToTomorrowDialog({
                   >
                     <span className="min-w-0 flex-1">
                       <span
-                        className={`block truncate text-sm ${stays ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-900 dark:text-neutral-100"}`}
+                        className={`block truncate text-sm ${stays ? "text-muted-foreground" : "text-neutral-900 dark:text-neutral-100"}`}
                       >
                         {item.title}
                       </span>
@@ -119,7 +119,7 @@ export function MoveToTomorrowDialog({
                     <span
                       className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${
                         stays
-                          ? "text-neutral-500 dark:text-neutral-400"
+                          ? "text-muted-foreground"
                           : "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
                       }`}
                     >

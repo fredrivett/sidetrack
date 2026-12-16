@@ -392,7 +392,7 @@ function SpaceCard({
                   {self && <span className="text-muted-foreground"> (you)</span>}
                 </span>
                 {m.email && (
-                  <span className="block truncate text-xs text-neutral-500">{m.email}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{m.email}</span>
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -420,7 +420,7 @@ function SpaceCard({
                     className={`rounded px-1.5 py-0.5 text-xs ${
                       tap.isArmed(key)
                         ? "bg-destructive font-medium text-white"
-                        : "text-neutral-500 hover:bg-neutral-200 hover:text-red-600 dark:hover:bg-neutral-700"
+                        : "text-muted-foreground hover:bg-neutral-200 hover:text-red-600 dark:hover:bg-neutral-700"
                     }`}
                   >
                     {tap.isArmed(key) ? "Confirm?" : removeLabel}
@@ -474,7 +474,7 @@ function SpaceCard({
                 <div className="min-w-0">
                   <span className="block truncate text-sm">{displayName(s)}</span>
                   {s.email && (
-                    <span className="block truncate text-xs text-neutral-500">{s.email}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{s.email}</span>
                   )}
                 </div>
                 <Button

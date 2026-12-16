@@ -78,12 +78,12 @@ const components: Components = {
     </pre>
   ),
   blockquote: ({ children }) => (
-    <blockquote className="my-2 border-l-2 border-neutral-300 pl-3 text-neutral-500 first:mt-0 last:mb-0 dark:border-neutral-600 dark:text-neutral-400">
+    <blockquote className="my-2 border-l-2 border-neutral-300 pl-3 text-muted-foreground first:mt-0 last:mb-0 dark:border-neutral-600">
       {children}
     </blockquote>
   ),
   hr: () => (
-    <hr className="my-3 border-neutral-200 dark:border-neutral-700" />
+    <hr className="my-3 border-border dark:border-neutral-700" />
   ),
 };
 

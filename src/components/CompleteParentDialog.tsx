@@ -37,7 +37,7 @@ export function CompleteParentDialog({
         <ResponsiveDialogHeader className="items-start">
           <div className="min-w-0 flex-1">
             <ResponsiveDialogTitle>Complete “{last?.item.title}”?</ResponsiveDialogTitle>
-            <ResponsiveDialogDescription className="text-sm text-neutral-500">
+            <ResponsiveDialogDescription className="text-sm text-muted-foreground">
               {open === 1 ? "1 item under it is still open." : `${open} items under it are still open.`}
             </ResponsiveDialogDescription>
           </div>

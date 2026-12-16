@@ -5,7 +5,7 @@ import { useListSave } from "./use-list-saves";
 
 const COLORS: Record<ProjectStatus, string> = {
   active: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
-  archived: "bg-neutral-100 text-neutral-500 dark:bg-neutral-900 dark:text-neutral-500",
+  archived: "bg-neutral-100 text-muted-foreground dark:bg-neutral-900 dark:text-neutral-500",
 };
 
 const STATUS_LABEL: Record<ProjectStatus, string> = {

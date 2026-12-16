@@ -386,7 +386,7 @@ function Band({
       {entries.length === 0 && !past && (
         <p
           data-over={isOver || undefined}
-          className="flex min-h-11 items-center rounded-lg border border-dashed border-[color-mix(in_oklab,var(--hue)_45%,transparent)] px-3 text-xs text-neutral-500 italic transition-colors data-over:border-solid data-over:bg-white/70 dark:text-neutral-400 dark:data-over:bg-neutral-900/50"
+          className="flex min-h-11 items-center rounded-lg border border-dashed border-[color-mix(in_oklab,var(--hue)_45%,transparent)] px-3 text-xs text-muted-foreground italic transition-colors data-over:border-solid data-over:bg-white/70 dark:data-over:bg-neutral-900/50"
         >
           Drag items here for the {part}
         </p>

@@ -21,7 +21,7 @@ function Bone({ className }: { className: string }) {
 /** An item row (ItemRow): checkbox, a 20px title line, then the space of the assignee avatar. */
 function RowBone({ width }: { width: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-neutral-200 bg-white p-2 dark:border-neutral-800 dark:bg-neutral-900">
+    <div className="flex items-start gap-2 rounded-lg border border-border bg-white p-2 dark:bg-neutral-900">
       <Bone className="mt-0.5 size-4 shrink-0 rounded-full!" />
       <span className="block flex-1 space-y-0.5">
         <span className="block py-1">

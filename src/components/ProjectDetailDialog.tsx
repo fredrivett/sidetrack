@@ -325,7 +325,7 @@ export function ProjectDetailDialog({
                   size="sm"
                   onClick={del}
                   disabled={saving}
-                  className={confirmingDelete ? "" : "text-neutral-500 hover:text-destructive"}
+                  className={confirmingDelete ? "" : "text-muted-foreground hover:text-destructive"}
                 >
                   <Trash2 />
                   {confirmingDelete ? "Confirm delete?" : "Delete"}

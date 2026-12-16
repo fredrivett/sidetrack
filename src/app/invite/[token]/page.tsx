@@ -27,7 +27,7 @@ function forWords(invite: InvitationLink): string {
 /** Who's inviting, and what for: above the sign-up card, or the card itself when signed in. */
 function InviteHeader({ invite }: { invite: InvitationLink }) {
   return (
-    <div className="flex w-full max-w-sm items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+    <div className="flex w-full max-w-sm items-center gap-3 rounded-2xl border border-border bg-white px-4 py-3 shadow-sm dark:bg-neutral-900">
       <UserAvatar
         user={{ userId: invite.inviter.id, displayUsername: invite.inviter.username, name: invite.inviter.name, email: null, image: invite.inviter.image }}
         size={36}
@@ -55,7 +55,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         <AuthTitle title="This invite has expired or been used">
           {invite ? `Ask ${invite.inviter.name} to send it again.` : "Ask whoever sent it to send it again."}
         </AuthTitle>
-        <p className="border-t border-neutral-200 pt-4 text-center text-sm text-muted-foreground dark:border-neutral-800">
+        <p className="border-t border-border pt-4 text-center text-sm text-muted-foreground">
           <Link href="/login" className="font-medium text-foreground hover:underline">
             Sign in
           </Link>

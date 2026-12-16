@@ -226,7 +226,7 @@ function FeedCommentRow({
       )}
     </>
   );
-  const itemClass = "mt-0.5 flex max-w-full items-center gap-1.5 text-left text-xs text-neutral-500";
+  const itemClass = "mt-0.5 flex max-w-full items-center gap-1.5 text-left text-xs text-muted-foreground";
   return (
     <CommentCard
       comment={c}
@@ -400,7 +400,7 @@ export function AuditDialog({
           <ResponsiveDialogCloseButton className="ml-auto shrink-0" />
         </ResponsiveDialogHeader>
 
-        <div className="flex shrink-0 items-center gap-1 border-b border-neutral-200 p-2 dark:border-neutral-800">
+        <div className="flex shrink-0 items-center gap-1 border-b border-border p-2">
           {FILTERS.map((f) => (
             <button
               key={f}
@@ -412,7 +412,7 @@ export function AuditDialog({
               className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
                 filter === f
                   ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-                  : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  : "text-muted-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800"
               }`}
             >
               {f}
@@ -432,7 +432,7 @@ export function AuditDialog({
           {showingComments &&
             commentGroups.map((g) => (
               <section key={g.label}>
-                <h3 className="sticky top-0 z-10 bg-neutral-50 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:bg-neutral-950">
+                <h3 className="sticky top-0 z-10 bg-neutral-50 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground dark:bg-neutral-950">
                   {g.label}
                 </h3>
                 <ul className="space-y-2 px-4 py-2">
@@ -454,7 +454,7 @@ export function AuditDialog({
             ))}
           {!showingComments && groups.map((g) => (
             <section key={g.label}>
-              <h3 className="sticky top-0 bg-neutral-50 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:bg-neutral-950">
+              <h3 className="sticky top-0 bg-neutral-50 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground dark:bg-neutral-950">
                 {g.label}
               </h3>
               <ul>
@@ -477,7 +477,7 @@ export function AuditDialog({
               type="button"
               onClick={() => setLimit((l) => Math.min(l + PAGE, 500))}
               disabled={pending}
-              className="flex w-full items-center justify-center gap-1 p-3 text-xs font-medium text-neutral-500 hover:text-neutral-800 disabled:opacity-50 dark:hover:text-neutral-200 [&_svg]:size-3.5"
+              className="flex w-full items-center justify-center gap-1 p-3 text-xs font-medium text-muted-foreground hover:text-neutral-800 disabled:opacity-50 dark:hover:text-neutral-200 [&_svg]:size-3.5"
             >
               <PendingLabel pending={pending} pendingLabel="Loading">
                 Show more

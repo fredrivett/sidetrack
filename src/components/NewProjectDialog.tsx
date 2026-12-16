@@ -152,7 +152,7 @@ export function NewProjectDialog({
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <ResponsiveDialogBody inset="none" className="flex flex-col gap-2 px-4 pt-3 pb-4">
             <div className="flex min-w-0 items-center gap-1">
-              <ResponsiveDialogTitle className="text-sm font-medium text-neutral-500">
+              <ResponsiveDialogTitle className="text-sm font-medium text-muted-foreground">
                 New list
               </ResponsiveDialogTitle>
               <ResponsiveDialogDescription className="sr-only">
