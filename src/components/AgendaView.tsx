@@ -41,6 +41,7 @@ import { useToday } from "./use-day-start";
 import { useItemDetailDialog } from "./use-item-detail-dialog";
 import { LingeringContext, useLingering } from "./use-lingering";
 import { SelectedItemContext } from "./useItemShortcuts";
+import { SectionLabel } from "@/components/ui/section-label";
 
 /** What the Brief reads of a list. */
 type AgendaList = Pick<ProjectView, "id" | "name" | "icon" | "homepageUrl" | "refPrefix">;
@@ -606,13 +607,13 @@ export function AgendaView({
           ) : (
             <section key={label} className="space-y-1.5">
               {/* Quiet section labels. Counts are what's left. */}
-              <h2 className="flex items-center gap-1.5 px-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+              <SectionLabel as="h2" className="px-1">
                 {/* At the weekend, what's left of the week is the weekend. */}
                 {label === "This week" && today && weekday(today) % 6 === 0 ? "This weekend" : label}
                 <span className="tabular-nums text-neutral-400 dark:text-neutral-500">
                   {openCount(rows)}
                 </span>
-              </h2>
+              </SectionLabel>
               {body}
             </section>
           );

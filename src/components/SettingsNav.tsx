@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { settingsGroups } from "./settings-pages";
+import { SectionLabel } from "@/components/ui/section-label";
 
 /**
  * The settings sidebar, on screens wide enough for one: every settings page,
@@ -19,9 +20,9 @@ export function SettingsNav({ hasDevices }: { hasDevices: boolean }) {
         {settingsGroups(hasDevices).map((group) => (
           <div key={group.label} className="space-y-1">
             {/* A label, not a heading: the nav comes before the page's h1. */}
-            <div id={`settings-nav-${group.label}`} className="px-2 text-xs font-medium text-muted-foreground">
+            <SectionLabel as="div" id={`settings-nav-${group.label}`} className="px-2">
               {group.label}
-            </div>
+            </SectionLabel>
             <ul aria-labelledby={`settings-nav-${group.label}`} className="space-y-0.5">
               {group.pages.map(({ href, label, Icon }) => {
                 const current = pathname === href;

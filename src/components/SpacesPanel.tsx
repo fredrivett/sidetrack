@@ -42,6 +42,7 @@ import { ARMED_BUTTON, ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-con
 import { EmptyState } from "@/components/ui/empty-state";
 import { RowList } from "@/components/ui/row-list";
 import { SettingsRow, SettingsSection } from "@/components/ui/settings-section";
+import { SectionLabel } from "@/components/ui/section-label";
 
 // The roles someone can be invited with: admins are made from members.
 const INVITE_ROLES = SPACE_ROLES.filter(
@@ -461,9 +462,9 @@ function SpaceCard({
 
       {isAdmin && suggestions.length > 0 && (
         <div>
-          <h3 className="px-2 pb-1 text-xs font-medium text-neutral-500">
+          <SectionLabel className="px-2 pb-1">
             People you share lists with
-          </h3>
+          </SectionLabel>
           <ul className="space-y-1">
             {suggestions.map((s) => (
               <li

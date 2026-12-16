@@ -10,6 +10,7 @@ import {
   ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { modifierSymbol } from "@/lib/keyboard";
+import { SectionLabel } from "@/components/ui/section-label";
 
 /** "mod" is the platform command key: ⌘ on Apple, Ctrl elsewhere. */
 const SECTIONS: Array<{ title: string; shortcuts: Array<[string, string[]]> }> = [
@@ -85,9 +86,9 @@ export function ShortcutsDialog({
         <ResponsiveDialogBody inset="none" className="grid gap-x-8 gap-y-4 px-4 py-3 sm:grid-cols-2">
           {SECTIONS.map((section) => (
             <section key={section.title}>
-              <h3 className="mb-1 text-xs font-medium text-muted-foreground">
+              <SectionLabel className="mb-1">
                 {section.title}
-              </h3>
+              </SectionLabel>
               <dl>
                 {section.shortcuts
                   .filter(([label]) => feedbackEnabled || label !== "Send feedback")

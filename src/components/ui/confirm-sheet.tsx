@@ -17,6 +17,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog"
+import { SectionLabel } from "@/components/ui/section-label"
 
 /**
  * Asks before a change that reaches past what's on screen, such as moving a
@@ -116,9 +117,9 @@ function ConfirmSheetSection({
   return (
     <section aria-labelledby={id} className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 id={id} className="text-xs font-medium text-muted-foreground">
+        <SectionLabel id={id}>
           {title}
-        </h3>
+        </SectionLabel>
         {aside && <span className="ml-auto flex gap-1.5">{aside}</span>}
       </div>
       {children}

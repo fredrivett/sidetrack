@@ -7,6 +7,7 @@ import { hasDevice } from "@/core/devices";
 import { getDb } from "@/core/db";
 import { requireUserId } from "@/auth/session";
 import { RowList } from "@/components/ui/row-list";
+import { SectionLabel } from "@/components/ui/section-label";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -21,7 +22,7 @@ export default async function SettingsIndexPage() {
       <SettingsHeader title="Settings" />
       {settingsGroups(hasDevices).map((group) => (
         <section key={group.label} className="space-y-2">
-          <h2 className="text-xs font-medium text-muted-foreground">{group.label}</h2>
+          <SectionLabel as="h2">{group.label}</SectionLabel>
           <RowList className="overflow-hidden">
             {group.pages.map(({ href, label, about, Icon }) => (
               <li key={href}>
