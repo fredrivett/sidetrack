@@ -175,7 +175,7 @@ describe("pasteLines", () => {
   });
 
   it("drops lines of only a box", () => {
-    expect(ticked("\u2705 Milk\n\u2705\n- [x]\n\u274c\nEggs")).toEqual([
+    expect(ticked("\u2705 Milk\n\u2705\n- [x]\n\u274c\n\u2705\u200d\n[x] \u200c\nEggs")).toEqual([
       ["Milk", true],
       ["Eggs", false],
     ]);

@@ -58,6 +58,7 @@ export function pasteLines(value: string, start: number, end: number, pasted: st
   first.text = (value.slice(0, start) + first.text).trim();
   const last = lines[lines.length - 1];
   last.text = (last.text + value.slice(end)).trim();
-  const kept = lines.filter((l) => l.text);
+  // Visible once its box is off: a box can leave only a joiner behind.
+  const kept = lines.filter((l) => l.text.replace(JOINERS, "").trim());
   return kept.length < 2 ? null : kept;
 }
