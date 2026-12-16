@@ -92,10 +92,11 @@ export function PastedLines({
       className="flex flex-col gap-0.5 rounded-md border border-dashed border-neutral-300 bg-neutral-50 py-px pr-px pl-[3px] dark:border-neutral-600 dark:bg-neutral-800/50"
     >
       {lines.map(({ id, text }, i) => (
-        <div key={id} data-line-id={id} className="flex items-start gap-2 py-0.5 touch:py-1">
+        <div key={id} data-line-id={id} className="flex items-start gap-2 py-0.5 touch:py-2">
           {/* The circle the line will have, fainter: a stand-in, not a control.
               It and the ✕ sit level with a wrapped line's first line (24px):
-              the circle 4px down, the ✕ (32px on touch) 4px up and down. */}
+              the circle 4px down, the ✕ (32px on touch) 4px up and down, the
+              row's touch padding doubled to keep its 40px. */}
           <span
             aria-hidden
             className="mt-1 size-4 shrink-0 rounded-full border-[1.5px] border-neutral-200 dark:border-neutral-700"
