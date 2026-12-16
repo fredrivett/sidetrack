@@ -480,7 +480,7 @@ function ItemRowView({
     className:
       assigned.length || agents.length
         ? "flex rounded-full outline-none transition focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
-        : "rounded p-1 text-neutral-300 opacity-0 transition hover:bg-neutral-100 hover:text-neutral-600 group-hover:opacity-100 data-[popup-open]:opacity-100 disabled:opacity-50 dark:text-neutral-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-300 [@media(hover:none)]:hidden",
+        : "rounded p-1 text-neutral-300 opacity-0 transition hover:bg-muted hover:text-neutral-600 group-hover:opacity-100 data-[popup-open]:opacity-100 disabled:opacity-50 dark:text-neutral-600 dark:hover:text-neutral-300 [@media(hover:none)]:hidden",
   };
   const assigneeFace =
     assigned.length || agents.length ? (
@@ -542,7 +542,7 @@ function ItemRowView({
         // Pointer everywhere, like the title button and controls inside it:
         // a click opens the item, and the lifted card shows grabbing once a
         // drag starts.
-        className={`group relative flex cursor-pointer select-none items-start gap-2 rounded-lg border border-border bg-white p-2 outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 data-selected:ring-2 data-selected:ring-neutral-400 dark:bg-neutral-900 ${
+        className={`group relative flex cursor-pointer select-none items-start gap-2 rounded-lg border border-border bg-card p-2 outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 data-selected:ring-2 data-selected:ring-neutral-400 ${
           keyDelete ? "ring-2 ring-destructive! " : ""
         }${
           // Leaving the view once the viewer moves on (useLingering): a
@@ -643,7 +643,7 @@ function ItemRowView({
                 tag(
                   "list",
                   "Move to another list",
-                  <span className="inline-flex max-w-full items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] text-muted-foreground dark:bg-neutral-800">
+                  <span className="inline-flex max-w-full items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                     <ProjectIcon
                       icon={list.icon}
                       homepageUrl={list.homepageUrl}
@@ -715,7 +715,7 @@ function ItemRowView({
                 e.stopPropagation();
                 checklist.onToggle();
               }}
-              className={`inline-flex h-5 items-center gap-1 rounded px-1 text-[11px] font-medium tabular-nums transition hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
+              className={`inline-flex h-5 items-center gap-1 rounded px-1 text-[11px] font-medium tabular-nums transition hover:bg-muted ${
                 checklist.done === checklist.total
                   ? "text-green-600 dark:text-green-500"
                   : "text-muted-foreground"

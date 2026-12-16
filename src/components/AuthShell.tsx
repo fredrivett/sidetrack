@@ -25,7 +25,7 @@ export function AuthShell({
         Sidetrack
       </Link>
       {above && <div className="mb-3 flex w-full justify-center">{above}</div>}
-      <div className="w-full max-w-sm space-y-5 rounded-2xl border border-border bg-white p-6 shadow-sm sm:p-7 dark:bg-neutral-900">
+      <div className="w-full max-w-sm space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-7">
         {children}
       </div>
     </main>

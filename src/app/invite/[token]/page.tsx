@@ -27,7 +27,7 @@ function forWords(invite: InvitationLink): string {
 /** Who's inviting, and what for: above the sign-up card, or the card itself when signed in. */
 function InviteHeader({ invite }: { invite: InvitationLink }) {
   return (
-    <div className="flex w-full max-w-sm items-center gap-3 rounded-2xl border border-border bg-white px-4 py-3 shadow-sm dark:bg-neutral-900">
+    <div className="flex w-full max-w-sm items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
       <UserAvatar
         user={{ userId: invite.inviter.id, displayUsername: invite.inviter.username, name: invite.inviter.name, email: null, image: invite.inviter.image }}
         size={36}

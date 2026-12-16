@@ -70,7 +70,7 @@ export function WhatsLeft({ today, ask }: { today: string; ask: boolean }) {
     return (
       <div role="group" aria-label="What's left" aria-busy>
         {heading("Finding new days…")}
-        <div className="mt-2 h-24 animate-pulse rounded-lg bg-white motion-reduce:animate-none dark:bg-neutral-950" />
+        <div className="mt-2 h-24 animate-pulse rounded-lg bg-background motion-reduce:animate-none" />
       </div>
     );
   }
@@ -152,7 +152,7 @@ export function WhatsLeft({ today, ask }: { today: string; ask: boolean }) {
       <div
         aria-busy={saving || undefined}
         // Every icon in it in the counts' grey, Pick date's too, so they don't outweigh the words.
-        className={`mt-2 rounded-lg bg-white p-2.5 transition-opacity dark:bg-neutral-950 [&_svg]:text-neutral-400 dark:[&_svg]:text-neutral-500 ${saving ? "opacity-60" : ""}`}
+        className={`mt-2 rounded-lg bg-background p-2.5 transition-opacity [&_svg]:text-neutral-400 dark:[&_svg]:text-neutral-500 ${saving ? "opacity-60" : ""}`}
       >
         <p className="truncate text-sm text-neutral-900 dark:text-neutral-100">{item.title}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">

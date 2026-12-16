@@ -133,7 +133,7 @@ export function ColumnCard({
   // dragged, so it stays behind as the empty slot it would drop into.
   return (
     <article
-      className="flex h-full snap-center sm:snap-start shrink-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-border bg-white p-3 pt-2 shadow-sm dark:bg-neutral-900 w-[var(--column-width,92vw)] sm:w-80 transition-shadow data-[drop-target]:ring-2 data-[drop-target]:ring-neutral-900 dark:data-[drop-target]:ring-neutral-100 data-[placeholder]:border-dashed data-[placeholder]:border-neutral-300 data-[placeholder]:bg-neutral-100 data-[placeholder]:shadow-none data-[placeholder]:*:invisible dark:data-[placeholder]:border-neutral-700 dark:data-[placeholder]:bg-neutral-800/50"
+      className="flex h-full snap-center sm:snap-start shrink-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-border bg-card p-3 pt-2 shadow-sm w-[var(--column-width,92vw)] sm:w-80 transition-shadow data-[drop-target]:ring-2 data-[drop-target]:ring-neutral-900 dark:data-[drop-target]:ring-neutral-100 data-[placeholder]:border-dashed data-[placeholder]:border-neutral-300 data-[placeholder]:bg-neutral-100 data-[placeholder]:shadow-none data-[placeholder]:*:invisible dark:data-[placeholder]:border-neutral-700 dark:data-[placeholder]:bg-neutral-800/50"
       {...props}
     >
       <header {...headerProps} className="flex items-start gap-2 shrink-0 pl-[5px] pr-[7px]">

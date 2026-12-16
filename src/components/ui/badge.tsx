@@ -13,7 +13,7 @@ const badgeVariants = cva(
   {
     variants: {
       tone: {
-        neutral: "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400",
+        neutral: "bg-muted text-neutral-600 dark:text-neutral-400",
         amber: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
         violet: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-400",
         sky: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-400",

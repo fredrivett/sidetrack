@@ -31,7 +31,7 @@ export function FoundingTicket({ next }: { next: number }) {
   return (
     <section
       aria-label={`${batch.name}, batch ${index + 1}`}
-      className="relative grid w-full max-w-sm grid-cols-[4.75rem_minmax(0,1fr)] rounded-2xl border border-border bg-white shadow-sm dark:bg-neutral-900"
+      className="relative grid w-full max-w-sm grid-cols-[4.75rem_minmax(0,1fr)] rounded-2xl border border-border bg-card shadow-sm"
       style={{ mask: NOTCHES, maskComposite: "intersect" }}
     >
       <NotchEdge className="-top-2.5" />

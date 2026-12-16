@@ -328,7 +328,7 @@ export function DayTimeline({
         createPortal(
           <DragOverlay dropAnimation={dropAnimation}>
             {active && (
-              <div className="cursor-grabbing rounded-lg **:cursor-grabbing! bg-white shadow-xl transition-[scale,box-shadow] duration-200 ease-out in-[.dnd-dropping]:scale-100! in-[.dnd-dropping]:shadow-none motion-safe:scale-[1.03] motion-safe:animate-[lift_150ms_ease-out] dark:bg-neutral-900">
+              <div className="cursor-grabbing rounded-lg **:cursor-grabbing! bg-card shadow-xl transition-[scale,box-shadow] duration-200 ease-out in-[.dnd-dropping]:scale-100! in-[.dnd-dropping]:shadow-none motion-safe:scale-[1.03] motion-safe:animate-[lift_150ms_ease-out]">
                 {row(active, undefined, true)}
               </div>
             )}

@@ -412,7 +412,7 @@ export function AuditDialog({
               className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
                 filter === f
                   ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-                  : "text-muted-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  : "text-muted-foreground hover:bg-muted"
               }`}
             >
               {f}

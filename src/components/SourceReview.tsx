@@ -398,7 +398,7 @@ function AgentNote({
           <span className="font-medium text-neutral-700 dark:text-neutral-300">{agent}</span> read {lines}{" "}
           line{lines === 1 ? "" : "s"} off this page
         </p>
-        <div className="rounded-lg rounded-tl-sm bg-white px-3 py-2 text-sm text-neutral-700 ring-1 ring-neutral-200 dark:bg-neutral-900 dark:text-neutral-300 dark:ring-neutral-800">
+        <div className="rounded-lg rounded-tl-sm bg-card px-3 py-2 text-sm text-neutral-700 ring-1 ring-neutral-200 dark:text-neutral-300 dark:ring-neutral-800">
           {note ?? "Here's what I found. Check it against the photo, change anything I got wrong, then add."}
         </div>
       </div>
@@ -471,7 +471,7 @@ function ReviewRow({
       id={`line-${line.id}`}
       onClick={onSelect}
       className={cn(
-        "group flex cursor-pointer items-start gap-2 rounded-lg border bg-white p-2 transition-colors dark:bg-neutral-900",
+        "group flex cursor-pointer items-start gap-2 rounded-lg border bg-card p-2 transition-colors",
         open
           ? "border-amber-400 ring-1 ring-amber-400"
           : "border-border hover:border-neutral-300 dark:hover:border-neutral-700",

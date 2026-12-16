@@ -384,7 +384,7 @@ function SpaceCard({
             >
             <ContextMenuTrigger
               render={<li />}
-              className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
             >
               <div className="min-w-0">
                 <span className="block truncate text-sm">
@@ -469,7 +469,7 @@ function SpaceCard({
             {suggestions.map((s) => (
               <li
                 key={s.userId}
-                className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
               >
                 <div className="min-w-0">
                   <span className="block truncate text-sm">{displayName(s)}</span>

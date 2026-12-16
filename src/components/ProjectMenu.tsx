@@ -124,7 +124,7 @@ export function ProjectMenu(props: ProjectMenuProps) {
         // moving the ⋯, which lines up with the rows' avatars (ColumnCard).
         // It reaches right, into the column's padding, not left over the
         // add-item button.
-        className="relative rounded p-1 text-muted-foreground hover:bg-neutral-100 aria-disabled:opacity-50 touch:text-lg touch:leading-6 touch:after:absolute touch:after:left-0 touch:after:-right-2 touch:after:-inset-y-1 dark:hover:bg-neutral-800"
+        className="relative rounded p-1 text-muted-foreground hover:bg-muted aria-disabled:opacity-50 touch:text-lg touch:leading-6 touch:after:absolute touch:after:left-0 touch:after:-right-2 touch:after:-inset-y-1"
       >
         ⋯
       </DropdownMenuTrigger>

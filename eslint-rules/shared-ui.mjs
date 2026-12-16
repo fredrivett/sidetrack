@@ -91,17 +91,30 @@ const THEMED = {
   "border-neutral-200": "border-border",
 };
 
+// Surfaces the theme names only as a pair (SDT-409): `bg-white` alone is
+// just white, but with `dark:bg-neutral-900` beside it, at the same variant
+// and opacity, it's exactly the theme's card in both modes.
+const PAIRED = [
+  { light: "bg-white", dark: "bg-neutral-900", token: "bg-card" },
+  { light: "bg-neutral-100", dark: "bg-neutral-800", token: "bg-muted" },
+  { light: "bg-white", dark: "bg-neutral-950", token: "bg-background" },
+];
+
 /** @type {import('eslint').Rule.RuleModule} */
 const themeTokens = {
   meta: {
     type: "suggestion",
     docs: { description: "Use the theme's token instead of the fixed grey it names" },
     schema: [],
-    messages: { fixedGrey: "{{grey}} is the theme's {{token}}: use {{token}}, which also switches for dark mode." },
+    messages: {
+      fixedGrey: "{{grey}} is the theme's {{token}}: use {{token}}, which also switches for dark mode.",
+      fixedPair: "{{grey}} with dark:{{grey_dark}} is the theme's {{token}}: use {{token}} alone.",
+    },
   },
   create(context) {
     const check = (node, text) => {
-      for (const cls of text.split(/\s+/)) {
+      const classes = new Set(text.split(/\s+/));
+      for (const cls of classes) {
         const variants = cls.split(":");
         // An opacity, as in `border-neutral-200/60`, is still the same grey.
         const grey = variants.pop().split("/")[0];
@@ -109,14 +122,26 @@ const themeTokens = {
         if (Object.hasOwn(THEMED, grey) && !variants.includes("dark")) {
           context.report({ node, messageId: "fixedGrey", data: { grey: cls, token: THEMED[grey] } });
         }
+        if (variants.includes("dark")) continue;
+        // `hover:bg-white/60` pairs with `dark:hover:bg-neutral-900/60`.
+        const parts = cls.match(/^(.*?)([^:/]+)(\/[^:]*)?$/);
+        if (!parts) continue;
+        const [, prefix, colour, opacity] = parts;
+        for (const p of PAIRED) {
+          if (colour === p.light && classes.has(`dark:${prefix}${p.dark}${opacity ?? ""}`)) {
+            const token = `${prefix}${p.token}${opacity ?? ""}`;
+            context.report({ node, messageId: "fixedPair", data: { grey: cls, grey_dark: `${prefix}${p.dark}${opacity ?? ""}`, token } });
+          }
+        }
       }
     };
     return {
       Literal(node) {
         if (typeof node.value === "string") check(node, node.value);
       },
+      // Interpolations split the classes, so read the fixed parts together.
       TemplateLiteral(node) {
-        for (const q of node.quasis) check(node, q.value.cooked ?? q.value.raw);
+        check(node, node.quasis.map((q) => q.value.cooked ?? q.value.raw).join(" "));
       },
     };
   },

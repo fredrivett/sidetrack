@@ -46,7 +46,7 @@ export function DueBadge({
       ? "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400"
       : tone === "today"
         ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-        : "bg-neutral-100 text-muted-foreground dark:bg-neutral-800";
+        : "bg-muted text-muted-foreground";
   return (
     <span
       title={smart ? `Smart: ${smart}` : undefined}
@@ -74,7 +74,7 @@ export function WaitingBadge({ rule }: { rule: string }) {
 /** An item on Someday: meant to be done, just not now. */
 export function SomedayBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground dark:bg-neutral-800">
+    <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
       <Rainbow className="size-3" />
       Someday
     </span>

@@ -607,7 +607,7 @@ function ListChip({ list, leaving = false }: { list: ListMoveRequest["list"]; le
       className={`mt-auto flex min-w-0 items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium ${
         leaving
           ? "border-dashed border-neutral-400/60 text-muted-foreground dark:border-neutral-600"
-          : "border-border bg-white shadow-sm dark:bg-neutral-900"
+          : "border-border bg-card shadow-sm"
       }`}
     >
       <span className={leaving ? "opacity-50" : undefined}>

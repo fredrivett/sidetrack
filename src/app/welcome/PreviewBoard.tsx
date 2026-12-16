@@ -1375,7 +1375,7 @@ function PreviewColumn({
           </span>
           <div className="flex h-8 min-w-0 flex-1 items-center gap-1">
             <span className="truncate text-base font-semibold">{list.name}</span>
-            <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-muted-foreground dark:bg-neutral-800">
+            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-muted-foreground">
               {list.prefix}
             </span>
           </div>

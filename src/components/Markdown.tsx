@@ -9,7 +9,7 @@ import { type MdNode, replaceMentions } from "@/lib/mentions";
 import { useItemRefPrefixes, useOpenItemRef } from "./item-refs";
 
 const codeClassName =
-  "rounded bg-neutral-100 px-1 py-0.5 font-mono text-[0.85em] text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100";
+  "rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-neutral-800 dark:text-neutral-100";
 
 // Element styling lives here rather than relying on a `prose` plugin — the app
 // deliberately stays lightweight and doesn't pull in @tailwindcss/typography.
@@ -73,7 +73,7 @@ const components: Components = {
   em: ({ children }) => <em className="italic">{children}</em>,
   code: ({ children }) => <code className={codeClassName}>{children}</code>,
   pre: ({ children }) => (
-    <pre className="my-2 overflow-x-auto rounded-md bg-neutral-100 p-3 text-[0.85em] first:mt-0 last:mb-0 dark:bg-neutral-800">
+    <pre className="my-2 overflow-x-auto rounded-md bg-muted p-3 text-[0.85em] first:mt-0 last:mb-0">
       {children}
     </pre>
   ),

@@ -68,7 +68,7 @@ export function RepeatBadge({
   return (
     <span
       title={repeatLabel(repeat)}
-      className="inline-flex items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground dark:bg-neutral-800"
+      className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
     >
       <RepeatIcon className="size-3" />
       {back ? (
