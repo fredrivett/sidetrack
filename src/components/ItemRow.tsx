@@ -484,7 +484,7 @@ function ItemRowView({
     className:
       assigned.length || agents.length
         ? "flex rounded-full outline-none transition focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
-        : "rounded p-1 text-neutral-300 opacity-0 transition hover:bg-muted hover:text-neutral-600 group-hover:opacity-100 data-[popup-open]:opacity-100 disabled:opacity-50 dark:text-neutral-600 dark:hover:text-neutral-300 [@media(hover:none)]:hidden",
+        : "rounded p-1 text-neutral-300 opacity-0 transition hover:bg-muted hover:text-soft-foreground group-hover:opacity-100 data-[popup-open]:opacity-100 disabled:opacity-50 dark:text-neutral-600 [@media(hover:none)]:hidden",
   };
   const assigneeFace =
     assigned.length || agents.length ? (
@@ -592,7 +592,7 @@ function ItemRowView({
           <button type="button" className="block w-full space-y-0.5 text-left">
             <span
               className={`block w-full break-words text-sm ${
-                completed ? "text-neutral-400" : ""
+                completed ? "text-faint-foreground" : ""
               }`}
             >
               {/* Struck through on its own, so the line stops at the title. */}
@@ -608,7 +608,7 @@ function ItemRowView({
                   <TextAlignStart
                     role="img"
                     aria-label="Has description"
-                    className="ml-0.5 inline size-3.5 -translate-y-px text-neutral-400"
+                    className="ml-0.5 inline size-3.5 -translate-y-px text-faint-foreground"
                   />
                 </span>
               )}
@@ -616,7 +616,7 @@ function ItemRowView({
                 <span
                   role="img"
                   aria-label={`${commentCount} comment${commentCount === 1 ? "" : "s"}`}
-                  className="whitespace-nowrap text-[11px] tabular-nums text-neutral-400"
+                  className="whitespace-nowrap text-[11px] tabular-nums text-faint-foreground"
                 >
                   {"\u00a0"}
                   <MessageSquare className="ml-0.5 mr-0.5 inline size-3.5 -translate-y-px" />
@@ -627,7 +627,7 @@ function ItemRowView({
             {/* Below the title, so the checkbox stays on the title's line. The
                 arrow up marks it as the parent, not a description. */}
             {context && (
-              <span className="flex w-full items-center gap-0.5 text-[11px] text-neutral-400">
+              <span className="flex w-full items-center gap-0.5 text-[11px] text-faint-foreground">
                 <CornerLeftUp role="img" aria-label="Sub-item of" className="size-3 shrink-0" />
                 <span className="truncate">{context}</span>
               </span>
@@ -881,7 +881,7 @@ function ItemRowView({
         {/* Label + Copy ID share a Group: base-ui's GroupLabel throws if it
             isn't rendered inside a Menu.Group. */}
         <ContextMenuGroup>
-          <ContextMenuLabel className="font-mono text-[11px] tracking-wide text-neutral-400">
+          <ContextMenuLabel className="font-mono text-[11px] tracking-wide text-faint-foreground">
             {ref}
           </ContextMenuLabel>
           <ContextMenuItem data-replay-safe closeOnClick={false} onClick={() => void copy()}>

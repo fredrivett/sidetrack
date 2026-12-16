@@ -446,11 +446,11 @@ function ReviewRow({
         onClick={onSelect}
         className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-neutral-400/60 p-2 dark:border-neutral-600"
       >
-        <span className="min-w-0 flex-1 truncate text-sm text-neutral-400">
+        <span className="min-w-0 flex-1 truncate text-sm text-faint-foreground">
           {match && <span className="mr-1 font-mono text-xs">{match.ref}</span>}
           {row.title}
         </span>
-        <span className="text-xs text-neutral-400">{match ? "Left as it is" : "Left out"}</span>
+        <span className="text-xs text-faint-foreground">{match ? "Left as it is" : "Left out"}</span>
         <Button
           variant="ghost"
           size="xs"
@@ -518,7 +518,7 @@ function ReviewRow({
         {people.length > 0 && <AvatarStack users={people} size={20} />}
         <ChevronDown
           aria-hidden
-          className={cn("size-3.5 text-neutral-400 transition-transform", open && "rotate-180")}
+          className={cn("size-3.5 text-faint-foreground transition-transform", open && "rotate-180")}
         />
         <Button
           variant="ghost"
@@ -529,7 +529,7 @@ function ReviewRow({
             e.stopPropagation();
             onChange({ add: false });
           }}
-          className="text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 touch:opacity-100"
+          className="text-faint-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 touch:opacity-100"
         >
           <X />
         </Button>
@@ -542,7 +542,7 @@ function ReviewRow({
 function Collapsed({ row, labels }: { row: Row; labels: Label[] }) {
   const hasDetails = row.due || row.repeat || row.labels.length > 0;
   return (
-    <p className={cn("text-sm leading-5 break-words", row.done && "text-neutral-400")}>
+    <p className={cn("text-sm leading-5 break-words", row.done && "text-faint-foreground")}>
       <span className={row.done ? "line-through" : undefined}>{row.title}</span>
       {hasDetails && (
         <span className="ml-1.5 inline-flex translate-y-[-1px] flex-wrap items-center gap-1 align-middle">
@@ -570,7 +570,7 @@ function MatchOutcome({ row, match }: { row: Row; match: Match }) {
   const dueChanged = (row.due?.dueDate ?? null) !== (match.due?.dueDate ?? null);
   return (
     <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
-      <span className="font-mono text-neutral-400">{match.ref}</span>
+      <span className="font-mono text-faint-foreground">{match.ref}</span>
       {ticks && (
         <span className="inline-flex items-center gap-0.5 rounded bg-green-50 px-1.5 py-0.5 font-medium text-green-700 dark:bg-green-950/40 dark:text-green-400">
           <Check className="size-3" />

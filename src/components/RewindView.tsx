@@ -229,14 +229,14 @@ export function RewindView({
       </div>
       <div className="mx-auto w-full max-w-xl space-y-4 p-3 pb-[calc(5rem+env(safe-area-inset-bottom))]">
         {failed ? (
-          <p className="py-6 text-center text-sm text-neutral-400">
+          <p className="py-6 text-center text-sm text-faint-foreground">
             {"Couldn't load your history. "}
             <Button variant="link" size="sm" className="h-auto p-0 touch:h-auto touch:p-0" onClick={onRetry}>
               Try again
             </Button>
           </p>
         ) : !history || !today || !picked ? (
-          <p className="py-6 text-center text-sm text-neutral-400">Loading…</p>
+          <p className="py-6 text-center text-sm text-faint-foreground">Loading…</p>
         ) : (
           <>
             <section aria-label="The day picked" className="space-y-4 pt-6 sm:pt-10">
@@ -266,7 +266,7 @@ export function RewindView({
                   // Remade for each day, so rows held on one (useLingering) don't follow to the next.
                   <DaySections key={loaded.day} day={loaded} today={today} items={all} row={row} />
                 ) : (
-                  <p className="px-1 text-sm text-neutral-400">Loading…</p>
+                  <p className="px-1 text-sm text-faint-foreground">Loading…</p>
                 )}
               </div>
             </section>
@@ -526,7 +526,7 @@ function longDay(day: string, today: string) {
 function CheckIn({ icon, heading, words, tags }: { icon: ReactNode; heading: string; words: string; tags: string[] }) {
   return (
     <div className="space-y-1.5">
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:text-neutral-400">
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:text-faint-foreground">
         {icon}
         {heading}
       </p>
@@ -586,12 +586,12 @@ function Section({
     <section aria-label={title} className="space-y-1.5">
       <SectionLabel className="px-1">
         {title}
-        <span className="tabular-nums text-neutral-400 dark:text-neutral-500">{count}</span>
+        <span className="tabular-nums text-faint-foreground">{count}</span>
       </SectionLabel>
-      {note && <p className="px-1 text-xs text-neutral-400">{note}</p>}
+      {note && <p className="px-1 text-xs text-faint-foreground">{note}</p>}
       {count === 0 ? (
         // In a card like the check-in's, so it sits where the rows would.
-        <p className="rounded-xl border border-stone-200 bg-stone-50/60 px-3.5 py-3 text-sm text-neutral-400 dark:border-stone-800 dark:bg-neutral-900/40">
+        <p className="rounded-xl border border-stone-200 bg-stone-50/60 px-3.5 py-3 text-sm text-faint-foreground dark:border-stone-800 dark:bg-neutral-900/40">
           {empty}
         </p>
       ) : (
@@ -778,7 +778,7 @@ function HistoryChart({
             style={{ top: mid }}
             // Centred on the line, and held there when pressed: Button's press nudge
             // (active:translate-y-px) would replace the centring and drop it half its height.
-            className="absolute left-0 h-12 w-5 -translate-y-1/2 active:not-aria-[haspopup]:-translate-y-1/2 p-0 text-neutral-400 hover:bg-transparent hover:text-neutral-900 touch:h-14 touch:w-7 touch:p-0 dark:text-neutral-500 dark:hover:bg-transparent dark:hover:text-neutral-100"
+            className="absolute left-0 h-12 w-5 -translate-y-1/2 active:not-aria-[haspopup]:-translate-y-1/2 p-0 text-faint-foreground hover:bg-transparent hover:text-neutral-900 touch:h-14 touch:w-7 touch:p-0 dark:hover:bg-transparent dark:hover:text-neutral-100"
           >
             {dir < 0 ? <ChevronLeft /> : <ChevronRight />}
           </Button>

@@ -91,7 +91,7 @@ export function CloseDayPanel({
           onClick={() => !saving && setOpen(!open)}
           aria-expanded={open}
           aria-controls={bodyId}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md text-left text-sm text-neutral-600 outline-none hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-stone-300 dark:text-neutral-400 dark:hover:text-neutral-100 dark:focus-visible:ring-stone-600"
+          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md text-left text-sm text-soft-foreground outline-none hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-stone-300 dark:hover:text-neutral-100 dark:focus-visible:ring-stone-600"
         >
           {wrapUp ? (
             <>
@@ -108,13 +108,13 @@ export function CloseDayPanel({
           {!open && saved.tags.map((tag) => (
             <span
               key={tag}
-              className="shrink-0 rounded-full border border-stone-200 bg-card px-1.5 text-[11px] leading-4 text-neutral-600 dark:border-stone-700 dark:text-neutral-300"
+              className="shrink-0 rounded-full border border-stone-200 bg-card px-1.5 text-[11px] leading-4 text-soft-foreground dark:border-stone-700"
             >
               {tag}
             </span>
           ))}
           {!open && saved.rest && (
-            <span className="min-w-0 truncate italic text-neutral-400 dark:text-neutral-500">{saved.rest}</span>
+            <span className="min-w-0 truncate italic text-faint-foreground">{saved.rest}</span>
           )}
           {!open && unsaved && <span className="shrink-0 text-xs text-amber-700 dark:text-amber-400">Not saved</span>}
           {!(open && canSave) && (

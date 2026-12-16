@@ -573,7 +573,7 @@ function DayCard({
                 </OverdueCard>
               ) : (
                 <div key={section} className="space-y-1.5">
-                  <h3 className="text-[11px] font-medium tracking-wide text-neutral-400 uppercase">
+                  <h3 className="text-[11px] font-medium tracking-wide text-faint-foreground uppercase">
                     {/* At the weekend, what's left of the week is the weekend. */}
                     {section === "This week" && today && weekday(today) % 6 === 0 ? "This weekend" : section}
                   </h3>
@@ -583,13 +583,13 @@ function DayCard({
             )}
             {finished.length > 0 && (
               <div className="space-y-1.5">
-                <h3 className="text-[11px] font-medium tracking-wide text-neutral-400 uppercase">Done</h3>
+                <h3 className="text-[11px] font-medium tracking-wide text-faint-foreground uppercase">Done</h3>
                 {finished.map((g) => g.node)}
               </div>
             )}
             {cancelled.length > 0 && (
               <div className="space-y-1.5">
-                <h3 className="text-[11px] font-medium tracking-wide text-neutral-400 uppercase">Cancelled</h3>
+                <h3 className="text-[11px] font-medium tracking-wide text-faint-foreground uppercase">Cancelled</h3>
                 {cancelled.map((g) => g.node)}
               </div>
             )}

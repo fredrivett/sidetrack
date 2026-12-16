@@ -114,7 +114,7 @@ export function MoveToTomorrowDialog({
                       >
                         {item.title}
                       </span>
-                      {context && <span className="block truncate text-xs text-neutral-400">{context}</span>}
+                      {context && <span className="block truncate text-xs text-faint-foreground">{context}</span>}
                     </span>
                     <span
                       className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${

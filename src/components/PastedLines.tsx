@@ -137,8 +137,8 @@ export function PastedLines({
           {/* Wrapped, not cut short: each line can be read before it's added. */}
           <span
             className={cn(
-              "min-w-0 flex-1 break-words text-base leading-6 text-neutral-600 md:text-sm dark:text-neutral-300",
-              done && "text-neutral-400 line-through dark:text-neutral-500",
+              "min-w-0 flex-1 break-words text-base leading-6 text-soft-foreground md:text-sm",
+              done && "text-faint-foreground line-through",
             )}
           >
             <Tinted text={text} people={people} labels={labels} />
@@ -149,7 +149,7 @@ export function PastedLines({
             onClick={() => remove(i)}
             aria-disabled={disabled || undefined}
             aria-label={`Don’t add ${text}`}
-            className="flex size-6 shrink-0 items-center touch:-my-1 justify-center rounded-md text-neutral-400 hover:bg-neutral-200/70 hover:text-neutral-600 touch:size-8 dark:hover:bg-neutral-700 dark:hover:text-neutral-300"
+            className="flex size-6 shrink-0 items-center touch:-my-1 justify-center rounded-md text-faint-foreground hover:bg-neutral-200/70 hover:text-soft-foreground touch:size-8 dark:hover:bg-neutral-700"
           >
             <X className="size-3.5" />
           </button>

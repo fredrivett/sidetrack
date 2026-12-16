@@ -177,7 +177,7 @@ export function GreetingDialog({
                               <span
                                 className={
                                   live.completedAt !== null
-                                    ? "text-neutral-400 line-through dark:text-neutral-500"
+                                    ? "text-faint-foreground line-through"
                                     : ""
                                 }
                               >
@@ -328,7 +328,7 @@ function Explanation({
           <ul className="space-y-2">
             {trace.moments.map((m) => (
               <li key={m.moment} data-said={m.said || undefined} className="flex gap-3">
-                <span className="w-10 shrink-0 text-right tabular-nums text-neutral-400">{pct(m.score)}</span>
+                <span className="w-10 shrink-0 text-right tabular-nums text-faint-foreground">{pct(m.score)}</span>
                 <span className="min-w-0">
                   <span className={m.said ? "font-medium text-neutral-900 dark:text-neutral-100" : ""}>
                     {MOMENT_NAME[m.moment] ?? m.moment}
@@ -353,12 +353,12 @@ function Explanation({
               const done = itemsById.get(i.id)?.completedAt != null;
               const row = (
                 <>
-                  <span className="w-10 shrink-0 text-right tabular-nums text-neutral-400">{pct(i.score)}</span>
+                  <span className="w-10 shrink-0 text-right tabular-nums text-faint-foreground">{pct(i.score)}</span>
                   <span className="min-w-0">
                     <span
                       className={`${i.named ? "font-medium" : ""} ${
                         done
-                          ? "text-neutral-400 line-through dark:text-neutral-500"
+                          ? "text-faint-foreground line-through"
                           : i.named
                             ? "text-neutral-900 dark:text-neutral-100"
                             : ""

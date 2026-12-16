@@ -620,7 +620,7 @@ function LabelChoiceToggle({
             className={`flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
               checked
                 ? "bg-primary text-primary-foreground"
-                : "text-neutral-600 hover:bg-muted dark:text-neutral-300"
+                : "text-soft-foreground hover:bg-muted"
             }`}
           >
             <Icon className="size-3.5" />

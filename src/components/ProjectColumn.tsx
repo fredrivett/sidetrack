@@ -298,7 +298,7 @@ export const ProjectColumn = memo(function ProjectColumn({
               className={`mt-1 flex h-6 shrink-0 items-center gap-0.5 rounded-full px-2 text-xs font-medium tabular-nums transition-colors ${
                 showDone
                   ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                  : "bg-muted text-neutral-600 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-700"
+                  : "bg-muted text-soft-foreground hover:bg-neutral-200 dark:hover:bg-neutral-700"
               }`}
             >
               <Check className="size-3.5" />
@@ -515,7 +515,7 @@ function LaterFold({
             className={`size-3.5 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
           />
           Later
-          <span className="tabular-nums text-neutral-400 dark:text-neutral-500">{groups.length}</span>
+          <span className="tabular-nums text-faint-foreground">{groups.length}</span>
         </button>
       </h3>
       <Fold id={bodyId} open={open} className="space-y-1.5 pt-1.5">

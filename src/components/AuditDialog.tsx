@@ -135,7 +135,7 @@ export function AuditEntryRow({
       <div className="min-w-0 flex-1">
         {e.parts ? (
           // Who and what stand out; the words between them don't.
-          <p className="break-words text-sm text-neutral-600 dark:text-neutral-300">
+          <p className="break-words text-sm text-soft-foreground">
             {e.parts.map((part, i) =>
               part.due ? (
                 <DueBadge key={i} due={part.due.dueDate} from={part.due.dueFrom} done />
@@ -151,10 +151,10 @@ export function AuditEntryRow({
         ) : (
           <p className="break-words text-sm">
             <span className="font-medium">{verb}</span>{" "}
-            <span className="text-neutral-600 dark:text-neutral-300">{rest}</span>
+            <span className="text-soft-foreground">{rest}</span>
           </p>
         )}
-        <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-neutral-400">
+        <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-faint-foreground">
           {(users.length > 0 || agents.length > 0) && (
             <AvatarStack users={users} agents={agents} size={16} ringClassName="ring-popover" />
           )}
@@ -213,7 +213,7 @@ function FeedCommentRow({
   const ref = project ? formatItemRef(project.prefix, c.item.number) : undefined;
   const item = (
     <>
-      {ref && <span className="shrink-0 font-mono text-[11px] text-neutral-400">{ref}</span>}
+      {ref && <span className="shrink-0 font-mono text-[11px] text-faint-foreground">{ref}</span>}
       <span className="truncate">
         {c.item.completedAt !== null ? (
           <Struck className="[--strike-gap:var(--color-popover)]">{c.item.title}</Struck>
@@ -222,7 +222,7 @@ function FeedCommentRow({
         )}
       </span>
       {showList && project && (
-        <span className="shrink-0 text-neutral-400">· {project.name}</span>
+        <span className="shrink-0 text-faint-foreground">· {project.name}</span>
       )}
     </>
   );
@@ -418,14 +418,14 @@ export function AuditDialog({
               {f}
             </button>
           ))}
-          <span className="ml-auto text-xs text-neutral-400">
+          <span className="ml-auto text-xs text-faint-foreground">
             {pending ? "…" : `${shownCount}`}
           </span>
         </div>
 
         <ResponsiveDialogBody inset="none">
           {shownCount === 0 && !pending && (
-            <p className="p-6 text-center text-sm text-neutral-400">
+            <p className="p-6 text-center text-sm text-faint-foreground">
               {showingComments ? "No comments yet." : "No activity yet."}
             </p>
           )}

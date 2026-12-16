@@ -265,7 +265,7 @@ export function UserAvatar({
       data-private
       className={cn(
         box,
-        "bg-neutral-200 font-medium text-neutral-600 dark:bg-neutral-700 dark:text-neutral-200",
+        "bg-neutral-200 font-medium text-soft-foreground dark:bg-neutral-700 dark:text-neutral-200",
         className,
       )}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.5) }}

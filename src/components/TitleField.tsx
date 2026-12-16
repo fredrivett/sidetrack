@@ -282,7 +282,7 @@ export function TitleField({
             text,
             // A line not yet added is a shade lighter than the added ones,
             // still darker than the placeholder.
-            variant === "line" && "text-neutral-600 dark:text-neutral-300",
+            variant === "line" && "text-soft-foreground",
           )}
         >
           <div style={{ transform: `translateX(${-scroll}px)` }}>{runs}</div>

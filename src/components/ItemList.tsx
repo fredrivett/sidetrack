@@ -340,7 +340,7 @@ function ContextParentRow({
       title={`Its steps here are part of “${item.title}”`}
       className="flex w-full items-center gap-2 rounded-lg border border-dashed border-border p-2 text-left text-sm text-muted-foreground outline-none hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:hover:text-neutral-200 dark:focus-visible:ring-neutral-600"
     >
-      <ListTree aria-hidden className="size-4 shrink-0 text-neutral-400" />
+      <ListTree aria-hidden className="size-4 shrink-0 text-faint-foreground" />
       <span className="min-w-0 flex-1 truncate leading-5">{item.title}</span>
       {list && (
         <span className="inline-flex max-w-[40%] shrink-0 items-center gap-1 text-[10px]">

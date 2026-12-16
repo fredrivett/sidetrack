@@ -463,7 +463,7 @@ export function AgendaGreeting({
   return (
     <div className="px-1 pt-2 pb-1">
       <div className="flex items-center gap-1">
-        <p className="text-xs font-medium text-neutral-400 dark:text-neutral-500">{dateLine(today)}</p>
+        <p className="text-xs font-medium text-faint-foreground">{dateLine(today)}</p>
         {onAddForToday && (
           <Tooltip>
             <TooltipTrigger
@@ -545,7 +545,7 @@ export function AgendaGreeting({
                 // One the page hasn't loaded opens nothing, so it's muted.
                 <span
                   key={i}
-                  className={`${chip} border-dashed border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400`}
+                  className={`${chip} border-dashed border-neutral-300 text-soft-foreground dark:border-neutral-700`}
                 >
                   {title}
                 </span>
@@ -593,7 +593,7 @@ export function AgendaGreeting({
                       aria-label={rating === "up" ? "Good greeting" : "Not quite right"}
                       title={rating === "up" ? "Good greeting" : "Not quite right"}
                       onClick={() => onFeedback({ area: "greeting", rating, context: plainText(greeting) })}
-                      className="rounded-md p-1.5 text-neutral-300 outline-none hover:bg-muted hover:text-neutral-600 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 dark:text-neutral-600 dark:hover:text-neutral-300"
+                      className="rounded-md p-1.5 text-neutral-300 outline-none hover:bg-muted hover:text-soft-foreground focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 dark:text-neutral-600"
                     >
                       <Icon className="size-3.5" />
                     </button>
@@ -604,7 +604,7 @@ export function AgendaGreeting({
                   href="/settings/greeting"
                   aria-label="Greeting settings"
                   title="Greeting settings"
-                  className="rounded-md p-1.5 text-neutral-300 outline-none hover:bg-muted hover:text-neutral-600 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 dark:text-neutral-600 dark:hover:text-neutral-300"
+                  className="rounded-md p-1.5 text-neutral-300 outline-none hover:bg-muted hover:text-soft-foreground focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 dark:text-neutral-600"
                 >
                   <Settings className="size-3.5" />
                 </Link>}
@@ -612,7 +612,7 @@ export function AgendaGreeting({
                   <button
                     type="button"
                     onClick={() => openDialog("explain")}
-                    className="rounded-md px-1.5 py-1 text-xs text-neutral-400 outline-none hover:bg-muted hover:text-neutral-600 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600 dark:text-neutral-500 dark:hover:text-neutral-300"
+                    className="rounded-md px-1.5 py-1 text-xs text-faint-foreground outline-none hover:bg-muted hover:text-soft-foreground focus-visible:ring-2 focus-visible:ring-neutral-300 dark:focus-visible:ring-neutral-600"
                   >
                     What is this?
                   </button>
@@ -638,7 +638,7 @@ export function AgendaGreeting({
               onClick={() => setNoteOpen((open) => !open)}
               aria-expanded={noteOpen}
               aria-controls={noteId}
-              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md text-left text-sm text-neutral-600 outline-none hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-stone-300 dark:text-neutral-400 dark:hover:text-neutral-100 dark:focus-visible:ring-stone-600"
+              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md text-left text-sm text-soft-foreground outline-none hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-stone-300 dark:hover:text-neutral-100 dark:focus-visible:ring-stone-600"
             >
               <NotebookPen aria-hidden className="size-3.5 shrink-0 text-stone-400 dark:text-stone-500" />
               {/* Beside Discard and Save, it gives way to them on a narrow phone. */}
@@ -649,13 +649,13 @@ export function AgendaGreeting({
               {!noteOpen && dayNote.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="shrink-0 rounded-full border border-stone-200 bg-card px-1.5 text-[11px] leading-4 text-neutral-600 dark:border-stone-700 dark:text-neutral-300"
+                  className="shrink-0 rounded-full border border-stone-200 bg-card px-1.5 text-[11px] leading-4 text-soft-foreground dark:border-stone-700"
                 >
                   {tag}
                 </span>
               ))}
               {!noteOpen && dayNote.rest && (
-                <span className="min-w-0 truncate italic text-neutral-400 dark:text-neutral-500">{dayNote.rest}</span>
+                <span className="min-w-0 truncate italic text-faint-foreground">{dayNote.rest}</span>
               )}
               {!noteOpen && unsaved && (
                 <span className="shrink-0 text-xs text-amber-700 dark:text-amber-400">Not saved</span>
@@ -790,7 +790,7 @@ export function AgendaGreeting({
                           title="Remove this tag"
                           aria-disabled={savingNote || undefined}
                           onClick={() => removeTag(tag)}
-                          className={`inline-flex items-center rounded-r-full border border-l-0 py-0.5 pr-1.5 pl-0.5 text-neutral-400 outline-none transition-colors hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-neutral-300 aria-disabled:pointer-events-none aria-disabled:opacity-40 touch:py-1 dark:text-neutral-500 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-600 ${
+                          className={`inline-flex items-center rounded-r-full border border-l-0 py-0.5 pr-1.5 pl-0.5 text-faint-foreground outline-none transition-colors hover:text-neutral-800 focus-visible:ring-2 focus-visible:ring-neutral-300 aria-disabled:pointer-events-none aria-disabled:opacity-40 touch:py-1 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-600 ${
                             hint
                               ? "border-stone-400 border-dashed bg-card dark:border-stone-500"
                               : "border-stone-200 bg-card dark:border-stone-800"

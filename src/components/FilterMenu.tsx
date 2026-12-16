@@ -150,7 +150,7 @@ export function FilterMenu({
                   checked={filters.unassigned}
                   onCheckedChange={(on) => set({ unassigned: on })}
                 >
-                  <CircleDashed className="text-neutral-400" />
+                  <CircleDashed className="text-faint-foreground" />
                   No assignee
                 </DropdownMenuCheckboxItem>
                 {others.length > 0 && <DropdownMenuSeparator />}
@@ -177,7 +177,7 @@ export function FilterMenu({
                   checked={filters.unlabelled}
                   onCheckedChange={(on) => set({ unlabelled: on })}
                 >
-                  <CircleDashed className="text-neutral-400" />
+                  <CircleDashed className="text-faint-foreground" />
                   No labels
                 </DropdownMenuCheckboxItem>
                 {labels.length > 0 && <DropdownMenuSeparator />}

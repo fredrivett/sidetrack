@@ -182,7 +182,7 @@ export function SpaceTray({
             <button
               type="button"
               onClick={() => onOpenList(l.id)}
-              className="w-full truncate rounded-lg px-2.5 py-1 text-left text-sm text-neutral-600 hover:bg-neutral-300/50 dark:text-neutral-300 dark:hover:bg-neutral-700/50"
+              className="w-full truncate rounded-lg px-2.5 py-1 text-left text-sm text-soft-foreground hover:bg-neutral-300/50 dark:hover:bg-neutral-700/50"
             >
               {l.name}
             </button>
