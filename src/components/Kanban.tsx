@@ -1270,6 +1270,7 @@ export function Kanban({
               labels={labelChoices}
               viewerId={viewerId}
               phoneAnchor={accountButton}
+              shortcut
             />
           )}
           {feedbackEnabled && (
