@@ -95,7 +95,6 @@ export function PastedLines({
       ref={group}
       role="group"
       aria-label={`${lines.length} pasted sub-items, not added yet`}
-      aria-busy={adding || undefined}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           // Drops the paste, not the dialog.

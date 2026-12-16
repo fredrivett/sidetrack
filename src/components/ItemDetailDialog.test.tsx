@@ -584,13 +584,13 @@ describe("ItemDetailDialog checklist", () => {
     await act(async () => {});
     // The same box, held, as pasted: no input below it, nothing listed above it.
     const box = screen.getByRole("group", { name: "3 pasted sub-items, not added yet" });
-    expect(box.getAttribute("aria-busy")).toBe("true");
     expect(box.textContent).toContain("Milk");
     const button = screen.getByRole("button", { name: "Adding..." });
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(document.activeElement).toBe(button);
     expect(screen.queryByRole("textbox", { name: "Add a sub-item" })).toBeNull();
-    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
+    // Its lines aren't also listed above it, as saving rows.
+    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(0);
     // Held: Escape and ✕ drop nothing while it saves.
     fireEvent.keyDown(button, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Don’t add Eggs" }));
