@@ -315,14 +315,14 @@ export function SourceReview({
               </ListCard>
             )}
           </div>
-          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-200 bg-neutral-50/95 backdrop-blur md:static md:mt-6 md:border-0 md:bg-transparent md:backdrop-blur-none dark:border-neutral-800 dark:bg-neutral-950/95">
+          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-neutral-50/95 backdrop-blur md:static md:mt-6 md:border-0 md:bg-transparent md:backdrop-blur-none dark:bg-neutral-950/95">
             <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6 md:px-0 md:py-0">
               <Button
                 variant={confirmingDiscard ? "destructive" : "ghost"}
                 onClick={discard}
                 onBlur={() => setConfirmingDiscard(false)}
                 disabled={!!saving}
-                className={confirmingDiscard ? "" : "text-neutral-500 hover:text-destructive"}
+                className={confirmingDiscard ? "" : "text-muted-foreground hover:text-destructive"}
               >
                 <PendingLabel pending={saving === "discard"} icon={Trash2} pendingLabel="Discarding">
                   {confirmingDiscard ? "Confirm discard?" : "Discard"}
@@ -364,10 +364,10 @@ function ListCard({
         className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-base font-semibold"
       >
         {title}
-        <span className="text-xs font-normal text-neutral-500 tabular-nums">{count}</span>
+        <span className="text-xs font-normal text-muted-foreground tabular-nums">{count}</span>
         <ChevronDown
           aria-hidden
-          className={cn("ml-auto size-4 text-neutral-500 transition-transform", !open && "-rotate-90")}
+          className={cn("ml-auto size-4 text-muted-foreground transition-transform", !open && "-rotate-90")}
         />
       </button>
       <Fold open={open} className="space-y-1.5 pt-0.5">
@@ -394,7 +394,7 @@ function AgentNote({
     <div className="mt-3 flex gap-2.5">
       <AgentAvatar agent={{ id, name: agent }} size={24} className="mt-0.5" />
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-xs text-neutral-500">
+        <p className="text-xs text-muted-foreground">
           <span className="font-medium text-neutral-700 dark:text-neutral-300">{agent}</span> read {lines}{" "}
           line{lines === 1 ? "" : "s"} off this page
         </p>
@@ -474,7 +474,7 @@ function ReviewRow({
         "group flex cursor-pointer items-start gap-2 rounded-lg border bg-white p-2 transition-colors dark:bg-neutral-900",
         open
           ? "border-amber-400 ring-1 ring-amber-400"
-          : "border-neutral-200 hover:border-neutral-300 dark:border-neutral-800 dark:hover:border-neutral-700",
+          : "border-border hover:border-neutral-300 dark:hover:border-neutral-700",
       )}
     >
       {/* As on the board: the wrapper stops the click opening the row. */}
@@ -569,7 +569,7 @@ function MatchOutcome({ row, match }: { row: Row; match: Match }) {
   const { ticks, edits } = changesMatch(row, match);
   const dueChanged = (row.due?.dueDate ?? null) !== (match.due?.dueDate ?? null);
   return (
-    <div className="flex flex-wrap items-center gap-1 text-[11px] text-neutral-500">
+    <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
       <span className="font-mono text-neutral-400">{match.ref}</span>
       {ticks && (
         <span className="inline-flex items-center gap-0.5 rounded bg-green-50 px-1.5 py-0.5 font-medium text-green-700 dark:bg-green-950/40 dark:text-green-400">
@@ -705,7 +705,7 @@ function Notice({ title, children }: { title: string; children: React.ReactNode 
   return (
     <div className="mx-auto mt-16 flex max-w-sm flex-col items-center gap-3 text-center">
       <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
-      <div className="text-sm text-neutral-500">{children}</div>
+      <div className="text-sm text-muted-foreground">{children}</div>
     </div>
   );
 }

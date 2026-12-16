@@ -464,7 +464,7 @@ function ResponsiveDialogBackButton({
       autoFocus
       onClick={onClick}
       aria-label={`Back to ${label}`}
-      className={cn("-ml-2 min-w-0 shrink text-neutral-500", className)}
+      className={cn("-ml-2 min-w-0 shrink text-muted-foreground", className)}
     >
       <ChevronLeftIcon />
       <span className="truncate">{label}</span>

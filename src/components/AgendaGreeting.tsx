@@ -473,7 +473,7 @@ export function AgendaGreeting({
                   type="button"
                   aria-label="Add for today"
                   onClick={onAddForToday}
-                  className="-my-1 inline-flex size-5 items-center justify-center rounded-md text-neutral-500 outline-none transition-colors hover:bg-neutral-200/60 hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-neutral-300 touch:-my-2 touch:size-8 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-600"
+                  className="-my-1 inline-flex size-5 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-neutral-200/60 hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-neutral-300 touch:-my-2 touch:size-8 dark:hover:bg-neutral-800 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-600"
                 >
                   <Plus aria-hidden className="size-3.5 touch:size-4" />
                 </button>
@@ -553,7 +553,7 @@ export function AgendaGreeting({
             })}
           </p>
             {stale && (
-              <p className="mt-2 flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+              <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                 <span>
                   {asking ? (
                     "Rewriting…"
@@ -771,7 +771,7 @@ export function AgendaGreeting({
                             "border-stone-400 bg-stone-200 text-stone-900 hover:bg-stone-300/70 dark:border-stone-500 dark:bg-stone-700 dark:text-stone-50 dark:hover:bg-stone-600"
                             : hint
                               ? "border-stone-400 border-dashed bg-white text-neutral-800 hover:border-stone-500 dark:border-stone-500 dark:bg-neutral-900 dark:text-neutral-100"
-                              : "border-stone-200 bg-white text-neutral-500 hover:border-stone-300 hover:text-neutral-800 dark:border-stone-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-stone-700 dark:hover:text-neutral-100"
+                              : "border-stone-200 bg-white text-muted-foreground hover:border-stone-300 hover:text-neutral-800 dark:border-stone-800 dark:bg-neutral-900 dark:hover:border-stone-700 dark:hover:text-neutral-100"
                         }`}
                       >
                         {hint && <Sparkles aria-hidden className="size-3" />}

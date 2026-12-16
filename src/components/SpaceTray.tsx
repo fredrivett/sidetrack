@@ -119,13 +119,13 @@ export function SpaceTray({
         >
           <ChevronRight
             aria-hidden
-            className={`size-4 shrink-0 text-neutral-500 transition-transform ${ease} ${
+            className={`size-4 shrink-0 text-muted-foreground transition-transform ${ease} ${
               collapsed ? "" : "rotate-90"
             }`}
           />
           {icon && <ProjectIcon icon={icon} homepageUrl={null} name={name} size={16} />}
           <span className="max-w-48 truncate">{name}</span>
-          <span className="text-xs font-normal text-neutral-500">{lists.length}</span>
+          <span className="text-xs font-normal text-muted-foreground">{lists.length}</span>
         </button>
         <div className="-mr-[var(--tray-actions)] flex min-w-0 flex-1 justify-end">
           <div className="sticky right-[1.625rem] flex shrink-0 items-center gap-1">
@@ -135,7 +135,7 @@ export function SpaceTray({
                 onClick={onAddList}
                 aria-label={`Add list to ${name}`}
                 title="Add list"
-                className="flex size-7 shrink-0 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-300/50 hover:text-neutral-700 dark:hover:bg-neutral-700/50 dark:hover:text-neutral-300"
+                className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-neutral-300/50 hover:text-neutral-700 dark:hover:bg-neutral-700/50 dark:hover:text-neutral-300"
               >
                 <Plus className="size-4" />
               </button>

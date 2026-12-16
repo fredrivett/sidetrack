@@ -29,9 +29,9 @@ export const placeKey = (p: { kind: string; id: string }) => `${p.kind}:${p.id}`
 // row to 4px under its checkbox (which ends 12px above the row's foot), so
 // the line hangs off it whether or not the row is shaded.
 export const BRANCH =
-  "relative before:absolute before:-left-[13px] before:w-[13px] before:rounded-bl-lg before:border-b-2 before:border-l-2 before:border-neutral-200 dark:before:border-neutral-700";
+  "relative before:absolute before:-left-[13px] before:w-[13px] before:rounded-bl-lg before:border-b-2 before:border-l-2 before:border-border dark:before:border-neutral-700";
 export const TRUNK =
-  "after:absolute after:top-0 after:-bottom-0.5 after:-left-[13px] after:border-l-2 after:border-neutral-200 dark:after:border-neutral-700";
+  "after:absolute after:top-0 after:-bottom-0.5 after:-left-[13px] after:border-l-2 after:border-border dark:after:border-neutral-700";
 
 /** The places in `groups` that are picked, in the order they're shown: each Space, then its lists. */
 export function pickedPlaces(groups: PlaceGroup[], picked: ReadonlySet<string>): Place[] {
@@ -92,10 +92,10 @@ export function PlacePicker({
             <ProjectIcon icon={place.icon} homepageUrl={place.homepageUrl ?? null} name={place.name} size={16} />
           )}
           <span className={`truncate ${place.kind === "space" ? "font-medium" : ""}`}>{place.name}</span>
-          {place.kind === "space" && <span className="shrink-0 text-xs text-neutral-500">Whole Space</span>}
+          {place.kind === "space" && <span className="shrink-0 text-xs text-muted-foreground">Whole Space</span>}
         </label>
         {off ? (
-          <span className="shrink-0 text-xs text-neutral-500">{place.unavailable}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{place.unavailable}</span>
         ) : (
           trailing({ kind: place.kind, id: place.id, name: place.name }, { on, spaceOn })
         )}
@@ -104,7 +104,7 @@ export function PlacePicker({
   };
 
   if (groups.every((g) => !g.admin && g.lists.length === 0)) {
-    return <p className="py-6 text-center text-xs text-neutral-500">{empty}</p>;
+    return <p className="py-6 text-center text-xs text-muted-foreground">{empty}</p>;
   }
   // Without Spaces, the lists are one group with nothing to head it. A lone
   // Space keeps its row, so its lists still read as its.
@@ -124,7 +124,7 @@ export function PlacePicker({
               // checkbox would be, so both read as one tree.
               <h3 className="flex min-h-10 items-center gap-2.5 px-2 py-1 text-sm font-medium">
                 {g.id === "personal" ? (
-                  <User aria-hidden className="size-4 shrink-0 text-neutral-500" />
+                  <User aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 ) : (
                   <SpaceIcon space={g} size={16} />
                 )}

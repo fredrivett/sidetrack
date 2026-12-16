@@ -108,7 +108,7 @@ export function PastedLines({
               row's touch padding 6px to keep an added line's 36px. */}
           <span
             aria-hidden
-            className="mt-1 size-4 shrink-0 rounded-full border-[1.5px] border-neutral-200 dark:border-neutral-700"
+            className="mt-1 size-4 shrink-0 rounded-full border-[1.5px] border-border dark:border-neutral-700"
           />
           {/* Wrapped, not cut short: each line can be read before it's added. */}
           <span className="min-w-0 flex-1 break-words text-base leading-6 text-neutral-600 md:text-sm dark:text-neutral-300">

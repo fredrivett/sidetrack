@@ -3,8 +3,7 @@
 // new page uses the component instead of copying the classes again. A
 // string matches when it has every class of a pattern, in any order and
 // among others, which is how the copies differed. Variant prefixes count as
-// other classes: `dark:border-neutral-800` doesn't stand for
-// `border-neutral-200`. A pattern with `elements` only counts on those
+// other classes: `dark:border-border` doesn't stand for `border-border`. A pattern with `elements` only counts on those
 // elements' className, for classes that other things share, and one with
 // `anyOf` needs one of those classes too.
 //
@@ -13,10 +12,10 @@
 
 const PATTERNS = [
   {
-    classes: ["border-b", "border-neutral-200", "px-4", "py-3"],
+    classes: ["shrink-0", "border-b", "border-border", "px-4", "py-3"],
     use: "ResponsiveDialogHeader (with `stack` for a title over a description or field)",
   },
-  { classes: ["border-t", "border-neutral-200", "px-4", "py-3"], use: "ResponsiveDialogFooter" },
+  { classes: ["shrink-0", "border-t", "border-border", "px-4", "py-3"], use: "ResponsiveDialogFooter" },
   {
     classes: ["min-h-0", "flex-1", "overflow-y-auto", "overscroll-contain"],
     use: "ResponsiveDialogBody (inset content, list or none)",
@@ -29,7 +28,7 @@ const PATTERNS = [
   // and only a muted one: a heading around a fold button colours the button.
   {
     classes: ["text-xs", "font-medium"],
-    anyOf: ["text-muted-foreground", "text-neutral-400", "text-neutral-500"],
+    anyOf: ["text-muted-foreground", "text-neutral-400"],
     elements: ["h2", "h3", "h4"],
     use: "SectionLabel",
   },
@@ -83,7 +82,46 @@ const sharedUi = {
   },
 };
 
+// Fixed greys that the theme already names (SDT-408). The theme's tokens
+// match them in light mode and switch for dark mode by themselves, so a
+// copy needs no `dark:` twin and can't drift from the rest of the app. A
+// copy that wants its own dark shade keeps it as a `dark:` override.
+const THEMED = {
+  "text-neutral-500": "text-muted-foreground",
+  "border-neutral-200": "border-border",
+};
+
+/** @type {import('eslint').Rule.RuleModule} */
+const themeTokens = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "Use the theme's token instead of the fixed grey it names" },
+    schema: [],
+    messages: { fixedGrey: "{{grey}} is the theme's {{token}}: use {{token}}, which also switches for dark mode." },
+  },
+  create(context) {
+    const check = (node, text) => {
+      for (const cls of text.split(/\s+/)) {
+        const variants = cls.split(":");
+        const grey = variants.pop();
+        // `dark:text-neutral-500` is a dark-mode shade of its own, not this one.
+        if (THEMED[grey] && !variants.includes("dark")) {
+          context.report({ node, messageId: "fixedGrey", data: { grey: cls, token: THEMED[grey] } });
+        }
+      }
+    };
+    return {
+      Literal(node) {
+        if (typeof node.value === "string") check(node, node.value);
+      },
+      TemplateLiteral(node) {
+        for (const q of node.quasis) check(node, q.value.cooked ?? q.value.raw);
+      },
+    };
+  },
+};
+
 /** Packaged as an ESLint plugin for flat config. */
 export const sharedUiPlugin = {
-  rules: { "shared-ui": sharedUi },
+  rules: { "shared-ui": sharedUi, "theme-tokens": themeTokens },
 };

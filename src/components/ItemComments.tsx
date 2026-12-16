@@ -187,7 +187,7 @@ export function ItemComments({
         )
       )}
       {gone.length > 0 && (
-        <p className="text-xs text-neutral-500">
+        <p className="text-xs text-muted-foreground">
           {assigneeNames(gone)} can’t see this item any more, so won’t see new comments.
         </p>
       )}
@@ -252,7 +252,7 @@ export function CommentCard({
           <span className="font-medium text-neutral-900 dark:text-neutral-100">
             {c.author ? assigneeName(c.author) : "Unknown"}
           </span>
-          {c.agentName && <span className="text-neutral-500"> via {c.agentName}</span>}
+          {c.agentName && <span className="text-muted-foreground"> via {c.agentName}</span>}
         </span>
         <span
           className="shrink-0 text-neutral-400"

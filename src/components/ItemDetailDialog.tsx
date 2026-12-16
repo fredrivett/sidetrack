@@ -154,13 +154,13 @@ function AgentWork({
           return (
             <div
               key={s.id}
-              className="space-y-1.5 rounded-lg border border-neutral-200 p-2.5 text-sm dark:border-neutral-800"
+              className="space-y-1.5 rounded-lg border border-border p-2.5 text-sm"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <AgentAvatar agent={agent} size={22} ringClassName="ring-popover" />
                 <span className="font-medium">{s.agentName}</span>
                 <Badge tone="violet">Agent</Badge>
-                <span className="ml-auto flex items-center gap-1.5 text-xs text-neutral-500">
+                <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span
                     className={`size-1.5 rounded-full ${agent.status === "working" ? "bg-green-500" : "bg-neutral-400"}`}
                   />
@@ -176,7 +176,7 @@ function AgentWork({
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                 {s.threadUrl && <ThreadLink url={s.threadUrl}>Open thread</ThreadLink>}
                 {s.branch && (
-                  <span className="inline-flex min-w-0 items-center gap-1 text-neutral-500">
+                  <span className="inline-flex min-w-0 items-center gap-1 text-muted-foreground">
                     <GitBranch className="size-3 shrink-0" />
                     <span className="truncate font-mono">{s.branch}</span>
                   </span>
@@ -190,7 +190,7 @@ function AgentWork({
           );
         })}
         {last && (
-          <div className="flex flex-wrap items-center gap-2 text-sm text-neutral-500">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <AgentAvatar agent={{ id: last.id, name: last.agentName, app: last.agentApp }} size={18} />
             <span className="min-w-0 break-words">
               {last.agentName} finished {formatRelative(last.finishedAt)}
@@ -268,7 +268,7 @@ function ItemActivity({ item, viewerId, focus }: { item: BoardItem; viewerId: st
         onClick={() => setExpanded((e) => !e)}
         aria-expanded={expanded}
         data-replay-safe
-        className="flex items-center gap-1 text-xs font-medium text-neutral-500 transition touch:-my-2 touch:py-2 touch:pr-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+        className="flex items-center gap-1 text-xs font-medium text-muted-foreground transition touch:-my-2 touch:py-2 touch:pr-4 hover:text-neutral-700 dark:hover:text-neutral-300"
       >
         <ChevronRight
           className={`size-3.5 transition-transform ${expanded ? "rotate-90" : ""}`}
@@ -855,7 +855,7 @@ function ReadOnlyFields({
           {item.somedayAt !== null && <SomedayBadge />}
           {repeat && <RepeatBadge repeat={repeat} completedAt={item.completedAt} />}
           {assigned.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-neutral-500">
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
               <AvatarStack users={assigned} size={18} />
               {assigneeNames(assigned)}
             </span>
@@ -1161,13 +1161,13 @@ export function ItemDetailView({
     <>
     {/* The ref, follow and close row stays above the scrolling body, so
         however long the item, closing it is never a scroll away. */}
-      <div className={`flex min-w-0 shrink-0 items-center gap-1 border-b px-4 pt-3 pb-2 ${underTopRow ? "border-neutral-200 dark:border-neutral-800" : "border-transparent"}`}>
+      <div className={`flex min-w-0 shrink-0 items-center gap-1 border-b px-4 pt-3 pb-2 ${underTopRow ? "border-border" : "border-transparent"}`}>
         {back}
         <button
           type="button"
           onClick={() => void copy()}
           title={`Copy ID (${modifierSymbol()}.)`}
-          className={`${back ? "" : "-ml-1.5 "}inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] tracking-wide touch:py-1.5 touch:text-xs text-neutral-500 transition hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800`}
+          className={`${back ? "" : "-ml-1.5 "}inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] tracking-wide touch:py-1.5 touch:text-xs text-muted-foreground transition hover:bg-neutral-100 dark:hover:bg-neutral-800`}
         >
           {copied ? (
             <Check className="size-3 opacity-70" />
@@ -1181,7 +1181,7 @@ export function ItemDetailView({
           onClick={() => void copyLink()}
           title="Copy link"
           aria-label="Copy link"
-          className="inline-flex shrink-0 items-center rounded p-1 text-neutral-500 transition hover:bg-neutral-100 touch:p-1.5 dark:text-neutral-400 dark:hover:bg-neutral-800"
+          className="inline-flex shrink-0 items-center rounded p-1 text-muted-foreground transition hover:bg-neutral-100 touch:p-1.5 dark:hover:bg-neutral-800"
         >
           {linkCopied ? <Check className="size-3 opacity-70" /> : <Link2 className="size-3 opacity-70" />}
         </button>
@@ -1194,7 +1194,7 @@ export function ItemDetailView({
             aria-label={following ? "Unfollow" : "Follow"}
             title={following ? "Unfollow" : "Follow: get notified of changes"}
             onClick={() => follows.setFollowing(item, !following)}
-            className="ml-auto text-neutral-500"
+            className="ml-auto text-muted-foreground"
           >
             {/* Filled while you follow it, like a pressed toggle. */}
             <Bell className={following ? "fill-current text-foreground" : ""} />
@@ -1591,7 +1591,7 @@ export function ItemDetailView({
             data-replay-safe
             onClick={() => setCancelOpen(true)}
             disabled={pending}
-            className="text-neutral-500"
+            className="text-muted-foreground"
           >
             <CircleX />
             Cancel…
@@ -1603,7 +1603,7 @@ export function ItemDetailView({
           data-replay-safe
           onClick={del}
           disabled={pending}
-          className={confirmingDelete ? "" : "text-neutral-500 hover:text-destructive"}
+          className={confirmingDelete ? "" : "text-muted-foreground hover:text-destructive"}
         >
           <Trash2 />
           {confirmingDelete ? "Confirm delete?" : "Delete"}

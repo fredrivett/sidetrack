@@ -1194,7 +1194,7 @@ export function PreviewBoard({
               board (SpaceTray's --column-width): the screen less the page's
               40px of padding, the frame's 2px border, the rail's 24px and the
               tray's 16px. */}
-          <div ref={frame} className="flex h-[36rem] flex-col overflow-hidden rounded-2xl [&_section]:[--column-width:calc(100vw-82px)] border border-neutral-200 bg-neutral-50 text-left shadow-xl shadow-neutral-900/5 dark:border-neutral-800 dark:bg-neutral-950 dark:shadow-black/40">
+          <div ref={frame} className="flex h-[36rem] flex-col overflow-hidden rounded-2xl [&_section]:[--column-width:calc(100vw-82px)] border border-border bg-neutral-50 text-left shadow-xl shadow-neutral-900/5 dark:bg-neutral-950 dark:shadow-black/40">
             <BoardHeader
               titleAs="div"
               nav={
@@ -1375,7 +1375,7 @@ function PreviewColumn({
           </span>
           <div className="flex h-8 min-w-0 flex-1 items-center gap-1">
             <span className="truncate text-base font-semibold">{list.name}</span>
-            <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+            <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-muted-foreground dark:bg-neutral-800">
               {list.prefix}
             </span>
           </div>

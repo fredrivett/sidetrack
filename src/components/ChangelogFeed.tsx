@@ -18,7 +18,7 @@ const TYPE_CLASS = {
 } as const;
 
 // The rail: a hairline down the left, with dots centred on it.
-const RAIL = "relative ml-[3.5px] border-l border-neutral-200 pl-5 dark:border-neutral-800";
+const RAIL = "relative ml-[3.5px] border-l border-border pl-5";
 
 const dayLabel = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
@@ -162,7 +162,7 @@ export function ChangelogFeed({ entries, posts }: { entries: ChangelogEntry[]; p
 
 function Media({ file }: { file: string }) {
   const src = `/changelog/${file}`;
-  const className = "mt-2 w-full rounded-lg border border-neutral-200 dark:border-neutral-800";
+  const className = "mt-2 w-full rounded-lg border border-border";
   return file.endsWith(".mp4") ? (
     <video src={src} className={className} autoPlay loop muted playsInline />
   ) : (

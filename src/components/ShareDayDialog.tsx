@@ -163,12 +163,12 @@ export function ShareDayDialog({
         <ResponsiveDialogHeader stack className="gap-0.5">
           <div className="flex items-center gap-2">
             <ResponsiveDialogTitle className="flex items-center gap-2">
-              <HeartHandshake className="size-4 shrink-0 text-neutral-500" aria-hidden />
+              <HeartHandshake className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span className="text-box-cap">Share my day</span>
             </ResponsiveDialogTitle>
             <ResponsiveDialogCloseButton className="ml-auto shrink-0" />
           </div>
-          <ResponsiveDialogDescription className="text-xs text-neutral-500">
+          <ResponsiveDialogDescription className="text-xs text-muted-foreground">
             On their Check-ins, once they accept, they’ll see your items on lists you already share
             with them and the ones you pick, and can comment on those you pick. Nothing else on those.
           </ResponsiveDialogDescription>
@@ -265,7 +265,7 @@ export function ShareDayDialog({
               empty="You can share your day from lists you own and Spaces you’re an admin of."
               // A list in a ticked Space is covered by it already.
               trailing={(_, { on, spaceOn }) =>
-                !on && spaceOn ? <span className="shrink-0 px-2 text-xs text-neutral-500">Included via Space</span> : null
+                !on && spaceOn ? <span className="shrink-0 px-2 text-xs text-muted-foreground">Included via Space</span> : null
               }
             />
             <section aria-label="Also share">
@@ -290,7 +290,7 @@ export function ShareDayDialog({
                       />
                       <span className="min-w-0">
                         <span className="block">{label}</span>
-                        <span className="block text-xs text-neutral-500">{hint}</span>
+                        <span className="block text-xs text-muted-foreground">{hint}</span>
                       </span>
                     </label>
                   </li>
@@ -307,12 +307,12 @@ export function ShareDayDialog({
             ) : invitingNow ? (
               <p role="status" className="min-w-0 flex-1 text-xs">
                 <span className="block font-medium">{who} isn’t on Sidetrack yet.</span>
-                <span className="block text-neutral-500">
+                <span className="block text-muted-foreground">
                   We’ll email them an invite. Your {span} shows on their Check-ins once they join.
                 </span>
               </p>
             ) : (
-              <p className="line-clamp-2 min-w-0 flex-1 text-xs text-neutral-500">
+              <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">
                 {!who
                   ? "Add who to share it with."
                   : chosen.length + shared.length === 0
@@ -349,10 +349,10 @@ function LockedRow({
       <div className="flex min-w-0 items-center gap-2.5">
         <Check aria-hidden className="size-4 shrink-0 text-neutral-400" strokeWidth={2.5} />
         <ProjectIcon icon={place.icon} homepageUrl={place.homepageUrl} name={place.name} size={16} />
-        <span className={`truncate text-neutral-500 ${space ? "font-medium" : ""}`}>{place.name}</span>
+        <span className={`truncate text-muted-foreground ${space ? "font-medium" : ""}`}>{place.name}</span>
         {space && <span className="shrink-0 text-xs text-neutral-400">Whole Space</span>}
       </div>
-      <span className="shrink-0 px-2 text-xs text-neutral-500">Already shared</span>
+      <span className="shrink-0 px-2 text-xs text-muted-foreground">Already shared</span>
     </div>
   );
 }

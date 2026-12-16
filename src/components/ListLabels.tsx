@@ -89,12 +89,12 @@ export function ListLabelsField({
           onClick={() => onOpen(label.id)}
           className={cn(
             "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted",
-            label.archivedAt !== null && "text-neutral-500",
+            label.archivedAt !== null && "text-muted-foreground",
           )}
         >
           {label.emoji && <span className="shrink-0 leading-none">{label.emoji}</span>}
           <span className="min-w-0 truncate">{label.name}</span>
-          <span className="ml-auto shrink-0 text-xs text-neutral-500 tabular-nums">
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
             {u ? count(u.active.length + u.done.length) : "…"}
           </span>
           <ChevronRight className="size-3.5 shrink-0 text-neutral-400" />
@@ -112,7 +112,7 @@ export function ListLabelsField({
             type="button"
             aria-expanded={showArchived}
             onClick={() => setShowArchived(!showArchived)}
-            className="flex items-center gap-1 rounded px-2 py-1 text-xs text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300"
+            className="flex items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:text-neutral-700 dark:hover:text-neutral-300"
           >
             {showArchived ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
             Archived ({archived.length})
@@ -240,7 +240,7 @@ export function LabelView({
                     type="button"
                     aria-expanded={showDone}
                     onClick={() => setShowDone(!showDone)}
-                    className="flex items-center gap-1 rounded text-xs text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300"
+                    className="flex items-center gap-1 rounded text-xs text-muted-foreground hover:text-neutral-700 dark:hover:text-neutral-300"
                   >
                     {showDone ? (
                       <ChevronDown className="size-3.5" />
@@ -315,8 +315,8 @@ function UsageList({
         const ref = formatItemRef(prefix, it.number);
         return (
           <li key={it.id} data-item-ref={ref} className="flex min-w-0 items-baseline gap-2 text-sm">
-            <span className="shrink-0 font-mono text-[11px] text-neutral-500">{ref}</span>
-            <span className={cn("min-w-0 truncate", done && "text-neutral-500 line-through")}>
+            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{ref}</span>
+            <span className={cn("min-w-0 truncate", done && "text-muted-foreground line-through")}>
               {it.title}
             </span>
           </li>

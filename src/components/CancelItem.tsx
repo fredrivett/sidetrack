@@ -84,7 +84,7 @@ export function CancelItemDialog({
           <ResponsiveDialogHeader className="items-start">
             <div className="min-w-0 flex-1">
               <ResponsiveDialogTitle>Cancel “{item.title}”</ResponsiveDialogTitle>
-              <ResponsiveDialogDescription className="text-sm text-neutral-500">
+              <ResponsiveDialogDescription className="text-sm text-muted-foreground">
                 It leaves the board without counting as done. You can reopen it later.
                 {openUnder > 0 &&
                   (openUnder === 1 ? " 1 item under it is still open." : ` ${openUnder} items under it are still open.`)}
@@ -94,7 +94,7 @@ export function CancelItemDialog({
           </ResponsiveDialogHeader>
           <ResponsiveDialogBody>
             <label className="block space-y-1">
-              <span className="text-xs text-neutral-500">Why (optional)</span>
+              <span className="text-xs text-muted-foreground">Why (optional)</span>
               <Input
                 ref={reasonRef}
                 value={reasonDraft.value}
@@ -105,7 +105,7 @@ export function CancelItemDialog({
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs text-neutral-500">Replaced by (optional)</span>
+              <span className="text-xs text-muted-foreground">Replaced by (optional)</span>
               <Input
                 value={replacedByDraft.value}
                 onChange={(e) => replacedByDraft.set(e.target.value)}
@@ -167,7 +167,7 @@ export function CancelledChip({ item }: { item: BoardItem }) {
   const replacement = found && found.for === replacedById ? found : null;
 
   const chip =
-    "inline-flex items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] text-neutral-500 dark:bg-neutral-800";
+    "inline-flex items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] text-muted-foreground dark:bg-neutral-800";
   return (
     <>
       <span className={chip} title={item.cancelReason ?? undefined}>

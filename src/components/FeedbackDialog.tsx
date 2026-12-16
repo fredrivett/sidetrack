@@ -172,7 +172,7 @@ export function FeedbackDialog({
 
           <ResponsiveDialogBody aria-busy={pending} className={cn(pending && "opacity-60")}>
             {about ? (
-              <blockquote className="max-h-32 overflow-y-auto border-l-2 border-neutral-200 pl-3 text-sm text-muted-foreground dark:border-neutral-700">
+              <blockquote className="max-h-32 overflow-y-auto border-l-2 border-border pl-3 text-sm text-muted-foreground dark:border-neutral-700">
                 {about.context}
               </blockquote>
             ) : (

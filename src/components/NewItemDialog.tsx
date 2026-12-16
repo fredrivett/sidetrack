@@ -1203,7 +1203,7 @@ export function NewItemDialog({
           <ResponsiveDialogBody inset="none" ref={pinnedHeader}>
           <ResponsiveDialogHeader stack className="bg-popover pb-4 md:sticky md:top-0 md:z-10 data-tall:static">
             <div className="flex min-w-0 items-center gap-1">
-              <ResponsiveDialogTitle className="text-sm font-medium text-neutral-500">
+              <ResponsiveDialogTitle className="text-sm font-medium text-muted-foreground">
                 New item
               </ResponsiveDialogTitle>
               <ResponsiveDialogDescription className="sr-only">
@@ -1595,7 +1595,7 @@ export function NewItemDialog({
                         {sub.labels?.map((name) => (
                           <span
                             key={name}
-                            className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400"
+                            className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground dark:bg-neutral-800"
                           >
                             {name}
                           </span>

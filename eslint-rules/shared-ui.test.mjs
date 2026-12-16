@@ -15,12 +15,38 @@ function uses(code) {
     .map((m) => m.message.match(/use (\w+)/)?.[1] ?? m.message);
 }
 
+/** Run the theme-tokens rule over a snippet and return the greys it flags. */
+function greys(code) {
+  return linter
+    .verify(code, {
+      plugins: { ui: sharedUiPlugin },
+      rules: { "ui/theme-tokens": "error" },
+      languageOptions: { ecmaVersion: 2022, sourceType: "module", parserOptions: { ecmaFeatures: { jsx: true } } },
+    })
+    .map((m) => m.message.split(" ")[0]);
+}
+
+describe("theme-tokens", () => {
+  it("flags the fixed greys the theme names, with or without a state variant", () => {
+    expect(greys(`<p className="text-sm text-neutral-500 dark:text-neutral-400" />`)).toEqual(["text-neutral-500"]);
+    expect(greys("const LINE = `border-l-2 ${x} before:border-neutral-200 hover:text-neutral-500`;")).toEqual([
+      "before:border-neutral-200",
+      "hover:text-neutral-500",
+    ]);
+  });
+
+  it("passes the tokens, a dark-mode shade and neighbouring greys", () => {
+    expect(greys(`<p className="text-neutral-400 dark:text-neutral-500 dark:hover:border-neutral-200" />`)).toEqual([]);
+    expect(greys(`<p className="text-muted-foreground border-border text-neutral-50 border-neutral-2000" />`)).toEqual([]);
+  });
+});
+
 describe("shared-ui", () => {
   it("flags a copied dialog bar whatever the order, among other classes", () => {
     expect(
-      uses(`<div className="flex shrink-0 py-3 items-center px-4 border-neutral-200 gap-2 border-b dark:border-neutral-800" />`),
+      uses(`<div className="flex shrink-0 py-3 items-center px-4 border-border gap-2 border-b" />`),
     ).toEqual(["ResponsiveDialogHeader"]);
-    expect(uses(`<div className="flex justify-end border-t border-neutral-200 px-4 py-3" />`)).toEqual([
+    expect(uses(`<div className="flex shrink-0 justify-end border-t border-border px-4 py-3" />`)).toEqual([
       "ResponsiveDialogFooter",
     ]);
   });
@@ -33,15 +59,15 @@ describe("shared-ui", () => {
   });
 
   it("passes a string missing one of the pattern's classes", () => {
-    // The admin page's bars use the theme border, not a dialog's.
-    expect(uses(`<div className="border-b border-border px-4 py-3" />`)).toEqual([]);
+    // The admin page's card headers aren't pinned in a column, like a dialog's bars.
+    expect(uses(`<div className="flex justify-between border-b border-border px-4 py-3" />`)).toEqual([]);
     expect(uses(`<ul className="divide-y rounded-lg" />`)).toEqual([]);
     // A dashed edge on one side isn't an empty state's box.
     expect(uses(`<div className="border-r-[1.5px] border-dashed text-center" />`)).toEqual([]);
   });
 
   it("doesn't read a variant's class as the plain one", () => {
-    expect(uses(`<div className="border-b dark:border-neutral-200 px-4 py-3" />`)).toEqual([]);
+    expect(uses(`<div className="shrink-0 border-b dark:border-border px-4 py-3" />`)).toEqual([]);
     expect(uses(`<button className="hover:bg-red-700 text-white" />`)).toEqual([]);
   });
 
@@ -52,12 +78,12 @@ describe("shared-ui", () => {
   });
 
   it("flags a hand-built section label on a heading, but not a small button or a constant", () => {
-    expect(uses(`<h3 className="px-2 pb-1 text-xs font-medium text-neutral-500" />`)).toEqual(["SectionLabel"]);
+    expect(uses(`<h3 className="px-2 pb-1 text-xs font-medium text-neutral-400" />`)).toEqual(["SectionLabel"]);
     expect(uses("<h2 className={cn(`text-xs ${tone} font-medium text-muted-foreground`, className)} />")).toEqual(["SectionLabel"]);
-    expect(uses(`<button className="flex items-center gap-1 text-xs font-medium text-neutral-500" />`)).toEqual([]);
-    expect(uses(`const LABEL = "text-xs font-medium text-neutral-500";`)).toEqual([]);
+    expect(uses(`<button className="flex items-center gap-1 text-xs font-medium text-muted-foreground" />`)).toEqual([]);
+    expect(uses(`const LABEL = "text-xs font-medium text-muted-foreground";`)).toEqual([]);
     // A heading around a fold button, which carries the colour.
-    expect(uses(`<h3 className="text-xs font-medium"><button className="text-neutral-500" /></h3>`)).toEqual([]);
+    expect(uses(`<h3 className="text-xs font-medium"><button className="text-muted-foreground" /></h3>`)).toEqual([]);
   });
 
   it("flags a hand-built form error", () => {

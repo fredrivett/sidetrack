@@ -33,7 +33,7 @@ export function BoardHeader({
     // window's title bar in an installed app (globals.css), not a preview
     // inside another page. data-header marks either, for the view switch's
     // underline (ViewTabs).
-    <div data-replay-safe data-header data-board-header={Title === "h1" ? "" : undefined} className="flex items-center justify-between gap-2 max-[360px]:gap-1.5 border-b border-neutral-200 px-4 py-2 sm:gap-3 dark:border-neutral-800">
+    <div data-replay-safe data-header data-board-header={Title === "h1" ? "" : undefined} className="flex items-center justify-between gap-2 max-[360px]:gap-1.5 border-b border-border px-4 py-2 sm:gap-3">
       <div className="flex shrink-0 items-center gap-2 self-stretch sm:gap-3">
         <Title className="flex items-center gap-2 text-sm font-semibold tracking-tight">
           <LogoMark />
@@ -133,7 +133,7 @@ export function ColumnCard({
   // dragged, so it stays behind as the empty slot it would drop into.
   return (
     <article
-      className="flex h-full snap-center sm:snap-start shrink-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-3 pt-2 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 w-[var(--column-width,92vw)] sm:w-80 transition-shadow data-[drop-target]:ring-2 data-[drop-target]:ring-neutral-900 dark:data-[drop-target]:ring-neutral-100 data-[placeholder]:border-dashed data-[placeholder]:border-neutral-300 data-[placeholder]:bg-neutral-100 data-[placeholder]:shadow-none data-[placeholder]:*:invisible dark:data-[placeholder]:border-neutral-700 dark:data-[placeholder]:bg-neutral-800/50"
+      className="flex h-full snap-center sm:snap-start shrink-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-border bg-white p-3 pt-2 shadow-sm dark:bg-neutral-900 w-[var(--column-width,92vw)] sm:w-80 transition-shadow data-[drop-target]:ring-2 data-[drop-target]:ring-neutral-900 dark:data-[drop-target]:ring-neutral-100 data-[placeholder]:border-dashed data-[placeholder]:border-neutral-300 data-[placeholder]:bg-neutral-100 data-[placeholder]:shadow-none data-[placeholder]:*:invisible dark:data-[placeholder]:border-neutral-700 dark:data-[placeholder]:bg-neutral-800/50"
       {...props}
     >
       <header {...headerProps} className="flex items-start gap-2 shrink-0 pl-[5px] pr-[7px]">

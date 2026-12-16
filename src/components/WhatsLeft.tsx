@@ -60,7 +60,7 @@ export function WhatsLeft({ today, ask }: { today: string; ask: boolean }) {
   const heading = (aside: string) => (
     <div className="mt-3 flex items-baseline gap-2 border-t border-stone-200 pt-2.5 text-sm dark:border-stone-700">
       <span className="shrink-0 text-neutral-800 dark:text-neutral-200">What&apos;s left</span>
-      <span aria-live="polite" className="text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
+      <span aria-live="polite" className="text-xs text-muted-foreground tabular-nums">
         {aside}
       </span>
     </div>
@@ -155,7 +155,7 @@ export function WhatsLeft({ today, ask }: { today: string; ask: boolean }) {
         className={`mt-2 rounded-lg bg-white p-2.5 transition-opacity dark:bg-neutral-950 [&_svg]:text-neutral-400 dark:[&_svg]:text-neutral-500 ${saving ? "opacity-60" : ""}`}
       >
         <p className="truncate text-sm text-neutral-900 dark:text-neutral-100">{item.title}</p>
-        <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+        <p className="mt-0.5 text-xs text-muted-foreground">
           {item.context} · {item.why}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -190,7 +190,7 @@ export function WhatsLeft({ today, ask }: { today: string; ask: boolean }) {
             variant="ghost"
             onClick={() => next(null)}
             aria-disabled={saving || undefined}
-            className="text-neutral-500 aria-disabled:pointer-events-none dark:text-neutral-400"
+            className="text-muted-foreground aria-disabled:pointer-events-none"
           >
             Leave it
           </Button>
