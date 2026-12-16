@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import { useEffect, useId, useState, useTransition } from "react";
 import { ArrowRight, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -191,7 +192,7 @@ function PersonRow({ person, groups: all }: { person: PersonView; groups: PlaceG
               const joined = k in current && !pendingAt.has(k);
               return (
                 <span className="flex shrink-0 items-center gap-2">
-                  {pendingAt.has(k) && <PendingBadge />}
+                  {pendingAt.has(k) && <Badge tone="amber">Pending</Badge>}
                   <RoleSelect<Role>
                     label={`What ${name} can do ${where}`}
                     value={picked[k]}
@@ -251,14 +252,6 @@ const unkey = (k: string) => {
   return { kind, id };
 };
 
-function PendingBadge() {
-  return (
-    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-amber-700 uppercase dark:bg-amber-950 dark:text-amber-400">
-      Pending
-    </span>
-  );
-}
-
 function PlaceIcon({ place }: { place: { kind: "list" | "space"; name: string; icon: string | null } }) {
   return place.kind === "space" ? (
     <SpaceIcon space={place} />
@@ -277,7 +270,7 @@ function ReadOnlyPlace({ place: pl }: { place: PersonPlace }) {
         {pl.name}
         {pl.archived && <span className="text-muted-foreground"> · archived</span>}
       </span>
-      {pl.pending && <PendingBadge />}
+      {pl.pending && <Badge tone="amber">Pending</Badge>}
       <span className="shrink-0 text-xs text-muted-foreground">
         {pl.role === "owner" ? "Owner" : roleName(pl.role)}
         {whose && `, ${whoseWords(whose, pl.within)}`}

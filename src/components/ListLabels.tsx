@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import {
   Archive,
   ArchiveRestore,
@@ -214,9 +215,7 @@ export function LabelView({
         <ResponsiveDialogTitle className="flex items-center gap-2">
           <SavedLabelChip label={label} disabled={saving} />
           {isArchived && (
-            <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
-              Archived
-            </span>
+            <Badge>Archived</Badge>
           )}
         </ResponsiveDialogTitle>
         <ResponsiveDialogDescription className="sr-only">

@@ -4,6 +4,7 @@ import * as React from "react"
 import { TriangleAlert, UserMinus, UserPlus, type LucideIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { PendingLabel } from "@/components/ui/pending-label"
 import {
@@ -136,26 +137,18 @@ function ConfirmSheetWarning({ children }: { children: React.ReactNode }) {
 
 /** Gaining or losing access to a list, for a row in a ConfirmSheet. */
 const ACCESS_CHANGE = {
-  gains: {
-    Icon: UserPlus,
-    label: "Gains access",
-    pill: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400",
-  },
-  loses: {
-    Icon: UserMinus,
-    label: "Loses access",
-    pill: "bg-destructive/10 text-destructive dark:bg-destructive/20",
-  },
+  gains: { Icon: UserPlus, label: "Gains access", tone: "emerald" },
+  loses: { Icon: UserMinus, label: "Loses access", tone: "red" },
 } as const
 
 /** "Gains access" or "Loses access", as a pill at the end of a row. */
 function AccessChange({ change }: { change: keyof typeof ACCESS_CHANGE }) {
-  const { Icon, label, pill } = ACCESS_CHANGE[change]
+  const { Icon, label, tone } = ACCESS_CHANGE[change]
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium", pill)}>
-      <Icon className="size-3" />
+    <Badge tone={tone}>
+      <Icon />
       {label}
-    </span>
+    </Badge>
   )
 }
 

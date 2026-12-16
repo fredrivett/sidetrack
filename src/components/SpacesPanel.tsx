@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import { Boxes, LogOut, Plus, UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -50,9 +51,6 @@ const INVITE_ROLES = SPACE_ROLES.filter(
 function displayName(m: CollaboratorView) {
   return m.displayUsername ? `@${m.displayUsername}` : (m.name ?? m.email ?? m.userId);
 }
-
-const BADGE =
-  "rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide";
 
 /** The viewer's Spaces, and a form to start one. */
 export function SpacesPanel({
@@ -280,9 +278,7 @@ function SpaceCard({
           <h2 className="min-w-0 truncate text-sm font-semibold">{space.name}</h2>
         )}
         {isAdmin && (
-          <span className={`${BADGE} bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-400`}>
-            Admin
-          </span>
+          <Badge tone="violet">Admin</Badge>
         )}
       </header>
 
@@ -400,17 +396,15 @@ function SpaceCard({
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {m.status === "pending" && (
-                  <span className={`${BADGE} bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400`}>
-                    Pending
-                  </span>
+                  <Badge tone="amber">Pending</Badge>
                 )}
                 {role ? (
                   <RoleSelect label={`What ${displayName(m)} can do`} {...role} />
                 ) : (
                   m.role !== "member" && (
-                    <span className={`${BADGE} ${m.role === "admin" ? "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-400" : "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"}`}>
+                    <Badge tone={m.role === "admin" ? "violet" : "neutral"}>
                       {m.role === "admin" ? "Admin" : roleName(m.role)}
-                    </span>
+                    </Badge>
                   )
                 )}
                 {canRemove && (
