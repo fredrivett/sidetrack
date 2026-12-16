@@ -89,7 +89,10 @@ export function PastedLines({
           if (!disabled) onCancel();
         }
       }}
-      className="flex flex-col gap-0.5 rounded-md border border-dashed border-neutral-300 bg-neutral-50 py-px pr-px pl-[3px] dark:border-neutral-600 dark:bg-neutral-800/50"
+      // 6px inside on every side (the rows' own 2px included above and
+      // below). It reaches 3px past the checklist on each side for the room,
+      // so its circles and ✕s sit where the added lines' will (4px in).
+      className="-mx-[3px] flex flex-col gap-0.5 rounded-md border border-dashed border-neutral-300 bg-neutral-50 px-1.5 py-1 dark:border-neutral-600 dark:bg-neutral-800/50"
     >
       {lines.map(({ id, text }, i) => (
         <div key={id} data-line-id={id} className="flex items-start gap-2 py-0.5 touch:py-2">
