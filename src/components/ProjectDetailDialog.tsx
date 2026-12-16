@@ -179,7 +179,7 @@ export function ProjectDetailDialog({
                   multiline
                   placeholder="Add summary…"
                   readOnly={!canEdit}
-                  className="block w-full whitespace-pre-wrap break-words text-sm text-neutral-600 dark:text-neutral-300"
+                  className="block w-full whitespace-pre-wrap break-words text-sm text-soft-foreground"
                   inputClassName="w-full text-sm"
                 />
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -310,13 +310,13 @@ export function ProjectDetailDialog({
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-neutral-400">No labels.</p>
+                    <p className="text-sm text-faint-foreground">No labels.</p>
                   )}
                 </Field>
               </ResponsiveDialogBody>
 
               <ResponsiveDialogFooter className="justify-between py-2.5">
-                <span className="text-xs text-neutral-400">
+                <span className="text-xs text-faint-foreground">
                   Created {dayLabel(project.createdAt)}
                 </span>
                 {canEdit && (

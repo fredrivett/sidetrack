@@ -24,11 +24,11 @@ export function SummaryBlock({
         }
         multiline
         placeholder="Tap to add a summary…"
-        className="block w-full whitespace-pre-wrap text-sm text-neutral-600 dark:text-neutral-400"
+        className="block w-full whitespace-pre-wrap text-sm text-soft-foreground"
         inputClassName="text-sm"
       />
       {summaryUpdatedAt && (
-        <div className="text-[10px] uppercase tracking-wide text-neutral-400">
+        <div className="text-[10px] uppercase tracking-wide text-faint-foreground">
           updated {formatRelative(summaryUpdatedAt)}
         </div>
       )}

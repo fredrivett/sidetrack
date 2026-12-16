@@ -184,7 +184,7 @@ function AgentWork({
                   </span>
                 )}
               </div>
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-faint-foreground">
                 Started {formatRelative(s.startedAt)}
                 {owner ? `, for ${assigneeName(owner)}` : ""}
               </p>
@@ -279,9 +279,9 @@ function ItemActivity({ item, viewerId, focus }: { item: BoardItem; viewerId: st
       </button>
       <Fold open={expanded} loading={entries === null} className="space-y-1 pt-1">
         {entries === null ? (
-          <p className="text-sm text-neutral-400">Loading…</p>
+          <p className="text-sm text-faint-foreground">Loading…</p>
         ) : entries.length === 0 ? (
-          <p className="text-sm text-neutral-400">No activity yet.</p>
+          <p className="text-sm text-faint-foreground">No activity yet.</p>
         ) : (
           <>
             <ul className="space-y-2.5">
@@ -760,7 +760,7 @@ function Checklist({
                   ? `${child.title}: assigned to ${assigneeNames(assigned)}. Change assignees`
                   : `Assign ${child.title}`
               }
-              className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full touch:h-8 touch:min-w-8 text-neutral-300 transition hover:bg-muted hover:text-neutral-600 dark:text-neutral-600 dark:hover:text-neutral-300"
+              className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full touch:h-8 touch:min-w-8 text-neutral-300 transition hover:bg-muted hover:text-soft-foreground dark:text-neutral-600"
             >
               {assigned.length ? (
                 <AvatarStack users={assigned} size={18} ringClassName="ring-popover" />
@@ -795,14 +795,14 @@ function Checklist({
         <div
           key={`adding-${key}`}
           aria-busy
-          className="flex items-center gap-2 px-1 py-0.5 text-sm text-neutral-400"
+          className="flex items-center gap-2 px-1 py-0.5 text-sm text-faint-foreground"
         >
           <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-dashed border-current" />
           <span className={cn("min-w-0 flex-1 truncate", done && "line-through")}>{title}</span>
         </div>
       ))}
       {readOnly ? (
-        items.length === 0 && <p className="px-1 text-sm text-neutral-400">No steps.</p>
+        items.length === 0 && <p className="px-1 text-sm text-faint-foreground">No steps.</p>
       ) : boxLines.length ? (
         <PastedLines
           lines={boxLines}
@@ -870,7 +870,7 @@ function ReadOnlyFields({
   return (
     <div className="space-y-3 pl-8">
       {item.description?.trim() && (
-        <div className="break-words text-sm text-neutral-600 dark:text-neutral-300">
+        <div className="break-words text-sm text-soft-foreground">
           <Markdown>{item.description}</Markdown>
         </div>
       )}
@@ -1048,7 +1048,7 @@ export function ItemDetailView({
     };
   }, []);
   // Done and cancelled titles share the strike; the ✕ and chip tell them apart.
-  const strike = "text-neutral-400 line-through";
+  const strike = "text-faint-foreground line-through";
   const ref = formatItemRef(prefix, item.number);
   const { assigneesById, setAssignees } = useOptimisticAssignees([item, ...checklist]);
   const assigneeIds = assigneesById[item.id];
@@ -1255,7 +1255,7 @@ export function ItemDetailView({
           <span
             role="img"
             aria-label={cancelled ? "Cancelled" : completed ? "Done" : "Not done"}
-            className={`mt-px shrink-0 ${cancelled ? "text-neutral-400" : completed ? "text-green-600 dark:text-green-500" : "text-neutral-300 dark:text-neutral-600"}`}
+            className={`mt-px shrink-0 ${cancelled ? "text-faint-foreground" : completed ? "text-green-600 dark:text-green-500" : "text-neutral-300 dark:text-neutral-600"}`}
           >
             {cancelled ? <CircleX className="size-6" /> : completed ? <CheckCircle2 className="size-6" /> : <Circle className="size-6" />}
           </span>
@@ -1270,10 +1270,10 @@ export function ItemDetailView({
           title={cancelled ? "Reopen (X)" : `${completed ? "Mark as not done" : "Complete"} (X) · Shift-click to cancel (⇧X)`}
           className={`mt-px shrink-0 rounded-full transition disabled:opacity-50 ${
             cancelled
-              ? "text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+              ? "text-faint-foreground hover:text-soft-foreground"
               : completed
               ? "text-green-600 hover:text-green-700 dark:text-green-500"
-              : "text-neutral-400 hover:text-green-600 dark:text-neutral-500 dark:hover:text-green-500"
+              : "text-faint-foreground hover:text-green-600 dark:hover:text-green-500"
           }`}
         >
           {cancelled ? <CircleX className="size-6" /> : completed ? <CheckCircle2 className="size-6" /> : <Circle className="size-6" />}
@@ -1329,7 +1329,7 @@ export function ItemDetailView({
           }
           multiline
           placeholder="Add description…"
-          className="block w-full break-words text-sm text-neutral-600 dark:text-neutral-300"
+          className="block w-full break-words text-sm text-soft-foreground"
           inputClassName="w-full text-sm"
           renderValue={(description) => <Markdown>{description}</Markdown>}
         />
@@ -1578,7 +1578,7 @@ export function ItemDetailView({
     </div>
 
     <ResponsiveDialogFooter className="justify-between py-2.5">
-      <span data-replay-safe className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-neutral-400">
+      <span data-replay-safe className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-faint-foreground">
         {cancelled && item.completedAt ? (
           <>
             <span>
@@ -1593,7 +1593,7 @@ export function ItemDetailView({
             <DropdownMenuTrigger
               aria-disabled={pending || undefined}
               title="Change when it was done"
-              className="-mx-1.5 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 transition hover:bg-muted hover:text-neutral-600 aria-disabled:opacity-50 dark:hover:text-neutral-300"
+              className="-mx-1.5 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 transition hover:bg-muted hover:text-soft-foreground aria-disabled:opacity-50"
             >
               Completed {dayLabel(item.completedAt)}
               <ChevronDown className="size-3" />
@@ -1640,7 +1640,7 @@ export function ItemDetailView({
         </Button>
         </span>
       ) : (
-        <span className="inline-flex items-center gap-1 text-xs text-neutral-400">
+        <span className="inline-flex items-center gap-1 text-xs text-faint-foreground">
           {access === "comment" ? <MessageSquare className="size-3.5" /> : <Eye className="size-3.5" />}
           {access === "comment" ? "Can comment" : "View only"}
         </span>

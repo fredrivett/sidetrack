@@ -447,7 +447,7 @@ export function AgendaView({
                   onClick={() => toggleList(project)}
                   aria-expanded={!folded}
                   aria-controls={bodyId}
-                  className="flex w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-left text-neutral-600 outline-none hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:text-neutral-300 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-600"
+                  className="flex w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-left text-soft-foreground outline-none hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-600"
                 >
                   <ProjectIcon
                     icon={project.icon}
@@ -456,7 +456,7 @@ export function AgendaView({
                     size={16}
                   />
                   <span className="truncate">{project.name}</span>
-                  <span className="tabular-nums text-neutral-400 dark:text-neutral-500">
+                  <span className="tabular-nums text-faint-foreground">
                     {openCount(listRows)}
                   </span>
                   {chevron(folded, "size-3.5")}
@@ -575,7 +575,7 @@ export function AgendaView({
         {getStarted && <GetStartedStack {...getStarted} />}
 
         {today && onAgenda.length === 0 && (
-          <p className="py-8 text-center text-sm text-neutral-400">Nothing to do.</p>
+          <p className="py-8 text-center text-sm text-faint-foreground">Nothing to do.</p>
         )}
 
         {sections.map(([label, rows], at) => {
@@ -609,7 +609,7 @@ export function AgendaView({
                   className="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-neutral-700 outline-none hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:text-neutral-300 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-600"
                 >
                   {label}
-                  <span className="tabular-nums text-neutral-400 dark:text-neutral-500">
+                  <span className="tabular-nums text-faint-foreground">
                     {openCount(rows)}
                   </span>
                   {chevron(noDateCollapsed, "size-4")}
@@ -623,7 +623,7 @@ export function AgendaView({
               <SectionLabel as="h2" className="px-1">
                 {/* At the weekend, what's left of the week is the weekend. */}
                 {label === "This week" && today && weekday(today) % 6 === 0 ? "This weekend" : label}
-                <span className="tabular-nums text-neutral-400 dark:text-neutral-500">
+                <span className="tabular-nums text-faint-foreground">
                   {openCount(rows)}
                 </span>
               </SectionLabel>

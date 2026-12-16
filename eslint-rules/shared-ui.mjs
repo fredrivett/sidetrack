@@ -31,7 +31,7 @@ const PATTERNS = [
   // and only a muted one: a heading around a fold button colours the button.
   {
     classes: ["text-xs", "font-medium"],
-    anyOf: ["text-muted-foreground", "text-neutral-400"],
+    anyOf: ["text-muted-foreground", "text-faint-foreground"],
     elements: ["h2", "h3", "h4"],
     use: "SectionLabel",
   },
@@ -92,6 +92,9 @@ const sharedUi = {
 const THEMED = {
   "text-neutral-500": "text-muted-foreground",
   "border-neutral-200": "border-border",
+  // The text tiers either side of muted (SDT-412).
+  "text-neutral-600": "text-soft-foreground",
+  "text-neutral-400": "text-faint-foreground",
 };
 
 // Surfaces the theme names only as a pair (SDT-409): `bg-white` alone is

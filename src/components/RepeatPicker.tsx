@@ -163,7 +163,7 @@ export function RepeatPicker({
         )}
       </div>
       {(editing || keepsToDays) && (
-        <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-300">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-soft-foreground">
           {editing && (
             <>
               Every
@@ -257,7 +257,7 @@ export function RepeatPicker({
         </div>
       )}
       {repeat && (
-        <p className="text-xs text-neutral-400">
+        <p className="text-xs text-faint-foreground">
           {back ? `Next: ${back}.` : hint}
         </p>
       )}

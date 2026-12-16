@@ -35,12 +35,19 @@ describe("theme-tokens", () => {
     ]);
   });
 
+  it("flags the soft and faint text greys", () => {
+    expect(greys(`<p className="text-neutral-600 dark:text-neutral-300 placeholder:text-neutral-400" />`)).toEqual([
+      "text-neutral-600",
+      "placeholder:text-neutral-400",
+    ]);
+  });
+
   it("flags a grey at an opacity", () => {
     expect(greys(`<hr className="border-neutral-200/60" />`)).toEqual(["border-neutral-200/60"]);
   });
 
   it("passes the tokens, a dark-mode shade and neighbouring greys", () => {
-    expect(greys(`<p className="text-neutral-400 dark:text-neutral-500 dark:hover:border-neutral-200" />`)).toEqual([]);
+    expect(greys(`<p className="text-neutral-300 dark:text-neutral-500 dark:hover:border-neutral-200" />`)).toEqual([]);
     expect(greys(`<p className="text-muted-foreground border-border text-neutral-50 border-neutral-2000" />`)).toEqual([]);
     expect(greys(`const key = "constructor";`)).toEqual([]);
   });
@@ -101,7 +108,7 @@ describe("shared-ui", () => {
   });
 
   it("flags a hand-built section label on a heading, but not a small button or a constant", () => {
-    expect(uses(`<h3 className="px-2 pb-1 text-xs font-medium text-neutral-400" />`)).toEqual(["SectionLabel"]);
+    expect(uses(`<h3 className="px-2 pb-1 text-xs font-medium text-faint-foreground" />`)).toEqual(["SectionLabel"]);
     expect(uses("<h2 className={cn(`text-xs ${tone} font-medium text-muted-foreground`, className)} />")).toEqual(["SectionLabel"]);
     expect(uses(`<button className="flex items-center gap-1 text-xs font-medium text-muted-foreground" />`)).toEqual([]);
     expect(uses(`const LABEL = "text-xs font-medium text-muted-foreground";`)).toEqual([]);

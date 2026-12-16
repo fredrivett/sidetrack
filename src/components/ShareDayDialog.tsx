@@ -347,10 +347,10 @@ function LockedRow({
   return (
     <div className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm">
       <div className="flex min-w-0 items-center gap-2.5">
-        <Check aria-hidden className="size-4 shrink-0 text-neutral-400" strokeWidth={2.5} />
+        <Check aria-hidden className="size-4 shrink-0 text-faint-foreground" strokeWidth={2.5} />
         <ProjectIcon icon={place.icon} homepageUrl={place.homepageUrl} name={place.name} size={16} />
         <span className={`truncate text-muted-foreground ${space ? "font-medium" : ""}`}>{place.name}</span>
-        {space && <span className="shrink-0 text-xs text-neutral-400">Whole Space</span>}
+        {space && <span className="shrink-0 text-xs text-faint-foreground">Whole Space</span>}
       </div>
       <span className="shrink-0 px-2 text-xs text-muted-foreground">Already shared</span>
     </div>

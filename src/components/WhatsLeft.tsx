@@ -152,7 +152,7 @@ export function WhatsLeft({ today, ask }: { today: string; ask: boolean }) {
       <div
         aria-busy={saving || undefined}
         // Every icon in it in the counts' grey, Pick date's too, so they don't outweigh the words.
-        className={`mt-2 rounded-lg bg-background p-2.5 transition-opacity [&_svg]:text-neutral-400 dark:[&_svg]:text-neutral-500 ${saving ? "opacity-60" : ""}`}
+        className={`mt-2 rounded-lg bg-background p-2.5 transition-opacity [&_svg]:text-faint-foreground ${saving ? "opacity-60" : ""}`}
       >
         <p className="truncate text-sm text-neutral-900 dark:text-neutral-100">{item.title}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">
@@ -215,7 +215,7 @@ export function WhatsLeft({ today, ask }: { today: string; ask: boolean }) {
               >
                 {Icon && <Icon aria-hidden />}
                 {short}
-                <span className="text-neutral-400 tabular-nums dark:text-neutral-500">{load}</span>
+                <span className="text-faint-foreground tabular-nums">{load}</span>
               </Button>
             ))}
             {/* Any other day, or a span typed as "next weekend". */}

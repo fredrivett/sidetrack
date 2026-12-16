@@ -569,7 +569,7 @@ function TrayCard({
       <div className="flex min-w-0">
         <TrayBadge tray={tray} />
       </div>
-      <div className="flex items-center gap-1 text-xs text-neutral-600 dark:text-neutral-400">
+      <div className="flex items-center gap-1 text-xs text-soft-foreground">
         <Users className="size-3 shrink-0" />
         {tray.spaceId === null
           ? "Not shared by a Space"

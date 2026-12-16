@@ -138,7 +138,7 @@ function AddedToast({
         type="button"
         onClick={() => void copy()}
         title="Copy ID"
-        className="relative inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] tracking-wide text-neutral-600 transition hover:bg-neutral-200 dark:text-neutral-300 dark:hover:bg-neutral-700"
+        className="relative inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] tracking-wide text-soft-foreground transition hover:bg-neutral-200 dark:hover:bg-neutral-700"
       >
         {copied ? (
           <Check className="size-3 opacity-70" />
@@ -1227,7 +1227,7 @@ export function NewItemDialog({
                 "shrink-0 rounded-full transition disabled:opacity-50",
                 done
                   ? "text-green-600 hover:text-green-700 dark:text-green-500"
-                  : "text-neutral-400 hover:text-green-600 dark:text-neutral-500 dark:hover:text-green-500",
+                  : "text-faint-foreground hover:text-green-600 dark:hover:text-green-500",
               )}
             >
               {done ? <CheckCircle2 className="size-6" /> : <Circle className="size-6" />}
@@ -1301,7 +1301,7 @@ export function NewItemDialog({
               aria-label="Description"
               disabled={pending}
               rows={1}
-              className="field-sizing-content max-h-48 w-full resize-none bg-transparent text-sm text-neutral-600 outline-none placeholder:text-muted-foreground disabled:opacity-50 dark:text-neutral-300"
+              className="field-sizing-content max-h-48 w-full resize-none bg-transparent text-sm text-soft-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
             />
             <ImageThumbs images={imageDrafts} uploading={uploading} onRemove={removeImage} disabled={pending} />
             {(preview || screenshot) && (
@@ -1335,7 +1335,7 @@ export function NewItemDialog({
                   )}
                 </div>
                 {(shotTitle || shotDescription) && (
-                  <div className="min-w-0 flex-1 space-y-1.5 text-xs text-neutral-600 dark:text-neutral-300">
+                  <div className="min-w-0 flex-1 space-y-1.5 text-xs text-soft-foreground">
                     {shotTitle && (
                       <div className="flex min-w-0 items-center gap-2">
                         <span className="min-w-0 flex-1 truncate" title={shotTitle}>
@@ -1614,7 +1614,7 @@ export function NewItemDialog({
                           disabled={pending}
                           onClick={() => removeLine(sub.id)}
                           aria-label={`Remove sub-item ${sub.title}`}
-                          className="text-neutral-400 touch:size-8"
+                          className="text-faint-foreground touch:size-8"
                         >
                           <X />
                         </Button>

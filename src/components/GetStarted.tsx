@@ -429,7 +429,7 @@ export function GetStartedStack({
               style={{ width: `${(doneCount / state.steps.length) * 100}%` }}
             />
           </span>
-          <span className="tabular-nums text-neutral-400 dark:text-neutral-500">
+          <span className="tabular-nums text-faint-foreground">
             {/* Not "of N": steps join as they become useful, and a growing
                 total would read as falling behind. */}
             {doneCount} completed

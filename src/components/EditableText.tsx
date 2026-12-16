@@ -191,7 +191,7 @@ export function EditableText({
         }}
         aria-disabled={(hold && saving) || undefined}
         aria-busy={(hold && saving) || undefined}
-        className={`text-left ${shown ? "" : "text-neutral-400"} ${hold && saving ? "opacity-60" : ""} ${className}`}
+        className={`text-left ${shown ? "" : "text-faint-foreground"} ${hold && saving ? "opacity-60" : ""} ${className}`}
       >
         {shown ? (renderValue ? renderValue(shown) : shown) : placeholder || ""}
       </button>

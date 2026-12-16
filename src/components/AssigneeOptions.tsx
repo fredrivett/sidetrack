@@ -59,7 +59,7 @@ export function AssigneeOptions({
   return (
     <>
       <DropdownMenuItem onClick={onClear}>
-        <CircleDashed className="text-neutral-400" />
+        <CircleDashed className="text-faint-foreground" />
         Unassigned
         {/* mr-0.5 lines this tick up with the checkbox rows' ticks (right-2). */}
         {selected.length === 0 && <Check className="mr-0.5 ml-auto" />}

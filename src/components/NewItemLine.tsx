@@ -136,7 +136,7 @@ export function NewItemLine({
           aria-label="Description"
           disabled={disabled}
           rows={1}
-          className="field-sizing-content max-h-48 w-full resize-none bg-transparent text-sm text-neutral-600 outline-none placeholder:text-muted-foreground disabled:opacity-50 dark:text-neutral-300"
+          className="field-sizing-content max-h-48 w-full resize-none bg-transparent text-sm text-soft-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
         />
         <div className="flex flex-wrap items-center gap-1.5">
           <DueChip

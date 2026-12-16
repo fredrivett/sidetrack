@@ -30,7 +30,7 @@ import { runAction } from "./run-action";
 import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
 
 const count = (n: number) => `${n} item${n === 1 ? "" : "s"}`;
-const HEADING = "block text-[11px] font-medium uppercase tracking-wide text-neutral-400";
+const HEADING = "block text-[11px] font-medium uppercase tracking-wide text-faint-foreground";
 
 /**
  * Which items each of a list's labels is on, by label id; null while it
@@ -77,7 +77,7 @@ export function ListLabelsField({
     archived.some((l) => l.id === focusId),
   );
   if (labels.length === 0) {
-    return <p className="text-sm text-neutral-400">No labels yet. Add them from an item.</p>;
+    return <p className="text-sm text-faint-foreground">No labels yet. Add them from an item.</p>;
   }
   const row = (label: Label) => {
     const u = usage?.[label.id];
@@ -97,7 +97,7 @@ export function ListLabelsField({
           <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
             {u ? count(u.active.length + u.done.length) : "…"}
           </span>
-          <ChevronRight className="size-3.5 shrink-0 text-neutral-400" />
+          <ChevronRight className="size-3.5 shrink-0 text-faint-foreground" />
         </button>
       </li>
     );
@@ -228,9 +228,9 @@ export function LabelView({
         <div className="space-y-1.5">
           <span className={HEADING}>{total === null ? "Items" : `On ${count(total)}`}</span>
           {!usage ? (
-            <p className="text-sm text-neutral-400">Loading…</p>
+            <p className="text-sm text-faint-foreground">Loading…</p>
           ) : total === 0 ? (
-            <p className="text-sm text-neutral-400">Not on any items.</p>
+            <p className="text-sm text-faint-foreground">Not on any items.</p>
           ) : (
             <div className="space-y-1.5">
               {usage.active.length > 0 && <UsageList items={usage.active} prefix={prefix} />}
@@ -255,7 +255,7 @@ export function LabelView({
             </div>
           )}
         </div>
-        <p className="text-xs text-neutral-400">
+        <p className="text-xs text-faint-foreground">
           {isArchived
             ? "Archived: it stays on these items, but isn't offered for new ones."
             : "Archiving keeps it on these items, but stops offering it for new ones."}

@@ -140,7 +140,7 @@ export function ItemComments({
     <div className="space-y-3">
       {shown === null ? (
         failed ? (
-          <p className="text-sm text-neutral-400">
+          <p className="text-sm text-faint-foreground">
             Couldn’t load the comments.{" "}
             <button
               type="button"
@@ -148,13 +148,13 @@ export function ItemComments({
                 setFailed(false);
                 setAttempt((a) => a + 1);
               }}
-              className="font-medium text-neutral-600 hover:underline dark:text-neutral-300"
+              className="font-medium text-soft-foreground hover:underline"
             >
               Try again
             </button>
           </p>
         ) : (
-          <p className="text-sm text-neutral-400">Loading…</p>
+          <p className="text-sm text-faint-foreground">Loading…</p>
         )
       ) : (
         shown.length > 0 && (
@@ -199,7 +199,7 @@ export function ItemComments({
           onAdded={(comment) => change((cur) => [...cur, comment])}
         />
       ) : (
-        <p className="text-xs text-neutral-400">You can view this list, but not comment on it.</p>
+        <p className="text-xs text-faint-foreground">You can view this list, but not comment on it.</p>
       )}
     </div>
   );
@@ -255,7 +255,7 @@ export function CommentCard({
           {c.agentName && <span className="text-muted-foreground"> via {c.agentName}</span>}
         </span>
         <span
-          className="shrink-0 text-neutral-400"
+          className="shrink-0 text-faint-foreground"
           title={new Date(c.editedAt ?? c.createdAt).toLocaleString()}
         >
           {formatRelative(c.createdAt)}
@@ -267,7 +267,7 @@ export function CommentCard({
               aria-label="Comment actions"
               // Out of the way until you point at the comment; always there
               // on touch, which can't hover.
-              className="ml-auto -mr-1 flex size-6 shrink-0 items-center justify-center rounded-md text-neutral-400 opacity-0 transition group-hover/comment:opacity-100 hover:bg-neutral-200/70 hover:text-neutral-700 focus-visible:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100 dark:hover:bg-neutral-700/60 dark:hover:text-neutral-200"
+              className="ml-auto -mr-1 flex size-6 shrink-0 items-center justify-center rounded-md text-faint-foreground opacity-0 transition group-hover/comment:opacity-100 hover:bg-neutral-200/70 hover:text-neutral-700 focus-visible:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100 dark:hover:bg-neutral-700/60 dark:hover:text-neutral-200"
             >
               <MoreHorizontal className="size-4" />
             </DropdownMenuTrigger>
