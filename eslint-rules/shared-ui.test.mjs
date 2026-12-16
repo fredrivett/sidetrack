@@ -44,6 +44,15 @@ describe("shared-ui", () => {
     expect(uses(`const red = "bg-red-700 text-white hover:bg-red-800";`)).toEqual(["ConfirmSheet"]);
   });
 
+  it("flags a hand-built section label on a heading, but not a small button or a constant", () => {
+    expect(uses(`<h3 className="px-2 pb-1 text-xs font-medium text-neutral-500" />`)).toEqual(["SectionLabel"]);
+    expect(uses("<h2 className={cn(`text-xs ${tone} font-medium text-muted-foreground`, className)} />")).toEqual(["SectionLabel"]);
+    expect(uses(`<button className="flex items-center gap-1 text-xs font-medium text-neutral-500" />`)).toEqual([]);
+    expect(uses(`const LABEL = "text-xs font-medium text-neutral-500";`)).toEqual([]);
+    // A heading around a fold button, which carries the colour.
+    expect(uses(`<h3 className="text-xs font-medium"><button /></h3>`)).toEqual([]);
+  });
+
   it("flags a hand-built settings card", () => {
     expect(uses(`<section className="space-y-3 rounded-lg border border-border p-4" />`)).toEqual(["SettingsSection"]);
   });

@@ -38,6 +38,7 @@ import { runAction } from "./run-action";
 import { useDraft } from "./use-draft";
 import { useStoredState } from "./use-stored-state";
 import { ARMED_MENU_ITEM, useTapToConfirm } from "./use-tap-to-confirm";
+import { SectionLabel } from "@/components/ui/section-label";
 
 function displayName(m: CollaboratorView) {
   return m.displayUsername ? `@${m.displayUsername}` : (m.name ?? m.email ?? m.userId);
@@ -387,9 +388,9 @@ export function ShareDialog({
           )}
           {suggestions.length > 0 && (
             <section className={members.length > 0 || joinLinks.length > 0 ? "mt-4" : undefined}>
-              <h3 className="px-2 pb-1 text-xs font-medium text-neutral-500">
+              <SectionLabel className="px-2 pb-1">
                 From your other lists
-              </h3>
+              </SectionLabel>
               <ul className="space-y-1">
                 {suggestions.map((s) => (
                   <li

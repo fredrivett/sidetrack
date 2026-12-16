@@ -4,7 +4,9 @@
 // string matches when it has every class of a pattern, in any order and
 // among others, which is how the copies differed. Variant prefixes count as
 // other classes: `dark:border-neutral-800` doesn't stand for
-// `border-neutral-200`.
+// `border-neutral-200`. A pattern with `elements` only counts on those
+// elements' className, for classes that other things share, and one with
+// `anyOf` needs one of those classes too.
 //
 // Status pills (Badge) aren't here: item chips such as due dates and labels
 // share their classes and stay their own components.
@@ -19,12 +21,34 @@ const PATTERNS = [
   { classes: ["border", "border-dashed", "text-center"], use: "EmptyState" },
   { classes: ["bg-red-700", "text-white"], use: "ConfirmSheet with `destructive`" },
   { classes: ["rounded-lg", "border", "p-4"], use: "SettingsSection with a RowList of SettingsRows" },
+  // Small buttons and chips share these classes, so only a heading counts,
+  // and only a muted one: a heading around a fold button colours the button.
+  {
+    classes: ["text-xs", "font-medium"],
+    anyOf: ["text-muted-foreground", "text-neutral-400", "text-neutral-500"],
+    elements: ["h2", "h3", "h4"],
+    use: "SectionLabel",
+  },
 ];
 
-/** The pattern a class string hand-builds, if any. */
-function matching(text) {
+/** The pattern a class string hand-builds, if any, given the element whose className it is. */
+function matching(text, element) {
   const classes = new Set(text.split(/\s+/));
-  return PATTERNS.find((p) => p.classes.every((c) => classes.has(c)));
+  return PATTERNS.find(
+    (p) =>
+      (!p.elements || p.elements.includes(element)) &&
+      p.classes.every((c) => classes.has(c)) &&
+      (!p.anyOf || p.anyOf.some((c) => classes.has(c))),
+  );
+}
+
+/** The element a string is the className of (directly, in {…} or in a call there), if any. */
+function elementOf(node) {
+  let n = node.parent;
+  while (n && n.type !== "JSXAttribute" && n.type !== "Program") n = n.parent;
+  if (n?.type !== "JSXAttribute" || n.name.name !== "className") return undefined;
+  const name = n.parent.name;
+  return name.type === "JSXIdentifier" ? name.name : undefined;
 }
 
 /** @type {import('eslint').Rule.RuleModule} */
@@ -39,7 +63,7 @@ const sharedUi = {
   },
   create(context) {
     const check = (node, text) => {
-      const p = matching(text);
+      const p = matching(text, elementOf(node));
       if (p) context.report({ node, messageId: "handBuilt", data: { use: p.use, classes: p.classes.join(" ") } });
     };
     return {

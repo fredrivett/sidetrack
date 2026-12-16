@@ -24,6 +24,7 @@ import { BRANCH, PlacePicker, pickedPlaces, type PlaceGroup, TRUNK } from "./Pla
 import { ProjectIcon } from "./ProjectIcon";
 import { useDraft } from "./use-draft";
 import { useStoredState } from "./use-stored-state";
+import { SectionLabel } from "@/components/ui/section-label";
 
 /** What's picked: part of the draft, so a reload keeps it. */
 type Picked = { places: string[]; within: OnlyWithin; note: boolean; mood: boolean };
@@ -220,7 +221,7 @@ export function ShareDayDialog({
             </div>
             {shared.length > 0 && !invitingNow && (
               <section aria-label="Already shared, included">
-                <h3 className="px-2 pb-1 text-xs font-medium text-neutral-500">Already shared, included</h3>
+                <SectionLabel className="px-2 pb-1">Already shared, included</SectionLabel>
                 <ul className="space-y-0.5">
                   {sharedSpaces.map((sp) => {
                     const inIt = shared.filter((l) => l.spaceId === sp.id);
@@ -249,7 +250,7 @@ export function ShareDayDialog({
                       </li>
                     ))}
                 </ul>
-                <h3 className="px-2 pt-3 pb-1 text-xs font-medium text-neutral-500">Also share from</h3>
+                <SectionLabel className="px-2 pt-3 pb-1">Also share from</SectionLabel>
               </section>
             )}
             <PlacePicker
@@ -267,7 +268,7 @@ export function ShareDayDialog({
               }
             />
             <section aria-label="Also share">
-              <h3 className="px-2 pb-1 text-xs font-medium text-neutral-500">Also share</h3>
+              <SectionLabel className="px-2 pb-1">Also share</SectionLabel>
               <ul className="space-y-0.5">
                 {(
                   [

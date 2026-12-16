@@ -26,6 +26,7 @@ import { MenuSelect } from "./RepeatPicker";
 import { LingeringContext, useLingering } from "./use-lingering";
 import { useToday } from "./use-day-start";
 import { useItemDetailDialog } from "./use-item-detail-dialog";
+import { SectionLabel } from "@/components/ui/section-label";
 
 /**
  * The period's days and counts, oldest first, up to today or an earlier day
@@ -583,10 +584,10 @@ function Section({
 }) {
   return (
     <section aria-label={title} className="space-y-1.5">
-      <h3 className="flex items-center gap-1.5 px-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+      <SectionLabel className="px-1">
         {title}
         <span className="tabular-nums text-neutral-400 dark:text-neutral-500">{count}</span>
-      </h3>
+      </SectionLabel>
       {note && <p className="px-1 text-xs text-neutral-400">{note}</p>}
       {count === 0 ? (
         // In a card like the check-in's, so it sits where the rows would.

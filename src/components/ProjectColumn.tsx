@@ -32,6 +32,7 @@ import { useItemDetailDialog } from "./use-item-detail-dialog";
 import { LingeringContext, useLingering } from "./use-lingering";
 import { runAction } from "./run-action";
 import { ListSaveContext, useNewListSave } from "./use-list-saves";
+import { SectionLabel } from "@/components/ui/section-label";
 
 /**
  * One list's column. Memoized on what it shows, so a change to one list (a
@@ -365,7 +366,7 @@ export const ProjectColumn = memo(function ProjectColumn({
       >
         {showDone ? (
           <section className="space-y-1.5">
-            <h3 className="text-xs font-medium text-neutral-500">Done this week</h3>
+            <SectionLabel>Done this week</SectionLabel>
             {doneShown.map((g) => (
               <ItemGroupView
                 key={g.id}

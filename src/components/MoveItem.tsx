@@ -53,6 +53,7 @@ import { LabelBadge, useListLabels } from "./Labels";
 import { ProjectIcon, SpaceIcon } from "./ProjectIcon";
 import { runAction } from "./run-action";
 import { RowList } from "@/components/ui/row-list";
+import { SectionLabel } from "@/components/ui/section-label";
 
 /** A list an item can move to: what the picker shows of it. */
 type MoveTarget = Pick<ProjectView, "id" | "name" | "icon" | "homepageUrl">;
@@ -391,9 +392,9 @@ function MoveSheet({
               </p>
             )}
             <section className="space-y-1.5">
-              <h3 className="text-xs font-medium text-muted-foreground">
+              <SectionLabel>
                 {subs.length ? "New IDs" : "New ID"}
-              </h3>
+              </SectionLabel>
               <ul className="space-y-1">
                 {[top, ...subs].map((r) => (
                   <li
@@ -418,9 +419,9 @@ function MoveSheet({
 
             {plan.matchedLabels.length > 0 && (
               <section className="space-y-1.5">
-                <h3 className="text-xs font-medium text-muted-foreground">
+                <SectionLabel>
                   Labels {plan.to.name} has
-                </h3>
+                </SectionLabel>
                 <ul className="space-y-1">
                   {plan.matchedLabels.map((l) => (
                     <li
@@ -443,9 +444,9 @@ function MoveSheet({
             {plan.missingLabels.length > 0 && (
               <section className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-medium text-muted-foreground">
+                  <SectionLabel>
                     {`${plan.missingLabels.length > 1 ? "Labels" : "Label"} ${plan.to.name} doesn't have`}
-                  </h3>
+                  </SectionLabel>
                   {plan.missingLabels.length > 1 && (
                     <span className="ml-auto flex gap-1">
                       {(
@@ -505,9 +506,9 @@ function MoveSheet({
 
             {plan.unassigned.length > 0 && (
               <section className="space-y-1.5">
-                <h3 className="text-xs font-medium text-muted-foreground">
+                <SectionLabel>
                   Coming off {subs.length ? "the items" : "it"}
-                </h3>
+                </SectionLabel>
                 <ul className="space-y-1">
                   {plan.unassigned.map((u) => (
                     <li

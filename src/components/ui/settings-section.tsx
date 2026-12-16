@@ -1,6 +1,7 @@
 import { useId } from "react"
 
 import { cn } from "@/lib/utils"
+import { SectionLabel } from "@/components/ui/section-label"
 
 /**
  * A group on a settings page: a small muted heading, with an optional count
@@ -23,10 +24,10 @@ function SettingsSection({
 }) {
   const headingId = useId()
   const heading = title !== undefined && (
-    <h2 id={headingId} className="flex min-w-0 items-baseline gap-2 text-xs font-medium text-muted-foreground">
+    <SectionLabel as="h2" id={headingId} className="min-w-0 items-baseline gap-2">
       {title}
       {!!count && <span className="font-normal tabular-nums">{count}</span>}
-    </h2>
+    </SectionLabel>
   )
   return (
     <section

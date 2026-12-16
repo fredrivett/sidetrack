@@ -44,6 +44,7 @@ import { useItemDetailDialog } from "./use-item-detail-dialog";
 import { Reactions } from "./Reactions";
 import type { ReactionView } from "@/core/reactions";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SectionLabel } from "@/components/ui/section-label";
 
 /** Someone who shares their today or week with the viewer, and the lists it covers. */
 export type CheckIn = {
@@ -252,7 +253,7 @@ export function CheckInsView({
     <div className="flex-1 overflow-y-auto">
       <div className="mx-auto grid w-full max-w-5xl items-start gap-6 px-3 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] min-[900px]:grid-cols-2 min-[900px]:pt-12">
         <div className="min-w-0 space-y-2">
-          <h2 className="px-1 text-xs font-medium text-neutral-500">What you’re sharing</h2>
+          <SectionLabel as="h2" className="px-1">What you’re sharing</SectionLabel>
           <DayCard
             label="Your day"
             title={myDay.within === "week" ? "Your week" : "Your day"}
@@ -295,7 +296,7 @@ export function CheckInsView({
         </div>
 
         <div className="min-w-0 space-y-2">
-          <h2 className="px-1 text-xs font-medium text-neutral-500">Following</h2>
+          <SectionLabel as="h2" className="px-1">Following</SectionLabel>
           {dayShareInvites.map((d) => (
             <DayShareInviteRow key={d.personId} invite={d} />
           ))}
