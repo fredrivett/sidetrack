@@ -69,14 +69,15 @@ import {
 import {
   ResponsiveDialog,
   ResponsiveDialogBackButton,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
   ResponsiveDialogTitle,
   ResponsiveDialogViews,
   pinnedHeader,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import {
   ContextMenuItem,
@@ -1218,7 +1219,7 @@ export function ItemDetailView({
       }}
     >
     {dragging && <DropOverlay label="Drop to attach" />}
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" ref={bodyRef}>
+    <ResponsiveDialogBody inset="none" ref={bodyRef}>
     <ResponsiveDialogHeader stack className="pt-0 bg-popover pb-4 md:sticky md:top-0 md:z-10 data-tall:static">
       <div className="flex items-start gap-2">
         {!canEdit ? (
@@ -1544,7 +1545,7 @@ export function ItemDetailView({
 
       <ItemActivity item={item} viewerId={viewerId} focus={focusActivity} />
     </div>
-    </div>
+    </ResponsiveDialogBody>
     </div>
 
     <ResponsiveDialogFooter className="justify-between py-2.5">

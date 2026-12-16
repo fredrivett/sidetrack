@@ -13,11 +13,12 @@ import { formatItemRef } from "@/lib/itemRef";
 import { dayLabel, formatRelative } from "@/lib/time";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { CloseOnOpenItemRef } from "./item-refs";
 import { Reactions } from "./Reactions";
@@ -422,7 +423,7 @@ export function AuditDialog({
           </span>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <ResponsiveDialogBody inset="none">
           {shownCount === 0 && !pending && (
             <p className="p-6 text-center text-sm text-neutral-400">
               {showingComments ? "No comments yet." : "No activity yet."}
@@ -483,7 +484,7 @@ export function AuditDialog({
               </PendingLabel>
             </button>
           )}
-        </div>
+        </ResponsiveDialogBody>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
     </CloseOnOpenItemRef>

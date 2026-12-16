@@ -9,12 +9,13 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "./ui/responsive-dialog";
 import { useDraft } from "./use-draft";
 import { useItemChanges } from "./use-optimistic-items";
@@ -91,7 +92,7 @@ export function CancelItemDialog({
             </div>
             <ResponsiveDialogCloseButton className="shrink-0" />
           </ResponsiveDialogHeader>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
+          <ResponsiveDialogBody>
             <label className="block space-y-1">
               <span className="text-xs text-neutral-500">Why (optional)</span>
               <Input
@@ -116,7 +117,7 @@ export function CancelItemDialog({
                 aria-disabled={saving || undefined}
               />
             </label>
-          </div>
+          </ResponsiveDialogBody>
           <ResponsiveDialogFooter>
             <Button type="button" variant="ghost" onClick={() => change(false)} aria-disabled={saving || undefined}>
               Keep it open

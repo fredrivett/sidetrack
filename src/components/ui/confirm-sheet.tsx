@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { PendingLabel } from "@/components/ui/pending-label"
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
@@ -70,9 +71,9 @@ function ConfirmSheet({
             <ResponsiveDialogDescription className="sr-only">{description}</ResponsiveDialogDescription>
             <ResponsiveDialogCloseButton className="ml-auto" />
           </ResponsiveDialogHeader>
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 text-sm">
+          <ResponsiveDialogBody className="text-sm">
             {children}
-          </div>
+          </ResponsiveDialogBody>
           <ResponsiveDialogFooter>
             <Button type="button" variant="outline" size="sm" aria-disabled={pending} onClick={() => !pending && onClose()}>
               Cancel

@@ -7,12 +7,13 @@ import { addDays } from "@/lib/time";
 import { Button } from "./ui/button";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "./ui/responsive-dialog";
 import { useItemSaves } from "./item-saves";
 import { runAction } from "./run-action";
@@ -88,46 +89,49 @@ export function MoveToTomorrowDialog({
           </div>
           <ResponsiveDialogCloseButton className="shrink-0" />
         </ResponsiveDialogHeader>
-        <ul
+        <ResponsiveDialogBody
+          inset="list"
           aria-busy={saving || undefined}
-          className={`min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2 transition-opacity ${saving ? "opacity-60" : ""}`}
+          className={`transition-opacity ${saving ? "opacity-60" : ""}`}
         >
-          {items.map((item) => {
-            const stays = staying.has(item.id);
-            const context = contextOf(item);
-            const Icon = stays ? CalendarCheck : CalendarArrowUp;
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  aria-pressed={!stays}
-                  aria-disabled={saving || undefined}
-                  onClick={() => !saving && toggle(item.id)}
-                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:hover:bg-neutral-800 dark:focus-visible:ring-neutral-600"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={`block truncate text-sm ${stays ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-900 dark:text-neutral-100"}`}
-                    >
-                      {item.title}
-                    </span>
-                    {context && <span className="block truncate text-xs text-neutral-400">{context}</span>}
-                  </span>
-                  <span
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${
-                      stays
-                        ? "text-neutral-500 dark:text-neutral-400"
-                        : "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                    }`}
+          <ul className="space-y-1">
+            {items.map((item) => {
+              const stays = staying.has(item.id);
+              const context = contextOf(item);
+              const Icon = stays ? CalendarCheck : CalendarArrowUp;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-pressed={!stays}
+                    aria-disabled={saving || undefined}
+                    onClick={() => !saving && toggle(item.id)}
+                    className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-neutral-300 dark:hover:bg-neutral-800 dark:focus-visible:ring-neutral-600"
                   >
-                    <Icon aria-hidden className="size-3" />
-                    {stays ? "Stays today" : "Tomorrow"}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block truncate text-sm ${stays ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-900 dark:text-neutral-100"}`}
+                      >
+                        {item.title}
+                      </span>
+                      {context && <span className="block truncate text-xs text-neutral-400">{context}</span>}
+                    </span>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${
+                        stays
+                          ? "text-neutral-500 dark:text-neutral-400"
+                          : "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
+                      }`}
+                    >
+                      <Icon aria-hidden className="size-3" />
+                      {stays ? "Stays today" : "Tomorrow"}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+  </ul>
+        </ResponsiveDialogBody>
         <ResponsiveDialogFooter>
           <Button variant="ghost" onClick={() => change(false)} aria-disabled={saving || undefined}>
             Keep them all
