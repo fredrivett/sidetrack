@@ -390,6 +390,10 @@ export function MoveListDialog({
   if (request && request !== shown) setShown(request);
   const [pending, start] = useTransition();
   const leaving = shown?.to.spaceId === null;
+  const key = shown && `${shown.list.id}:${shown.to.spaceId}`;
+  // The move whose check has come back: Move waits for it, so no one moves a
+  // list without seeing who gains and loses it. A failed check leaves Cancel.
+  const [checked, setChecked] = useState<string | null>(null);
   return (
     <ConfirmSheet
       open={request !== null}
@@ -407,6 +411,7 @@ export function MoveListDialog({
       pendingLabel={leaving ? "Removing" : "Moving"}
       icon={leaving ? LogOut : Boxes}
       destructive={leaving}
+      disabled={checked !== key}
       pending={pending}
       onConfirm={() =>
         start(async () => {
@@ -414,12 +419,23 @@ export function MoveListDialog({
         })
       }
     >
-      {shown && <MoveListBody key={`${shown.list.id}:${shown.to.spaceId}`} request={shown} viewerId={viewerId} />}
+      {shown && key && (
+        <MoveListBody key={key} request={shown} viewerId={viewerId} onChecked={setChecked} />
+      )}
     </ConfirmSheet>
   );
 }
 
-function MoveListBody({ request: { list, from, to }, viewerId }: { request: ListMoveRequest; viewerId: string }) {
+function MoveListBody({
+  request: { list, from, to },
+  viewerId,
+  onChecked,
+}: {
+  request: ListMoveRequest;
+  viewerId: string;
+  /** Called with the move's key once it knows who gains and loses the list. */
+  onChecked: (key: string) => void;
+}) {
   // Who gains and loses it: the Spaces' people, less anyone who has it
   // another way (its owner, its own members, or both Spaces), and the viewer.
   const [people, setPeople] = useState<{
@@ -458,6 +474,7 @@ function MoveListBody({ request: { list, from, to }, viewerId }: { request: List
             fromSize: fromPeople.length,
             toSize: toPeople.length,
           });
+          onChecked(`${list.id}:${to.spaceId}`);
         },
       ),
       `check moving “${list.name}”`,
@@ -467,7 +484,7 @@ function MoveListBody({ request: { list, from, to }, viewerId }: { request: List
     return () => {
       live = false;
     };
-  }, [list.id, list.name, list.userId, from.spaceId, to.spaceId]);
+  }, [list.id, list.name, list.userId, from.spaceId, to.spaceId, onChecked]);
 
   const leaving = to.spaceId === null;
   return (
