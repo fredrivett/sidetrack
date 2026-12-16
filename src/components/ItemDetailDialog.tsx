@@ -97,7 +97,9 @@ import { EditableText } from "./EditableText";
 import { useDraft } from "./use-draft";
 import { ItemComments } from "./ItemComments";
 import { LabelBadge, LabelChips, useListLabels } from "./Labels";
-import { TitleField, useLineParts } from "./TitleField";
+import { readLine, TitleField, useLineParts } from "./TitleField";
+import { flushSync } from "react-dom";
+import { PastedLines, usePasted } from "./PastedLines";
 import { DueBadge, SomedayBadge, WaitingBadge } from "./DueBadge";
 import { RepeatBadge } from "./RepeatBadge";
 import { SmartDuePanel } from "./SmartDuePanel";
@@ -604,23 +606,52 @@ function Checklist({
   function add() {
     const typed = draft.trim();
     if (!typed) return;
-    const title = line.saved;
-    const assigneeIds = line.assigneeIds;
-    const labels = line.labels;
     setDraft("");
     line.reset();
-    const save = queue.current.then(async () => {
+    save(typed, line);
+  }
+  // A pasted list waits, as a draft, for Add (or Cancel): then each line
+  // adds as if typed and entered in turn.
+  const pasted = usePasted(`draft:item:${parent.id}:pasted`);
+  const editors = assignees.filter((a) => a.canEdit);
+  const labelNames = listLabels.map((l) => l.name);
+  function paste(lines: string[]) {
+    setDraft("");
+    line.reset();
+    pasted.add(lines);
+  }
+  // The input comes back once the paste is added or dropped, focused for
+  // the next line: at once, before the dialog takes back the focus its
+  // Add button had.
+  function closePasted() {
+    flushSync(() => pasted.clear());
+    input.current?.focus();
+  }
+  function addPasted() {
+    // A line that fails goes back in the box, however many do.
+    for (const { text } of pasted.lines) {
+      save(text, readLine(text, editors, labelNames), () => pasted.add([text]));
+    }
+    closePasted();
+  }
+  function save(
+    typed: string,
+    read: { saved: string; assigneeIds: string[]; labels: string[] },
+    // Put a failed line back, unless another is already being typed.
+    putBack = () => setDraft((cur) => cur || typed),
+  ) {
+    const { saved: title, assigneeIds, labels } = read;
+    const saving = queue.current.then(async () => {
       const added = await runAction(
         saves.addSubItem(parent.id, { title, assigneeIds, labels }),
         `add “${title}”`,
       );
-      // Put a failed line back, unless another is already being typed.
-      if (!added) setDraft((cur) => cur || typed);
+      if (!added) putBack();
     });
-    queue.current = save;
+    queue.current = saving;
     startTransition(async () => {
       showAdding({ key: nextKey.current++, title, known: items.map((i) => i.id) });
-      await save;
+      await saving;
     });
   }
 
@@ -744,6 +775,16 @@ function Checklist({
       ))}
       {readOnly ? (
         items.length === 0 && <p className="px-1 text-sm text-neutral-400">No steps.</p>
+      ) : pasted.lines.length ? (
+        <PastedLines
+          lines={pasted.lines}
+          people={editors}
+          labels={labelNames}
+          onAdd={addPasted}
+          onRemove={(id) => (pasted.lines.length === 1 ? closePasted() : pasted.remove(id))}
+          onCancel={closePasted}
+          disabled={false}
+        />
       ) : (
       <TitleField
         variant="line"
@@ -763,6 +804,7 @@ function Checklist({
           }
         }}
         onAdd={add}
+        onPasteLines={paste}
         placeholder={rows ? "Add another…" : "Add a step…"}
         // Not the task's title (see TitleField's label).
         label="Add a sub-item"

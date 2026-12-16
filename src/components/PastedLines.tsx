@@ -1,0 +1,160 @@
+"use client";
+
+import { CornerDownLeft, X } from "lucide-react";
+import { useCallback, useRef } from "react";
+import { flushSync } from "react-dom";
+import type { AssigneeView } from "@/core/members";
+import { cn } from "@/lib/utils";
+import { PART_TONE, readLine } from "./TitleField";
+import { useStoredState } from "./use-stored-state";
+
+/** A line of a pasted list, its id kept through removing the others. */
+export type Pasted = { id: string; text: string };
+
+const NONE: Pasted[] = [];
+
+/**
+ * The pasted list waiting in a checklist's box, kept under `key` (a
+ * `draft:` key) as drafts are: through a reload, and dropped after a week
+ * untouched (`at`, read by claimDrafts) or on signing out.
+ */
+export function usePasted(key: string) {
+  const [stored, setStored] = useStoredState<{ lines: Pasted[]; at: number } | null>(key, null);
+  const lines = stored?.lines ?? NONE;
+  const update = useCallback(
+    (next: (cur: Pasted[]) => Pasted[]) =>
+      setStored((cur) => {
+        const lines = next(cur?.lines ?? NONE);
+        return lines.length ? { lines, at: Date.now() } : null;
+      }),
+    [setStored],
+  );
+  return {
+    lines,
+    add: (texts: string[]) =>
+      update((cur) => [...cur, ...texts.map((text) => ({ id: Math.random().toString(36).slice(2, 10), text }))]),
+    remove: (id: string) => update((cur) => cur.filter((l) => l.id !== id)),
+    clear: () => setStored(null),
+  };
+}
+
+/**
+ * A list pasted into a checklist's line, waiting to be added: one dashed
+ * box, as a line being typed is, with a line for each, so it's clear none
+ * is added yet. Enter, on its Add button, adds them all; Escape or Cancel
+ * drops them, and a line's ✕ drops that one. Its Add button takes focus as
+ * it shows, so Enter adds them at once.
+ */
+export function PastedLines({
+  lines,
+  people,
+  labels,
+  onAdd,
+  onRemove,
+  onCancel,
+  disabled,
+}: {
+  lines: Pasted[];
+  /** Who an @handle can assign: the list's editors. */
+  people: AssigneeView[];
+  /** The list's labels, for a #word to set. */
+  labels: string[];
+  onAdd: () => void;
+  /** Drops a line; the box closes itself once the last one's gone. */
+  onRemove: (id: string) => void;
+  onCancel: () => void;
+  disabled: boolean;
+}) {
+  const group = useRef<HTMLDivElement>(null);
+  function remove(i: number) {
+    if (disabled) return;
+    const { id } = lines[i];
+    if (lines.length === 1) return onRemove(id);
+    // Its ✕ goes with it: focus moves to the next line's, or the one above
+    // for the last, so the keyboard stays in the box.
+    const next = lines[i + 1] ?? lines[i - 1];
+    flushSync(() => onRemove(id));
+    group.current?.querySelector<HTMLElement>(`[data-line-id="${next.id}"] button`)?.focus();
+  }
+  return (
+    <div
+      ref={group}
+      role="group"
+      aria-label={`${lines.length} pasted sub-items, not added yet`}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          // Drops the paste, not the dialog.
+          e.preventDefault();
+          e.stopPropagation();
+          if (!disabled) onCancel();
+        }
+      }}
+      className="flex flex-col gap-0.5 rounded-md border border-dashed border-neutral-300 bg-neutral-50 py-px pr-px pl-[3px] dark:border-neutral-600 dark:bg-neutral-800/50"
+    >
+      {lines.map(({ id, text }, i) => (
+        <div key={id} data-line-id={id} className="flex items-center gap-2 py-0.5 touch:py-1">
+          {/* The circle the line will have, fainter: a stand-in, not a control. */}
+          <span
+            aria-hidden
+            className="size-4 shrink-0 rounded-full border-[1.5px] border-neutral-200 dark:border-neutral-700"
+          />
+          {/* Wrapped, not cut short: each line can be read before it's added. */}
+          <span className="min-w-0 flex-1 break-words text-base leading-6 text-neutral-600 md:text-sm dark:text-neutral-300">
+            <Tinted text={text} people={people} labels={labels} />
+          </span>
+          <button
+            type="button"
+            onClick={() => remove(i)}
+            aria-disabled={disabled || undefined}
+            aria-label={`Don’t add ${text}`}
+            className="flex size-6 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-200/70 hover:text-neutral-600 touch:size-8 dark:hover:bg-neutral-700 dark:hover:text-neutral-300"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      ))}
+      <div className="flex items-center justify-end gap-1.5 py-0.5">
+        <button
+          type="button"
+          onClick={() => {
+            if (!disabled) onCancel();
+          }}
+          aria-disabled={disabled || undefined}
+          className="inline-flex h-6 shrink-0 items-center rounded-[6px] px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground touch:h-8"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          autoFocus
+          onClick={() => {
+            if (!disabled) onAdd();
+          }}
+          aria-disabled={disabled || undefined}
+          className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[6px] bg-background px-2 text-xs font-medium text-foreground ring-1 ring-border outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-neutral-400 aria-disabled:opacity-50 touch:h-8"
+        >
+          Add {lines.length}
+          <CornerDownLeft aria-hidden className="size-3 touch:hidden" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A line as pasted, the parts that set a field tinted as they are while typed. */
+function Tinted({ text, people, labels }: { text: string; people: AssigneeView[]; labels: string[] }) {
+  const parts = readLine(text, people, labels).parts.filter((p) => p.field !== "filler");
+  const out: React.ReactNode[] = [];
+  let at = 0;
+  for (const p of parts) {
+    out.push(text.slice(at, p.start));
+    out.push(
+      <span key={p.start} className={cn("rounded-sm", PART_TONE[p.field].text)}>
+        {text.slice(p.start, p.end)}
+      </span>,
+    );
+    at = p.end;
+  }
+  out.push(text.slice(at));
+  return <>{out}</>;
+}

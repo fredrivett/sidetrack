@@ -11,6 +11,7 @@ import {
   type TitleField as Field,
   type TitlePart,
 } from "@/lib/titleParts";
+import { pasteLines } from "@/lib/pasteLines";
 import { cn } from "@/lib/utils";
 import { Struck } from "./Struck";
 import { assigneeName } from "./UserAvatar";
@@ -87,7 +88,33 @@ export type ShownPart = PlacedPart & {
 export function useLineParts(title: string, people: AssigneeView[], labels: string[]) {
   const [kept, setKept] = useState<string[]>([]);
   const [dropped, setDropped] = useState<string[]>([]);
-  const key = (p: TitlePart) => `${p.field}:${p.text.toLowerCase()}`;
+  return {
+    ...readLine(title, people, labels, kept, dropped),
+    onKeep: (p: ShownPart) =>
+      setKept((cur) => (cur.includes(partKey(p)) ? cur.filter((k) => k !== partKey(p)) : [...cur, partKey(p)])),
+    onDrop: (p: ShownPart) => setDropped((cur) => [...cur, partKey(p)]),
+    reset: () => {
+      setKept([]);
+      setDropped([]);
+    },
+  };
+}
+
+const partKey = (p: TitlePart) => `${p.field}:${p.text.toLowerCase()}`;
+
+/**
+ * A checklist line read as useLineParts reads it, with the parts `kept` in
+ * the title and `dropped`, by key. A pasted list's lines are read this way,
+ * each with none.
+ */
+export function readLine(
+  title: string,
+  people: AssigneeView[],
+  labels: string[],
+  kept: string[] = [],
+  dropped: string[] = [],
+) {
+  const key = partKey;
   const found = ruleParts(title, {
     people: people.map((a) => ({ userId: a.userId, handle: a.displayUsername ?? a.username })),
     labels,
@@ -113,13 +140,6 @@ export function useLineParts(title: string, people: AssigneeView[], labels: stri
     struck,
     assigneeIds: [...new Set(parts.flatMap((p) => (p.field === "who" ? [p.userId] : [])))],
     labels: [...new Set(parts.flatMap((p) => (p.field === "label" ? [p.label] : [])))],
-    onKeep: (p: ShownPart) =>
-      setKept((cur) => (cur.includes(key(p)) ? cur.filter((k) => k !== key(p)) : [...cur, key(p)])),
-    onDrop: (p: ShownPart) => setDropped((cur) => [...cur, key(p)]),
-    reset: () => {
-      setKept([]);
-      setDropped([]);
-    },
   };
 }
 
@@ -155,6 +175,7 @@ export function TitleField({
   label = "Title",
   onKeyDown,
   onAdd,
+  onPasteLines,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>;
   title: string;
@@ -177,6 +198,10 @@ export function TitleField({
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   /** A line's Add button, shown once it has text: what Enter does. */
   onAdd?: () => void;
+  /** Text pasted over several lines, as the line it'd be typed into and the
+   * rest (pasteLines), to add each as a line, in order. Pasted on one line,
+   * it's pasted as usual. */
+  onPasteLines?: (lines: string[]) => void;
 }) {
   const text = TEXT[variant];
   const [scroll, setScroll] = useState(0);
@@ -272,6 +297,19 @@ export function TitleField({
           onSelect={track}
           onScroll={track}
           onKeyDown={onKeyDown}
+          onPaste={(e) => {
+            if (!onPasteLines || disabled) return;
+            const input = e.currentTarget;
+            const lines = pasteLines(
+              input.value,
+              input.selectionStart ?? input.value.length,
+              input.selectionEnd ?? input.value.length,
+              e.clipboardData.getData("text/plain"),
+            );
+            if (!lines) return;
+            e.preventDefault();
+            onPasteLines(lines);
+          }}
           // A checklist line holds while its item saves, keeping focus
           // (aria-disabled, not disabled). The title stays open for the next.
           readOnly={variant === "line" && disabled}
