@@ -474,7 +474,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                                   <ChevronDown className="size-3 transition-transform group-open/started:rotate-180" aria-hidden />
                                 </span>
                                 <span className="block text-pretty group-open/started:hidden">
-                                  {next ? `Next: ${GET_STARTED_TITLES[next]}` : "All done"}
+                                  {next
+                                    ? `Next: ${GET_STARTED_TITLES[next]}`
+                                    : completed === offered.length
+                                      ? "All done"
+                                      : "Nothing showing yet"}
                                 </span>
                               </summary>
                               <ul className="mt-1.5 space-y-1">
