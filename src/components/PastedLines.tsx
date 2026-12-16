@@ -92,11 +92,13 @@ export function PastedLines({
       className="flex flex-col gap-0.5 rounded-md border border-dashed border-neutral-300 bg-neutral-50 py-px pr-px pl-[3px] dark:border-neutral-600 dark:bg-neutral-800/50"
     >
       {lines.map(({ id, text }, i) => (
-        <div key={id} data-line-id={id} className="flex items-center gap-2 py-0.5 touch:py-1">
-          {/* The circle the line will have, fainter: a stand-in, not a control. */}
+        <div key={id} data-line-id={id} className="flex items-start gap-2 py-0.5 touch:py-1">
+          {/* The circle the line will have, fainter: a stand-in, not a control.
+              It and the ✕ sit level with a wrapped line's first line (24px):
+              the circle 4px down, the ✕ (32px on touch) 4px up and down. */}
           <span
             aria-hidden
-            className="size-4 shrink-0 rounded-full border-[1.5px] border-neutral-200 dark:border-neutral-700"
+            className="mt-1 size-4 shrink-0 rounded-full border-[1.5px] border-neutral-200 dark:border-neutral-700"
           />
           {/* Wrapped, not cut short: each line can be read before it's added. */}
           <span className="min-w-0 flex-1 break-words text-base leading-6 text-neutral-600 md:text-sm dark:text-neutral-300">
@@ -107,7 +109,7 @@ export function PastedLines({
             onClick={() => remove(i)}
             aria-disabled={disabled || undefined}
             aria-label={`Don’t add ${text}`}
-            className="flex size-6 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-200/70 hover:text-neutral-600 touch:size-8 dark:hover:bg-neutral-700 dark:hover:text-neutral-300"
+            className="flex size-6 shrink-0 items-center touch:-my-1 justify-center rounded-md text-neutral-400 hover:bg-neutral-200/70 hover:text-neutral-600 touch:size-8 dark:hover:bg-neutral-700 dark:hover:text-neutral-300"
           >
             <X className="size-3.5" />
           </button>
