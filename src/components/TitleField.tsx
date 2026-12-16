@@ -11,7 +11,7 @@ import {
   type TitleField as Field,
   type TitlePart,
 } from "@/lib/titleParts";
-import { pasteLines } from "@/lib/pasteLines";
+import { type PastedLine, pasteLines } from "@/lib/pasteLines";
 import { cn } from "@/lib/utils";
 import { Struck } from "./Struck";
 import { assigneeName } from "./UserAvatar";
@@ -201,7 +201,7 @@ export function TitleField({
   /** Text pasted over several lines, as the line it'd be typed into and the
    * rest (pasteLines), to add each as a line, in order. Pasted on one line,
    * it's pasted as usual. */
-  onPasteLines?: (lines: string[]) => void;
+  onPasteLines?: (lines: PastedLine[]) => void;
 }) {
   const text = TEXT[variant];
   const [scroll, setScroll] = useState(0);

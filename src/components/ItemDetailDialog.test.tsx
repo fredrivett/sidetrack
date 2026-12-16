@@ -56,7 +56,11 @@ beforeAll(() => {
   })) as typeof window.matchMedia;
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  // Drafts, such as a paste left in its box, belong to the test that made them.
+  localStorage.clear();
+});
 
 const item: BoardItem = {
   id: "i1",
@@ -503,6 +507,68 @@ describe("ItemDetailDialog checklist", () => {
     expect(screen.getByRole("textbox", { name: "Add a sub-item" })).toBeTruthy();
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(vi.mocked(addSubItemAction).mock.calls).toHaveLength(calls);
+  });
+
+  it("adds the pasted lines ticked off, by their boxes or in the box, done", async () => {
+    renderDialog();
+    await opened();
+    const calls = vi.mocked(addSubItemAction).mock.calls.length;
+    fireEvent.paste(screen.getByRole("textbox", { name: "Add a sub-item" }), {
+      clipboardData: { getData: () => "\u2705 Milk\n- [ ] Eggs\n- [x] Bread\nJam" },
+    });
+    expect(screen.getByRole<HTMLButtonElement>("checkbox", { name: "Uncomplete Milk" })).toBeTruthy();
+    // Ticked in the box, and one unticked.
+    fireEvent.click(screen.getByRole("checkbox", { name: "Complete Jam" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Uncomplete Bread" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 4" }));
+    await act(async () => {});
+    expect(vi.mocked(addSubItemAction).mock.calls.slice(calls).map(([, line]) => [line.title, line.completed])).toEqual([
+      ["Milk", true],
+      ["Eggs", undefined],
+      ["Bread", undefined],
+      ["Jam", true],
+    ]);
+  });
+
+  it("keeps a pasted line's tick through a reload, and back in the box when its save fails", async () => {
+    renderDialog();
+    await opened();
+    fireEvent.paste(screen.getByRole("textbox", { name: "Add a sub-item" }), {
+      clipboardData: { getData: () => "Milk\nEggs" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Complete Milk" }));
+    // A reload: the paste is a draft, ticks included.
+    cleanup();
+    renderDialog();
+    await opened();
+    expect(screen.getByRole("checkbox", { name: "Uncomplete Milk" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Complete Eggs" })).toBeTruthy();
+
+    vi.mocked(addSubItemAction)
+      .mockRejectedValueOnce(new Error("Failed to fetch"))
+      .mockResolvedValueOnce(undefined as never);
+    fireEvent.click(screen.getByRole("button", { name: "Add 2" }));
+    await act(async () => {});
+    // Back in the box, still ticked, to add done once more.
+    expect(screen.getByRole("group", { name: "1 pasted sub-items, not added yet" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Uncomplete Milk" })).toBeTruthy();
+  });
+
+  it("reads a paste kept from before ticks as all open", async () => {
+    localStorage.setItem(
+      `sidetrack:draft:item:${item.id}:pasted`,
+      JSON.stringify({ lines: [{ id: "a", text: "Milk" }, { id: "b", text: "Eggs" }], at: Date.now() }),
+    );
+    renderDialog();
+    await opened();
+    const calls = vi.mocked(addSubItemAction).mock.calls.length;
+    expect(screen.getByRole("checkbox", { name: "Complete Milk" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add 2" }));
+    await act(async () => {});
+    expect(vi.mocked(addSubItemAction).mock.calls.slice(calls).map(([, l]) => l.completed)).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 
   it("puts every pasted line whose save fails back in the box", async () => {

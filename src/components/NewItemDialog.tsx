@@ -82,6 +82,7 @@ import { isVagueTitle, type ScreenshotRead } from "@/lib/screenshotRead";
 import { shortLabel } from "./RepeatBadge";
 import { flushSync } from "react-dom";
 import { PastedLines, usePasted } from "./PastedLines";
+import type { PastedLine } from "@/lib/pasteLines";
 import { PART_TONE, PartButton, readLine, type ShownPart, TitleField, useLineParts } from "./TitleField";
 import { LINE_DRAFTS, lineDescriptionKey, type NewLine, NewItemLine } from "./NewItemLine";
 import { AvatarStack } from "./UserAvatar";
@@ -209,9 +210,10 @@ function fitTwoLines(row: HTMLElement, full: string): string {
 const NO_SUB_ITEMS: NewLine[] = [];
 const NO_IMAGES: AttachmentView[] = [];
 const newLineId = () => Math.random().toString(36).slice(2, 10);
-/** A checklist line as read (readLine), ready to add with the item. */
-function newLine(read: { saved: string; assigneeIds: string[]; labels: string[] }): NewLine {
-  const next: NewLine = { id: newLineId(), title: read.saved, done: false };
+/** A checklist line as read (readLine), ready to add with the item; `done`
+ * when it was ticked off in a pasted list's box. */
+function newLine(read: { saved: string; assigneeIds: string[]; labels: string[] }, done = false): NewLine {
+  const next: NewLine = { id: newLineId(), title: read.saved, done };
   if (read.assigneeIds.length) next.assigneeIds = read.assigneeIds;
   if (read.labels.length) next.labels = read.labels;
   return next;
@@ -791,14 +793,14 @@ export function NewItemDialog({
     line.reset();
   }
   // A pasted list: a line for each of its lines, as if typed in turn.
-  function paste(lines: string[]) {
+  function paste(lines: PastedLine[]) {
     if (pending) return;
     pasted.add(lines);
     setSubDraft("");
     line.reset();
   }
   const pastedLines = () =>
-    pasted.lines.map(({ text }) => newLine(readLine(text, editors, listLabels.map((l) => l.name))));
+    pasted.lines.map(({ text, done }) => newLine(readLine(text, editors, listLabels.map((l) => l.name)), done));
   // The input comes back once the paste is added or dropped, focused for
   // the next line: at once, before the dialog takes back the focus its
   // Add button had.
@@ -1628,6 +1630,7 @@ export function NewItemDialog({
                     labels={listLabels.map((l) => l.name)}
                     onAdd={addPasted}
                     onRemove={(id) => (pasted.lines.length === 1 ? closePasted() : pasted.remove(id))}
+                    onTick={pasted.tick}
                     onCancel={closePasted}
                     disabled={pending}
                   />

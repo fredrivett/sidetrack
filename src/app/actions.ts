@@ -857,11 +857,13 @@ export async function updateItemAction(
 
 /**
  * A checklist line added from the item's dialog, with its parent (it can
- * reopen it), and the people and labels its title named.
+ * reopen it), the people and labels its title named, and whether it's
+ * added done, as a pasted list's ticked lines are (which leaves a finished
+ * parent finished).
  */
 export async function addSubItemAction(
   parentId: string,
-  line: { title: string; assigneeIds?: string[]; labels?: string[] },
+  line: { title: string; assigneeIds?: string[]; labels?: string[]; completed?: boolean },
 ) {
   const userId = await requireUserId();
   const { db } = getDb();
@@ -870,11 +872,11 @@ export async function addSubItemAction(
   const labelEmoji = await withAutoLabelEmoji(db, userId, parent.projectId, line.labels);
   const from = changeSeq();
   // Only a line's own fields, whatever else the client sends.
-  const { title, assigneeIds, labels } = line;
+  const { title, assigneeIds, labels, completed } = line;
   const it = addItemCore(
     db,
     userId,
-    { title, assigneeIds, labels, projectId: parent.projectId, parentId, labelEmoji },
+    { title, assigneeIds, labels, completed: completed === true, projectId: parent.projectId, parentId, labelEmoji },
     await origin(userId),
   );
   // Labels can make new ones on the list, which the rows don't carry.
