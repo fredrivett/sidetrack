@@ -93,9 +93,12 @@ export function PastedLines({
       // none of them: 28px rows (36px on touch) 4px apart, the first in the
       // slot the first added line takes, and its Add row in the input's,
       // so the dialog keeps its height too. The box reaches 4px past those
-      // above and below, into the gaps, and 2px past the checklist on each
-      // side, leaving 5px inside on every side, to the ✕s and Add.
-      className="-mx-[2px] -my-1 flex flex-col gap-1 rounded-md border border-dashed border-neutral-300 bg-neutral-50 px-[5px] py-[3px] dark:border-neutral-600 dark:bg-neutral-800/50"
+      // above and below, into the gaps. What shows sits 9 to 10px from its
+      // border all round: a circle 9px from the top (3px, plus 6px in its
+      // row) and from the left, so the box reaches 6px past the checklist
+      // there; the ✕'s glyph 10px from the right (5px, plus 5px in its
+      // button), and the Add button, a box itself, 5px from right and bottom.
+      className="-my-1 -mr-[2px] -ml-[6px] flex flex-col gap-1 rounded-md border border-dashed border-neutral-300 bg-neutral-50 py-[3px] pr-[5px] pl-[9px] dark:border-neutral-600 dark:bg-neutral-800/50"
     >
       {lines.map(({ id, text }, i) => (
         <div key={id} data-line-id={id} className="flex items-start gap-2 py-0.5 touch:py-1.5">
