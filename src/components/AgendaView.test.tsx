@@ -271,6 +271,41 @@ describe("AgendaView", () => {
     expect(within(screen.getByRole("dialog")).getByText(`P1-${trip.number}`)).toBeTruthy();
   });
 
+  it("counts a checklist's every step in each section its steps show in", () => {
+    const cards = item("Write Christmas cards", "2026-11-12");
+    renderAgenda([
+      cards,
+      item("Holz", null, { parentId: cards.id, ...doneOn(14) }),
+      item("Ross", null, { parentId: cards.id, ...doneOn(14) }),
+      item("Nico", null, { parentId: cards.id }),
+    ]);
+
+    // Ticked today, its steps show under Today; Nico, still open, stays
+    // with the card under Overdue. Both count all three.
+    const today = within(section(/^Today/));
+    expect(today.getByText("Ross")).toBeTruthy();
+    expect(today.queryByText("Nico")).toBeNull();
+    expect(today.getByLabelText("Its checklist, 2 of 3 done")).toBeTruthy();
+    const overdue = within(section(/^Overdue/));
+    expect(overdue.getByText("Nico")).toBeTruthy();
+    expect(overdue.queryByText("Ross")).toBeNull();
+    expect(overdue.getByLabelText(/checklist, 2 of 3 done/)).toBeTruthy();
+    cleanup();
+
+    // Every step ticked today: the card, still open, keeps its count under
+    // Overdue, with nothing there to show or hide.
+    renderAgenda([
+      cards,
+      item("Holz", null, { parentId: cards.id, ...doneOn(14) }),
+      item("Ross", null, { parentId: cards.id, ...doneOn(14) }),
+    ]);
+    const late = within(section(/^Overdue/));
+    expect(late.getByText("Write Christmas cards")).toBeTruthy();
+    expect(late.getByLabelText("Checklist, 2 of 2 done")).toBeTruthy();
+    expect(late.queryByRole("button", { name: /checklist/ })).toBeNull();
+    expect(within(section(/^Today/)).getByLabelText("Its checklist, 2 of 2 done")).toBeTruthy();
+  });
+
   it("folds an undated checklist away as stored on the item, and saves a toggle", () => {
     const tidy = item("Tidy flat", null, { collapsed: true });
     const trip = item("Plan trip", null);
