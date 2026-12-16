@@ -23,6 +23,9 @@ const env = {
   // welcome, which a test must never deliver. Emails are logged instead.
   RESEND_API_KEY: "",
   SMTP_URL: "",
+  // No push either, so every server offers the same Get started steps.
+  VAPID_PUBLIC_KEY: "",
+  VAPID_PRIVATE_KEY: "",
 };
 Object.assign(process.env, env);
 

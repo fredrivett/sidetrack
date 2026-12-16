@@ -21,6 +21,20 @@ export const GET_STARTED_STEPS = [
 ] as const;
 export type GetStartedStep = (typeof GET_STARTED_STEPS)[number];
 
+/** Each step's name, as the stack and /admin show it. */
+export const GET_STARTED_TITLES: Record<GetStartedStep, string> = {
+  lists: "Create your first list",
+  date: "Give something a date",
+  repeat: "Make something repeat",
+  label: "Create your first label",
+  notifications: "Turn on notifications",
+  secure: "Secure your account",
+  phone: "Add Sidetrack to your Home Screen",
+  computer: "Install Sidetrack on your computer",
+  share: "Share with someone",
+  agent: "Let an agent work on your lists",
+};
+
 /**
  * Where the app can be installed as its own app: a phone or tablet's Home
  * Screen, or a computer (Add to Dock, or Install in Chrome or Edge). Each is
@@ -36,6 +50,8 @@ export interface GetStarted {
   done: Record<GetStartedStep, boolean>;
   /** The steps still to do, front card first: default order, then Later's. */
   queue: GetStartedStep[];
+  /** The steps still to do that the user sent to the back with Later. */
+  later: GetStartedStep[];
   collapsed: boolean;
   /** Handles of people who haven't accepted the user's invites yet, while share isn't done. */
   pendingInvites: string[];

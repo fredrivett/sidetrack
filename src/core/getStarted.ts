@@ -170,12 +170,14 @@ function hasItem(db: Db, userId: string, where: SQL): boolean {
 /**
  * Where the user is with each step, and which card to show first. `push` says
  * whether this server can send notifications (VAPID keys set); without it the
- * notifications step isn't offered.
+ * notifications step isn't offered. `invites: false` skips looking up who
+ * hasn't accepted their invites, leaving `pendingInvites` empty, for readers
+ * that only show progress (/admin, once per person).
  */
 export function getGetStarted(
   db: Db,
   userId: string,
-  { push = true }: { push?: boolean } = {},
+  { push = true, invites = true }: { push?: boolean; invites?: boolean } = {},
 ): GetStarted {
   const ownsList =
     db.select({ id: projects.id }).from(projects).where(eq(projects.userId, userId)).limit(1).get() !==
@@ -293,8 +295,9 @@ export function getGetStarted(
     steps,
     done,
     queue,
+    later: saved.later.filter((step) => open.includes(step)),
     collapsed: saved.collapsed,
-    pendingInvites: done.share ? [] : pendingInvitees(db, userId),
+    pendingInvites: done.share || !invites ? [] : pendingInvitees(db, userId),
   };
 }
 

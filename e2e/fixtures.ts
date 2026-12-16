@@ -6,6 +6,7 @@ import { auth } from "@/auth/better-auth";
 import { accounts, users } from "@/core/auth-schema";
 import { getDb } from "@/core/db";
 import { setDayNote } from "@/core/dayNotes";
+import { sendGetStartedToBack } from "@/core/getStarted";
 import { inviteByEmail } from "@/core/invitations";
 import { addItem } from "@/core/items";
 import { acceptInvite, inviteMember } from "@/core/members";
@@ -14,6 +15,7 @@ import { proposeFromPhoto, receiveSourcePhoto, type ProposedLine } from "@/core/
 import { createSpace, setProjectSpace } from "@/core/spaces";
 import type { ListRole } from "@/core/schema";
 import { setTimeZone } from "@/core/users";
+import type { GetStartedStep } from "@/lib/getStarted";
 import { dayOf } from "@/lib/time";
 
 export { expect };
@@ -137,6 +139,8 @@ export type User = {
   /** Invites `email`, who has no account, to see their week on these lists, as
    * Share my day would; returns the emailed link's path. */
   shareWeekByEmail(email: string, listIds: string[]): string;
+  /** Sends a Get started card to the back of their stack, as Later does. */
+  putOff(step: GetStartedStep): void;
 };
 
 /**
@@ -199,6 +203,9 @@ export const test = base.extend<{ user: User }>({
       shareWeekByEmail(to, listIds) {
         const places = listIds.map((id) => ({ kind: "list" as const, id, role: "commenter" as const, onlyMine: true, within: "week" as const }));
         return `/invite/${inviteByEmail(db, response.user.id, { email: to, places }, SOURCE).token}`;
+      },
+      putOff(step) {
+        sendGetStartedToBack(db, response.user.id, step);
       },
     });
   },
