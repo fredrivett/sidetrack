@@ -494,6 +494,13 @@ export const ChecklistDragContext = createContext<((id: string | null) => void) 
 export const TimelineSteps = createContext<{ current: boolean } | null>(null);
 
 /**
+ * An item's every sub-item, where a checklist shows only some of them, such
+ * as the Brief, whose sections each show the steps due or done in them: its
+ * count covers them all, as the item's dialog does.
+ */
+export const AllSteps = createContext<((id: string) => BoardItem[]) | null>(null);
+
+/**
  * One checklist's sub-items, dragged up and down to reorder them: the Brief's
  * checklists and the item's dialog, which show a checklist on its own rather
  * than the board's whole list. Only within the checklist; nesting and moving
@@ -690,8 +697,10 @@ export function ItemGroupView({
 }) {
   const { collapsed, setCollapsed } = useCollapsedItems([group]);
   const timeline = useContext(TimelineSteps);
+  const allSteps = useContext(AllSteps);
   const expanded = !(given ?? collapsed.has(group.id));
   const all = group.children;
+  const counted = allSteps?.(group.id) ?? all;
   const children = shown ? all.filter((c) => shown.has(c.id)) : all;
   // Shown by hand, its sub-items, the rows after its own, open into view,
   // and hidden by hand, they fold shut before they go; shown or hidden any
@@ -756,11 +765,12 @@ export function ItemGroupView({
         parentTitle,
         moveOutTo,
         checklist:
-          all.length > 0
+          counted.length > 0
             ? {
-                ...progress(all),
+                ...progress(counted),
                 expanded,
-                onToggle: toggle,
+                // Nothing to show or hide when none of its steps are on view.
+                ...(children.length > 0 && { onToggle: toggle }),
               }
             : undefined,
       })}

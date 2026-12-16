@@ -26,7 +26,7 @@ import { PostStack } from "./PostCard";
 import type { GetStarted } from "@/lib/getStarted";
 import type { FeedbackAbout } from "./FeedbackDialog";
 import { ItemDetailDialog, ItemDetailView } from "./ItemDetailDialog";
-import { ChecklistDragContext, type ItemGroup, ItemGroupView, useVirtualRows, VIRTUAL_FROM, withContextParents } from "./ItemList";
+import { AllSteps, ChecklistDragContext, type ItemGroup, ItemGroupView, useVirtualRows, VIRTUAL_FROM, withContextParents } from "./ItemList";
 import { DayTimeline } from "./DayTimeline";
 import type { DayPart } from "@/lib/dayParts";
 import { ItemRow, type RowDrag } from "./ItemRow";
@@ -287,6 +287,16 @@ export function AgendaView({
 
   const all = projects.flatMap((p) => itemsByProject[p.id] ?? []);
   const byId = new Map(all.map((i) => [i.id, i]));
+  // Each item's every step, for its checklist's count: a section shows only
+  // the steps due or done in it, as a step ticked today shows under Today
+  // while its open siblings stay under Overdue.
+  const stepsOf = new Map<string, BoardItem[]>();
+  for (const i of all) {
+    if (!i.parentId) continue;
+    const steps = stepsOf.get(i.parentId);
+    if (steps) steps.push(i);
+    else stepsOf.set(i.parentId, [i]);
+  }
   const projectOf = new Map(projects.map((p) => [p.id, p]));
   // Every item, not just those shown, so an open dialog stays open whatever
   // its item becomes.
@@ -386,7 +396,9 @@ export function AgendaView({
     shown?: ReadonlySet<string>,
   ) => {
     const project = projectOf.get(item.projectId);
-    return item.children.length > 0 ? (
+    // With a checklist of its own even when none of its steps are in this
+    // section, for its count.
+    return stepsOf.has(item.id) ? (
       <ItemGroupView
         group={item}
         list={project}
@@ -501,6 +513,7 @@ export function AgendaView({
         );
 
   return (
+    <AllSteps value={(id) => stepsOf.get(id) ?? []}>
     <LingeringContext value={lingering}>
     {/* data-brief: its rows skip rendering off screen (globals.css). */}
     <div data-brief className="flex-1 overflow-y-auto">
@@ -633,5 +646,6 @@ export function AgendaView({
       )}
     </div>
     </LingeringContext>
+    </AllSteps>
   );
 }

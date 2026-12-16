@@ -142,12 +142,16 @@ export type RowDrag = {
   isDragging: boolean;
 };
 
-/** A parent's checklist progress, and whether its sub-items are showing. */
+/**
+ * A parent's checklist progress, and whether its sub-items are showing.
+ * Without `onToggle` none of them are on view to show or hide, as on the
+ * Brief when they're all in other sections, so it's just the count.
+ */
 export type RowChecklist = {
   done: number;
   total: number;
   expanded: boolean;
-  onToggle: () => void;
+  onToggle?: () => void;
 };
 
 type ItemRowProps = {
@@ -192,7 +196,7 @@ export function ItemRow(props: ItemRowProps) {
   const [handlers] = useState(() => ({
     onOpenDetail: () => latest.current.onOpenDetail(),
     onOpenItem: (item: BoardItem) => latest.current.onOpenItem?.(item),
-    onToggleChecklist: () => latest.current.checklist?.onToggle(),
+    onToggleChecklist: () => latest.current.checklist?.onToggle?.(),
   }));
   const { checklist } = props;
   return (
@@ -200,7 +204,7 @@ export function ItemRow(props: ItemRowProps) {
       {...props}
       onOpenDetail={handlers.onOpenDetail}
       onOpenItem={props.onOpenItem && handlers.onOpenItem}
-      checklist={checklist && { ...checklist, onToggle: handlers.onToggleChecklist }}
+      checklist={checklist && { ...checklist, onToggle: checklist.onToggle && handlers.onToggleChecklist }}
     />
   );
 }
@@ -704,7 +708,20 @@ function ItemRowView({
             so they centre on the first line however many lines the title
             wraps to, and a parent row is no taller than any other. */}
         <div ref={dueAnchor} className="flex h-5 shrink-0 items-center gap-1">
-          {checklist && (
+          {checklist && !checklist.onToggle && (
+            <span
+              aria-label={`Checklist, ${checklist.done} of ${checklist.total} done`}
+              className={`inline-flex h-5 items-center gap-1 px-1 text-[11px] font-medium tabular-nums ${
+                checklist.done === checklist.total
+                  ? "text-green-600 dark:text-green-500"
+                  : "text-neutral-500 dark:text-neutral-400"
+              }`}
+            >
+              <ListChecks aria-hidden className="size-3.5" />
+              {checklist.done}/{checklist.total}
+            </span>
+          )}
+          {checklist?.onToggle && (
             // Progress doubles as the show/hide toggle for the sub-items.
             <button
               type="button"
@@ -713,7 +730,7 @@ function ItemRowView({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
-                checklist.onToggle();
+                checklist.onToggle?.();
               }}
               className={`inline-flex h-5 items-center gap-1 rounded px-1 text-[11px] font-medium tabular-nums transition hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
                 checklist.done === checklist.total
