@@ -15,6 +15,8 @@ import {
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
   ResponsiveDialogViews,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { CHIP, EMPTY_CHIP, Field, TextChip } from "./DialogFields";
 import { EditableText } from "./EditableText";
@@ -142,7 +144,7 @@ export function ProjectDetailDialog({
             />
           ) : (
             <>
-              <div className="flex shrink-0 flex-col gap-2 border-b border-neutral-200 px-4 pt-3 pb-4 dark:border-neutral-800">
+              <ResponsiveDialogHeader stack className="pb-4">
                 <div className="flex items-center gap-2">
                   <ProjectIconPicker project={project} listIcon={listIcon} size={22} fadeUnchosen />
                   <StatusBadge status={project.status} />
@@ -289,7 +291,7 @@ export function ProjectDetailDialog({
                     </button>
                   )}
                 </div>
-              </div>
+              </ResponsiveDialogHeader>
 
               <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4">
                 <Field label="Labels">
@@ -312,7 +314,7 @@ export function ProjectDetailDialog({
                 </Field>
               </div>
 
-              <div className="flex shrink-0 items-center justify-between border-t border-neutral-200 px-4 py-2.5 dark:border-neutral-800">
+              <ResponsiveDialogFooter className="justify-between py-2.5">
                 <span className="text-xs text-neutral-400">
                   Created {dayLabel(project.createdAt)}
                 </span>
@@ -328,7 +330,7 @@ export function ProjectDetailDialog({
                   {confirmingDelete ? "Confirm delete?" : "Delete"}
                 </Button>
                 )}
-              </div>
+              </ResponsiveDialogFooter>
             </>
           )}
         </ResponsiveDialogViews>

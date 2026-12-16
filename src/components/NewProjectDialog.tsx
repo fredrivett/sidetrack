@@ -19,6 +19,7 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
+  ResponsiveDialogFooter,
 } from "@/components/ui/responsive-dialog";
 import type { AssigneeView } from "@/core/members";
 import type { SpaceView } from "@/core/spaces";
@@ -260,7 +261,7 @@ export function NewProjectDialog({
             )}
           </div>
 
-          <div className="flex shrink-0 justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <ResponsiveDialogFooter>
             <Button
               type="button"
               variant="outline"
@@ -275,7 +276,7 @@ export function NewProjectDialog({
                 Create
               </PendingLabel>
             </Button>
-          </div>
+          </ResponsiveDialogFooter>
         </form>
       </ResponsiveDialogContent>
     </ResponsiveDialog>

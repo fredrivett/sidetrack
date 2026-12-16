@@ -16,6 +16,8 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { ColumnCard } from "./BoardLayout";
 import { columnEl, LIST_SOURCE, useBoardDrag } from "./BoardDrag";
@@ -486,7 +488,7 @@ function MoveListSheet({
       aria-busy={pending}
       className={`flex min-h-0 flex-1 flex-col transition-opacity ${pending ? "opacity-60" : ""}`}
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+      <ResponsiveDialogHeader>
         <ResponsiveDialogTitle className="flex min-w-0 items-center gap-1.5">
           <span className="shrink-0 text-box-cap">{leaving ? "Remove from" : "Move to"}</span>{" "}
           <TrayBadge tray={leaving ? from : to} />
@@ -495,7 +497,7 @@ function MoveListSheet({
           Check who gains and loses this list before it moves.
         </ResponsiveDialogDescription>
         <ResponsiveDialogCloseButton className="ml-auto" />
-      </div>
+      </ResponsiveDialogHeader>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 text-sm">
         {/* Where it goes: the list leaving one tray for the other. */}
@@ -556,7 +558,7 @@ function MoveListSheet({
         </section>
       </div>
 
-      <div className="flex shrink-0 justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+      <ResponsiveDialogFooter>
         <Button
           type="button"
           variant="outline"
@@ -579,7 +581,7 @@ function MoveListSheet({
             {leaving ? "Remove" : "Move"}
           </PendingLabel>
         </Button>
-      </div>
+      </ResponsiveDialogFooter>
     </div>
   );
 }

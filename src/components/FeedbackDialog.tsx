@@ -13,6 +13,8 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { Input } from "@/components/ui/input";
 import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
@@ -155,7 +157,7 @@ export function FeedbackDialog({
     <ResponsiveDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <ResponsiveDialogContent initialFocus={messageRef}>
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
-          <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>
               <span data-replay-safe>
                 {about ? `${about.rating === "up" ? "👍" : "👎"} ${FEEDBACK_AREAS[about.area]}` : "Send feedback"}
@@ -165,7 +167,7 @@ export function FeedbackDialog({
               {about ? "Say what worked or what didn't, if you like." : "Tell us about a bug or an idea."}
             </ResponsiveDialogDescription>
             <ResponsiveDialogCloseButton className="ml-auto" />
-          </div>
+          </ResponsiveDialogHeader>
 
           <div
             aria-busy={pending}
@@ -227,7 +229,7 @@ export function FeedbackDialog({
             </p>
           </div>
 
-          <div data-replay-safe className="flex shrink-0 justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <ResponsiveDialogFooter data-replay-safe>
             <Button
               type="button"
               variant="outline"
@@ -245,7 +247,7 @@ export function FeedbackDialog({
                 Send
               </PendingLabel>
             </Button>
-          </div>
+          </ResponsiveDialogFooter>
         </form>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
@@ -295,7 +297,7 @@ function FollowUpForm({ sent, onDone }: { sent: Sent; onDone: () => void }) {
 
   return (
     <form onSubmit={add} className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
+      <ResponsiveDialogHeader>
         <ResponsiveDialogTitle className="flex items-center gap-1.5">
           <CircleCheck className="size-4 text-green-600 dark:text-green-500" aria-hidden />
           <span data-replay-safe className="text-box-cap">
@@ -306,7 +308,7 @@ function FollowUpForm({ sent, onDone }: { sent: Sent; onDone: () => void }) {
           Your feedback is sent. Answer a few questions about it, if you like.
         </ResponsiveDialogDescription>
         <ResponsiveDialogCloseButton className="ml-auto" />
-      </div>
+      </ResponsiveDialogHeader>
 
       <div
         aria-busy={loading || pending}
@@ -380,7 +382,7 @@ function FollowUpForm({ sent, onDone }: { sent: Sent; onDone: () => void }) {
         )}
       </div>
 
-      <div data-replay-safe className="flex shrink-0 justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+      <ResponsiveDialogFooter data-replay-safe>
         <Button type="button" variant="outline" size="sm" onClick={done} disabled={pending}>
           Done
         </Button>
@@ -389,7 +391,7 @@ function FollowUpForm({ sent, onDone }: { sent: Sent; onDone: () => void }) {
             Add to {sent.ref}
           </PendingLabel>
         </Button>
-      </div>
+      </ResponsiveDialogFooter>
     </form>
   );
 }

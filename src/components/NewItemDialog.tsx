@@ -47,6 +47,8 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogViews,
   pinnedHeader,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { useCopy } from "@/components/ui/use-copy";
 import { AssigneeOptions } from "./AssigneeOptions";
@@ -1063,7 +1065,7 @@ export function NewItemDialog({
                 {subItems.length ? `, its checklist included` : ""}.
               </ResponsiveDialogDescription>
             </div>
-            <div data-dialog-footer className="flex shrink-0 items-center justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+            <ResponsiveDialogFooter data-dialog-footer>
               {/* Focused, so Enter or a second Escape keeps what's entered. */}
               <Button
                 type="button"
@@ -1077,7 +1079,7 @@ export function NewItemDialog({
               <Button type="button" variant="destructive" size="sm" onClick={close}>
                 Discard
               </Button>
-            </div>
+            </ResponsiveDialogFooter>
           </>
         ) : shownItem && renderItem ? (
           renderItem(shownItem, {
@@ -1166,7 +1168,7 @@ export function NewItemDialog({
               drawer once the keyboard's up, hiding the checklist input. On
               desktop the fields stay put over the checklist. */}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" ref={pinnedHeader}>
-          <div className="flex flex-col gap-2 border-b border-neutral-200 bg-popover px-4 pt-3 pb-4 md:sticky md:top-0 md:z-10 data-tall:static dark:border-neutral-800">
+          <ResponsiveDialogHeader stack className="bg-popover pb-4 md:sticky md:top-0 md:z-10 data-tall:static">
             <div className="flex min-w-0 items-center gap-1">
               <ResponsiveDialogTitle className="text-sm font-medium text-neutral-500">
                 New item
@@ -1489,7 +1491,7 @@ export function NewItemDialog({
             </div>
             </div>
             </div>
-          </div>
+          </ResponsiveDialogHeader>
 
           {/* A little less below: the step's row has padding of its own,
               so the checklist sits evenly between the bands. */}
@@ -1614,7 +1616,7 @@ export function NewItemDialog({
           </div>
           </div>
 
-          <div data-dialog-footer className="flex shrink-0 items-center justify-end gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <ResponsiveDialogFooter data-dialog-footer>
             <Button
               type="button"
               variant="outline"
@@ -1640,7 +1642,7 @@ export function NewItemDialog({
                 Add item
               </PendingLabel>
             </Button>
-          </div>
+          </ResponsiveDialogFooter>
         </form>
         )}
         </ResponsiveDialogViews>
