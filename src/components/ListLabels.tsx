@@ -18,11 +18,12 @@ import { Button } from "@/components/ui/button";
 import { Fold } from "@/components/ui/fold";
 import {
   ResponsiveDialogBackButton,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { SavedLabelChip } from "./Labels";
 import { runAction } from "./run-action";
@@ -223,7 +224,7 @@ export function LabelView({
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
+      <ResponsiveDialogBody>
         <div className="space-y-1.5">
           <span className={HEADING}>{total === null ? "Items" : `On ${count(total)}`}</span>
           {!usage ? (
@@ -259,7 +260,7 @@ export function LabelView({
             ? "Archived: it stays on these items, but isn't offered for new ones."
             : "Archiving keeps it on these items, but stops offering it for new ones."}
         </p>
-      </div>
+      </ResponsiveDialogBody>
 
       <ResponsiveDialogFooter className="justify-between">
         <Button

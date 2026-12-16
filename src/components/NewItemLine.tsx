@@ -10,11 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { AssigneeOptions } from "./AssigneeOptions";
 import { AssigneeChip, DueChip, EMPTY_CHIP, RepeatChip } from "./DialogFields";
@@ -126,7 +127,7 @@ export function NewItemLine({
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
+      <ResponsiveDialogBody>
         {/* Unstyled, like New item's own; no one to mention yet. */}
         <MentionTextarea
           people={NO_PEOPLE}
@@ -195,7 +196,7 @@ export function NewItemLine({
             Choose the item’s list to assign this or label it.
           </p>
         )}
-      </div>
+      </ResponsiveDialogBody>
 
       <ResponsiveDialogFooter>
         <Button type="button" variant="ghost" size="sm" onClick={onRemove} disabled={disabled}>

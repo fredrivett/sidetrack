@@ -10,13 +10,14 @@ import { dayLabel } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
-  ResponsiveDialogViews,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogViews,
 } from "@/components/ui/responsive-dialog";
 import { CHIP, EMPTY_CHIP, Field, TextChip } from "./DialogFields";
 import { EditableText } from "./EditableText";
@@ -293,7 +294,7 @@ export function ProjectDetailDialog({
                 </div>
               </ResponsiveDialogHeader>
 
-              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4">
+              <ResponsiveDialogBody>
                 <Field label="Labels">
                   {canEdit ? (
                     <ListLabelsField
@@ -312,7 +313,7 @@ export function ProjectDetailDialog({
                     <p className="text-sm text-neutral-400">No labels.</p>
                   )}
                 </Field>
-              </div>
+              </ResponsiveDialogBody>
 
               <ResponsiveDialogFooter className="justify-between py-2.5">
                 <span className="text-xs text-neutral-400">

@@ -9,12 +9,13 @@ import { Button } from "@/components/ui/button";
 import { PendingLabel } from "@/components/ui/pending-label";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { Input } from "@/components/ui/input";
 import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
@@ -169,13 +170,7 @@ export function FeedbackDialog({
             <ResponsiveDialogCloseButton className="ml-auto" />
           </ResponsiveDialogHeader>
 
-          <div
-            aria-busy={pending}
-            className={cn(
-              "min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4",
-              pending && "opacity-60",
-            )}
-          >
+          <ResponsiveDialogBody aria-busy={pending} className={cn(pending && "opacity-60")}>
             {about ? (
               <blockquote className="max-h-32 overflow-y-auto border-l-2 border-neutral-200 pl-3 text-sm text-muted-foreground dark:border-neutral-700">
                 {about.context}
@@ -227,7 +222,7 @@ export function FeedbackDialog({
                 ? `That's over ${FEEDBACK_MAX} characters.`
                 : "Sent with your username, this page and your session, so we can see what happened."}
             </p>
-          </div>
+          </ResponsiveDialogBody>
 
           <ResponsiveDialogFooter data-replay-safe>
             <Button
@@ -310,13 +305,7 @@ function FollowUpForm({ sent, onDone }: { sent: Sent; onDone: () => void }) {
         <ResponsiveDialogCloseButton className="ml-auto" />
       </ResponsiveDialogHeader>
 
-      <div
-        aria-busy={loading || pending}
-        className={cn(
-          "min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4",
-          pending && "opacity-60",
-        )}
-      >
+      <ResponsiveDialogBody aria-busy={loading || pending} className={cn(pending && "opacity-60")}>
         {loading ? (
           <p data-replay-safe className="text-sm text-muted-foreground">
             Thanks. Checking if we have any quick questions
@@ -380,7 +369,7 @@ function FollowUpForm({ sent, onDone }: { sent: Sent; onDone: () => void }) {
             </div>
           </>
         )}
-      </div>
+      </ResponsiveDialogBody>
 
       <ResponsiveDialogFooter data-replay-safe>
         <Button type="button" variant="outline" size="sm" onClick={done} disabled={pending}>

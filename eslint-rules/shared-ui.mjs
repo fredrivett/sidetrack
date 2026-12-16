@@ -15,6 +15,10 @@ const PATTERNS = [
     use: "ResponsiveDialogHeader (with `stack` for a title over a description or field)",
   },
   { classes: ["border-t", "border-neutral-200", "px-4", "py-3"], use: "ResponsiveDialogFooter" },
+  {
+    classes: ["min-h-0", "flex-1", "overflow-y-auto", "overscroll-contain"],
+    use: "ResponsiveDialogBody (inset content, list or none)",
+  },
   { classes: ["divide-y", "rounded-lg", "border"], use: "RowList" },
   { classes: ["border", "border-dashed", "text-center"], use: "EmptyState" },
   { classes: ["bg-red-700", "text-white"], use: "ConfirmSheet with `destructive`" },

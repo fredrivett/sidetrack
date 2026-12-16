@@ -41,14 +41,15 @@ import { useStoredState } from "@/components/use-stored-state";
 import {
   ResponsiveDialog,
   ResponsiveDialogBackButton,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
   ResponsiveDialogTitle,
   ResponsiveDialogViews,
   pinnedHeader,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
 } from "@/components/ui/responsive-dialog";
 import { useCopy } from "@/components/ui/use-copy";
 import { AssigneeOptions } from "./AssigneeOptions";
@@ -1199,7 +1200,7 @@ export function NewItemDialog({
               keyboard: a fixed header would take most of what's left of the
               drawer once the keyboard's up, hiding the checklist input. On
               desktop the fields stay put over the checklist. */}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" ref={pinnedHeader}>
+          <ResponsiveDialogBody inset="none" ref={pinnedHeader}>
           <ResponsiveDialogHeader stack className="bg-popover pb-4 md:sticky md:top-0 md:z-10 data-tall:static">
             <div className="flex min-w-0 items-center gap-1">
               <ResponsiveDialogTitle className="text-sm font-medium text-neutral-500">
@@ -1659,7 +1660,7 @@ export function NewItemDialog({
               </div>
             </Field>
           </div>
-          </div>
+          </ResponsiveDialogBody>
 
           <ResponsiveDialogFooter data-dialog-footer>
             <Button

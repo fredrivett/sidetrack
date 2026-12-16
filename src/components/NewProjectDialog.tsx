@@ -15,11 +15,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogFooter,
+  ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import type { AssigneeView } from "@/core/members";
 import type { SpaceView } from "@/core/spaces";
@@ -149,7 +150,7 @@ export function NewProjectDialog({
     <ResponsiveDialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <ResponsiveDialogContent initialFocus={nameRef}>
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-4 pt-3 pb-4">
+          <ResponsiveDialogBody inset="none" className="flex flex-col gap-2 px-4 pt-3 pb-4">
             <div className="flex min-w-0 items-center gap-1">
               <ResponsiveDialogTitle className="text-sm font-medium text-neutral-500">
                 New list
@@ -259,7 +260,7 @@ export function NewProjectDialog({
                 {space && `Everyone in ${space.name} can see and edit it.`}
               </p>
             )}
-          </div>
+          </ResponsiveDialogBody>
 
           <ResponsiveDialogFooter>
             <Button

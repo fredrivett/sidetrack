@@ -8,12 +8,13 @@ import type { GreetingLength } from "@/lib/greetingPrefs";
 import {
   ResponsiveDialog,
   ResponsiveDialogBackButton,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
   ResponsiveDialogTitle,
   ResponsiveDialogViews,
-  ResponsiveDialogHeader,
 } from "./ui/responsive-dialog";
 import { useItemTrail } from "./use-item-detail-dialog";
 import { CloseOnOpenItemRef } from "./item-refs";
@@ -225,9 +226,9 @@ function ListBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <ResponsiveDialogBody inset="none" ref={ref}>
       {children}
-    </div>
+    </ResponsiveDialogBody>
   );
 }
 

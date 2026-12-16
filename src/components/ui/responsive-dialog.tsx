@@ -154,7 +154,7 @@ function leaveDragKeys(
 }
 
 /** A column: callers give it a fixed header, a scrolling body
- * (`min-h-0 flex-1 overflow-y-auto`) and a fixed footer. Or, so a phone's
+ * (ResponsiveDialogBody) and a fixed footer. Or, so a phone's
  * keyboard can't crowd out the body, the header goes in the body, pinned on
  * desktop (`pinnedHeader`). */
 function ResponsiveDialogContent({
@@ -241,6 +241,30 @@ function ResponsiveDialogHeader({
         stack ? "flex-col" : "items-center",
         className
       )}
+      {...props}
+    />
+  )
+}
+
+// The scrolling middle of a dialog, between its header and footer bars.
+// `content` pads fields and text, 16px apart; `list` insets a picker's rows
+// 8px so their hover reaches the edge; `none` is for a body that lays out
+// its own content, such as an item's.
+const BODY_INSET = {
+  content: "space-y-4 px-4 py-4",
+  list: "px-2 py-3",
+  none: "",
+} as const
+
+function ResponsiveDialogBody({
+  className,
+  inset = "content",
+  ...props
+}: React.ComponentProps<"div"> & { inset?: keyof typeof BODY_INSET }) {
+  return (
+    <div
+      data-slot="responsive-dialog-body"
+      className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", BODY_INSET[inset], className)}
       {...props}
     />
   )
@@ -495,6 +519,7 @@ export {
   ResponsiveDialogTitle,
   ResponsiveDialogDescription,
   ResponsiveDialogHeader,
+  ResponsiveDialogBody,
   ResponsiveDialogFooter,
   ResponsiveDialogCloseButton,
   ResponsiveDialogBackButton,

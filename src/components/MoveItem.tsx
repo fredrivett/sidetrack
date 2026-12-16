@@ -40,12 +40,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   ResponsiveDialog,
+  ResponsiveDialogBody,
   ResponsiveDialogCloseButton,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
-  ResponsiveDialogTitle,
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { LoadingEllipsis } from "@/components/ui/loading-ellipsis";
 import type { ProjectView } from "./Kanban";
@@ -370,7 +371,7 @@ function MoveSheet({
         <ResponsiveDialogCloseButton className="ml-auto" />
       </ResponsiveDialogHeader>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm">
+      <ResponsiveDialogBody className="text-sm">
         {!plan ? (
           <p className="text-muted-foreground">
             {failed ? (
@@ -526,7 +527,7 @@ function MoveSheet({
             )}
           </>
         )}
-      </div>
+      </ResponsiveDialogBody>
 
       <ResponsiveDialogFooter>
         <Button
