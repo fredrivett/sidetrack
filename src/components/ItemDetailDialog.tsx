@@ -96,8 +96,7 @@ import { ItemComments } from "./ItemComments";
 import { LabelBadge, LabelChips, useListLabels } from "./Labels";
 import { readLine, TitleField, useLineParts } from "./TitleField";
 import { flushSync } from "react-dom";
-import { PastedLines } from "./PastedLines";
-import { useStoredState } from "./use-stored-state";
+import { PastedLines, usePasted } from "./PastedLines";
 import { DueBadge, SomedayBadge, WaitingBadge } from "./DueBadge";
 import { RepeatBadge } from "./RepeatBadge";
 import { SmartDuePanel } from "./SmartDuePanel";
@@ -500,8 +499,6 @@ function StepMenu({
   );
 }
 
-const NONE_PASTED: string[] = [];
-
 /**
  * A task's sub-items, each ticked off in place, with an input that stays
  * focused after Enter so a whole checklist goes in one line after another.
@@ -612,37 +609,43 @@ function Checklist({
     line.reset();
     save(typed, line);
   }
-  // A pasted list: each line adds as if typed and entered in turn.
   // A pasted list waits, as a draft, for Add (or Cancel): then each line
   // adds as if typed and entered in turn.
-  const [pasted, setPasted] = useStoredState<string[]>(`draft:item:${parent.id}:pasted`, NONE_PASTED);
+  const pasted = usePasted(`draft:item:${parent.id}:pasted`);
   const editors = assignees.filter((a) => a.canEdit);
   const labelNames = listLabels.map((l) => l.name);
   function paste(lines: string[]) {
     setDraft("");
     line.reset();
-    setPasted((cur) => [...cur, ...lines]);
+    pasted.add(lines);
   }
   // The input comes back once the paste is added or dropped, focused for
   // the next line: at once, before the dialog takes back the focus its
   // Add button had.
   function closePasted() {
-    flushSync(() => setPasted(NONE_PASTED));
+    flushSync(() => pasted.clear());
     input.current?.focus();
   }
   function addPasted() {
-    for (const typed of pasted) save(typed, readLine(typed, editors, labelNames));
+    // A line that fails goes back in the box, however many do.
+    for (const { text } of pasted.lines) {
+      save(text, readLine(text, editors, labelNames), () => pasted.add([text]));
+    }
     closePasted();
   }
-  function save(typed: string, read: { saved: string; assigneeIds: string[]; labels: string[] }) {
+  function save(
+    typed: string,
+    read: { saved: string; assigneeIds: string[]; labels: string[] },
+    // Put a failed line back, unless another is already being typed.
+    putBack = () => setDraft((cur) => cur || typed),
+  ) {
     const { saved: title, assigneeIds, labels } = read;
     const saving = queue.current.then(async () => {
       const added = await runAction(
         saves.addSubItem(parent.id, { title, assigneeIds, labels }),
         `add “${title}”`,
       );
-      // Put a failed line back, unless another is already being typed.
-      if (!added) setDraft((cur) => cur || typed);
+      if (!added) putBack();
     });
     queue.current = saving;
     startTransition(async () => {
@@ -771,16 +774,13 @@ function Checklist({
       ))}
       {readOnly ? (
         items.length === 0 && <p className="px-1 text-sm text-neutral-400">No steps.</p>
-      ) : pasted.length ? (
+      ) : pasted.lines.length ? (
         <PastedLines
-          lines={pasted}
+          lines={pasted.lines}
           people={editors}
           labels={labelNames}
           onAdd={addPasted}
-          onRemove={(i) => {
-            if (pasted.length === 1) closePasted();
-            else setPasted((cur) => cur.filter((_, j) => j !== i));
-          }}
+          onRemove={(id) => (pasted.lines.length === 1 ? closePasted() : pasted.remove(id))}
           onCancel={closePasted}
           disabled={false}
         />

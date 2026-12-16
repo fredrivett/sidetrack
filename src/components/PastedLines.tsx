@@ -1,9 +1,42 @@
 "use client";
 
 import { CornerDownLeft, X } from "lucide-react";
+import { useCallback, useRef } from "react";
+import { flushSync } from "react-dom";
 import type { AssigneeView } from "@/core/members";
 import { cn } from "@/lib/utils";
 import { PART_TONE, readLine } from "./TitleField";
+import { useStoredState } from "./use-stored-state";
+
+/** A line of a pasted list, its id kept through removing the others. */
+export type Pasted = { id: string; text: string };
+
+const NONE: Pasted[] = [];
+
+/**
+ * The pasted list waiting in a checklist's box, kept under `key` (a
+ * `draft:` key) as drafts are: through a reload, and dropped after a week
+ * untouched (`at`, read by claimDrafts) or on signing out.
+ */
+export function usePasted(key: string) {
+  const [stored, setStored] = useStoredState<{ lines: Pasted[]; at: number } | null>(key, null);
+  const lines = stored?.lines ?? NONE;
+  const update = useCallback(
+    (next: (cur: Pasted[]) => Pasted[]) =>
+      setStored((cur) => {
+        const lines = next(cur?.lines ?? NONE);
+        return lines.length ? { lines, at: Date.now() } : null;
+      }),
+    [setStored],
+  );
+  return {
+    lines,
+    add: (texts: string[]) =>
+      update((cur) => [...cur, ...texts.map((text) => ({ id: Math.random().toString(36).slice(2, 10), text }))]),
+    remove: (id: string) => update((cur) => cur.filter((l) => l.id !== id)),
+    clear: () => setStored(null),
+  };
+}
 
 /**
  * A list pasted into a checklist's line, waiting to be added: one dashed
@@ -21,18 +54,31 @@ export function PastedLines({
   onCancel,
   disabled,
 }: {
-  lines: string[];
+  lines: Pasted[];
   /** Who an @handle can assign: the list's editors. */
   people: AssigneeView[];
   /** The list's labels, for a #word to set. */
   labels: string[];
   onAdd: () => void;
-  onRemove: (index: number) => void;
+  /** Drops a line; the box closes itself once the last one's gone. */
+  onRemove: (id: string) => void;
   onCancel: () => void;
   disabled: boolean;
 }) {
+  const group = useRef<HTMLDivElement>(null);
+  function remove(i: number) {
+    if (disabled) return;
+    const { id } = lines[i];
+    if (lines.length === 1) return onRemove(id);
+    // Its ✕ goes with it: focus moves to the next line's, or the one above
+    // for the last, so the keyboard stays in the box.
+    const next = lines[i + 1] ?? lines[i - 1];
+    flushSync(() => onRemove(id));
+    group.current?.querySelector<HTMLElement>(`[data-line-id="${next.id}"] button`)?.focus();
+  }
   return (
     <div
+      ref={group}
       role="group"
       aria-label={`${lines.length} pasted sub-items, not added yet`}
       onKeyDown={(e) => {
@@ -45,21 +91,20 @@ export function PastedLines({
       }}
       className="flex flex-col gap-0.5 rounded-md border border-dashed border-neutral-300 bg-neutral-50 py-px pr-px pl-[3px] dark:border-neutral-600 dark:bg-neutral-800/50"
     >
-      {lines.map((text, i) => (
-        <div key={i} className="flex items-center gap-2 py-0.5 touch:py-1">
+      {lines.map(({ id, text }, i) => (
+        <div key={id} data-line-id={id} className="flex items-center gap-2 py-0.5 touch:py-1">
           {/* The circle the line will have, fainter: a stand-in, not a control. */}
           <span
             aria-hidden
             className="size-4 shrink-0 rounded-full border-[1.5px] border-neutral-200 dark:border-neutral-700"
           />
-          <span className="min-w-0 flex-1 truncate text-base leading-6 text-neutral-600 md:text-sm dark:text-neutral-300">
+          {/* Wrapped, not cut short: each line can be read before it's added. */}
+          <span className="min-w-0 flex-1 break-words text-base leading-6 text-neutral-600 md:text-sm dark:text-neutral-300">
             <Tinted text={text} people={people} labels={labels} />
           </span>
           <button
             type="button"
-            onClick={() => {
-              if (!disabled) onRemove(i);
-            }}
+            onClick={() => remove(i)}
             aria-disabled={disabled || undefined}
             aria-label={`Don’t add ${text}`}
             className="flex size-6 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-200/70 hover:text-neutral-600 touch:size-8 dark:hover:bg-neutral-700 dark:hover:text-neutral-300"

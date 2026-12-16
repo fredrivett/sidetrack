@@ -40,6 +40,15 @@ describe("pasteLines", () => {
     expect(paste("\ufeffMilk\n\u200b\nEggs\u200b")).toEqual(["Milk", "Eggs"]);
   });
 
+  it("keeps the joiners that hold an emoji together, but drops a line of only joiners", () => {
+    const family = "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}";
+    expect(paste(`${family} photos\n\u200d\u200c\nEggs`)).toEqual([`${family} photos`, "Eggs"]);
+  });
+
+  it("leaves the spacing typed around the caret as it was", () => {
+    expect(pasteLines("Buy  the ", 9, 9, "milk\neggs")).toEqual(["Buy  the milk", "eggs"]);
+  });
+
   it("trims each line and squeezes its spacing", () => {
     expect(paste("  Milk  \n\tEggs\tand   ham  ")).toEqual(["Milk", "Eggs and ham"]);
   });

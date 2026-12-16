@@ -8,6 +8,7 @@ import type { BoardItem } from "@/core/boardItems";
 import { isReplaySafe } from "@/lib/replayPrivacy";
 import { ItemDetailDialog } from "./ItemDetailDialog";
 import { LabelsContext } from "./Labels";
+import { claimDrafts } from "./use-draft";
 import { ListAccessContext } from "./list-access";
 
 // Server actions pull in server-only modules; the dialog only needs callable stubs.
@@ -489,13 +490,58 @@ describe("ItemDetailDialog checklist", () => {
     expect(screen.getByRole("group", { name: "2 pasted sub-items, not added yet" }).textContent).not.toContain(
       "Eggs",
     );
-    fireEvent.keyDown(screen.getByRole("button", { name: "Add 2" }), { key: "Escape" });
+    // Focus moves on to the next line's ✕, not Bread's taking Eggs' place unseen.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Don’t add Bread" }));
+    // The last line's ✕ hands focus to the line above.
+    fireEvent.click(screen.getByRole("button", { name: "Don’t add Bread" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Don’t add Milk" }));
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "Add 1" }), { key: "Escape" });
     await act(async () => {});
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Add a sub-item" }));
     expect(screen.queryByRole("group", { name: /pasted sub-items/ })).toBeNull();
     expect(screen.getByRole("textbox", { name: "Add a sub-item" })).toBeTruthy();
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(vi.mocked(addSubItemAction).mock.calls).toHaveLength(calls);
+  });
+
+  it("puts every pasted line whose save fails back in the box", async () => {
+    vi.mocked(addSubItemAction)
+      .mockRejectedValueOnce(new Error("Failed to fetch"))
+      .mockResolvedValueOnce(undefined as never)
+      .mockRejectedValueOnce(new Error("Failed to fetch"));
+    renderDialog();
+    await opened();
+    fireEvent.paste(screen.getByRole("textbox", { name: "Add a sub-item" }), {
+      clipboardData: { getData: () => "Milk\nEggs\nBread" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add 3" }));
+    await act(async () => {});
+    const box = screen.getByRole("group", { name: "2 pasted sub-items, not added yet" });
+    expect(box.textContent).toContain("Milk");
+    expect(box.textContent).toContain("Bread");
+    expect(box.textContent).not.toContain("Eggs");
+  });
+
+  it("keeps a pasted list through claiming drafts within the week, and drops it after", () => {
+    const week = 7 * 24 * 60 * 60 * 1000;
+    // Owned by u1 already, so only age drops it.
+    claimDrafts("u1");
+    renderDialog();
+    fireEvent.paste(screen.getByRole("textbox", { name: "Add a sub-item" }), {
+      clipboardData: { getData: () => "Milk\nEggs" },
+    });
+    cleanup();
+    claimDrafts("u1");
+    renderDialog();
+    expect(screen.getByRole("group", { name: "2 pasted sub-items, not added yet" })).toBeTruthy();
+    cleanup();
+    const now = Date.now();
+    const later = vi.spyOn(Date, "now").mockReturnValue(now + week + 1);
+    claimDrafts("u1");
+    later.mockRestore();
+    renderDialog();
+    expect(screen.queryByRole("group", { name: /pasted sub-items/ })).toBeNull();
   });
 
   it("pastes a single line into the input as usual", () => {
