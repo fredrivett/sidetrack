@@ -103,9 +103,10 @@ const themeTokens = {
     const check = (node, text) => {
       for (const cls of text.split(/\s+/)) {
         const variants = cls.split(":");
-        const grey = variants.pop();
+        // An opacity, as in `border-neutral-200/60`, is still the same grey.
+        const grey = variants.pop().split("/")[0];
         // `dark:text-neutral-500` is a dark-mode shade of its own, not this one.
-        if (THEMED[grey] && !variants.includes("dark")) {
+        if (Object.hasOwn(THEMED, grey) && !variants.includes("dark")) {
           context.report({ node, messageId: "fixedGrey", data: { grey: cls, token: THEMED[grey] } });
         }
       }

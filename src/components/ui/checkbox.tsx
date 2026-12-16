@@ -41,7 +41,7 @@ function Checkbox({
       className={cn(
         "group/checkbox peer relative flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-neutral-300 text-muted-foreground transition-colors outline-none hover:border-neutral-500 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-checked:border-neutral-400 data-checked:bg-neutral-400 data-checked:text-white dark:border-neutral-600 dark:hover:border-neutral-400 dark:data-checked:border-neutral-600 dark:data-checked:bg-neutral-600 dark:data-checked:text-neutral-900",
         cancelled &&
-          "data-checked:border-dashed data-checked:border-neutral-400 data-checked:bg-transparent data-checked:text-muted-foreground dark:data-checked:border-neutral-500 dark:data-checked:bg-transparent",
+          "data-checked:border-dashed data-checked:border-neutral-400 data-checked:bg-transparent data-checked:text-muted-foreground dark:data-checked:border-neutral-500 dark:data-checked:bg-transparent dark:data-checked:text-muted-foreground",
         className
       )}
       {...props}

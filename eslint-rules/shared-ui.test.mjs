@@ -35,9 +35,14 @@ describe("theme-tokens", () => {
     ]);
   });
 
+  it("flags a grey at an opacity", () => {
+    expect(greys(`<hr className="border-neutral-200/60" />`)).toEqual(["border-neutral-200/60"]);
+  });
+
   it("passes the tokens, a dark-mode shade and neighbouring greys", () => {
     expect(greys(`<p className="text-neutral-400 dark:text-neutral-500 dark:hover:border-neutral-200" />`)).toEqual([]);
     expect(greys(`<p className="text-muted-foreground border-border text-neutral-50 border-neutral-2000" />`)).toEqual([]);
+    expect(greys(`const key = "constructor";`)).toEqual([]);
   });
 });
 

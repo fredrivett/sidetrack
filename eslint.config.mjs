@@ -114,7 +114,7 @@ const eslintConfig = defineConfig([
   // Muted text and borders use the theme's tokens, components included, so
   // dark mode is set in one place (globals.css).
   {
-    files: ["src/**/*.ts", "src/**/*.tsx"],
+    files: ["src/**/*.{ts,tsx,mts}"],
     ignores: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     plugins: { ui: sharedUiPlugin },
     rules: { "ui/theme-tokens": "error" },
