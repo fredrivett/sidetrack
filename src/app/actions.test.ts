@@ -186,15 +186,21 @@ describe("item saves", () => {
   it("adding a line to a finished parent returns it reopened, and says the adder follows the line", async () => {
     const { parent } = checklist();
     await completeItemAction(parent.id);
-    // A field a line doesn't have, such as `completed`, is ignored.
-    const saved = await addSubItemAction(parent.id, { title: "Passport", completed: true } as {
-      title: string;
-    });
+    const saved = await addSubItemAction(parent.id, { title: "Passport" });
     if (!saved) throw new Error("A line without labels returns its rows");
     const line = saved.items.find((i) => i.title === "Passport");
     expect(row(saved, parent.id)?.completedAt).toBeNull();
     expect(line?.completedAt).toBeNull();
     expect(line?.followed).toBe(true);
+  });
+
+  it("adds a line ticked off in a pasted list done, leaving a finished parent finished", async () => {
+    const { parent } = checklist();
+    await completeItemAction(parent.id);
+    const saved = await addSubItemAction(parent.id, { title: "Passport", completed: true });
+    if (!saved) throw new Error("A line without labels returns its rows");
+    expect(row(saved, parent.id)?.completedAt).not.toBeNull();
+    expect(saved.items.find((i) => i.title === "Passport")?.completedAt).not.toBeNull();
   });
 
   it("still reloads for a label change, which can make new labels", async () => {

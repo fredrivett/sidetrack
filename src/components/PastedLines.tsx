@@ -4,12 +4,15 @@ import { CornerDownLeft, X } from "lucide-react";
 import { useCallback, useRef } from "react";
 import { flushSync } from "react-dom";
 import type { AssigneeView } from "@/core/members";
+import type { PastedLine } from "@/lib/pasteLines";
 import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
 import { PART_TONE, readLine } from "./TitleField";
 import { useStoredState } from "./use-stored-state";
 
-/** A line of a pasted list, its id kept through removing the others. */
-export type Pasted = { id: string; text: string };
+/** A line of a pasted list, its id kept through removing the others, and
+ * whether it's ticked off (missing in a paste kept from before ticks). */
+export type Pasted = { id: string; text: string; done?: boolean };
 
 const NONE: Pasted[] = [];
 
@@ -31,9 +34,10 @@ export function usePasted(key: string) {
   );
   return {
     lines,
-    add: (texts: string[]) =>
-      update((cur) => [...cur, ...texts.map((text) => ({ id: Math.random().toString(36).slice(2, 10), text }))]),
+    add: (added: PastedLine[]) =>
+      update((cur) => [...cur, ...added.map((l) => ({ id: Math.random().toString(36).slice(2, 10), ...l }))]),
     remove: (id: string) => update((cur) => cur.filter((l) => l.id !== id)),
+    tick: (id: string, done: boolean) => update((cur) => cur.map((l) => (l.id === id ? { ...l, done } : l))),
     clear: () => setStored(null),
   };
 }
@@ -41,8 +45,9 @@ export function usePasted(key: string) {
 /**
  * A list pasted into a checklist's line, waiting to be added: one dashed
  * box, as a line being typed is, with a line for each, so it's clear none
- * is added yet. Enter, on its Add button, adds them all; Escape or Cancel
- * drops them, and a line's ✕ drops that one. Its Add button takes focus as
+ * is added yet. Each can be ticked off first, to add it done, as a pasted
+ * "[x]" or "✅" line comes ticked. Enter, on its Add button, adds them all;
+ * Escape or Cancel drops them, and a line's ✕ drops that one. Its Add button takes focus as
  * it shows, so Enter adds them at once.
  */
 export function PastedLines({
@@ -51,6 +56,7 @@ export function PastedLines({
   labels,
   onAdd,
   onRemove,
+  onTick,
   onCancel,
   disabled,
 }: {
@@ -62,6 +68,7 @@ export function PastedLines({
   onAdd: () => void;
   /** Drops a line; the box closes itself once the last one's gone. */
   onRemove: (id: string) => void;
+  onTick: (id: string, done: boolean) => void;
   onCancel: () => void;
   disabled: boolean;
 }) {
@@ -74,7 +81,7 @@ export function PastedLines({
     // for the last, so the keyboard stays in the box.
     const next = lines[i + 1] ?? lines[i - 1];
     flushSync(() => onRemove(id));
-    group.current?.querySelector<HTMLElement>(`[data-line-id="${next.id}"] button`)?.focus();
+    group.current?.querySelector<HTMLElement>(`[data-line-id="${next.id}"] [data-remove]`)?.focus();
   }
   return (
     <div
@@ -100,22 +107,31 @@ export function PastedLines({
       // button), and the Add button, a box itself, 5px from right and bottom.
       className="-my-1 -mr-[2px] -ml-[6px] flex flex-col gap-1 rounded-md border border-dashed border-neutral-300 bg-neutral-50 py-[3px] pr-[5px] pl-[9px] dark:border-neutral-600 dark:bg-neutral-800/50"
     >
-      {lines.map(({ id, text }, i) => (
+      {lines.map(({ id, text, done = false }, i) => (
         <div key={id} data-line-id={id} className="flex items-start gap-2 py-0.5 touch:py-1.5">
-          {/* The circle the line will have, fainter: a stand-in, not a control.
-              It and the ✕ sit level with a wrapped line's first line (24px):
+          {/* Its circle, ticked off as an added line's is. It and the ✕ sit
+              level with a wrapped line's first line (24px):
               the circle 4px down, the ✕ (32px on touch) 4px up and down, the
               row's touch padding 6px to keep an added line's 36px. */}
-          <span
-            aria-hidden
-            className="mt-1 size-4 shrink-0 rounded-full border-[1.5px] border-border dark:border-neutral-700"
+          <Checkbox
+            checked={done}
+            onCheckedChange={(next) => onTick(id, next)}
+            readOnly={disabled}
+            aria-label={`${done ? "Uncomplete" : "Complete"} ${text}`}
+            className="mt-1"
           />
           {/* Wrapped, not cut short: each line can be read before it's added. */}
-          <span className="min-w-0 flex-1 break-words text-base leading-6 text-neutral-600 md:text-sm dark:text-neutral-300">
+          <span
+            className={cn(
+              "min-w-0 flex-1 break-words text-base leading-6 text-neutral-600 md:text-sm dark:text-neutral-300",
+              done && "text-neutral-400 line-through dark:text-neutral-500",
+            )}
+          >
             <Tinted text={text} people={people} labels={labels} />
           </span>
           <button
             type="button"
+            data-remove
             onClick={() => remove(i)}
             aria-disabled={disabled || undefined}
             aria-label={`Don’t add ${text}`}
