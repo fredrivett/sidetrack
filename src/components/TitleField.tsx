@@ -372,18 +372,22 @@ export function TitleField({
             title.trim() && "aria-disabled:opacity-50",
           )}
         >
-          {title.trim() ? (
-            <>
-              Add
-              <CornerDownLeft aria-hidden className="size-3 touch:hidden" />
-            </>
-          ) : (
-            // One span, so the button's gap doesn't split the dots off.
-            <span>
-              Adding
-              <LoadingEllipsis />
-            </span>
-          )}
+          {/* The same live region either way, so screen readers announce
+              "Adding..." while focus stays in the input. */}
+          <span aria-live="polite" className="inline-flex items-center gap-1.5">
+            {title.trim() ? (
+              <>
+                Add
+                <CornerDownLeft aria-hidden className="size-3 touch:hidden" />
+              </>
+            ) : (
+              // One span, so the button's gap doesn't split the dots off.
+              <span>
+                Adding
+                <LoadingEllipsis />
+              </span>
+            )}
+          </span>
         </button>
       )}
       </div>
