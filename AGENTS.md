@@ -124,9 +124,10 @@ Changes the user starts go through `runAction`
 (`src/components/run-action.ts`), so a failure shows "Couldn't … Please try
 again." instead of failing silently or crashing the board. The exception is a
 form that reports the error inline, where the user is looking: the settings
-panels and Share's invite and remove. A handler that catches an action's error
-itself must call `unstable_rethrow` first: a signed-out session rejects with
-Next's redirect to /login, which isn't a failure to show. The
+panels, Share's invite and remove, and a proposal's Approve and Decline. A
+handler that catches an action's error itself must call `unstable_rethrow`
+first: a signed-out session rejects with Next's redirect to /login, which
+isn't a failure to show. The
 `redirect/rethrow-redirect` ESLint rule (`eslint-rules/rethrow-redirect.mjs`)
 fails a try/catch, `.catch` or `.then` rejection handler around an
 `@/app/actions` call, including one made through a local function, alias or

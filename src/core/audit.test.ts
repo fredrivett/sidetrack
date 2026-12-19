@@ -263,6 +263,7 @@ const TABLE_AUDIT: Record<string, "audited" | `exempt: ${string}`> = {
   api_keys: "audited",
   agent_sessions: "audited",
   agents: "audited",
+  proposals: "audited",
   comments: "audited",
   reactions: "audited",
   github_webhooks: "audited",

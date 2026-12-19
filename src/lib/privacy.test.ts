@@ -117,6 +117,7 @@ const TABLE_DATA: Record<string, "account" | "content" | "activity" | `none: ${s
   agenda_greetings: "content",
   notifications: "content",
   audit_log: "activity",
+  proposals: "activity",
   sent_emails: "activity",
   ai_usage: "activity",
   meta: "none: app bookkeeping",

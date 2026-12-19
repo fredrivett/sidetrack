@@ -11,6 +11,7 @@ import { inviteByEmail } from "@/core/invitations";
 import { addItem } from "@/core/items";
 import { acceptInvite, inviteMember } from "@/core/members";
 import { createProject } from "@/core/projects";
+import { proposeRepository } from "@/core/proposals";
 import { proposeFromPhoto, receiveSourcePhoto, type ProposedLine } from "@/core/sources";
 import { createSpace, setProjectSpace } from "@/core/spaces";
 import type { ListRole } from "@/core/schema";
@@ -129,6 +130,8 @@ export type User = {
   addSpace(name: string, listIds?: string[]): { id: string };
   /** A photo an agent read these lines off, uploaded and waiting for review. */
   addPhoto(lines: ProposedLine[]): { id: string };
+  /** Their Claude Code proposing a repository for one of their lists, waiting for them to approve it. */
+  proposeRepository(listId: string, repository: string): { id: string };
   /** Their note about today, written in the suite's time zone. */
   setDayNote(text: string): void;
   /** Their day ("YYYY-MM-DD", with its 4am turnover), in the suite's time
@@ -180,6 +183,10 @@ export const test = base.extend<{ user: User }>({
         const { sourceId, uploadToken } = proposeFromPhoto(db, response.user.id, { lines }, "Claude Code");
         receiveSourcePhoto(db, uploadToken, readFileSync("public/apple-touch-icon.png"));
         return { id: sourceId };
+      },
+      proposeRepository(listId, repository) {
+        const agent = { source: "mcp", agent: { keyId: "e2e-key", name: "Claude Code" } } as const;
+        return { id: proposeRepository(db, response.user.id, listId, repository, agent).id };
       },
       setDayNote(text) {
         setTimeZone(db, response.user.id, "Europe/London");

@@ -5,6 +5,7 @@ import { auditLog } from "./schema";
 import { appAgent, createAppAgent, deleteAgent, listAgents } from "./agents";
 import { listAccess } from "./access";
 import { createProject } from "./projects";
+import { getProposal, proposeRepository } from "./proposals";
 import { disconnectOAuthApp, isConnected, listOAuthApps, oauthAppOf } from "./oauth-apps";
 import { createTestDb, createTestUser } from "./test-helpers";
 
@@ -127,5 +128,18 @@ describe("an app that signs in, acting as its own agent", () => {
     expect(isConnected(db, fred, CHATGPT)).toBe(false);
     expect(isConnected(db, fred, CLAUDE)).toBe(true);
     expect(events(db, fred)).toContainEqual({ type: "oauth_app.disconnected", clientId: CHATGPT, name: "ChatGPT" });
+  });
+
+  it("withdraws what the app proposed as its own agent when it's disconnected", () => {
+    const { db } = createTestDb();
+    const fred = createTestUser(db);
+    const list = createProject(db, fred, { name: "Sidetrack" }, "web");
+    allow(db, fred);
+    const agent = createAppAgent(db, fred, "claude.ai", "web", [list.id]).agent;
+    const own = appAgent(db, fred, "claude.ai");
+    // As mcp/route.ts serves it: the agent, by its key or else the app's client id.
+    const p = proposeRepository(db, agent.id, list.id, "acme/web", { source: "mcp", agent: { keyId: own?.keyId ?? CLAUDE, name: "claude.ai" } });
+    disconnectOAuthApp(db, fred, CLAUDE, "web");
+    expect(getProposal(db, fred, p.id)?.status).toBe("withdrawn");
   });
 });

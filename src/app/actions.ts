@@ -32,6 +32,7 @@ import {
   setAgentUrl as setAgentUrlCore,
   testRequest as testRequestCore,
 } from "@/core/agents";
+import { answerProposal as answerProposalCore } from "@/core/proposals";
 import {
   endAgentSession as endAgentSessionCore,
   requestWork as requestWorkCore,
@@ -1795,6 +1796,18 @@ export async function acceptJoinRequestAction(projectId: string, agentId: string
   const userId = await requireUserId();
   const { db } = getDb();
   answerJoinRequestCore(db, userId, projectId, agentId, true, await origin(userId));
+  refresh();
+}
+
+/**
+ * As the list's admin, approve (make it, as your own change) or decline a
+ * change an agent proposed. No MCP tool does this: approving is what an
+ * agent asks a person for.
+ */
+export async function answerProposalAction(id: string, approve: boolean) {
+  const userId = await requireUserId();
+  const { db } = getDb();
+  answerProposalCore(db, userId, String(id), approve === true, await origin(userId));
   refresh();
 }
 

@@ -39,7 +39,11 @@ exceptions are an action that:
 
 - **credential**: creates, shows or redirects a secret (API keys, agent and
   GitHub webhooks, calendar connections, inbound email addresses, push
-  subscriptions). A leaked key must never be able to widen its own reach.
+  subscriptions, a list's repository, whose secrets agents started on its
+  items work with). A leaked key must never be able to widen its own reach.
+  Where an agent still needs one, it proposes it instead (`propose_change`,
+  `src/core/proposals.ts`) and a person approves it in the app; a field a
+  tool won't take is refused, not dropped (`update_list`'s `repository`).
 - **identity**: changes how the person appears to others (username,
   avatar). That comes from them.
 - **view**: is the app's own UI or devices, meaning nothing outside it

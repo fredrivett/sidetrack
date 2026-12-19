@@ -6,7 +6,7 @@
 // POLICY_UPDATED, in the same change.
 
 /** When the policy last changed, as it shows at the top. */
-export const POLICY_UPDATED = "10 December 2026";
+export const POLICY_UPDATED = "19 December 2026";
 
 export interface Vendor {
   name: string;

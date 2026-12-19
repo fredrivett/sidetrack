@@ -93,6 +93,9 @@ export const AUDIT_ENTITIES = [
   // An agent (agents.ts) made, changed or deleted by its owner; entityId is
   // its user id, no project. Joining lists is logged as member rows.
   "agent",
+  // A change an agent proposed for a person to approve (proposals.ts);
+  // entityId is the proposal's id, with the list it's about.
+  "proposal",
 ] as const;
 export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
 
@@ -816,6 +819,43 @@ export const agents = sqliteTable(
   (t) => [uniqueIndex("agents_owner_handle").on(t.ownerId, t.handle)],
 );
 export type Agent = typeof agents.$inferSelect;
+
+// What a proposal would change: a list's repository (null clears it).
+export type ProposedChange = { kind: "list.repository"; repository: string | null };
+// `withdrawn`: the key that proposed it was revoked or disconnected first.
+export const PROPOSAL_STATUSES = ["pending", "approved", "declined", "withdrawn"] as const;
+export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
+/** How long a proposal waits for an answer before it expires. */
+export const PROPOSAL_TTL_MS = 7 * 86_400_000;
+
+// A change only a person may make, proposed by an agent (proposals.ts) for
+// the list's admin to approve or decline in the app. The agent can't answer
+// it: no MCP tool does. Who proposed it is `proposerId` (the person a key
+// acts for, or an agent of its own), with the key's id and name as in
+// audit_log, so the approval page can say which agent asked. A pending one
+// expires on its own (PROPOSAL_TTL_MS), and is withdrawn once its proposer
+// can't edit the list; both are read, never written.
+export const proposals = sqliteTable(
+  "proposals",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    proposerId: text("proposer_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    agentKeyId: text("agent_key_id"),
+    agentName: text("agent_name"),
+    change: text("change", { mode: "json" }).$type<ProposedChange>().notNull(),
+    status: text("status").$type<ProposalStatus>().notNull(),
+    createdAt: integer("created_at").notNull(),
+    answeredAt: integer("answered_at"),
+    answeredBy: text("answered_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [index("proposals_project_status").on(t.projectId, t.status)],
+);
+export type Proposal = typeof proposals.$inferSelect;
 
 export const CALENDAR_KINDS = ["icloud"] as const;
 export type CalendarKind = (typeof CALENDAR_KINDS)[number];

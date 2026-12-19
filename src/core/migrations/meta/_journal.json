@@ -652,6 +652,13 @@
       "when": 1796948555653,
       "tag": "0092_agent_app_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "6",
+      "when": 1797686107966,
+      "tag": "0093_proposals",
+      "breakpoints": true
     }
   ]
 }

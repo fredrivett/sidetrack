@@ -1279,6 +1279,42 @@ describe("join_list and join requests", () => {
   });
 });
 
+describe("propose_change and list_proposals", () => {
+  it("proposes a list's repository for its admin, without changing it", async () => {
+    const fred = createTestUser(db, { username: "fred" });
+    const list = createProject(db, fred, { name: "Sidetrack" }, "web");
+    const asFred = await connectAs(fred);
+    // update_list won't take it, and says where to go instead.
+    expect((await asFred("update_list", { id: list.id, name: "Renamed", repository: "acme/web" })).error).toMatch(/propose_change/);
+    expect(getProject(db, fred, list.id)).toMatchObject({ name: "Sidetrack", repository: null });
+
+    const { data, error } = await asFred("propose_change", {
+      change: { kind: "list_repository", list_id: list.id, repository: "https://github.com/acme/web" },
+    });
+    expect(error).toBeNull();
+    expect(data).toMatchObject({
+      status: "pending",
+      change: { repository: "acme/web" },
+      current: null,
+      url: `http://localhost:3000/proposals/${data.id as string}`,
+    });
+    expect(getProject(db, fred, list.id)?.repository).toBeNull();
+    expect(listAudit(db, fred, { projectId: list.id, limit: 1 })[0]).toMatchObject({ source: "mcp", agentName: "Test agent" });
+    expect((await asFred("list_proposals")).data).toEqual([expect.objectContaining({ id: data.id, status: "pending" })]);
+    expect((await asFred("propose_change", { change: { kind: "list_repository", list_id: "nope", repository: null } })).error).toMatch(/list not found/);
+  });
+
+  it("points assign_agent at propose_change when the list has no repository", async () => {
+    const fred = createTestUser(db, { username: "fred" });
+    const list = createProject(db, fred, { name: "Sidetrack" }, "web");
+    const item = addItem(db, fred, { projectId: list.id, title: "Fix tap" }, "web");
+    const claude = createAgent(db, fred, { name: "Claude", handle: "claude", url: "https://hooks.example.com/c" }, "web").agent.id;
+    joinList(db, fred, claude, list.id, "editor", "web");
+    const asFred = await connectAs(fred);
+    expect((await asFred("assign_agent", { item_id: item.id, agent_id: claude })).error).toMatch(/has no repository.*propose_change/);
+  });
+});
+
 describe("an agent's own key", () => {
   // fred's lists, and his agent Claude on only one of them.
   function seedAgent() {
