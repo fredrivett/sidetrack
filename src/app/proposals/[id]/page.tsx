@@ -114,7 +114,15 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   return (
     <AuthShell>
       <StatusIcon icon={GitBranch} className="text-foreground" />
-      <AuthTitle title={clears ? "Clear the repository?" : "Change the repository?"}>
+      <AuthTitle
+        title={
+          p.canAnswer
+            ? clears
+              ? "Clear the repository?"
+              : "Change the repository?"
+            : "Repository change waiting for approval"
+        }
+      >
         {asker} wants to {clears ? "clear" : "change"} the GitHub repository of {list}.
       </AuthTitle>
       {change}
