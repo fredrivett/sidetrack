@@ -31,6 +31,7 @@ type Exempt = { exempt: keyof typeof REASONS; note: string };
 /** Each action: the tool that does it, or why no tool should. */
 const ACTIONS: Record<string, string | Exempt> = {
   createProjectAction: "create_list",
+  // Not its repository: agents propose that with propose_change.
   updateProjectAction: "update_list",
   clearDoneItemsAction: "clear_done",
   setProjectSpaceAction: "update_list",
@@ -172,6 +173,8 @@ const ACTIONS: Record<string, string | Exempt> = {
   addAttachmentAction: "attach_image",
   removeAttachmentAction: "remove_image",
   getReplacementAction: "get_item",
+  // Agents propose it with propose_change; a person answers.
+  answerProposalAction: { exempt: "credential", note: "approving a change only a person may make, such as a list's repository" },
 };
 
 function serverActions(): string[] {

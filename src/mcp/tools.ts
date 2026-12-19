@@ -119,6 +119,7 @@ import {
   reorderProject,
   updateProject,
 } from "@/core/projects";
+import { listProposals, type ProposalView, proposeRepository } from "@/core/proposals";
 import {
   AUDIT_SOURCES,
   COMMENT_MAX,
@@ -164,7 +165,7 @@ import {
 import { collaboratorAccess, type InvitePlace, previewPersonChanges, savePersonChanges } from "@/core/invites";
 import { getEnv } from "@/lib/env";
 import { formatItemRef, workPrTitle } from "@/lib/itemRef";
-import { itemPath, listPath, spacePath } from "@/lib/links";
+import { itemPath, listPath, proposalPath, spacePath } from "@/lib/links";
 import { askAboutDraft } from "@/lib/itemSuggest";
 import {
   MAX_REPEAT_EVERY,
@@ -763,7 +764,8 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         "Setting icon, null included, is the user's choice and stays; until someone sets one, the icon follows an emoji suggested for the list's name, summary and homepage, " +
         "updated when you change them (iconChosen says which). " +
         "space_id moves the list into a Space the user has joined (from list_spaces), or out of its Space with null; only the list's owner can, " +
-        "except that an admin of its Space can take it out, which returns it to its owner. The other fields are saved before the move.",
+        "except that an admin of its Space can take it out, which returns it to its owner. The other fields are saved before the move. " +
+        "The list's GitHub repository can't be set here: propose it with propose_change, for the list's admin to approve in Sidetrack.",
       inputSchema: {
         id: z.string(),
         name: z.string().optional(),
@@ -773,11 +775,24 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         homepage_url: z.string().nullable().optional(),
         icon: z.string().nullable().optional(),
         space_id: z.string().min(1).nullable().optional(),
+        // Accepted only to refuse it, so it isn't dropped as if saved.
+        repository: z.string().nullable().optional(),
       },
     },
-    async ({ id, homepage_url, space_id, ...patch }) => {
+    async ({ id, homepage_url, space_id, repository, ...patch }) => {
       const { db } = getDb();
       if (!getProject(db, userId, id)) return notFound("list", id);
+      if (repository !== undefined) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text" as const,
+              text: "Only a person can set a list's repository. Propose it with propose_change instead; nothing was saved.",
+            },
+          ],
+        };
+      }
       const updated = updateProject(
         db,
         userId,
@@ -801,6 +816,53 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         },
       );
     },
+  );
+
+  // A proposal with the `url` its approver opens, for agents to give the user.
+  const withProposalUrl = (p: ProposalView) => ({ ...p, url: ctx.baseUrl + proposalPath(p.id) });
+
+  server.registerTool(
+    "propose_change",
+    {
+      title: "Propose a change for approval",
+      annotations: { destructiveHint: false },
+      description:
+        "Propose a change only a person may make, for them to approve in Sidetrack; you can't make it yourself. " +
+        "change.kind list_repository sets a list's GitHub repository (owner/repo, or a github.com URL; null clears it), " +
+        "which decides where agents started on the list's items work, and with that repository's secrets. " +
+        "Proposing changes nothing: the list's admin is notified and approves or declines it at the returned url. " +
+        "Give the user that url and say what it changes; never say it's done until list_proposals shows it approved. " +
+        "One proposal per list waits at a time, for up to 7 days (expiresAt). " +
+        "Propose only what the user asked for. Returns the proposal: status, change, current (the value now), url.",
+      inputSchema: {
+        change: z.discriminatedUnion("kind", [
+          z.object({
+            kind: z.literal("list_repository"),
+            list_id: z.string(),
+            repository: z.string().min(1).nullable(),
+          }),
+        ]),
+      },
+    },
+    async ({ change }) => {
+      const { db } = getDb();
+      if (!getProject(db, userId, change.list_id)) return notFound("list", change.list_id);
+      return json(withProposalUrl(proposeRepository(db, userId, change.list_id, change.repository, SOURCE)));
+    },
+  );
+
+  server.registerTool(
+    "list_proposals",
+    {
+      title: "List proposals",
+      annotations: { readOnlyHint: true },
+      description:
+        "Changes proposed with propose_change that the user made (through you or another agent) or, as a list's admin, may answer: " +
+        "the last 50, newest first, each with status pending, approved, declined or expired, and the url where it's answered. " +
+        "Use it to check whether a proposal was approved before relying on the change.",
+      inputSchema: {},
+    },
+    async () => json(listProposals(getDb().db, userId).map(withProposalUrl)),
   );
 
   server.registerTool(
@@ -2305,7 +2367,12 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       try {
         started = requestWork(db, userId, item.id, agent_id, SOURCE);
       } catch (e) {
-        return errorText(`${(e as Error).message} — no change was made.`);
+        const message = (e as Error).message;
+        // Only a person sets it; the agent can ask them to.
+        const ask = message.includes("has no repository")
+          ? " Ask the user which GitHub repository it should be, then propose it with propose_change for the list's admin to approve."
+          : "";
+        return errorText(`${message} — no change was made.${ask}`);
       }
       if (started.request) {
         try {

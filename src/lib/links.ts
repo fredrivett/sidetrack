@@ -22,6 +22,11 @@ export function listPath(id: string): string {
   return `/list/${encodeURIComponent(id)}`;
 }
 
+/** Where a proposal is approved or declined (core/proposals.ts). */
+export function proposalPath(id: string): string {
+  return `/proposals/${encodeURIComponent(id)}`;
+}
+
 /** A Space, which opens its card in Spaces settings. */
 export function spacePath(id: string): string {
   return `/space/${encodeURIComponent(id)}`;

@@ -85,3 +85,20 @@ test("makes Cursor its own agent on the lists picked for it", async ({ page, use
   await expect(row.getByRole("checkbox", { name: "Sidetrack" })).toBeChecked();
   await expect(row.getByRole("checkbox", { name: "Home" })).not.toBeChecked();
 });
+
+test("approves a repository an agent proposed, from its notification", async ({ page, user }) => {
+  const list = user.addList("Sidetrack");
+  user.proposeRepository(list.id, "acme/web");
+  await page.goto("/board");
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  await page.getByRole("button", { name: /Claude Code, acting as you, asked for your approval: setting the repository of Sidetrack to acme\/web/ }).click();
+  await expect(page.getByRole("heading", { name: "Approve this change?" })).toBeVisible();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByRole("heading", { name: "Approved" })).toBeVisible();
+
+  // Saved: the list has it.
+  await page.goto("/board");
+  await page.getByRole("button", { name: "List options" }).click();
+  await page.getByRole("menuitem", { name: "List details" }).click();
+  await expect(page.getByRole("dialog", { name: "Sidetrack" })).toContainText("acme/web");
+});

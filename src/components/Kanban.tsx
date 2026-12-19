@@ -1308,7 +1308,11 @@ export function Kanban({
             onOpenNotification={(n) => {
               const target = new URL(n.url, window.location.href);
               const itemId = target.searchParams.get("item");
-              if (!itemId) return;
+              if (!itemId) {
+                // A proposal is approved or declined on its own page.
+                if (target.pathname.startsWith("/proposals/")) router.push(target.pathname);
+                return;
+              }
               // It can be anywhere the viewer can open: an archived list, or
               // Done from before this week, which is fetched.
               const item = detailItems.find((i) => i.id === itemId);

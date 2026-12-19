@@ -3,6 +3,7 @@ import { oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens } fr
 import type { OAuthAppName } from "./api-keys";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
+import { withdrawProposals } from "./proposals";
 
 // Apps connected to /mcp by OAuth: the user signed in and pressed Allow
 // (Better Auth's mcp plugin, src/auth/better-auth.ts). Their Allow is an
@@ -88,6 +89,7 @@ export function dropOAuthApp(t: Db, userId: string, app: OAuthApp, source: Audit
   t.delete(oauthAccessTokens).where(mine(oauthAccessTokens)).run();
   t.delete(oauthRefreshTokens).where(mine(oauthRefreshTokens)).run();
   t.delete(oauthConsents).where(mine(oauthConsents)).run();
+  withdrawProposals(t, userId, clientId);
   recordAudit(t, {
     actor: userId,
     source,

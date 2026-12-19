@@ -14,6 +14,7 @@ import { type AgentApp, insertApiKey, KEY_APPS, OAUTH_APPS, type OAuthAppName } 
 import { apiKeys, users } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
+import { withdrawProposals } from "./proposals";
 import type { PersonAt } from "./events";
 import { revokeListAccess } from "./members";
 import { dropOAuthApp, listOAuthApps } from "./oauth-apps";
@@ -380,6 +381,8 @@ export function rotateAgentKey(db: Db, ownerId: string, agentId: string, source:
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     tx.delete(apiKeys).where(eq(apiKeys.userId, agentId)).run();
+    // What the old key proposed goes with it: it may have been rotated for leaking.
+    withdrawProposals(t, agentId, null);
     const { plaintext, record } = insertApiKey(t, agentId, agent.name);
     // Its open sessions go with it, so start_work with the new key resumes them.
     tx.update(agentSessions)

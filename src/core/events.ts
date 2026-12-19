@@ -8,6 +8,7 @@ import type {
   ListRole,
   OnlyWithin,
   ProjectStatus,
+  ProposedChange,
   ReactionTarget,
   SpaceColor,
   SpaceRole,
@@ -310,6 +311,26 @@ export type ChangeEvent =
       listName: string;
       membershipId: string;
       agent: PersonAt;
+    }
+  // A change only a person may make, proposed by an agent (proposals.ts),
+  // then approved or declined by the list's admin. Approving one also logs
+  // the change itself, as theirs (list.updated).
+  | {
+      type: "proposal.created";
+      proposalId: string;
+      projectId: string;
+      listName: string;
+      change: ProposedChange;
+    }
+  | {
+      type: "proposal.approved" | "proposal.declined";
+      proposalId: string;
+      projectId: string;
+      listName: string;
+      change: ProposedChange;
+      /** Who proposed it, and the agent that did, by its key's name then. */
+      proposer: PersonAt;
+      agentName: string | null;
     }
   // Labels
   | {
@@ -643,6 +664,15 @@ export function auditColumns(event: ChangeEvent): {
       return member(event.requestedBy ? "update" : "create", event.membershipId, event.projectId);
     case "agent.join.declined":
       return member("delete", event.membershipId, event.projectId);
+    case "proposal.created":
+    case "proposal.approved":
+    case "proposal.declined":
+      return {
+        action: event.type === "proposal.created" ? "create" : "update",
+        entityType: "proposal",
+        entityId: event.proposalId,
+        projectId: event.projectId,
+      };
     case "label.created":
     case "label.updated":
     case "label.deleted":

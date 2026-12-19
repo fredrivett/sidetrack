@@ -4,6 +4,7 @@ import { nanoid } from "nanoid";
 import { type ApiKey, apiKeys } from "./auth-schema";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
+import { withdrawProposals } from "./proposals";
 import { KEY_APPS, type KeyApp } from "./agent-apps";
 export { type AgentApp, KEY_APPS, type KeyApp, OAUTH_APPS, type OAuthAppName } from "./agent-apps";
 
@@ -116,6 +117,7 @@ export function revokeApiKey(
     tx.delete(apiKeys)
       .where(and(eq(apiKeys.id, id), eq(apiKeys.userId, userId)))
       .run();
+    withdrawProposals(tx as unknown as Db, userId, id);
     recordAudit(tx as unknown as Db, {
       actor: userId,
       source,

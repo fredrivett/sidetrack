@@ -8,7 +8,7 @@ import { users } from "./auth-schema";
 import type { Db } from "./db";
 import { hasProjectAccess } from "./access";
 import type { AccessLost, AnchorAt, ChangeEvent, DueAt, ItemAt, ListChanges, PersonAt, SourceAt, SpaceAt } from "./events";
-import { items, type OnlyWithin, projects, spaceMembers, spaces } from "./schema";
+import { items, type OnlyWithin, projects, type ProposedChange, spaceMembers, spaces } from "./schema";
 
 // Turns change events (core/events.ts) into sentences. Activity, an item's
 // history and MCP's list_audit all read events through here, so they say
@@ -250,6 +250,13 @@ const noteText = (note?: boolean, mood?: boolean): Part[] => {
   const on = [note && "note", mood && "mood"].filter(Boolean).join(" and ");
   return [{ text: on ? `, with the day ${on}` : ", without the day note or mood" }];
 };
+/** What a proposal would do, to follow "proposed": “setting the repository of Sidetrack to acme/web”. */
+export function proposedText(change: ProposedChange, list: Part): Part[] {
+  return change.repository === null
+    ? [{ text: "clearing the repository of " }, list]
+    : [{ text: "setting the repository of " }, list, { text: ` to ${change.repository}` }];
+}
+
 /** Whose items a role covers, when it's only someone's, and how much of their days. */
 const onlyOf = (only?: PersonAt, within?: OnlyWithin) => (only ? ` of ${whoseWords(`${only.name}'s`, within)}` : "");
 
@@ -528,6 +535,16 @@ export function describeEvent(event: ChangeEvent, names: Names): Part[] {
       ];
     case "agent.join.declined":
       return [t("turned down "), person(event.agent), t("'s request to join "), list(event.listName)];
+    case "proposal.created":
+      return [t("proposed "), ...proposedText(event.change, list(event.listName))];
+    case "proposal.approved":
+    case "proposal.declined":
+      return [
+        t(event.type === "proposal.approved" ? "approved " : "declined "),
+        ...proposedText(event.change, list(event.listName)),
+        t(", proposed by "),
+        event.agentName ? { text: event.agentName, em: "person" } : person(event.proposer),
+      ];
     case "label.created":
       return [
         t("added label "),

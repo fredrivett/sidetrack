@@ -3,7 +3,7 @@ import { roleWords, whoseWords } from "../lib/roles";
 import { nanoid } from "nanoid";
 import { getEnv } from "../lib/env";
 import { formatItemRef } from "../lib/itemRef";
-import { listPath } from "../lib/links";
+import { listPath, proposalPath } from "../lib/links";
 import { getPostHog } from "../lib/posthog";
 import { isEmoji } from "../lib/projectIcon";
 import { dayOf } from "../lib/time";
@@ -16,7 +16,7 @@ import type { Db } from "./db";
 import type { AgentApp } from "./api-keys";
 import { keyApp } from "./keyApp";
 import { SYSTEM_ACTOR } from "./audit";
-import { duePart, type Part, plainText } from "./describe";
+import { duePart, type Part, plainText, proposedText } from "./describe";
 import { autoFollow, followersOf } from "./follows";
 import { ancestorsOf, descendantsOf } from "./tree";
 import type { ChangeEvent, DueAt, ItemAt, PersonAt, Reaction } from "./events";
@@ -26,6 +26,7 @@ import { noteSeen, noteViewers } from "./dayNotes";
 import { getWrapUp, seenWrapUp } from "./dayWrapUps";
 import { validZone } from "./db-functions";
 import { remindDue } from "./reminders";
+import { askerParts, getProposal } from "./proposals";
 import { forgetPushSubscriptions, pushTargets } from "./push";
 import {
   auditLog,
@@ -271,6 +272,16 @@ function rule(
       return {
         to: as("invited", list ? listMemberIds(db, event.projectId).filter((u) => isListAdmin(db, u, list)) : []),
         groupKey: `list:${event.projectId}`,
+        projectId: event.projectId,
+      };
+    }
+    case "proposal.created": {
+      // Asked of the list's admins, the only ones who can approve it
+      // (proposals.ts). An agent acting for one of them tells them too.
+      const list = db.select().from(projects).where(eq(projects.id, event.projectId)).get();
+      return {
+        to: as("invited", list ? listMemberIds(db, event.projectId).filter((u) => isListAdmin(db, u, list)) : []),
+        groupKey: `proposal:${event.proposalId}`,
         projectId: event.projectId,
       };
     }
@@ -753,6 +764,7 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
         e.type === "member.joined" ||
         e.type === "member.invited" ||
         e.type === "agent.join.requested" ||
+        e.type === "proposal.created" ||
         e.type === "member.role" ||
         e.type === "list.updated" ||
         e.type === "list.created"
@@ -1068,6 +1080,25 @@ function describe(db: Db, userId: string, rows: Row[]): NotificationView[] {
             place,
             ...asRole(event.role),
           ],
+          snippet: null,
+        },
+      ];
+    }
+    // A change an agent proposed, to the list's admins while it waits: the
+    // link opens it to approve or decline.
+    if (event.type === "proposal.created") {
+      const list = lists.get(event.projectId);
+      // Only while the reader can still answer it: it waits, and they're its admin.
+      const proposal = getProposal(db, userId, event.proposalId);
+      if (!list || !proposal?.canAnswer) return [];
+      const place = listPart(event.projectId, list.name, list);
+      return [
+        {
+          ...base,
+          title: list.name,
+          list: place.list,
+          url: proposalPath(event.proposalId),
+          parts: [...askerParts(proposal, userId), t(" asked for your approval: "), ...proposedText(event.change, place)],
           snippet: null,
         },
       ];

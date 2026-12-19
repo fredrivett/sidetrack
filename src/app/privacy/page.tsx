@@ -67,7 +67,8 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Activity:</strong> a log of each change and who made it (you, an agent or an app), the
-              email we&apos;ve sent you, and how much each AI request used.
+              changes an agent asked you to approve, the email we&apos;ve sent you, and how much each AI request
+              used.
             </li>
             <li>
               <strong>Feedback:</strong> what you send with Send feedback, and crash reports you agree to send
