@@ -49,9 +49,8 @@ describe("proposing a list's repository", () => {
     expect(getProject(db, lorna, list.id)?.repository).toBe("acme/web");
     // Answered, it leaves the inbox; the log has both the change and who asked.
     expect(said(db, lorna)).toEqual([]);
-    const log = listAudit(db, lorna, { projectId: list.id, limit: 3 }).map((e) => [e.actor, e.source, e.detail]);
-    // The three can share a millisecond, so not in order.
-    expect(log).toHaveLength(3);
+    const log = listAudit(db, lorna, { projectId: list.id, limit: 10 }).map((e) => [e.actor, e.source, e.detail]);
+    // They can share a millisecond with each other and the setup's rows, so not in order.
     expect(log).toEqual(
       expect.arrayContaining([
         [lorna, "web", "approved setting the repository of \"Sidetrack\" to acme/web, proposed by Claude Code"],
