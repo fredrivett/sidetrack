@@ -92,9 +92,9 @@ test("approves a repository an agent proposed, from its notification", async ({ 
   await page.goto("/board");
   await page.getByRole("button", { name: /^Notifications/ }).click();
   await page.getByRole("button", { name: /Claude Code, acting as you, asked for your approval: setting the repository of Sidetrack to acme\/web/ }).click();
-  await expect(page.getByRole("heading", { name: "Approve this change?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Change the repository?" })).toBeVisible();
   await page.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByRole("heading", { name: "Approved" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Repository changed" })).toBeVisible();
 
   // Saved: the list has it.
   await page.goto("/board");
