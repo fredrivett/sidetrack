@@ -38,12 +38,12 @@ export function ProposalAnswer({ id }: { id: string }) {
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="outline" size="lg" aria-disabled={pending || undefined} onClick={() => answer(false)}>
+        <Button variant="outline" size="lg" className="aria-disabled:opacity-50" aria-disabled={pending || undefined} onClick={() => answer(false)}>
           <PendingLabel pending={pending && answering === false} icon={X} pendingLabel="Declining">
             Decline
           </PendingLabel>
         </Button>
-        <Button size="lg" aria-disabled={pending || undefined} onClick={() => answer(true)}>
+        <Button size="lg" className="aria-disabled:opacity-50" aria-disabled={pending || undefined} onClick={() => answer(true)}>
           <PendingLabel pending={pending && answering === true} icon={Check} pendingLabel="Approving">
             Approve
           </PendingLabel>

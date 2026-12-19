@@ -115,15 +115,20 @@ export function proposeRepository(
       normalized === null ? `"${project.name}" has no repository` : `"${project.name}"'s repository is already ${normalized}`,
     );
   }
-  const waiting = row(db)
-    .where(and(eq(proposals.projectId, projectId), eq(proposals.status, "pending")))
-    .all()
-    .find((r) => statusOf(db, r.proposal, now) === "pending");
-  if (waiting) throw new Error(`a change to "${project.name}"'s repository is already waiting for approval: ${proposalPath(waiting.proposal.id)}`);
   const change: ProposedChange = { kind: "list.repository", repository: normalized };
   const agent = typeof source !== "string" && "agent" in source ? source.agent : null;
   const id = nanoid(12);
   db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    for (const r of row(t).where(and(eq(proposals.projectId, projectId), eq(proposals.status, "pending"))).all()) {
+      const status = statusOf(t, r.proposal, now);
+      if (status === "pending") {
+        throw new Error(`a change to "${project.name}"'s repository is already waiting for approval: ${proposalPath(r.proposal.id)}`);
+      }
+      // Stored, so one withdrawn when its proposer lost access can't come back
+      // as a second waiting one if they regain it.
+      if (status === "withdrawn") tx.update(proposals).set({ status }).where(eq(proposals.id, r.proposal.id)).run();
+    }
     tx.insert(proposals)
       .values({
         id,
@@ -136,7 +141,7 @@ export function proposeRepository(
         createdAt: now,
       })
       .run();
-    recordAudit(tx as unknown as Db, {
+    recordAudit(t, {
       actor: userId,
       source,
       event: { type: "proposal.created", proposalId: id, projectId, listName: project.name, change },

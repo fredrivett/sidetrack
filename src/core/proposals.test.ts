@@ -50,11 +50,15 @@ describe("proposing a list's repository", () => {
     // Answered, it leaves the inbox; the log has both the change and who asked.
     expect(said(db, lorna)).toEqual([]);
     const log = listAudit(db, lorna, { projectId: list.id, limit: 3 }).map((e) => [e.actor, e.source, e.detail]);
-    expect(log).toEqual([
-      [lorna, "web", "approved setting the repository of \"Sidetrack\" to acme/web, proposed by Claude Code"],
-      [lorna, "web", "updated Sidetrack: repository lorna/old→acme/web"],
-      [fred, "mcp", "proposed setting the repository of \"Sidetrack\" to acme/web"],
-    ]);
+    // The three can share a millisecond, so not in order.
+    expect(log).toHaveLength(3);
+    expect(log).toEqual(
+      expect.arrayContaining([
+        [lorna, "web", "approved setting the repository of \"Sidetrack\" to acme/web, proposed by Claude Code"],
+        [lorna, "web", "updated Sidetrack: repository lorna/old→acme/web"],
+        [fred, "mcp", "proposed setting the repository of \"Sidetrack\" to acme/web"],
+      ]),
+    );
     expect(() => answerProposal(db, lorna, p.id, false, "web")).toThrow(/approved/);
   });
 
@@ -100,6 +104,16 @@ describe("proposing a list's repository", () => {
     expect(getProposal(db, fred, p.id)).toBeNull();
     expect(listProposals(db, fred)).toEqual([]);
     expect(getProject(db, lorna, list.id)?.repository).toBe("lorna/old");
+    // Back on the list, it waits again; but once a newer one was made meanwhile, it stays withdrawn.
+    inviteMember(db, lorna, list.id, "fred", "web", "editor");
+    acceptInvite(db, fred, list.id, "web");
+    expect(getProposal(db, lorna, p.id)?.status).toBe("pending");
+    removeMember(db, lorna, list.id, fred, "web");
+    const newer = proposeRepository(db, lorna, list.id, "acme/api", CLAUDE);
+    inviteMember(db, lorna, list.id, "fred", "web", "editor");
+    acceptInvite(db, fred, list.id, "web");
+    expect(getProposal(db, lorna, p.id)?.status).toBe("withdrawn");
+    expect(getProposal(db, lorna, newer.id)?.status).toBe("pending");
   });
 
   it("is withdrawn when the key that proposed it is revoked", () => {
@@ -119,7 +133,7 @@ describe("proposing a list's repository", () => {
     const { db, lorna, fred, sam, list } = seed();
     expect(() => proposeRepository(db, fred, list.id, "github.com/lorna/old", CLAUDE)).toThrow(/already lorna\/old/);
     expect(() => proposeRepository(db, fred, list.id, "https://gitlab.com/a/b", CLAUDE)).toThrow(/invalid repository/);
-    expect(() => proposeRepository(db, sam, list.id, "acme/web", CLAUDE)).toThrow();
+    expect(() => proposeRepository(db, sam, list.id, "acme/web", CLAUDE)).toThrow(/can view this list but not change it/);
     const outsider = createTestUser(db, { username: "olly" });
     expect(() => proposeRepository(db, outsider, list.id, "acme/web", CLAUDE)).toThrow(/list not found/);
     // Only its proposer and the admin see it.

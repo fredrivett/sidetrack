@@ -3,6 +3,7 @@ import { oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens } fr
 import type { OAuthAppName } from "./api-keys";
 import { type AuditOrigin, recordAudit } from "./audit";
 import type { Db } from "./db";
+import { appAgent } from "./agents";
 import { withdrawProposals } from "./proposals";
 
 // Apps connected to /mcp by OAuth: the user signed in and pressed Allow
@@ -90,6 +91,9 @@ export function dropOAuthApp(t: Db, userId: string, app: OAuthApp, source: Audit
   t.delete(oauthRefreshTokens).where(mine(oauthRefreshTokens)).run();
   t.delete(oauthConsents).where(mine(oauthConsents)).run();
   withdrawProposals(t, userId, clientId);
+  // An app acting as its own agent proposed as that agent, through its key or client id (mcp/route.ts).
+  const own = app.app && appAgent(t, userId, app.app);
+  if (own) withdrawProposals(t, own.userId, own.keyId ?? clientId);
   recordAudit(t, {
     actor: userId,
     source,

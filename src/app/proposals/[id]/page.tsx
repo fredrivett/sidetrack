@@ -45,9 +45,16 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   const viewerId = session.user.id;
   const p = getProposal(getDb().db, viewerId, id);
   if (!p) notFound();
-  const asker = askerParts(p, viewerId)
-    .map((part) => part.text)
-    .join("");
+  // Who asked, marked as notifications mark them.
+  const asker = askerParts(p, viewerId).map((part, i) =>
+    part.em ? (
+      <strong key={i} className="font-medium text-foreground">
+        {part.text}
+      </strong>
+    ) : (
+      part.text
+    ),
+  );
 
   const list = (
     <Link href={listPath(p.projectId)} className="font-medium text-foreground hover:underline">

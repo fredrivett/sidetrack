@@ -858,7 +858,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       annotations: { readOnlyHint: true },
       description:
         "Changes proposed with propose_change that the user made (through you or another agent) or, as a list's admin, may answer: " +
-        "the last 50, newest first, each with status pending, approved, declined or expired, and the url where it's answered. " +
+        "the last 50, newest first, each with status pending, approved, declined, expired or withdrawn (its proposer can no longer edit the list, or its key was revoked), and the url where it's answered. " +
         "Use it to check whether a proposal was approved before relying on the change.",
       inputSchema: {},
     },
