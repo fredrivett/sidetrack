@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { CircleCheck, CircleX, Clock, GitBranch, type LucideIcon, Undo2 } from "lucide-react";
+import { ArrowLeft, CircleCheck, CircleX, Clock, GitBranch, type LucideIcon, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentSession } from "@/auth/session";
@@ -86,6 +86,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   // Back to the board, at the list, once it's answered or for someone who can only wait on it.
   const toList = (
     <Link href={listPath(p.projectId)} className={cn(buttonVariants({ size: "lg" }), "w-full")}>
+      <ArrowLeft data-icon="inline-start" aria-hidden="true" />
       Back to board
     </Link>
   );
