@@ -1686,12 +1686,20 @@ export async function removeDeviceAction(id: string) {
  * Make an agent (Settings → Agents). Its API key and signing secret come
  * back together, the only time they're shown.
  */
-export async function createAgentAction(input: { name: string; handle: string; url?: string | null }) {
+export async function createAgentAction(input: {
+  name: string;
+  handle: string;
+  url?: string | null;
+  projectIds?: string[];
+}) {
   const userId = await requireUserId();
   const { db } = getDb();
   // Only these: an app's agent is made by createAppAgentAction.
-  const created = createAgentCore(db, userId, { name: input.name, handle: input.handle, url: input.url }, await origin(userId));
+  const { name, handle, url, projectIds } = input;
+  const created = createAgentCore(db, userId, { name, handle, url, projectIds }, await origin(userId));
   revalidatePath("/settings/agents");
+  // It joined lists, so boards showing them gain a member.
+  if (projectIds?.length) refresh();
   return created;
 }
 

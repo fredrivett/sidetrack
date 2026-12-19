@@ -27,28 +27,33 @@ test("makes a named key that acts as you under Custom, as for Amp", async ({ pag
 });
 
 test("makes an agent of your own with no delivery URL, showing only its key", async ({ page, user }) => {
-  void user;
+  user.addList("Garden");
   await page.goto("/settings/agents");
   await page.getByRole("button", { name: "Custom" }).click();
   await page.getByRole("radio", { name: /As its own agent/ }).click();
   await page.getByLabel("Name", { exact: true }).fill("Amp");
   await page.getByLabel("Handle").fill("amp");
+  // An agent on no list sees nothing, so it waits for one.
+  await expect(page.getByRole("button", { name: "Make agent" })).toBeDisabled();
+  await page.getByRole("region", { name: "Add an agent" }).getByRole("checkbox", { name: "Garden" }).click();
   await page.getByRole("button", { name: "Make agent" }).click();
   await expect(page.getByText("Copy Amp's key now. It won't be shown again.")).toBeVisible();
   await expect(page.getByText(/^sk_[0-9a-f]{64}$/)).toBeVisible();
   await expect(page.getByText(/^Signing secret/)).toBeHidden();
   await page.getByRole("button", { name: "I've copied it" }).click();
-  await expect(page.getByRole("listitem", { name: "Amp" })).toContainText("calls in with its key");
+  await expect(page.getByRole("listitem", { name: "Amp" })).toContainText(/on 1 list · calls in with its key/);
 });
 
-test("makes an agent, shows its key once, and joins it to a list", async ({ page, user }) => {
+test("makes an agent on the lists picked for it, shows its key once, and changes its lists from its row", async ({ page, user }) => {
   user.addList("Sidetrack");
+  user.addList("Home");
   await page.goto("/settings/agents");
   await page.getByRole("button", { name: "Custom" }).click();
   await page.getByRole("radio", { name: /As its own agent/ }).click();
   await page.getByLabel("Name", { exact: true }).fill("Claude");
   await page.getByLabel("Handle").fill("claude");
   await page.getByLabel("Delivery URL").fill("https://hooks.example.com/claude");
+  await page.getByRole("region", { name: "Add an agent" }).getByRole("checkbox", { name: "Sidetrack" }).click();
   await page.getByRole("button", { name: "Make agent" }).click();
 
   // The key and secret, shown once.
@@ -56,16 +61,16 @@ test("makes an agent, shows its key once, and joins it to a list", async ({ page
   await page.getByRole("button", { name: "I've copied them" }).click();
   await expect(page.getByText(/^sk_[0-9a-f]{64}$/)).toBeHidden();
 
-  // Its row opens to its lists.
+  // Made on Sidetrack; its row opens to its lists, where Home is added.
   const row = page.getByRole("listitem", { name: "Claude" });
-  await row.getByRole("button", { name: /^Claude @/, expanded: false }).click();
-  await row.getByRole("checkbox", { name: "Sidetrack" }).click();
-  await expect(row).toContainText("on 1 list");
-
-  await page.reload();
   await expect(row).toContainText("on 1 list");
   await row.getByRole("button", { name: /^Claude @/, expanded: false }).click();
   await expect(row.getByRole("checkbox", { name: "Sidetrack" })).toBeChecked();
+  await row.getByRole("checkbox", { name: "Home" }).click();
+  await expect(row).toContainText("on 2 lists");
+
+  await page.reload();
+  await expect(row).toContainText("on 2 lists");
 });
 
 test("makes Cursor its own agent on the lists picked for it", async ({ page, user }) => {

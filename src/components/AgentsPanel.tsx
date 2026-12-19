@@ -30,7 +30,7 @@ import type { AgentView } from "@/core/agents";
 import { type OAuthAppName, signsIn as isSignInApp } from "@/core/agent-apps";
 import type { ListAccess, ListRole } from "@/core/schema";
 import { ActivitySparkline } from "./ActivitySparkline";
-import { ListPicker } from "./ListPicker";
+import { ListPicker, PickedCount } from "./ListPicker";
 import { RelativeTime } from "./RelativeTime";
 import { Fold } from "@/components/ui/fold";
 import { AgentAvatar } from "./UserAvatar";
@@ -122,26 +122,32 @@ function OnceBox({
  */
 export function NewAgent({
   ownerHandle,
+  lists,
 }: {
   /** The viewer's username, which starts each agent's full handle. */
   ownerHandle: string;
+  /** The lists it can be made on, as for an app's own agent. */
+  lists: JoinableList[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [form, setForm] = useState({ name: "", handle: "", url: "" });
+  const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ name: string; key: string; secret: string | null } | null>(null);
-  const ready = form.name.trim() && form.handle.trim();
+  // An agent on no list sees nothing, so it needs one before it's made.
+  const ready = form.name.trim() && form.handle.trim() && picked.length > 0;
 
   function onCreate() {
     if (!ready || pending) return;
     setError(null);
     startTransition(async () => {
       try {
-        const { agent, key, secret } = await createAgentAction(form);
+        const { agent, key, secret } = await createAgentAction({ ...form, projectIds: picked });
         // The secret signs what Sidetrack sends it, so one it never sends to has no use for it.
         setCreated({ name: agent.name, key, secret: agent.reachable ? secret : null });
         setForm({ name: "", handle: "", url: "" });
+        setPicked([]);
         router.refresh();
       } catch (e) {
         // A signed-out session rejects with Next's redirect to /login.
@@ -183,6 +189,11 @@ export function NewAgent({
           aria-label="Delivery URL"
           autoComplete="off"
         />
+        <div className="space-y-2 pt-1">
+          <p className="text-xs font-medium">Lists it can work on</p>
+          <ListPicker lists={lists} value={picked} locked={pending} onChange={setPicked} />
+          <PickedCount n={picked.length} />
+        </div>
         {/* aria-disabled while saving, not disabled, so focus stays put. */}
         <Button
           type="submit"

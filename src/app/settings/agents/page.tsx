@@ -83,7 +83,7 @@ export default async function AgentsPage() {
         baseUrl={await appBaseUrl()}
         lists={lists}
         signIn={signIn}
-        custom={<NewAgent ownerHandle={getProfile(db, userId)?.displayUsername ?? ""} />}
+        custom={<NewAgent ownerHandle={getProfile(db, userId)?.displayUsername ?? ""} lists={lists} />}
       />
       <SettingsSection title="Your agents" count={count}>
         {count === 0 ? (

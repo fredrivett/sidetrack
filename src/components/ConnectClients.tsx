@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { PendingLabel } from "@/components/ui/pending-label";
 import { ClaudeCodeMark, ClaudeMark, CursorMark, OpenAIMark } from "./AppMarks";
 import { type JoinableList, saveAgentLists } from "./AgentsPanel";
-import { ListPicker } from "./ListPicker";
+import { ListPicker, PickedCount } from "./ListPicker";
 import { type KeyApp, type OAuthAppName, signsIn } from "@/core/agent-apps";
 
 type Client = "claude.ai" | "ChatGPT" | "Claude Code" | "Cursor";
@@ -427,8 +427,8 @@ function CustomSetup({ mcp, agentForm }: { mcp: string; agentForm: React.ReactNo
               n={2}
               text={
                 <>
-                  Name it and pick its handle. Add a delivery URL only if Sidetrack should send it work; leave it
-                  empty for one that just calls Sidetrack.
+                  Name it, pick its handle, and tick the lists it can work on. Add a delivery URL only if Sidetrack
+                  should send it work; leave it empty for one that just calls Sidetrack.
                 </>
               }
             >
@@ -464,8 +464,7 @@ function CustomSetup({ mcp, agentForm }: { mcp: string; agentForm: React.ReactNo
               n={6}
               text={
                 <>
-                  Open it under Your agents and tick the lists it should work on. With a delivery URL, press{" "}
-                  <b>Send test</b>.
+                  If it has a delivery URL, open it under Your agents and press <b>Send test</b>.
                 </>
               }
             />
@@ -786,15 +785,6 @@ function ClientSetup({ client, mcp, lists }: { client: KeyApp; mcp: string; list
         </Note>
       )}
     </div>
-  );
-}
-
-/** How many lists are picked, under the checklist. */
-function PickedCount({ n }: { n: number }) {
-  return (
-    <p className="text-xs text-muted-foreground">
-      {n === 0 ? "Pick at least one: an agent on no lists sees nothing." : `${n} ${n === 1 ? "list" : "lists"} picked.`}
-    </p>
   );
 }
 
