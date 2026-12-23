@@ -224,6 +224,10 @@ const Repeat = z.object({
   on: z.enum(REPEAT_ONS).nullable().optional(),
   day: z.number().int().min(1).max(31).nullable().optional(),
 });
+// On add_item's and update_item's repeat, which can each leave an item undated.
+const REPEAT_FIRST_DUE =
+  "Doesn't set when it's first due, and an undated item isn't on the user's Brief. So with on or day, also pass the first due date, " +
+  "unless the user gave one or wants none: the next such day, or due_from and due_date for the next such weekend. Tell the user the date you chose.";
 const ListPosRef = z
   .string()
   .regex(/^(start|end|after:.+|before:.+)$/, "expected start|end|after:<id>|before:<id>");
@@ -1172,10 +1176,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         assignee_ids: z.array(z.string().min(1)).optional(),
         assignee_id: z.string().optional(),
         completed: z.boolean().optional(),
-        repeat: Repeat.nullable().optional().describe(
-          "Doesn't set when it's first due, and an undated item isn't on the user's Brief. So with on or day, also pass the first due date, " +
-            "unless the user gave one or wants none: the next such day, or due_from and due_date for the next such weekend. Tell the user the date you chose.",
-        ),
+        repeat: Repeat.nullable().optional().describe(REPEAT_FIRST_DUE),
         position: PosRef.optional().describe(
           "top|end|after:<item>|before:<item>, where <item> is a short ref (e.g. \"HOM-12\") or id of a sibling (same list, same parent). " +
             "Defaults to top for a task and end for a sub-item; to add several tasks in order, put each after:<the one before>.",
@@ -1518,7 +1519,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         remove_assignee_ids: z.array(z.string().min(1)).optional(),
         due_date: DueDate.nullable().optional(),
         due_from: DueDate.nullable().optional(),
-        repeat: Repeat.nullable().optional(),
+        repeat: Repeat.nullable().optional().describe(`${REPEAT_FIRST_DUE} If the item already has a due date, leave it as it is.`),
         someday: z.boolean().optional(),
       },
     },

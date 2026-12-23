@@ -22,9 +22,9 @@ When you work on an item, show it on the board:
 4. Name your git branch the \`branch\` start_work returns, e.g. sdt-42-show-agent-work-sessions. Refs are never zero-padded.
 5. Title your pull request start_work's \`pr_title\`, which ends with the ref in square brackets, e.g. "Show agent work sessions [SDT-42]". Then call link_item_to_pr with the PR URL.
 6. Call report_work with one short line at each milestone (PR opened, review feedback addressed, blocked, tests failing). Without a report for about 15 minutes you show as idle.
-7. Stay on the item until its PR merges or closes; opening the PR or marking it ready for review doesn't end the work. When it merges, call complete_item, which ends your session. Call finish_work only when the work ends without merging: the PR was closed, or you stopped before opening one. Never complete an item whose PR closed without merging.
+7. Stay on the item until its PR merges or closes; opening the PR or marking it ready for review doesn't end the work. When it merges, call complete_item, which ends your session. Call finish_work only when the work ends without merging: its PR was closed and no other PR for the item is open, or you stopped before opening one. Never complete an item whose PR closed without merging.
 
-If the user has set up Sidetrack's GitHub webhook, the ref in the PR title links the PR, merging it completes the item, and closing it unmerged ends your session but leaves the item open. Calling complete_item after a merge or finish_work after a close is harmless then too. Skip link_item_to_pr when the title names the item: a link it makes stays even if the ref is later edited out of the title.`;
+If the user has set up Sidetrack's GitHub webhook, the ref in the PR title links the PR, merging it completes the item, and closing it unmerged ends your session, unless another PR for the item may be open, but leaves the item open. Calling complete_item or finish_work after the webhook has done it is harmless. Skip link_item_to_pr when the title names the item: a link it makes stays even if the ref is later edited out of the title.`;
 
 export function buildServer(ctx: McpContext) {
   const server = new McpServer(
