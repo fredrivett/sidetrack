@@ -205,10 +205,19 @@ const Whose = z.enum(WHOSE_FILTERS);
 // How add_item and update_item describe due spans, the web's This week, This
 // weekend, Next week and Next weekend.
 const DUE_SPAN =
-  "due_from (YYYY-MM-DD) makes it due any day from due_from to due_date instead of on one day: " +
+  "due_from (YYYY-MM-DD) makes it due any day from due_from to due_date; use it when the user names a week or weekend rather than a day: " +
   "\"this week\" is Monday to Sunday of the current week, \"this weekend\" its Saturday to Sunday, " +
-  "and \"next week\" or \"next weekend\" the same a week on. Use a span when the user names a week or weekend rather than a day. " +
+  "and \"next week\" or \"next weekend\" the same a week on. " +
   "Items carry it as dueFrom (null for a single day); a span is overdue once due_date passes. ";
+// How add_item and update_item ask for the list to be shown afterwards; key is
+// where the changed item is in the result.
+const showItems = (key: "created" | "updated") =>
+  "Then show the user the list's items (the items array) so they can see the change in place, unless they asked you not to:\n" +
+  "- Keep the order returned unless the user asked for a different one.\n" +
+  "- A task is a box-drawing branch, e.g. `├── Write the docs`.\n" +
+  "- Sub-items (in `children`) nest beneath their parent, each level one step in, e.g. `│   ├── Write cards` then `│   │   ├── Card for Mum`.\n" +
+  `- Show the description of ${key}.id's item only, indented on the line beneath its branch. ` +
+  "If it's completed, it isn't in items: show it and its description after the tree, marked done.";
 const Repeat = z.object({
   every: z.number().int().min(1).max(MAX_REPEAT_EVERY),
   unit: z.enum(REPEAT_UNITS),
@@ -526,18 +535,17 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       title: "List today",
       annotations: { readOnlyHint: true },
       description:
-        "What's due now on the user's Brief view: items across their active lists (not archived) that are due today or overdue, " +
-        "items due in a span that has started (dueFrom on or before today, e.g. due this week from Monday), " +
-        "plus items finished today, whenever they were due or with no due date, which the user sees crossed out under Today. Overdue items come first, then by board order. " +
+        "What's due now on the user's Brief, from their active lists (not archived): items due today or overdue, " +
+        "items due in a span that has started (dueFrom on or before today), " +
+        "and items finished today, whatever their due date, which the user sees crossed out under Today. Overdue items come first, then by board order. " +
         "The user sees them under Overdue (dueDate before today), Today (due today alone) and This week (a span under way); " +
-        "their Brief also shows what's due later, under Tomorrow, This week, Next week and Later, which this tool leaves out. " +
+        "what their Brief shows as due later (Tomorrow, This week, Next week, Later) is left out. " +
         "Returns { today, timeZone, items }, plus a note when the timezone is a UTC fallback. today is the user's current day (YYYY-MM-DD) in timeZone, which their browser reports; " +
         "the day turns over at 4am, so at 1am it's still the day before. Use today to work out dates like tomorrow for due_date. " +
-        "Each item carries its ref, listName and, for a sub-item, parentTitle. " +
-        "Items due today carry dayPart, the part of the user's day (morning, afternoon or evening) they show in on the Brief: the part the user put them in (set_day_part); for a sub-item without a part of its own, its parent's; or the part it is now when there's none or it has passed; a finished item stays in the part it was in when it was finished. " +
-        "Items carry assigneeIds, everyone they're assigned to; a joint item has several. " +
-        "filter narrows to items assigned to the user, alone or jointly with others (mine), " +
-        "assigned only to other people (theirs), or to nobody (unassigned). Every item falls under exactly one of the three.\n" +
+        "Each item carries its ref, listName, assigneeIds (several for a joint item) and, for a sub-item, parentTitle. " +
+        "Items due today carry dayPart, the part of the day (morning, afternoon or evening) the Brief shows them in: the part the user set (set_day_part), " +
+        "else a sub-item's parent's, or the part it is now when there's none or it has passed; a finished item stays in the part it was finished in. " +
+        "filter narrows to items assigned to the user, alone or jointly (mine), only to other people (theirs), or to nobody (unassigned).\n" +
         "A repeating item carries `repeat` ({ every, unit, on?, day? }); a finished one also carries `comesBack`, the day it reopens. " +
         "Show the user the items as a list with the list name, anything overdue marked, repeating ones with their rule, " +
         "and finished ones crossed out (a finished repeating one with the day it comes back), as on their screen.",
@@ -1121,63 +1129,57 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       title: "Add item",
       annotations: { destructiveHint: false },
       description:
-        "Add a task to a list. description is optional free-text. " +
-        "labels is a list of label names, e.g. [\"bug\", \"urgent\"]; a name the list has no label for yet is added to it, with a suggested emoji. " +
-        "category (one name) is the older input for a single label, kept so older prompts work; don't pass both. " +
-        "parent (a short ref or id) adds the task as a sub-item of that task, one step in its checklist: " +
-        "e.g. \"Tidy up flat\" with sub-items Lounge, Kitchen and Bedroom. Checklists go three levels deep: a sub-item can have sub-items of its own " +
-        "(\"Christmas cards\" → \"Write cards\" → \"Card for Mum\"), but a third-level one can't. " +
+        "Add a task to a list. " +
+        "labels is a list of label names, e.g. [\"bug\", \"urgent\"]; a name the list doesn't have yet is added to it, with a suggested emoji. " +
+        "parent (a short ref or id) adds the task as a sub-item of that task, one step in its checklist, " +
+        "e.g. Lounge, Kitchen and Bedroom under \"Tidy up flat\". Checklists go three levels deep " +
+        "(\"Christmas cards\" → \"Write cards\" → \"Card for Mum\"), so a third-level sub-item can't have its own. " +
         "Each is a full item with its own ref and assignees. Adding an open one under finished items reopens them; adding one with completed: true leaves them finished. " +
-        "sub_items (titles, in order) creates the task's checklist with it in one call, all or nothing: " +
-        "prefer it over adding each sub-item with parent afterwards. With completed: true they're created done too. With parent, the new sub-item gets them as its own, when there's room. " +
-        "due_date is the calendar day it's due, YYYY-MM-DD (no time); call list_today first if you need today's date in the user's timezone. " +
+        "sub_items (titles, in order) creates the task's checklist in the same call, all or nothing: " +
+        "prefer it over adding each with parent afterwards. With completed: true they're created done too. With parent, the new sub-item gets them as its own, when there's room. " +
+        "due_date is the calendar day it's due, YYYY-MM-DD; call list_today first if you need today's date in the user's timezone. " +
         DUE_SPAN +
-        "assignee_ids assigns it to one or more people, each the list owner (the list's userId) or an accepted member who can edit it " +
-        "(user_id from list_members), or \"me\" for the user you act for; several make a joint item. " +
-        "assignee_id (one id) also works, for older prompts; don't pass both. " +
-        "completed: true creates it already done, in one call — use it when the user tells you about something they've finished, " +
-        "instead of add_item then complete_item. " +
-        "repeat makes a task come round again: { every, unit, on?, day? } with unit day, week or month, e.g. { every: 3, unit: \"day\" } for every 3 days. " +
-        "The next due date counts from the day it was last completed, not a fixed calendar: completing it leaves it crossed out for the rest of the day, " +
-        "then on the day `every` units after the day it was done it reopens as the same item (same ref), due that day. " +
-        "Its due date is only for this time: it comes back due on that one day, whatever it was due before. " +
-        "To keep a weekly or monthly task to certain days, set on: a weekday (mon to sun) or weekend, " +
-        "only when the user says so (\"every 2 weeks on weekends\", \"every Saturday\"; not just because it's due this weekend). " +
-        "It then comes back on the first of those days from the day `every` units after it was done, or that weekend from its Saturday, " +
-        "so { every: 2, unit: \"week\", on: \"weekend\" } done three days late on a Wednesday is due the weekend after the Wednesday two weeks on. " +
+        "assignee_ids is one or more people (several make a joint item), each the list owner (the list's userId), an accepted member who can edit it " +
+        "(user_id from list_members), or \"me\" for the user you act for. " +
+        "assignee_id (one id) is the older input; don't pass both. " +
+        "completed: true creates it already done, in one call: use it when the user tells you about something they've finished. " +
+        "repeat makes a task come round again: { every, unit, on?, day? } with unit day, week or month, e.g. { every: 3, unit: \"day\" }. " +
+        "It counts from the day it was last completed, not a fixed calendar: completing it leaves it crossed out for the rest of the day, " +
+        "then `every` units after the day it was done it reopens as the same item (same ref), due that one day, whatever it was due before. " +
         "A month later keeps the day of the month, or the month's last day when that's shorter. " +
-        "To keep a monthly task to a fixed day of the month instead, set day (1 to 31, not with on), " +
-        "when the user names one (\"on the 1st of every month\", \"rent on the 28th\"): it then comes back on the next of that day after it's done, " +
+        "on keeps a weekly or monthly task to a weekday (mon to sun) or weekend; " +
+        "set it only when the user says so (\"every 2 weeks on weekends\", \"every Saturday\"; not just because it's due this weekend). " +
+        "It then comes back on the first of those days from the day `every` units after it was done, or that weekend from its Saturday, " +
+        "so { every: 2, unit: \"week\", on: \"weekend\" } done on a Wednesday is due the weekend after the Wednesday two weeks on. " +
+        "day (1 to 31, not with on) keeps a monthly task to a fixed day of the month, " +
+        "when the user names one (\"on the 1st of every month\"): it comes back on the next of that day after it's done, " +
         "however early or late, then `every` - 1 months on, so { every: 1, unit: \"month\", day: 1 } done on 21 November is due 1 December. " +
-        "A month without that day (29 to 31) uses its last day. " +
-        "position defaults to top (the top of the list) for a task and to end (the bottom of the parent's sub-items) for a sub-item; top|end|after:<item>|before:<item> are also valid; to add several tasks in order, put each after:<the one before>, " +
-        "where <item> is a short ref (e.g. \"HOM-12\") or an id of a sibling (same list, same parent). " +
-        "Returns { created, items } where items is every incomplete item in the list in position order " +
-        "(so an item created completed is in created but not items). " +
-        "It also has possible_duplicate ({ id, ref, title }) when an open item already in the list looks like the same task, " +
-        "identical or reworded. The new item is created either way. Then tell the user, naming both refs, and ask before deleting either; " +
+        "A month without that day uses its last day. " +
+        "Returns { created, items } where items is every incomplete item in the list in position order. " +
+        "possible_duplicate ({ id, ref, title }) is there when an open item in the list looks like the same task, " +
+        "identical or reworded; the new item is created either way. Tell the user, naming both refs, and ask before deleting either; " +
         "delete only what they confirm. If you created it completed, ask whether they meant to complete the open one instead.\n" +
-        "After adding, show the user the list's updated items (the items array) so they can see where " +
-        "the new item landed, unless the user asked you not to:\n" +
-        "- Keep items in the order returned; do not re-sort unless the user asked for a different order.\n" +
-        "- A task is a box-drawing branch, e.g. `├── Write the docs`.\n" +
-        "- Sub-items (in `children`) nest beneath their parent, each level one step in, e.g. `│   ├── Write cards` then `│   │   ├── Card for Mum`.\n" +
-        "- Show the description of the item you added (the one whose id is created.id) inline, indented on the line beneath its branch; " +
-        "leave out every other item's description. If you created it completed, it isn't in items: show it and its description after the tree, marked done.",
+        showItems("created"),
       inputSchema: {
         list_id: z.string(),
         title: z.string().min(1),
         description: z.string().optional(),
         labels: z.array(z.string().min(1)).optional(),
-        category: z.string().optional(),
+        category: z.string().optional().describe("The older single-label input; don't pass it with labels."),
         parent: z.string().optional(),
         due_date: DueDate.nullable().optional(),
         due_from: DueDate.nullable().optional(),
         assignee_ids: z.array(z.string().min(1)).optional(),
         assignee_id: z.string().optional(),
         completed: z.boolean().optional(),
-        repeat: Repeat.nullable().optional(),
-        position: PosRef.optional(),
+        repeat: Repeat.nullable().optional().describe(
+          "Doesn't set when it's first due, and an undated item isn't on the user's Brief. So with on or day, also pass the first due date, " +
+            "unless the user gave one or wants none: the next such day, or due_from and due_date for the next such weekend. Tell the user the date you chose.",
+        ),
+        position: PosRef.optional().describe(
+          "top|end|after:<item>|before:<item>, where <item> is a short ref (e.g. \"HOM-12\") or id of a sibling (same list, same parent). " +
+            "Defaults to top for a task and end for a sub-item; to add several tasks in order, put each after:<the one before>.",
+        ),
         sub_items: z.array(z.string().min(1)).optional(),
       },
     },
@@ -1286,23 +1288,23 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       annotations: { destructiveHint: false },
       description:
         "When the user shares a photo of a list (a notebook page, a whiteboard, a note on the fridge) and wants it in Sidetrack, " +
-        "read it yourself and propose a line per item; nothing goes on the board until the user reviews the lines in the app, where they can change any of them. " +
-        "So don't stop to ask: make your best reading and let the review catch the rest. Before proposing, get_list or list_all_items to match lines to items that already exist. " +
-        "Reading a page: a struck-through line is done; an underlined heading with lines under it is a task with those lines as its sub-items (parent: the heading's index); " +
+        "read it yourself and propose a line per item. Nothing goes on the board until the user reviews the lines in the app, where they can change any of them, " +
+        "so don't stop to ask: make your best reading. First use get_list or list_all_items to match lines to items that already exist. " +
+        "Reading a page: a struck-through line is done; skip it if it isn't in Sidetrack yet, unless it's a step in a checklist (keep it as done so the count is right). " +
+        "An underlined heading with lines under it is a task with those lines as its sub-items (parent: the heading's index); " +
         "a heading such as \"Buy\" over a group may name a list instead, so file its lines there (or label them, e.g. labels: [\"buy\"]). Skip doodles. " +
-        "A line made to stand out (circled, boxed, starred, arrowed) matters more: give it a near due date, today or in the next few days, unless the user has told you what their marks mean; " +
-        "follow what they've told you over this (e.g. their \">\" might mean it's already in Sidetrack, so match it). " +
+        "A line made to stand out (circled, boxed, starred, arrowed) matters more: give it a due date today or in the next few days. " +
+        "What the user has told you their marks mean comes first (e.g. their \">\" might mean it's already in Sidetrack, so match it). " +
         "Each line: title (as written, spelling fixed), list_id, and optionally parent (index of an earlier line, for a sub-item), " +
-        "parent_item (ref of an existing task to add it under), done, due_date, labels, repeat ({ every, unit, on?, day? } as in add_item, for \"every Sunday\" and the like), " +
-        "assignee_ids (\"me\" for the user, or people on the list), and match: the ref of an existing item this line is. " +
-        "A matched line changes that item if the page says something new: done: true ticks it off, due_date, repeat and assignee_ids replace its own, labels are added; " +
-        "leave them out to leave it as it is (it still links to the photo). " +
-        "region is where the line is on the photo, so the user sees the handwriting next to each line: { x, y, w, h } as fractions (0 to 1) of the photo's width and height from its top-left, " +
-        "the box around the words as if level, and angle: degrees it's turned clockwise about its centre, for a line written on a slant. " +
-        "Skip struck-through lines that aren't in Sidetrack yet, unless they're steps in a checklist (keep those as done so its count is right). " +
-        "note is shown above the lines: say anything the user should check, e.g. a word you couldn't read or what you took a mark to mean. They can't reply to it, so don't ask questions there. " +
-        "Returns { source_id, upload, review_url }: then upload the photo with the command in upload.curl (a PUT of the image file: JPEG, PNG or WebP, at most 15 MB, within an hour; " +
-        "convert HEIC first). Never put the photo's bytes in a tool call. Then give the user review_url, where they check the lines against the photo and add them.",
+        "parent_item (ref of an existing task to add it under), done, due_date, labels, repeat ({ every, unit, on?, day? } as in add_item), " +
+        "assignee_ids (\"me\" for the user, or people on the list), and match (ref of the existing item this line is). " +
+        "A matched line changes that item only where you pass something new: done: true ticks it off, due_date, repeat and assignee_ids replace its own, labels are added; " +
+        "with none of them it's just linked to the photo. " +
+        "region is where the line is on the photo, so the user sees the handwriting next to it: { x, y, w, h } as fractions (0 to 1) of the photo's width and height from its top-left, " +
+        "the box around the words as if level, and angle: degrees it's turned clockwise about its centre, for a slanted line. " +
+        "note is shown above the lines: say what the user should check, e.g. a word you couldn't read or what you took a mark to mean. They can't reply to it, so don't ask questions there. " +
+        "Returns { source_id, upload, review_url }. Upload the photo with the command in upload.curl (a PUT of the image file: JPEG, PNG or WebP, at most 15 MB, within an hour; " +
+        "convert HEIC first); never put its bytes in a tool call. Then give the user review_url, where they check the lines against the photo and add them.",
       inputSchema: {
         note: z.string().optional(),
         lines: z
@@ -1483,37 +1485,27 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       title: "Update item",
       annotations: { destructiveHint: false },
       description:
-        "Patch title/description/labels/assignees/due_date/repeat on an item. Pass description as null to clear it. " +
-        "labels is every label the item has, replacing the ones it had; [] takes them all off. A new name is added to the list, with a suggested emoji. " +
-        "category (one name, or null for none) is the older single-label input, kept so older prompts work; don't pass both. " +
-        "assignee_ids is everyone the item is assigned to, replacing who it had; several people make a joint item " +
-        "(e.g. \"Discuss Christmas travel\" for both of them). Each entry is a user id of the list owner (the list's userId) " +
-        "or an accepted member who can edit it (from list_members), or \"me\" for the user you act for. [] unassigns everyone. " +
-        "To add or take off people while leaving everyone else, use add_assignee_ids and/or remove_assignee_ids instead " +
-        "(same kinds of ids, \"me\" included): they apply to whoever is assigned when the change lands, so they never undo " +
-        "someone else's change made since you last read the item. Prefer them over assignee_ids unless you mean to set the whole list. " +
-        "assignee_id (one id, or null) is the old single-assignee input, kept so older prompts work: " +
-        "it makes that person the only assignee, or null unassigns everyone. " +
+        "Patch an item's title, description, labels, assignees, due date or repeat, or send it to Someday. id is its short ref (e.g. \"ENG-42\") or internal id. " +
+        "Pass description as null to clear it. " +
+        "labels is every label the item has, replacing the ones it had; [] takes them all off. A name the list doesn't have yet is added to it, with a suggested emoji. " +
+        "category (one name, or null for none) is the older single-label input; don't pass both. " +
+        "To add or take off people, use add_assignee_ids and/or remove_assignee_ids: they apply to whoever is assigned when the change lands, " +
+        "so they never undo someone else's change made since you last read the item. " +
+        "Use assignee_ids only to set the whole list, replacing who it had; [] unassigns everyone. Several people make a joint item. " +
+        "Each id is the list owner (the list's userId), an accepted member who can edit it (from list_members), or \"me\" for the user you act for. " +
+        "assignee_id is the older input: one id makes that person the only assignee, null unassigns everyone. " +
         "Pass only one of assignee_ids, assignee_id, or add/remove. " +
-        "due_date sets the calendar day it's due (YYYY-MM-DD, no time); pass null to clear it. " +
+        "due_date is the calendar day it's due (YYYY-MM-DD); null clears it. " +
         DUE_SPAN +
-        "Passing due_date without due_from makes it due that day alone. due_from without due_date changes when the span starts and keeps its due_date; " +
+        "due_date without due_from makes it due that day alone. due_from without due_date changes when the span starts and keeps its due_date; " +
         "due_from: null makes it due on its due_date alone. " +
-        "repeat sets how often a task comes round again, { every, unit, on?, day? } (see add_item); pass null to stop it repeating. " +
-        "someday: true sends a top-level item to Someday, for something the user still means to do, just not now: " +
-        "it folds away under Later at the foot of its list and leaves the Brief. Someday takes its due date, repeat and smart due date off, " +
-        "so don't pass it with due_date or repeat; tell the user if it had any. someday: false brings it back with no date; " +
+        "repeat sets how often it comes round again, { every, unit, on?, day? } (see add_item); null stops it repeating. " +
+        "someday: true is for something the user still means to do, just not now: a top-level item " +
+        "folds away under Later at the foot of its list and leaves the Brief. It loses its due date, repeat and smart due date, " +
+        "so don't pass those with it, and tell the user if it had any. someday: false brings it back with no date; " +
         "giving it a due_date or repeat brings it back too. An item on Someday carries a somedayAt timestamp. " +
-        "id accepts the item's short ref (e.g. \"ENG-42\") or its internal id. " +
-        "Returns { updated, items } where items is every incomplete item in the item's list in position order " +
-        "(so a completed item is in updated but not items).\n" +
-        "After updating, show the user the list's items (the items array) so they can see the change in place, " +
-        "unless the user asked you not to:\n" +
-        "- Keep items in the order returned; do not re-sort unless the user asked for a different order.\n" +
-        "- A task is a box-drawing branch, e.g. `├── Write the docs`.\n" +
-        "- Sub-items (in `children`) nest beneath their parent, each level one step in, e.g. `│   ├── Write cards` then `│   │   ├── Card for Mum`.\n" +
-        "- Show the description of the item you updated (the one whose id is updated.id) inline, indented on the line beneath its branch; " +
-        "leave out every other item's description. If it's completed, it isn't in items: show it and its description after the tree, marked done.",
+        "Returns { updated, items } where items is every incomplete item in the item's list in position order.\n" +
+        showItems("updated"),
       inputSchema: {
         id: z.string(),
         title: z.string().optional(),
@@ -1938,18 +1930,18 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       annotations: { destructiveHint: false },
       description:
         "Move an item, with its sub-items, to another list (a sub-item moved on its own leaves its checklist). " +
-        "It lands at the top of the list unless position says where among its top-level items: top | end | after:<item> | before:<item>, " +
-        "where <item> is a short ref (e.g. \"OPS-12\") or an id of a top-level item in that list. Pass the same position on both calls. " +
-        "Moving changes the item's ref: each item that moves gets the next number in the new list, or its old one if it was there before, " +
-        "and its old ref keeps working for anyone who can see the list it's in now. " +
-        "Call it first without token: that only previews the move and changes nothing. It returns refs (each item's ref now and the one it gets), " +
+        "id is the item's short ref (e.g. \"ENG-42\") or internal id; list_id is the target list's id. " +
+        "position is where it lands among that list's top-level items: top (the default) | end | after:<item> | before:<item>, " +
+        "where <item> is a short ref or id of one of them. Pass the same position on both calls. " +
+        "Each item that moves gets the next ref in the new list, or its old one if it was there before; " +
+        "its previous ref keeps working for anyone who can see the list it's in now. " +
+        "Call it first without token, which only previews the move and changes nothing. It returns refs (each item's ref now and the one it gets), " +
         "matchedLabels (labels the list already has, which the items take on), missingLabels (labels it doesn't have), " +
-        "unassigned (people who can't see the list, so they come off the items) and a token. Each label and person has itemIds: the moving items it's on (match them to refs by id), so say which items when sub-items move. " +
-        "Show the user all of that and ask them to confirm the move; when missingLabels isn't empty, also ask, for each of those labels, whether to create it in the new list or drop it from the items. " +
-        "Then call again with that token, and missing_labels as they chose (required when there are missing labels): \"create\" or \"drop\" for all of them, or an object from each missing label's name to \"create\" or \"drop\". " +
-        "The move only happens with the token from its preview, and is refused if anything in it has changed since: then preview again and show the user the new one. " +
-        "Never pass the token for a move the user hasn't seen and agreed to. " +
-        "id accepts the item's short ref (e.g. \"ENG-42\") or its internal id; list_id is the target list's id.",
+        "unassigned (people who can't see the list, so they come off the items) and a token. Each label and person has itemIds, the moving items it's on (match them to refs by id): say which items when sub-items move. " +
+        "Show the user all of that and ask them to confirm the move and, for each missing label, whether to create it in the new list or drop it from the items. " +
+        "Then call again with that token, and missing_labels as they chose (required when there are any): \"create\" or \"drop\" for all of them, or an object from each label's name to \"create\" or \"drop\". " +
+        "It's refused if anything in the preview has changed since: preview again and show the user the new one. " +
+        "Never pass the token for a move the user hasn't seen and agreed to.",
       inputSchema: {
         id: z.string(),
         list_id: z.string(),
