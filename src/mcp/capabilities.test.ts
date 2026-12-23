@@ -182,7 +182,7 @@ function serverActions(): string[] {
   return [...source.matchAll(/^export async function (\w+)/gm)].map((m) => m[1]);
 }
 
-async function registeredTools(): Promise<Set<string>> {
+async function connect(): Promise<Client> {
   ctx.db = createTestDb().db;
   const server = buildServer({
     userId: "u",
@@ -192,10 +192,25 @@ async function registeredTools(): Promise<Set<string>> {
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "0" });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
-  return new Set((await client.listTools()).tools.map((t) => t.name));
+  return client;
+}
+
+async function registeredTools(): Promise<Set<string>> {
+  return new Set((await (await connect()).listTools()).tools.map((t) => t.name));
 }
 
 describe("MCP capabilities", () => {
+  // Claude Code cuts server instructions, and descriptions of tools it loads
+  // up front, at 4,096 characters, so anything past that is silently lost.
+  it("fits its instructions and descriptions in what Claude Code reads", async () => {
+    const client = await connect();
+    const texts = [
+      ["instructions", client.getInstructions() ?? ""],
+      ...(await client.listTools()).tools.map((t) => [t.name, t.description ?? ""]),
+    ];
+    expect(texts.filter(([, text]) => text.length > 4096).map(([name]) => name)).toEqual([]);
+  });
+
   it("has a tool, or a reason there isn't one, for every Server Action", () => {
     const actions = serverActions();
     const missing = actions.filter((a) => !(a in ACTIONS));
